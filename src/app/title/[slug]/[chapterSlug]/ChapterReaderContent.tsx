@@ -56,7 +56,8 @@ import {
   Pencil,
   Plus,
 } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase, isSupabaseConfigured } from "@/integrations/supabase/client";
+import { getDemoChapterFullData, isDemoSeriesId, isDemoSeriesSlug } from "@/data/demo-catalog";
 import { renderCommentMarkdown, COMMENT_TEXT_COLORS } from "@/lib/bbcode";
 import { useAuth, useIsAdmin } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
@@ -231,6 +232,11 @@ export default function Reader({
   const chapterQ = useQuery({
     queryKey: ["chapter", titleSlug, chapterSlug],
     queryFn: async () => {
+      if (!isSupabaseConfigured() || isDemoSeriesSlug(titleSlug)) {
+        const demo = getDemoChapterFullData(titleSlug, chapterSlug);
+        if (demo?.chapter) return demo.chapter;
+        throw new Error(`Chapter "${chapterSlug}" not found`);
+      }
       // 1. Resolve series by slug (with encoding/hyphen/punctuation-insensitive fallback)
       const seriesData = await fetchSeriesBySlug(titleSlug, "id, slug, title, type");
 
@@ -312,6 +318,13 @@ export default function Reader({
     queryKey: ["pages", chapterQ.data?.id],
     queryFn: async () => {
       if (!chapterQ.data?.id) return [];
+      if (!isSupabaseConfigured() || isDemoSeriesId(chapterQ.data?.series?.id)) {
+        const demo = getDemoChapterFullData(titleSlug, chapterSlug);
+        return (demo?.pages ?? []).map((p) => ({
+          ...p,
+          image_url: resolveChapterImageUrl(p.image_url),
+        }));
+      }
       const { data, error } = await supabase
         .from("chapter_pages")
         .select("id,page_number,image_url")
@@ -347,6 +360,10 @@ export default function Reader({
   const siblingsQ = useQuery({
     queryKey: ["chapter-siblings", chapterQ.data?.series?.id],
     queryFn: async () => {
+      if (!isSupabaseConfigured() || isDemoSeriesId(chapterQ.data?.series?.id)) {
+        const demo = getDemoChapterFullData(titleSlug, chapterSlug);
+        return demo?.siblings ?? [];
+      }
       const { data, error } = await supabase
         .from("chapters")
         .select("id,slug,chapter_number,title,scanlation_group")

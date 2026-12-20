@@ -21,12 +21,7 @@ const nextConfig: NextConfig = {
   eslint: {
     ignoreDuringBuilds: true,
   },
-  serverExternalPackages: ["@sparticuz/chromium", "puppeteer-core", "puppeteer", "@supabase/supabase-js", "@supabase/ssr"],
-  outputFileTracingIncludes: {
-    "/*": [
-      "./node_modules/@sparticuz/chromium/bin/**/*",
-    ],
-  },
+  serverExternalPackages: ["@supabase/supabase-js", "@supabase/ssr"],
   images: {
     formats: ["image/avif", "image/webp"],
     minimumCacheTTL: 2592000,

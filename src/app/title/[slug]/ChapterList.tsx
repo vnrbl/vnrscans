@@ -24,7 +24,8 @@ import {
 } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase, isSupabaseConfigured } from "@/integrations/supabase/client";
+import { getDemoChaptersForSeries, isDemoSeriesId } from "@/data/demo-catalog";
 import { useAuth, useIsAdmin } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -163,6 +164,10 @@ export const ChapterList = React.memo(function ChapterList({
   const chaptersQ = useQuery({
     queryKey: ["chapters", slug, selectedGroup, sortOrder],
     queryFn: async () => {
+      if (!isSupabaseConfigured() || isDemoSeriesId(seriesId)) {
+        const list = getDemoChaptersForSeries(seriesId);
+        return sortOrder === "asc" ? [...list].reverse() : list;
+      }
       let query = supabase
         .from("chapters")
         .select("id,slug,chapter_number,title,chapter_type,created_at,status,scheduled_at,uploaded_by,scanlation_group,source_url")

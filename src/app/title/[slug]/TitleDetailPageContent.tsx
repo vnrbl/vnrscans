@@ -28,7 +28,8 @@ import {
   Check
 } from "lucide-react";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase, isSupabaseConfigured } from "@/integrations/supabase/client";
+import { isDemoSeriesId } from "@/data/demo-catalog";
 import { useAuth, useIsAdmin } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -127,7 +128,7 @@ export default function TitleDetailPageContent({
       if (error) throw error;
       return count ?? 0;
     },
-    enabled: !!seriesQ.data,
+    enabled: !!seriesQ.data && isSupabaseConfigured() && !isDemoSeriesId(seriesQ.data?.id),
     staleTime: 1000 * 60 * 2,
   });
 
@@ -142,7 +143,7 @@ export default function TitleDetailPageContent({
       if (error) throw error;
       return count ?? 0;
     },
-    enabled: !!seriesQ.data,
+    enabled: !!seriesQ.data && isSupabaseConfigured() && !isDemoSeriesId(seriesQ.data?.id),
     staleTime: 1000 * 60 * 2,
   });
 
@@ -165,7 +166,7 @@ export default function TitleDetailPageContent({
       if (error) throw error;
       return count ?? 0;
     },
-    enabled: !!seriesQ.data?.id,
+    enabled: !!seriesQ.data?.id && isSupabaseConfigured() && !isDemoSeriesId(seriesQ.data?.id),
     staleTime: 1000 * 60 * 2,
   });
 
@@ -182,7 +183,7 @@ export default function TitleDetailPageContent({
       const rank = data?.findIndex((s) => s.id === seriesQ.data.id);
       return rank !== undefined && rank >= 0 ? rank + 1 : null;
     },
-    enabled: !!seriesQ.data,
+    enabled: !!seriesQ.data && isSupabaseConfigured() && !isDemoSeriesId(seriesQ.data?.id),
     staleTime: 1000 * 60 * 10,
     gcTime: 1000 * 60 * 30,
   });
@@ -322,33 +323,38 @@ export default function TitleDetailPageContent({
     <div className="min-h-screen bg-background relative">
       {/* Background decorations container (clipped internally without breaking page scroll) */}
       <div className="absolute inset-0 pointer-events-none overflow-hidden select-none z-0">
-        {/* Background cover image */}
-        {s.cover_url && (
-          <div className="absolute top-0 left-0 w-full h-[480px]">
-            {s.cover_url.toLowerCase().split("?")[0].endsWith(".mp4") ? (
-              <video
-                src={s.cover_url}
-                autoPlay
-                loop
-                muted
-                playsInline
-                className="w-full h-full object-cover opacity-[0.22] saturate-[1.1]"
-              />
-            ) : (
-              <Image
-                src={s.cover_url}
-                alt=""
-                fill
-                priority
-                unoptimized
-                sizes="100vw"
-                className="object-cover opacity-[0.22] saturate-[1.1]"
-                referrerPolicy="no-referrer"
-              />
-            )}
-            <div className="absolute inset-0 bg-gradient-to-b from-transparent via-background/40 to-background" />
-          </div>
-        )}
+        {/* Widescreen official banner backdrop (fallback to cover_url) */}
+        {(s.banner_url || s.cover_url) && (() => {
+          const heroBackdrop = s.banner_url || s.cover_url;
+          const isVideo = heroBackdrop.toLowerCase().split("?")[0].endsWith(".mp4");
+          return (
+            <div className="absolute top-0 left-0 w-full h-[460px]">
+              {isVideo ? (
+                <video
+                  src={heroBackdrop}
+                  autoPlay
+                  loop
+                  muted
+                  playsInline
+                  className="w-full h-full object-cover object-center opacity-[0.36] saturate-[1.08]"
+                />
+              ) : (
+                <Image
+                  src={heroBackdrop}
+                  alt=""
+                  fill
+                  priority
+                  unoptimized
+                  sizes="100vw"
+                  className="object-cover object-center opacity-[0.36] saturate-[1.08]"
+                  referrerPolicy="no-referrer"
+                />
+              )}
+              <div className="absolute inset-0 bg-gradient-to-b from-[#06060a]/30 via-[#06060a]/75 to-background" />
+              <div className="absolute inset-0 bg-gradient-to-r from-background/85 via-transparent to-background/60" />
+            </div>
+          );
+        })()}
 
         {/* Background glow */}
         <div className="absolute bottom-[-10%] right-[-10%] h-[400px] w-[400px] rounded-full bg-primary/5 blur-[80px]" />

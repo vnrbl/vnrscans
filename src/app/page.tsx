@@ -20,7 +20,13 @@ const LandingFaq = nextDynamic(() => import("./LandingFaq").then((m) => m.Landin
   ssr: true,
 });
 import { Badge } from "@/components/ui/badge";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase, isSupabaseConfigured } from "@/integrations/supabase/client";
+import { TEMPLATE_CONFIG, isDemoFallbackEnabled } from "@/config/template";
+import {
+  getDemoShowcaseSeries,
+  getDemoStats,
+  getDemoTrailCovers,
+} from "@/data/demo-catalog";
 import { HomeStats } from "./HomeStats";
 import { FlipFadeText } from "@/components/ui/flip-fade-text";
 import { LiquidMetalButton } from "@/components/ui/liquid-metal";
@@ -31,9 +37,8 @@ import { VNR_FAQ_ITEMS } from "@/lib/faq-content";
 export const revalidate = 120; // ISR cache for 2 minutes — instant edge HTML response
 
 export const metadata: Metadata = {
-  title: "vnrscans - Read Manga, Manhwa, Manhua & Novels Online Free",
-  description:
-    "Read the latest manga, manhwa, manhua, and web novels online for free on vnrscans. Fast updates, high-quality chapters, bookmarks, reading history, and a gamified reader experience.",
+  title: `${TEMPLATE_CONFIG.siteName} - ${TEMPLATE_CONFIG.tagline}`,
+  description: TEMPLATE_CONFIG.description,
   keywords: [
     "read manga online free",
     "read manhwa online free",
@@ -53,29 +58,20 @@ export const metadata: Metadata = {
     "online manga platform",
     "cultivation manhwa",
     "manga reading tracker",
-    "best manga reader 2026",
-    "manga vs manhwa vs manhua explained",
-    "best free manga sites compared",
-    "vnrscans vs other manga readers",
-    "is vnrscans a good site to read manhwa",
-    "how does vnrscans compare to other free manga sites",
-    "which manga sites have rewards for reading daily",
   ],
   alternates: {
     canonical: "/",
   },
   openGraph: {
-    title: "vnrscans - Read Manga, Manhwa, Manhua & Novels",
-    description:
-      "Read the latest manga, manhwa, manhua, and web novels online for free on vnrscans. Fast updates, high-quality chapters, and a premium reading experience.",
+    title: `${TEMPLATE_CONFIG.siteName} - ${TEMPLATE_CONFIG.tagline}`,
+    description: TEMPLATE_CONFIG.description,
     type: "website",
-    url: "https://www.vnrscans.com",
+    url: TEMPLATE_CONFIG.siteUrl,
   },
   twitter: {
     card: "summary_large_image",
-    title: "vnrscans - Read Manga, Manhwa, Manhua & Novels",
-    description:
-      "Read the latest manga, manhwa, manhua, and web novels online for free on vnrscans.",
+    title: `${TEMPLATE_CONFIG.siteName} - ${TEMPLATE_CONFIG.tagline}`,
+    description: TEMPLATE_CONFIG.description,
   },
 };
 
@@ -91,6 +87,9 @@ type ShowcaseSeries = {
 };
 
 async function getShowcaseSeries(): Promise<ShowcaseSeries[]> {
+  if (!isSupabaseConfigured()) {
+    return isDemoFallbackEnabled() ? getDemoShowcaseSeries() : [];
+  }
   try {
     const { data, error } = await supabase
       .from("series")
@@ -101,14 +100,19 @@ async function getShowcaseSeries(): Promise<ShowcaseSeries[]> {
       .order("view_count", { ascending: false })
       .limit(6);
 
-    if (error || !data || data.length === 0) return [];
+    if (error || !data || data.length === 0) {
+      return isDemoFallbackEnabled() ? getDemoShowcaseSeries() : [];
+    }
     return data;
   } catch {
-    return [];
+    return isDemoFallbackEnabled() ? getDemoShowcaseSeries() : [];
   }
 }
 
 async function getTrailCovers(): Promise<string[]> {
+  if (!isSupabaseConfigured()) {
+    return isDemoFallbackEnabled() ? getDemoTrailCovers() : [];
+  }
   try {
     const { data, error } = await supabase
       .from("series")
@@ -118,29 +122,47 @@ async function getTrailCovers(): Promise<string[]> {
       .order("view_count", { ascending: false })
       .limit(20);
 
-    if (error || !data || data.length === 0) return [];
+    if (error || !data || data.length === 0) {
+      return isDemoFallbackEnabled() ? getDemoTrailCovers() : [];
+    }
     return data
       .map((s) => s.cover_url)
-      .filter((url): url is string => Boolean(url && url.startsWith("http")));
+      .filter((url): url is string =>
+        Boolean(url && (url.startsWith("http") || url.startsWith("/")))
+      );
   } catch {
-    return [];
+    return isDemoFallbackEnabled() ? getDemoTrailCovers() : [];
   }
 }
 
 async function getStats() {
+  if (!isSupabaseConfigured()) {
+    return isDemoFallbackEnabled()
+      ? getDemoStats()
+      : { chapters: 0, series: 0, readers: 0 };
+  }
   try {
     const [seriesRes, chapterRes, userRes] = await Promise.all([
       supabase.from("series").select("*", { count: "exact", head: true }).eq("is_hidden", false),
       supabase.from("chapters").select("*", { count: "exact", head: true }).eq("status", "published"),
       supabase.from("profiles").select("*", { count: "exact", head: true }),
     ]);
+    if (
+      (seriesRes.count || 0) === 0 &&
+      (chapterRes.count || 0) === 0 &&
+      isDemoFallbackEnabled()
+    ) {
+      return getDemoStats();
+    }
     return {
       chapters: chapterRes.count || 0,
       series: seriesRes.count || 0,
       readers: userRes.count || 0,
     };
   } catch {
-    return { chapters: 0, series: 0, readers: 0 };
+    return isDemoFallbackEnabled()
+      ? getDemoStats()
+      : { chapters: 0, series: 0, readers: 0 };
   }
 }
 
@@ -155,20 +177,20 @@ export default async function Home() {
   const websiteLd = {
     "@context": "https://schema.org",
     "@type": "WebSite",
-    name: "vnrscans",
-    url: "https://www.vnrscans.com",
+    name: TEMPLATE_CONFIG.siteName,
+    url: TEMPLATE_CONFIG.siteUrl,
     potentialAction: {
       "@type": "SearchAction",
-      target: "https://www.vnrscans.com/search?q={search_term_string}",
+      target: `${TEMPLATE_CONFIG.siteUrl}/search?q={search_term_string}`,
       "query-input": "required name=search_term_string",
     },
   };
   const orgLd = {
     "@context": "https://schema.org",
     "@type": "Organization",
-    name: "vnrscans",
-    url: "https://www.vnrscans.com",
-    logo: "https://www.vnrscans.com/favicon.svg",
+    name: TEMPLATE_CONFIG.siteName,
+    url: TEMPLATE_CONFIG.siteUrl,
+    logo: `${TEMPLATE_CONFIG.siteUrl}/favicon.svg`,
     sameAs: [],
   };
   // FAQPage structured data — makes the Q&A below eligible for rich results.
@@ -198,7 +220,7 @@ export default async function Home() {
       />
 
       {/* ─── Hero Section ─── */}
-      <section className="relative border-b border-border/20 pb-16 pt-24 md:pb-28 md:pt-40 overflow-hidden">
+      <section className="relative border-b border-border/20 pb-16 pt-24 md:pb-28 md:pt-40 overflow-hidden bg-tech-grid">
         {/* Ambient Top Glow */}
         <div 
           aria-hidden="true"
@@ -486,7 +508,7 @@ export default async function Home() {
                 A Legitimate, Law-Abiding Reading Community
               </h2>
               <p className="mt-4 text-sm text-muted-foreground leading-relaxed font-light">
-                vnrscans is committed to respecting legal boundaries and protecting user privacy. vnrscans does not store any files on its servers. We only link to media hosted on third-party services. If you have copyright concerns, please visit our DMCA registry page.
+                {TEMPLATE_CONFIG.siteName} is committed to respecting legal boundaries and protecting user privacy. If you have copyright concerns, please visit our DMCA registry page.
               </p>
 
               <div className="mt-10 space-y-6">
@@ -532,7 +554,7 @@ export default async function Home() {
                 </Badge>
                 <h3 className="text-xl font-bold uppercase tracking-[0.02em] text-white">Creator-First Ecosystem</h3>
                 <p className="mt-4 text-xs text-muted-foreground leading-relaxed font-light">
-                  We believe that the future of scanlation lies in legal partnership. If you are an artist, translator, or writer looking to publish your story, vnrscans provides the tools, traffic, and community to launch your career.
+                  We believe that the future of scanlation lies in legal partnership. If you are an artist, translator, or writer looking to publish your story, {TEMPLATE_CONFIG.siteName} provides the tools, traffic, and community to launch your career.
                 </p>
                 <div className="mt-8 flex flex-wrap gap-4">
                   <Link href="/about">
@@ -559,7 +581,7 @@ export default async function Home() {
             Read Manga, Manhwa &amp; Manhua Online — Free Forever
           </h2>
           <p className="mt-4 text-sm text-muted-foreground leading-relaxed font-light text-center max-w-3xl mx-auto">
-            vnrscans is a free online manga platform where you can read manhwa, manhua, manga,
+            {TEMPLATE_CONFIG.siteName} is a modern online manga platform where you can read manhwa, manhua, manga,
             and web novels online in high quality. Browse manga by tag or explore series by
             genre — from cultivation and martial arts to romance, isekai, and slice of life —
             and stay caught up with the latest manga updates the moment chapters drop.
@@ -607,7 +629,7 @@ export default async function Home() {
               Frequently Asked Questions
             </h2>
             <p className="mt-3 text-sm text-muted-foreground font-light">
-              Have questions about vnrscans? We have answers.
+              Have questions about {TEMPLATE_CONFIG.siteName}? We have answers.
             </p>
           </div>
 

@@ -2,7 +2,9 @@ import { cache } from "react";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import ChapterReaderContent from "./ChapterReaderContent";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase, isSupabaseConfigured } from "@/integrations/supabase/client";
+import { TEMPLATE_CONFIG, isDemoFallbackEnabled } from "@/config/template";
+import { getDemoChapterFullData } from "@/data/demo-catalog";
 import { fetchSeriesBySlug } from "@/lib/series-slug";
 import { getCleanChapterSlug } from "@/lib/chapter-utils";
 
@@ -14,8 +16,18 @@ type PageProps = {
 
 // Server-side helper to fetch series + chapter + pages in one deduplicated request
 const getChapterFullData = cache(async (seriesSlug: string, chapterSlug: string) => {
+  if (!isSupabaseConfigured()) {
+    return isDemoFallbackEnabled()
+      ? getDemoChapterFullData(seriesSlug, chapterSlug)
+      : null;
+  }
+
   // 1. Resolve series by slug (with encoding/hyphen/punctuation-insensitive fallback)
   const series = await fetchSeriesBySlug(seriesSlug, "id, slug, title, cover_url, type, description");
+
+  if (series?.id && String(series.id).startsWith("demo-series-")) {
+    return getDemoChapterFullData(seriesSlug, chapterSlug);
+  }
 
   let chapter: any = null;
 
@@ -149,7 +161,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
   if (!data || !data.series) {
     return {
-      title: "Chapter Not Found — vnrscans",
+      title: `Chapter Not Found — ${TEMPLATE_CONFIG.siteName}`,
       robots: { index: false, follow: false },
     };
   }
@@ -168,21 +180,19 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const seriesType = series.type || "manga";
 
   // High CTR title pattern
-  const title = `Read ${seriesTitle} Chapter ${chapterNum}${chapterTitle} English Online — vnrscans`;
+  const title = `Read ${seriesTitle} Chapter ${chapterNum}${chapterTitle} English Online — ${TEMPLATE_CONFIG.siteName}`;
   
   // Concise description with search keywords
-  const description = `Read ${seriesTitle} Chapter ${chapterNum} online in high quality. Enjoy the latest updates of this ${seriesType} on vnrscans - your premium reading home.`;
+  const description = `Read ${seriesTitle} Chapter ${chapterNum} online in high quality on ${TEMPLATE_CONFIG.siteName}.`;
 
   const keywords = [
     seriesTitle,
     `read ${seriesTitle} chapter ${chapterNum}`,
     `read ${seriesTitle} chapter ${chapterNum} online`,
     `${seriesTitle} chapter ${chapterNum} english`,
-    `${seriesTitle} chapter ${chapterNum} free`,
     `${seriesTitle} ch ${chapterNum}`,
     `chapter ${chapterNum}`,
-    `chapter ${chapterNum} online`,
-    "vnrscans",
+    TEMPLATE_CONFIG.siteName,
     seriesType,
   ].filter(Boolean);
 
@@ -193,13 +203,13 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     description,
     keywords,
     alternates: {
-      canonical: `https://www.vnrscans.com/title/${slug}/${cleanChapterSlug}`,
+      canonical: `${TEMPLATE_CONFIG.siteUrl}/title/${slug}/${cleanChapterSlug}`,
     },
     openGraph: {
       title,
       description,
       type: "article",
-      url: `https://www.vnrscans.com/title/${slug}/${cleanChapterSlug}`,
+      url: `${TEMPLATE_CONFIG.siteUrl}/title/${slug}/${cleanChapterSlug}`,
       images: series.cover_url ? [{ url: series.cover_url, alt: `${seriesTitle} Chapter ${chapterNum} Cover` }] : [],
     },
     twitter: {
@@ -238,19 +248,19 @@ export default async function Page({ params }: PageProps) {
         "@type": "ListItem",
         "position": 1,
         "name": "Home",
-        "item": "https://www.vnrscans.com"
+        "item": TEMPLATE_CONFIG.siteUrl
       },
       {
         "@type": "ListItem",
         "position": 2,
         "name": series.title,
-        "item": `https://www.vnrscans.com/title/${slug}`
+        "item": `${TEMPLATE_CONFIG.siteUrl}/title/${slug}`
       },
       {
         "@type": "ListItem",
         "position": 3,
         "name": `Chapter ${data.chapter_number}`,
-        "item": `https://www.vnrscans.com/title/${slug}/${cleanSlug}`
+        "item": `${TEMPLATE_CONFIG.siteUrl}/title/${slug}/${cleanSlug}`
       }
     ]
   };

@@ -9,27 +9,34 @@ import HomeClient, {
   type HomeLatestUpdate,
   type HomeSeriesCard,
 } from "./HomeClient";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase, isSupabaseConfigured } from "@/integrations/supabase/client";
+import { TEMPLATE_CONFIG, isDemoFallbackEnabled } from "@/config/template";
+import { getDemoHomeInitialData } from "@/data/demo-catalog";
 
 export const revalidate = 10; // ISR cache for 10s — ultra fast fresh edge delivery
 
 export const metadata: Metadata = {
-  title: "Read Manga, Manhwa, Manhua & Novels Online Free — vnrscans",
-  description:
-    "Explore the latest manga, manhwa, manhua, and novel updates, popular series, and top-rated titles with fast loading and high quality on vnrscans.",
+  title: `${TEMPLATE_CONFIG.tagline} — ${TEMPLATE_CONFIG.siteName}`,
+  description: TEMPLATE_CONFIG.description,
   alternates: {
-    canonical: "https://www.vnrscans.com/home",
+    canonical: `${TEMPLATE_CONFIG.siteUrl}/home`,
   },
   openGraph: {
-    title: "Read Manga, Manhwa, Manhua & Novels — vnrscans",
-    description:
-      "Explore the latest manga, manhwa, manhua, and novel updates on vnrscans.",
+    title: `${TEMPLATE_CONFIG.tagline} — ${TEMPLATE_CONFIG.siteName}`,
+    description: TEMPLATE_CONFIG.description,
     type: "website",
-    url: "https://www.vnrscans.com/home",
+    url: `${TEMPLATE_CONFIG.siteUrl}/home`,
   },
 };
 
 async function fetchHomeInitialData(): Promise<HomeInitialData> {
+  if (!isSupabaseConfigured()) {
+    return isDemoFallbackEnabled()
+      ? (getDemoHomeInitialData() as HomeInitialData)
+      : { carouselItems: [], latestUpdates: [], popular: [], highScore: [] };
+  }
+
+  try {
   // CRITICAL: Do NOT cap limit_count to small values (e.g. 48).
   // Home page must load all series (up to 1000) so "Load More" can display and paginate through the entire catalog!
   const [carouselRes, latestRes, allSeriesRes, popularRes, highScoreRes] = await Promise.all([
@@ -122,12 +129,21 @@ async function fetchHomeInitialData(): Promise<HomeInitialData> {
       series: item.series,
     }));
 
+  if (fullSeriesList.length === 0 && isDemoFallbackEnabled()) {
+    return getDemoHomeInitialData() as HomeInitialData;
+  }
+
   return {
     carouselItems,
     latestUpdates,
     popular: (popularRes.data ?? []) as HomeSeriesCard[],
     highScore: (highScoreRes.data ?? []) as HomeSeriesCard[],
   };
+  } catch {
+    return isDemoFallbackEnabled()
+      ? (getDemoHomeInitialData() as HomeInitialData)
+      : { carouselItems: [], latestUpdates: [], popular: [], highScore: [] };
+  }
 }
 
 export default async function Page() {

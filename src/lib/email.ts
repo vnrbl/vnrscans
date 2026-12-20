@@ -102,7 +102,7 @@ export async function sendNewUserNotification(params: {
       </table>
 
       <p style="margin-top:24px; font-size:13px; color:#555;">
-        View in <a href="${process.env.NEXT_PUBLIC_SITE_URL || "https://vnrscans.com"}/admin/users">Admin Users</a> (if you are logged in as admin).
+        View in <a href="${process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"}/admin/team">Team &amp; Roles</a> (if you are logged in as admin).
       </p>
     </div>
   `;

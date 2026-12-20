@@ -1,53 +1,51 @@
-name = "vnrscans"
+name = "scanlation-template-worker"
 main = "src/workers/index.ts"
 compatibility_date = "2025-07-01"
 
 [triggers]
 crons = ["*/5 * * * *"]
 
-# Cloudflare account (you can set via env or wrangler login)
-# account_id = "your-account-id"
+# Cloudflare account (set via env or `wrangler login`)
+# account_id = "your-cloudflare-account-id"
 
-# Non-sensitive variables
+# Non-sensitive variables — customize per buyer deployment
 [vars]
-OWNER_EMAIL = "creator@vnrscans.com"
-FROM_EMAIL = "VNR Scans <onboarding@resend.dev>"
-TELEGRAM_ALLOWED_CHAT_ID = "8873041972"
-SUPABASE_URL = "https://nzxrshkpjdkrbnsonxos.supabase.co"
-SUPABASE_PUBLISHABLE_KEY = "sb_publishable_r7QucgUpGCGF7oR5doc1ow_uhv0CjQc"
-SITE_URL = "https://www.vnrscans.com"
+OWNER_EMAIL = "contact@example.com"
+FROM_EMAIL = "ScanForge <onboarding@resend.dev>"
+SUPABASE_URL = "https://YOUR_PROJECT_REF.supabase.co"
+SUPABASE_PUBLISHABLE_KEY = "YOUR_SUPABASE_ANON_OR_PUBLISHABLE_KEY"
+SITE_URL = "https://your-domain.com"
 
 [ai]
 binding = "AI"
 
-# Optional: set via `wrangler secret put WORKER_UPLOAD_SECRET` to protect /assets/upload
-# WORKER_UPLOAD_SECRET = "a-very-long-random-secret"  # better as secret than var
+# Protect /assets/upload via secret (recommended):
+#   npx wrangler secret put WORKER_UPLOAD_SECRET
+#   npx wrangler secret put RESEND_API_KEY
 
-# Use .dev.vars for local development (gitignored)
-# Example .dev.vars:
-# RESEND_API_KEY=re_xxx
+# Use `.dev.vars` for local worker development (gitignored)
 
 # ==================== BINDINGS ====================
+# Create your own KV namespace and R2 bucket before deploying:
+#   npx wrangler kv namespace create RATE_LIMIT
+#   npx wrangler r2 bucket create scanlation-media
 
-# KV Namespace - used for rate limiting contact + signup emails
-[[kv_namespaces]]
-binding = "RATE_LIMIT"
-id = "e1d69198b5f849d09099a51be1f7f443"   # vnrscans-rate-limit (existing)
+# [[kv_namespaces]]
+# binding = "RATE_LIMIT"
+# id = "YOUR_KV_NAMESPACE_ID"
 
-# R2 Bucket - for assets, images, backups, etc.
-[[r2_buckets]]
-binding = "MEDIA"
-bucket_name = "vnrscans-media"
+# [[r2_buckets]]
+# binding = "MEDIA"
+# bucket_name = "YOUR_R2_BUCKET_NAME"
 
-# D1 (optional - uncomment if you create one)
 # [[d1_databases]]
 # binding = "DB"
-# database_name = "vnrscans"
-# database_id = "your-d1-id"
+# database_name = "YOUR_D1_DATABASE_NAME"
+# database_id = "YOUR_D1_DATABASE_ID"
 
 # ==================== ROUTES (optional) ====================
 # routes = [
-#   { pattern = "api.vnrscans.com/*", zone_name = "vnrscans.com" }
+#   { pattern = "api.your-domain.com/*", zone_name = "your-domain.com" }
 # ]
 
 # ==================== OBSERVABILITY & TRACING ====================

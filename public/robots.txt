@@ -1,12 +1,3 @@
-# ============================================================
-#  vnrscans.com — robots.txt
-#  Goal: let Google + AdSense fully crawl ALL public content
-#  (series detail + chapter reader pages included), while
-#  keeping private/auth-gated routes out of the index.
-#  DO NOT block chapter reader paths for Google crawlers —
-#  AdSense needs to see real content to approve/serve ads.
-# ============================================================
-
 User-agent: *
 Allow: /
 Disallow: /admin
@@ -17,43 +8,6 @@ Disallow: /profile
 Disallow: /reading-history
 Disallow: /settings
 Disallow: /search
+Disallow: /setup
 Disallow: /user/
 Disallow: /api/
-
-# ---- Google / AdSense crawlers: access public content, block private/admin ----
-User-agent: Mediapartners-Google
-Allow: /
-Disallow: /admin
-Disallow: /api/
-
-User-agent: AdsBot-Google
-Allow: /
-Disallow: /admin
-Disallow: /api/
-
-User-agent: AdsBot-Google-Mobile
-Allow: /
-Disallow: /admin
-Disallow: /api/
-
-User-agent: Googlebot
-Allow: /
-Disallow: /admin
-Disallow: /auth
-Disallow: /library
-Disallow: /notifications
-Disallow: /profile
-Disallow: /reading-history
-Disallow: /settings
-Disallow: /search
-Disallow: /user/
-Disallow: /api/
-
-User-agent: Googlebot-Image
-Allow: /
-Disallow: /admin
-Disallow: /api/
-
-# ---- Sitemap index (dynamic — always reflects current DB state) ----
-Sitemap: https://www.vnrscans.com/sitemap.xml
-

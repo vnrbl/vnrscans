@@ -24,9 +24,32 @@ export function PwaInstallPrompt() {
     };
     checkStandalone();
 
-    // Register service worker
+    // Service Worker handling: actively unregister stale SWs & purge old caches on localhost
+    // so browsers never serve stale pre-upgrade HTML/image snapshots during local preview.
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/sw.js").catch(() => {});
+      const isLocal =
+        window.location.hostname === "localhost" ||
+        window.location.hostname === "127.0.0.1";
+      if (isLocal) {
+        navigator.serviceWorker
+          .getRegistrations()
+          .then((regs) => regs.forEach((r) => r.unregister()))
+          .catch(() => {});
+        if ("caches" in window) {
+          window.caches
+            .keys()
+            .then((keys) =>
+              keys.forEach((k) => {
+                if (k.startsWith("vnrscans-pwa") || k.startsWith("mommyscans-pwa")) {
+                  window.caches.delete(k).catch(() => {});
+                }
+              })
+            )
+            .catch(() => {});
+        }
+      } else if (window.location.protocol === "https:") {
+        navigator.serviceWorker.register("/sw.js").catch(() => {});
+      }
     }
 
     // Capture install event

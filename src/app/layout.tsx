@@ -8,6 +8,7 @@ import {
 } from "next/font/google";
 import { Providers } from "@/components/Providers";
 import CookieConsentBanner from "@/components/CookieConsentBanner";
+import { TEMPLATE_CONFIG } from "@/config/template";
 import "@/styles.css";
 
 const inter = Inter({
@@ -44,22 +45,22 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://www.vnrscans.com"),
-  title: "vnrscans - Read Manga, Manhwa, Manhua & Novels",
-  description: "Discover manhwa stories drawn by imagination. Fast, free, and premium reading experience.",
+  metadataBase: new URL(TEMPLATE_CONFIG.siteUrl),
+  title: `${TEMPLATE_CONFIG.siteName} - ${TEMPLATE_CONFIG.tagline}`,
+  description: TEMPLATE_CONFIG.description,
   alternates: {
     canonical: "/",
   },
   openGraph: {
-    title: "vnrscans",
-    description: "Read manga, manhwa, manhua, and novels on vnrscans.",
+    title: TEMPLATE_CONFIG.siteName,
+    description: TEMPLATE_CONFIG.description,
     type: "website",
-    url: "https://www.vnrscans.com",
+    url: TEMPLATE_CONFIG.siteUrl,
   },
   twitter: {
     card: "summary_large_image",
   },
-  manifest: "/site.webmanifest",
+  manifest: "/manifest.webmanifest",
   // Google Search Console verification. Set NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION
   // (e.g. "abc123def456") in env to enable the <meta> tag. No-op until then.
   ...(process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION
@@ -71,11 +72,12 @@ export const metadata: Metadata = {
     : {}),
   icons: {
     icon: [
-      { url: "/favicon-96x96.png", sizes: "96x96", type: "image/png" },
-      { url: "/favicon.svg", type: "image/svg+xml" },
+      { url: "/favicon-32x32.png?v=empress1", sizes: "32x32", type: "image/png" },
+      { url: "/favicon-96x96.png?v=empress1", sizes: "96x96", type: "image/png" },
+      { url: "/favicon.svg?v=empress1", type: "image/svg+xml" },
     ],
-    shortcut: "/favicon.ico",
-    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180" }],
+    shortcut: "/favicon.ico?v=empress1",
+    apple: [{ url: "/apple-touch-icon.png?v=empress1", sizes: "180x180" }],
   },
 };
 
@@ -100,21 +102,12 @@ export default function RootLayout({
         {/* iOS: enable standalone PWA mode and extend content behind notch */}
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-        <link rel="preconnect" href="https://edvqhmvqbtujzcfqkrbe.supabase.co" crossOrigin="" />
-        <link rel="dns-prefetch" href="https://edvqhmvqbtujzcfqkrbe.supabase.co" />
-        <link rel="preconnect" href="https://media.qimanga.com" crossOrigin="" />
-        <link rel="dns-prefetch" href="https://media.qimanga.com" />
-        <link rel="preconnect" href="https://media.qiscans.org" crossOrigin="" />
-        <link rel="dns-prefetch" href="https://media.qiscans.org" />
-        <link rel="preconnect" href="https://cdn.asurascans.com" crossOrigin="" />
-        <link rel="dns-prefetch" href="https://cdn.asurascans.com" />
-        <link rel="preconnect" href="https://witchtoons.net" crossOrigin="" />
-        <link rel="dns-prefetch" href="https://witchtoons.net" />
-        <link rel="preconnect" href="https://cdn.duskscans.com" crossOrigin="" />
-        <link rel="dns-prefetch" href="https://cdn.duskscans.com" />
-        <link rel="preconnect" href="https://elftoon.com" crossOrigin="" />
-        <link rel="dns-prefetch" href="https://elftoon.com" />
-        <link rel="dns-prefetch" href="https://meo.comick.pictures" />
+        {process.env.NEXT_PUBLIC_SUPABASE_URL && (
+          <>
+            <link rel="preconnect" href={process.env.NEXT_PUBLIC_SUPABASE_URL} crossOrigin="" />
+            <link rel="dns-prefetch" href={process.env.NEXT_PUBLIC_SUPABASE_URL} />
+          </>
+        )}
       </head>
       <body suppressHydrationWarning>
         <Providers>{children}</Providers>

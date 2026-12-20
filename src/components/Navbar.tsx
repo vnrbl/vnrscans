@@ -2,7 +2,6 @@ import { Link, useNavigate } from "@/lib/router-compat";
 import { useState, useEffect, lazy, Suspense } from "react";
 import { Menu, X, Search, BookOpen, User as UserIcon, LogOut, ShieldCheck, ShieldAlert, Library, Home, Sparkles, Trophy, Crown, Dice1, Dice2, Dice3, Dice4, Dice5, Dice6, Loader2, Users, Settings as SettingsIcon, Plus, UserRoundPlus, Newspaper } from "lucide-react";
 import type { DiceSeries } from "@/components/DiceRollOverlay";
-import { useReaderSettings } from "@/contexts/ReaderSettingsContext";
 import dynamic from "next/dynamic";
 const AddNewSeriesDialog = dynamic(
   () => import("@/components/admin/AddNewSeriesDialog").then((m) => m.AddNewSeriesDialog),
@@ -13,7 +12,8 @@ const DiceRollOverlay = lazy(() => import("@/components/DiceRollOverlay").then(m
 const NavbarSearch = lazy(() => import("@/components/NavbarSearch").then(m => ({ default: m.NavbarSearch })));
 import { Button } from "@/components/ui/button";
 import { useAuth, useIsAdmin } from "@/hooks/useAuth";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase, isSupabaseConfigured } from "@/integrations/supabase/client";
+import { isDemoAdminSession, signOutDemoAdmin } from "@/lib/demo-auth";
 import { useQuery } from "@tanstack/react-query";
 import {
   DropdownMenu,
@@ -27,8 +27,9 @@ import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { SpotlightNavbar } from "@/components/ui/spotlight-navbar";
-import { GlassDock } from "@/components/ui/glass-dock";
-import { AwwwardsNav } from "@/components/ui/awwwards-nav";
+import { BrandLogo } from "@/components/BrandLogo";
+import { useLiveSiteSettings } from "@/lib/site-settings-store";
+import { loadLocalProfilePrefs, PROFILE_SYNC_EVENT } from "@/lib/roles-store";
 const NotificationBell = lazy(() => import("@/components/notifications/NotificationBell").then(m => ({ default: m.NotificationBell })));
 
 
@@ -44,6 +45,7 @@ const seriesTypeLabels: Record<string, string> = {
 const readingTypeOrder = ["manga", "manhwa", "manhua", "novel"];
 
 export function Navbar() {
+  const liveSettings = useLiveSiteSettings();
   const [open, setOpen] = useState(false);
   const [menuDrawerOpen, setMenuDrawerOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -53,9 +55,14 @@ export function Navbar() {
   const [diceSeries, setDiceSeries] = useState<DiceSeries[]>([]);
   const [navDiceFace, setNavDiceFace] = useState(6);
   const [mounted, setMounted] = useState(false);
+  const [localAvatarUrl, setLocalAvatarUrl] = useState<string>("");
 
   useEffect(() => {
     setMounted(true);
+    const syncAvatar = () => setLocalAvatarUrl(loadLocalProfilePrefs().avatarUrl || "");
+    syncAvatar();
+    window.addEventListener(PROFILE_SYNC_EVENT, syncAvatar);
+    return () => window.removeEventListener(PROFILE_SYNC_EVENT, syncAvatar);
   }, []);
 
   // Escape key closes menu drawer
@@ -106,7 +113,6 @@ export function Navbar() {
   }, []);
 
   const { user, isGuest } = useAuth();
-  const { settings } = useReaderSettings();
   const { isAdmin, isMod, isUploader } = useIsAdmin();
   const showPanel = mounted && (isAdmin || isMod || isUploader);
 
@@ -136,61 +142,24 @@ export function Navbar() {
     { label: "Articles", href: "/articles" },
   ];
 
-  const dockItems = [
-    { title: "Home", icon: Home, onClick: () => navigate({ to: "/home" }) },
-    { title: "Browse", icon: BookOpen, onClick: () => navigate({ to: "/browse" }) },
-    { title: "Rankings", icon: Trophy, onClick: () => navigate({ to: "/rankings" }) },
-    { title: "Random", icon: Dice5, onClick: () => handleRandom() },
-    { title: "Search", icon: Search, onClick: () => setSearchOpen(true) },
-    { title: "Library", icon: Library, onClick: () => navigate({ to: "/library" }) },
-    { title: "Settings", icon: SettingsIcon, onClick: () => navigate({ to: "/settings" }) },
-  ];
-
-  const awwwardsItems = [
-    { label: "Home", href: "/home" },
-    { label: "Browse", href: "/browse" },
-    { label: "Rankings", href: "/rankings" },
-    { label: "Novels", href: "/novels" },
-  ];
-
-  const awwwardsColumns = [
-    {
-      title: "Explore",
-      links: [
-        { label: "Home", href: "/home" },
-        { label: "Browse Catalog", href: "/browse" },
-        { label: "Rankings", href: "/rankings" },
-        { label: "Leaderboard", href: "/leaderboard" },
-        { label: "Light Novels", href: "/novels" },
-        { label: "Articles & Guides", href: "/articles" },
-      ],
-    },
-    {
-      title: "Categories",
-      links: [
-        { label: "Manga", href: "/browse?type=manga" },
-        { label: "Manhwa", href: "/browse?type=manhwa" },
-        { label: "Manhua", href: "/browse?type=manhua" },
-        { label: "Novels", href: "/browse?type=novel" },
-      ],
-    },
-    {
-      title: "Account",
-      links: [
-        { label: "My Library", href: "/library" },
-        { label: "Profile", href: "/profile" },
-        { label: "Settings", href: "/settings" },
-        ...(showPanel ? [{ label: panelLabel, href: "/admin" }] : []),
-      ],
-    },
-  ];
-
 
 
   const userStats = useQuery({
     queryKey: ["user-stats", user?.id],
     queryFn: async () => {
       if (!user) return null;
+      if (!isSupabaseConfigured() && isDemoAdminSession()) {
+        return {
+          user_level: 10,
+          reading_streak: 7,
+          is_vip: true,
+          experience_points: 2500,
+          avatar_url: null,
+          avatar_frame: null,
+          accent_color: null,
+          username: "admin",
+        };
+      }
       const { data, error } = await supabase
         .from("profiles")
         .select("user_level,reading_streak,is_vip,experience_points,avatar_url,avatar_frame,accent_color,username")
@@ -204,6 +173,11 @@ export function Navbar() {
   });
 
   const signOut = async () => {
+    if (!isSupabaseConfigured()) {
+      signOutDemoAdmin();
+      navigate({ to: "/" });
+      return;
+    }
     await supabase.auth.signOut();
     navigate({ to: "/" });
   };
@@ -263,11 +237,8 @@ export function Navbar() {
               {menuDrawerOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </Button>
 
-            <Link to="/home" className="flex shrink-0 items-center gap-2 transition-transform hover:scale-105">
-              <img src="/favicon.svg" alt="vnrscans logo" width={36} height={36} className="h-9 w-9 rounded-lg object-contain" />
-              <span className="font-black text-sm sm:text-base tracking-wider text-white uppercase font-sans leading-none">
-                VNR SCANS
-              </span>
+            <Link to="/home" className="flex shrink-0 items-center transition-transform hover:scale-105">
+              <BrandLogo size="md" withWordmark />
             </Link>
 
             {/* + SVG Icon Button for Add New Series on the right side of Logo (Desktop only, mobile has it in bottom navbar) */}
@@ -289,50 +260,19 @@ export function Navbar() {
             )}
           </div>
 
-          {/* Centralized Navigation / Search Bar */}
-          {mounted && settings.navbarStyle === "spotlight" ? (
-            <div className="hidden lg:flex items-center justify-center absolute left-1/2 -translate-x-1/2 z-10 pointer-events-auto">
-              <SpotlightNavbar
-                items={spotlightItems}
-                onItemClick={(item) => navigate({ to: item.href })}
-              />
-            </div>
-          ) : mounted && settings.navbarStyle === "glass-dock" ? (
-            <div className="hidden lg:flex items-center justify-center absolute left-1/2 -translate-x-1/2 z-10 pointer-events-auto">
-              <GlassDock
-                items={dockItems}
-                tooltipPlacement="bottom"
-                dockClassName="py-1 px-3 rounded-xl bg-white/[0.04] backdrop-blur-md"
-              />
-            </div>
-          ) : (
-            /* Default Centralized Search Bar — visible from lg (was xl: dead space 1024–1279px) */
-            <div className="hidden lg:flex items-center justify-center absolute left-1/2 -translate-x-1/2 z-10 pointer-events-auto">
-              <button
-                onClick={() => setSearchOpen(true)}
-                title="Search (Ctrl+K)"
-                aria-label="Search titles and authors (Ctrl+K)"
-                className="focus-ring flex items-center gap-2.5 w-[240px] lg:w-[240px] xl:w-[320px] h-9 rounded-lg border border-white/10 bg-white/5 hover:bg-white/10 hover:border-white/30 px-3 text-xs text-neutral-400 hover:text-white transition-all shadow-sm cursor-pointer"
-              >
-                <Search className="h-3.5 w-3.5 shrink-0 text-neutral-400 stroke-[1.8]" />
-                <span className="flex-1 truncate text-left font-sans font-normal tracking-normal text-neutral-400">
-                  Search titles, authors...
-                </span>
-                <kbd className="inline-flex items-center rounded border border-border/60 bg-neutral-900/80 px-1.5 py-0.5 text-2xs font-mono font-bold text-neutral-400">
-                  Ctrl K
-                </kbd>
-              </button>
-            </div>
-          )}
+          {/* Locked Spotlight Navigation Bar */}
+          <div className="hidden lg:flex items-center justify-center absolute left-1/2 -translate-x-1/2 z-10 pointer-events-auto">
+            <SpotlightNavbar
+              items={spotlightItems}
+              onItemClick={(item) => navigate({ to: item.href })}
+            />
+          </div>
 
           {/* Right Actions */}
           <div className="flex items-center gap-1.5 sm:gap-2">
-            {/* Search Button (Icon for mobile/tablets or when center is occupied by dock/spotlight) */}
+            {/* Search Button */}
             <button
-              className={cn(
-                "focus-ring items-center justify-center h-9 w-9 rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors cursor-pointer active:scale-95",
-                !settings.navbarStyle || settings.navbarStyle === "default" ? "flex lg:hidden" : "flex"
-              )}
+              className="focus-ring flex items-center justify-center h-9 w-9 rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors cursor-pointer active:scale-95"
               onClick={() => setSearchOpen(true)}
               aria-label="Search"
               title="Search"
@@ -402,7 +342,7 @@ export function Navbar() {
                 <DropdownMenuTrigger asChild>
                   <Button variant="ghost" size="icon" className="rounded-full p-0 transition-all hover:bg-transparent hover:scale-105 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background">
                     <NavbarAvatarFrame 
-                      avatarUrl={userStats.data?.avatar_url}
+                      avatarUrl={localAvatarUrl || userStats.data?.avatar_url}
                       avatarFrame={userStats.data?.avatar_frame || 'none'}
                       accentColor={userStats.data?.accent_color || '#8B5CF6'}
                       username={isGuest ? "Guest" : userStats.data?.username}
@@ -684,15 +624,6 @@ export function Navbar() {
           </>
         )}
       </nav>
-
-      {/* Floating Awwwards Nav (Desktop, when selected) */}
-      {mounted && settings.navbarStyle === "awwwards" && (
-        <AwwwardsNav
-          items={awwwardsItems}
-          columns={awwwardsColumns}
-          className="hidden sm:block"
-        />
-      )}
 
       {/* Search Dialog (lazy-loaded, rendered top-level outside header) */}
       {searchOpen && (

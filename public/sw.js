@@ -1,45 +1,37 @@
-// vnrscans Progressive Web App Service Worker
-const CACHE_NAME = "vnrscans-pwa-v1";
-const STATIC_ASSETS = [
-  "/",
-  "/home",
-  "/site.webmanifest",
-  "/favicon.ico",
-  "/favicon.svg"
-];
+// MommyScans Progressive Web App Service Worker
+const CACHE_NAME = "mommyscans-pwa-v3";
 
-self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(STATIC_ASSETS).catch(() => {});
-    })
-  );
+self.addEventListener("install", () => {
   self.skipWaiting();
 });
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys().then((keys) => {
-      return Promise.all(
+    caches.keys().then((keys) =>
+      Promise.all(
         keys.map((key) => {
+          // Delete every stale PWA cache (including old vnrscans-pwa-v1 / ScanForge snapshots)
+          // while preserving user-downloaded offline chapters.
           if (key !== CACHE_NAME && !key.startsWith("vnrscans-offline-chapters")) {
             return caches.delete(key);
           }
+          return undefined;
         })
-      );
-    })
+      )
+    )
   );
   self.clients.claim();
 });
 
 self.addEventListener("fetch", (event) => {
-  // Only handle GET requests
   if (event.request.method !== "GET") return;
 
   const url = new URL(event.request.url);
 
-  // Skip supabase api, chrome extension, and analytics
+  // Never intercept local dev/preview requests, APIs, Supabase, or extensions
   if (
+    url.hostname === "localhost" ||
+    url.hostname === "127.0.0.1" ||
     url.hostname.includes("supabase.co") ||
     url.pathname.startsWith("/api/") ||
     url.protocol.startsWith("chrome-extension")
@@ -47,30 +39,23 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Network-first with cache fallback for HTML pages
+  // Always fetch fresh HTML on navigation (never serve stale cached pages)
   if (event.request.mode === "navigate") {
-    event.respondWith(
-      fetch(event.request).catch(() => {
-        return caches.match(event.request).then((cached) => {
-          return cached || caches.match("/home") || caches.match("/");
-        });
-      })
-    );
     return;
   }
 
-  // Cache-first for offline chapter images
+  // Only serve cached images when explicitly saved in an offline chapter cache
   if (event.request.destination === "image") {
     event.respondWith(
-      caches.match(event.request).then((cachedResponse) => {
-        if (cachedResponse) {
-          return cachedResponse;
+      caches.keys().then(async (keys) => {
+        for (const key of keys) {
+          if (!key.startsWith("vnrscans-offline-chapters")) continue;
+          const cache = await caches.open(key);
+          const hit = await cache.match(event.request);
+          if (hit) return hit;
         }
-        return fetch(event.request).catch(() => {
-          return new Response("", { status: 408, statusText: "Offline Image Unavailable" });
-        });
+        return fetch(event.request);
       })
     );
-    return;
   }
 });

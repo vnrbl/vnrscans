@@ -4,7 +4,8 @@ import React, { type ReactNode } from "react";
 import { Link } from "@/lib/router-compat";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { BookOpen, Clock, History, ChevronLeft, ChevronRight, ChevronUp, Star, MoreVertical, EyeOff, Lock, ExternalLink, Trophy } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase, isSupabaseConfigured } from "@/integrations/supabase/client";
+import { DEMO_SERIES, getDemoRecentChapters, getDemoHomeInitialData } from "@/data/demo-catalog";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -32,6 +33,8 @@ const HomeHeroCarousel = dynamic(
 );
 import { OptimizedImage } from "@/components/OptimizedImage";
 import { useReaderSettings } from "@/contexts/ReaderSettingsContext";
+import { BrandLogo } from "@/components/BrandLogo";
+import { useLiveSiteSettings } from "@/lib/site-settings-store";
 import { CountryFlag, getTypeLabel } from "@/components/CountryFlag";
 import { formatTimeAgo, formatUserDateTime, getUserTimeZone } from "@/lib/date";
 
@@ -82,6 +85,7 @@ export type HomeInitialData = {
 function HomeContent({ initialData }: { initialData?: HomeInitialData }) {
   const { user } = useAuth();
   const { settings } = useReaderSettings();
+  const liveSettings = useLiveSiteSettings();
   
   // Hidden sections state (stored safely in localStorage)
   const [hiddenSections, setHiddenSections] = React.useState<Set<string>>(new Set());
@@ -111,12 +115,18 @@ function HomeContent({ initialData }: { initialData?: HomeInitialData }) {
     });
   };
 
-  const isSectionHidden = (sectionId: string) => hiddenSections.has(sectionId);
+  const isSectionHidden = (sectionId: string) =>
+    hiddenSections.has(sectionId) ||
+    (Array.isArray(settings.hiddenHomeSections) &&
+      settings.hiddenHomeSections.includes(sectionId));
 
   // Recently added chapters
   const recentChapters = useQuery({
     queryKey: ["recent-chapters", settings.showNovelsOnHome],
     queryFn: async () => {
+      if (!isSupabaseConfigured()) {
+        return getDemoRecentChapters();
+      }
       const { data, error } = await supabase
         .from("chapters")
         .select("id,slug,title,chapter_number,created_at,scheduled_at,series:series_id(id,slug,title,cover_url,type)")
@@ -139,6 +149,25 @@ function HomeContent({ initialData }: { initialData?: HomeInitialData }) {
   const readingHistory = useQuery({
     queryKey: ["home-reading-history", user?.id],
     queryFn: async () => {
+      if (!isSupabaseConfigured()) {
+        return DEMO_SERIES.slice(0, 5).map((s, idx) => ({
+          id: `demo-rh-${s.id}`,
+          updated_at: new Date(Date.now() - idx * 3600_000 * 6).toISOString(),
+          progress: idx === 0 ? 100 : Math.max(55, 92 - idx * 9),
+          series_id: s.id,
+          series: {
+            id: s.id,
+            slug: s.slug,
+            title: s.title,
+            cover_url: s.cover_url,
+          },
+          chapters: {
+            slug: `chapter-${Math.max(1, 5 - idx)}`,
+            chapter_number: Math.max(1, 5 - idx),
+            title: s.chapters[Math.max(0, 4 - idx)]?.title || "Chapter",
+          },
+        }));
+      }
       // 1. Try dedicated PostgreSQL RPC which groups by series_id at DB level (returns all read series)
       const { data: rpcData, error: rpcError } = await supabase.rpc(
         "get_user_reading_history_series",
@@ -200,6 +229,31 @@ function HomeContent({ initialData }: { initialData?: HomeInitialData }) {
   const followedChapters = useQuery({
     queryKey: ["home-followed-chapters", user?.id],
     queryFn: async () => {
+      if (!isSupabaseConfigured()) {
+        return DEMO_SERIES.map((s) => {
+          const latest = s.chapters[s.chapters.length - 1];
+          return {
+            id: latest.id,
+            slug: latest.slug,
+            title: latest.title,
+            chapter_number: latest.chapter_number,
+            created_at: latest.created_at,
+            scheduled_at: latest.scheduled_at,
+            series_id: s.id,
+            series: {
+              id: s.id,
+              slug: s.slug,
+              title: s.title,
+              cover_url: s.cover_url,
+              type: s.type,
+            },
+            massUpdateCount: s.chapters.length,
+            minChapterNumber: 1,
+            maxChapterNumber: s.chapters.length,
+            batchChapters: s.chapters,
+          };
+        });
+      }
       // 1. Fetch followed series IDs from BOTH user_library and bookmarks (Favorites)
       const [libRes, bmRes] = await Promise.all([
         supabase.from("user_library").select("series_id").eq("user_id", user!.id),
@@ -335,6 +389,9 @@ function HomeContent({ initialData }: { initialData?: HomeInitialData }) {
     queryKey: ["popular", settings.showNovelsOnHome],
     initialData: popularInitialData,
     queryFn: async () => {
+      if (!isSupabaseConfigured()) {
+        return getDemoHomeInitialData().popular;
+      }
       let query = supabase
         .from("series")
         .select("id,slug,title,cover_url,type,rating_average,status,view_count");
@@ -362,6 +419,9 @@ function HomeContent({ initialData }: { initialData?: HomeInitialData }) {
   const latestUpdates = useQuery({
     queryKey: ["latest-updates", settings.showNovelsOnHome],
     queryFn: async () => {
+      if (!isSupabaseConfigured()) {
+        return getDemoHomeInitialData().latestUpdates;
+      }
       const [rpcRes, allSeriesRes] = await Promise.all([
         supabase.rpc("get_series_with_latest_chapters", { limit_count: LATEST_UPDATES_PAGE_SIZE }),
         supabase.from("series").select("id,slug,title,cover_url,type,updated_at").order("title"),
@@ -437,6 +497,7 @@ function HomeContent({ initialData }: { initialData?: HomeInitialData }) {
   // Realtime subscription: synchronize Latest Updates and Reading History with live DB updates
   const queryClient = useQueryClient();
   React.useEffect(() => {
+    if (!isSupabaseConfigured()) return;
     const channel = supabase
       .channel("home-db-realtime-sync")
       .on(
@@ -481,6 +542,9 @@ function HomeContent({ initialData }: { initialData?: HomeInitialData }) {
     queryKey: ["high-score", settings.showNovelsOnHome],
     initialData: highScoreInitialData,
     queryFn: async () => {
+      if (!isSupabaseConfigured()) {
+        return getDemoHomeInitialData().highScore;
+      }
       let query = supabase
         .from("series")
         .select("id,slug,title,cover_url,type,rating_average,status,view_count");
@@ -502,11 +566,62 @@ function HomeContent({ initialData }: { initialData?: HomeInitialData }) {
   return (
     <div className="min-h-screen">
       <WelcomeBanner />
+
+      {liveSettings.showHeroBanner && (
+        <section className="container mx-auto px-3 sm:px-6 md:px-8 lg:px-12 xl:px-16 pt-3 sm:pt-4 pb-3">
+          <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-[#050508] min-h-[230px] sm:min-h-[300px] lg:min-h-[380px] xl:min-h-[420px] flex items-end shadow-2xl">
+            <img
+              src={liveSettings.heroBannerUrl || "/brand/mommyscans-hero.jpg?v=manhwa2k"}
+              alt={`${liveSettings.siteName} ensemble artwork`}
+              className="absolute inset-0 h-full w-full object-cover object-top"
+            />
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 bg-gradient-to-r from-[#050508]/95 via-[#050508]/78 sm:via-[#050508]/58 to-transparent"
+            />
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 bg-gradient-to-t from-[#050508]/95 via-[#050508]/20 to-[#050508]/30"
+            />
+            <div className="relative z-10 w-full max-w-xl p-4 sm:p-8 lg:p-10 space-y-2.5 sm:space-y-3">
+              <div className="flex items-center gap-2.5 sm:gap-3.5">
+                <BrandLogo size="xl" imgClassName="h-11 w-11 sm:h-14 sm:w-14 lg:h-16 lg:w-16" />
+                <div className="min-w-0">
+                  <span className="editorial-eyebrow text-purple-300 block mb-0.5 sm:mb-1 text-[10px] sm:text-[11px]">
+                    Pure Korean Manhwa
+                  </span>
+                  <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black tracking-tight text-white leading-[1.05] truncate">
+                    {liveSettings.siteName}
+                  </h1>
+                </div>
+              </div>
+              <p className="text-xs sm:text-base text-neutral-300 max-w-md leading-relaxed line-clamp-2 sm:line-clamp-none">
+                {liveSettings.tagline}
+              </p>
+              <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 pt-1 sm:pt-2">
+                <Link
+                  to="/browse"
+                  className="inline-flex min-h-[42px] items-center justify-center rounded-xl bg-primary px-4 sm:px-5 py-2 text-xs sm:text-sm font-semibold text-primary-foreground shadow-lg transition-transform hover:scale-[1.02]"
+                >
+                  Browse Catalog
+                </Link>
+                <Link
+                  to="/title/solo-leveling"
+                  className="inline-flex min-h-[42px] items-center justify-center rounded-xl border border-white/20 bg-white/10 px-4 sm:px-5 py-2 text-xs sm:text-sm font-semibold text-white backdrop-blur-md transition-colors hover:bg-white/20"
+                >
+                  Featured Series
+                </Link>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
       <HomeHeroCarousel initialItems={initialData?.carouselItems} />
 
       {user && (
         <>
-          {!isSectionHidden('followed-chapters') && (
+          {liveSettings.showFollowedSection && !isSectionHidden('followed-chapters') && (
             <FollowedUpdatesCarouselSection
               sectionId="followed-chapters"
               onHide={() => toggleSection('followed-chapters')}
@@ -536,40 +651,55 @@ function HomeContent({ initialData }: { initialData?: HomeInitialData }) {
       )}
 
       {/* Latest Updates Section */}
-      {!isSectionHidden('latest-updates') && (
-        <LatestUpdatesSection
-          sectionId="latest-updates"
-          onHide={() => toggleSection('latest-updates')}
-          title="Latest Updates"
-          description="Recently updated series with new chapters"
-          series={latestUpdates.data ?? []}
-          loading={latestUpdates.isLoading}
-          userId={user?.id}
-        />
+      {liveSettings.showLatestSection && !isSectionHidden('latest-updates') && (
+        <div className="pt-2">
+          <div className="container mx-auto px-4 sm:px-6 md:px-8 lg:px-12 xl:px-16">
+            <span className="editorial-eyebrow">01 / Latest Releases</span>
+          </div>
+          <LatestUpdatesSection
+            sectionId="latest-updates"
+            onHide={() => toggleSection('latest-updates')}
+            title="Latest Updates"
+            description="Recently updated series with new chapters"
+            series={latestUpdates.data ?? []}
+            loading={latestUpdates.isLoading}
+            userId={user?.id}
+          />
+        </div>
       )}
 
       {/* Popular Manhwa Section */}
-      {!isSectionHidden('popular') && (
-        <SeriesCarouselSection
-          sectionId="popular"
-          onHide={() => toggleSection('popular')}
-          title="Popular Manhwa"
-          description="Discover the most read manhwa series ranked by our community"
-          series={popular.data ?? []}
-          loading={popular.isLoading}
-        />
+      {liveSettings.showTrendingSection && !isSectionHidden('popular') && (
+        <div className="pt-2 border-t border-white/[0.06]">
+          <div className="container mx-auto px-4 sm:px-6 md:px-8 lg:px-12 xl:px-16 pt-6">
+            <span className="editorial-eyebrow">02 / Most Read</span>
+          </div>
+          <SeriesCarouselSection
+            sectionId="popular"
+            onHide={() => toggleSection('popular')}
+            title="Popular Manhwa"
+            description="Discover the most read manhwa series ranked by our community"
+            series={popular.data ?? []}
+            loading={popular.isLoading}
+          />
+        </div>
       )}
 
       {/* High Score Manhwa Section */}
       {!isSectionHidden('high-score') && (
-        <SeriesCarouselSection
-          sectionId="high-score"
-          onHide={() => toggleSection('high-score')}
-          title="High Score Manhwa"
-          description="Discover the highest rated manhwa series"
-          series={highScore.data ?? []}
-          loading={highScore.isLoading}
-        />
+        <div className="pt-2 border-t border-white/[0.06]">
+          <div className="container mx-auto px-4 sm:px-6 md:px-8 lg:px-12 xl:px-16 pt-6">
+            <span className="editorial-eyebrow">03 / Top Rated</span>
+          </div>
+          <SeriesCarouselSection
+            sectionId="high-score"
+            onHide={() => toggleSection('high-score')}
+            title="High Score Manhwa"
+            description="Discover the highest rated manhwa series"
+            series={highScore.data ?? []}
+            loading={highScore.isLoading}
+          />
+        </div>
       )}
 
       {/* Show Hidden Sections Button */}

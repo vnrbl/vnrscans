@@ -9,7 +9,12 @@ import {
 } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase, isSupabaseConfigured } from "@/integrations/supabase/client";
+import {
+  DEMO_AUTH_EVENT,
+  getDemoAdminUser,
+  isDemoAdminSession,
+} from "@/lib/demo-auth";
 
 /* ------------------------------------------------------------------ */
 /*  Shared Auth Context — single Supabase listener for the entire app */
@@ -63,6 +68,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   useEffect(() => {
+    if (!isSupabaseConfigured()) {
+      const syncDemo = () => {
+        const demoUser = getDemoAdminUser();
+        setState({
+          session: null,
+          user: demoUser,
+          loading: false,
+          isGuest: false,
+        });
+      };
+      syncDemo();
+      window.addEventListener(DEMO_AUTH_EVENT, syncDemo);
+      window.addEventListener("storage", syncDemo);
+      return () => {
+        window.removeEventListener(DEMO_AUTH_EVENT, syncDemo);
+        window.removeEventListener("storage", syncDemo);
+      };
+    }
+
     let mounted = true;
 
     // Fast client-side restore from localStorage after mount (safe from SSR hydration mismatch)
@@ -232,6 +256,14 @@ export function useIsAdmin() {
 
   useEffect(() => {
     if (authLoading) return;
+    if (!isSupabaseConfigured()) {
+      const active = isDemoAdminSession();
+      setIsAdmin(active);
+      setIsMod(active);
+      setIsUploader(active);
+      setLoading(false);
+      return;
+    }
     if (!user) {
       // If auth is done and truly no user, reset in-memory state
       if (!authLoading) {

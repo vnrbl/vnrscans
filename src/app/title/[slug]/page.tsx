@@ -3,7 +3,9 @@ import ReactDOM from "react-dom";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import TitleDetailPageContent from "./TitleDetailPageContent";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase, isSupabaseConfigured } from "@/integrations/supabase/client";
+import { TEMPLATE_CONFIG } from "@/config/template";
+import { getDemoChaptersForSeries, isDemoSeriesId } from "@/data/demo-catalog";
 
 import { fetchSeriesBySlug } from "@/lib/series-slug";
 import { getCleanChapterSlug } from "@/lib/chapter-utils";
@@ -25,6 +27,9 @@ const getSeriesData = cache(async (slug: string) => {
 });
 
 const getChaptersData = cache(async (seriesId: string) => {
+  if (!isSupabaseConfigured() || isDemoSeriesId(seriesId)) {
+    return getDemoChaptersForSeries(seriesId);
+  }
   let { data, error } = await supabase
     .from("chapters")
     .select("id,slug,chapter_number,title,chapter_type,created_at,status,scheduled_at,uploaded_by,scanlation_group,source_url")
@@ -54,12 +59,12 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const altTitles = series?.alternative_titles ? ` (${series.alternative_titles})` : "";
   
   // High CTR title pattern for series detail page
-  const title = `Read ${seriesTitle}${altTitles} Online Free — vnrscans`;
+  const title = `Read ${seriesTitle}${altTitles} Online — ${TEMPLATE_CONFIG.siteName}`;
   
   // Concise description with search keywords
   const description = series?.description
-    ? `${series.description.slice(0, 160).trim()}... Read the latest chapters of ${seriesTitle} (${seriesType}) on vnrscans.`
-    : `Read ${seriesTitle} ${seriesType} online in high quality. Enjoy the latest chapters, releases, and updates of ${seriesTitle} on vnrscans.`;
+    ? `${series.description.slice(0, 160).trim()}... Read the latest chapters of ${seriesTitle} (${seriesType}) on ${TEMPLATE_CONFIG.siteName}.`
+    : `Read ${seriesTitle} ${seriesType} online in high quality on ${TEMPLATE_CONFIG.siteName}.`;
 
   // Dynamic tags & genres for keywords
   const genres = series?.series_genres?.map((g: any) => g.genre?.name).filter(Boolean) || [];
@@ -79,7 +84,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     "manga",
     "manhwa",
     "manhua",
-    "vnrscans"
+    TEMPLATE_CONFIG.siteName
   ].filter((item): item is string => typeof item === 'string' && item.length > 0);
 
   return {
@@ -87,13 +92,13 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     description,
     keywords,
     alternates: {
-      canonical: `https://www.vnrscans.com/title/${slug}`,
+      canonical: `${TEMPLATE_CONFIG.siteUrl}/title/${slug}`,
     },
     openGraph: {
       title,
       description,
       type: "website",
-      url: `https://www.vnrscans.com/title/${slug}`,
+      url: `${TEMPLATE_CONFIG.siteUrl}/title/${slug}`,
       images: series?.cover_url ? [{ url: series.cover_url, alt: `${seriesTitle} Cover` }] : [],
     },
     twitter: {
@@ -140,15 +145,15 @@ export default async function Page({ params }: PageProps) {
     "author": (initialSeriesData as any).author ? { "@type": "Person", "name": (initialSeriesData as any).author } : undefined,
     "publisher": {
       "@type": "Organization",
-      "name": "vnrscans",
-      "url": "https://www.vnrscans.com"
+      "name": TEMPLATE_CONFIG.siteName,
+      "url": TEMPLATE_CONFIG.siteUrl
     },
     "genre": initialSeriesData.series_genres?.map((g: any) => g.genre?.name).filter(Boolean) || [],
     "about": initialSeriesData.series_tags?.map((t: any) => t.tag?.name).filter(Boolean) || [],
     "hasPart": initialChaptersData?.slice(0, 50).map((c: any) => ({
       "@type": "WebPage",
       "name": `${initialSeriesData.title} Chapter ${c.chapter_number}${c.title ? `: ${c.title}` : ""}`,
-      "url": `https://www.vnrscans.com/title/${slug}/${getCleanChapterSlug(c)}`
+      "url": `${TEMPLATE_CONFIG.siteUrl}/title/${slug}/${getCleanChapterSlug(c)}`
     }))
   } : null;
 

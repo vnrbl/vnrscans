@@ -10,7 +10,7 @@ import { SeriesFollowersStack } from "@/components/series/SeriesFollowersStack";
 
 import { useAuth } from "@/hooks/useAuth";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase, isSupabaseConfigured } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { formatAppDate } from "@/lib/date";
 
@@ -55,7 +55,7 @@ export const SeriesHeader = React.memo(function SeriesHeader({
   const isFavorited = useQuery({
     queryKey: ["is-favorited", s.id, user?.id],
     queryFn: async () => {
-      if (!user) {
+      if (!user || !isSupabaseConfigured()) {
         try {
           const favs = JSON.parse(localStorage.getItem("vnr_favorites") || "[]");
           return favs.includes(s.id);
@@ -77,7 +77,7 @@ export const SeriesHeader = React.memo(function SeriesHeader({
 
   const toggleFavorite = useMutation({
     mutationFn: async () => {
-      if (!user) {
+      if (!user || !isSupabaseConfigured()) {
         try {
           const favs: string[] = JSON.parse(localStorage.getItem("vnr_favorites") || "[]");
           const already = favs.includes(s.id);

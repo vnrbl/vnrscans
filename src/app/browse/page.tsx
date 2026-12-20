@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import BrowsePage, { type BrowseInitialData } from "./BrowseClient";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase, isSupabaseConfigured } from "@/integrations/supabase/client";
+import { TEMPLATE_CONFIG, isDemoFallbackEnabled } from "@/config/template";
+import { getDemoBrowseInitialData } from "@/data/demo-catalog";
 
 export const revalidate = 60; // Edge cached for 60s — instant 30ms delivery with background revalidation
 
 export const metadata: Metadata = {
-  title: "Browse Manga, Manhwa, Manhua & Novels - vnrscans",
-  description:
-    "Browse public manga, manhwa, manhua, and novel series on vnrscans by genre, tag, status, and latest updates. Find manga by genre — cultivation, romance, isekai, martial arts, and more.",
+  title: `Browse Manga, Manhwa, Manhua & Novels - ${TEMPLATE_CONFIG.siteName}`,
+  description: `Browse manga, manhwa, manhua, and novel series on ${TEMPLATE_CONFIG.siteName} by genre, tag, status, and latest updates.`,
   keywords: [
     "browse manga by tag",
     "manga by genre",
@@ -17,25 +18,26 @@ export const metadata: Metadata = {
     "ongoing manga series",
     "manga genres list",
     "manhwa recommendations",
-    "read manhwa online free",
-    "manga aggregator sites",
-    "manga site comparison",
-    "free manga sites",
-    "best free manga reading site 2026",
   ],
   alternates: {
     canonical: "/browse",
   },
   openGraph: {
-    title: "Browse vnrscans",
-    description:
-      "Explore the vnrscans catalog by genre, tag, status, and latest updates.",
+    title: `Browse ${TEMPLATE_CONFIG.siteName}`,
+    description: `Explore the ${TEMPLATE_CONFIG.siteName} catalog by genre, tag, status, and latest updates.`,
     type: "website",
-    url: "https://www.vnrscans.com/browse",
+    url: `${TEMPLATE_CONFIG.siteUrl}/browse`,
   },
 };
 
 async function fetchInitialData(): Promise<BrowseInitialData> {
+  if (!isSupabaseConfigured()) {
+    return isDemoFallbackEnabled()
+      ? (getDemoBrowseInitialData() as BrowseInitialData)
+      : { genres: [], tags: [], defaultManhwa: [] };
+  }
+
+  try {
   const [genresRes, tagsRes, defaultManhwaRes] = await Promise.all([
     supabase
       .from("genres")
@@ -92,11 +94,20 @@ const CORE_GENRES_SET = new Set([
     }
   });
 
+  if (seriesWithRealCounts.length === 0 && isDemoFallbackEnabled()) {
+    return getDemoBrowseInitialData() as BrowseInitialData;
+  }
+
   return {
     genres: Array.from(uniqueGenresMap.values()).sort((a, b) => a.name.localeCompare(b.name)),
     tags: Array.from(uniqueTagsMap.values()),
     defaultManhwa: seriesWithRealCounts,
   };
+  } catch {
+    return isDemoFallbackEnabled()
+      ? (getDemoBrowseInitialData() as BrowseInitialData)
+      : { genres: [], tags: [], defaultManhwa: [] };
+  }
 }
 
 export default async function Page() {

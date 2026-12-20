@@ -1,0 +1,769 @@
+"use client";
+
+import React, { lazy, Suspense, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import {
+  BookOpen,
+  Check,
+  Compass,
+  Dice5,
+  ExternalLink,
+  Home,
+  LayoutGrid,
+  LifeBuoy,
+  LogOut,
+  Menu,
+  Palette,
+  Plus,
+  Search,
+  Settings,
+  Shield,
+  SlidersHorizontal,
+  Tag,
+  Trophy,
+  Users,
+  X,
+} from "lucide-react";
+import { useAuth, useIsAdmin } from "@/hooks/useAuth";
+import { isSupabaseConfigured, supabase } from "@/integrations/supabase/client";
+import { signOutDemoAdmin } from "@/lib/demo-auth";
+import {
+  SITE_COLOR_THEMES,
+  TEMPLATE_CONFIG,
+  type SiteColorThemeKey,
+} from "@/config/template";
+import { useReaderSettings } from "@/contexts/ReaderSettingsContext";
+import { BrandLogo } from "@/components/BrandLogo";
+import { useLiveSiteSettings } from "@/lib/site-settings-store";
+import { DEMO_SERIES } from "@/data/demo-catalog";
+import { loadLocalProfilePrefs, PROFILE_SYNC_EVENT } from "@/lib/roles-store";
+import { cn } from "@/lib/utils";
+
+const NavbarSearch = lazy(() =>
+  import("@/components/NavbarSearch").then((m) => ({ default: m.NavbarSearch }))
+);
+
+const COLLAPSED_STORAGE_KEY = "template_sidenav_collapsed_v1";
+
+/**
+ * Untitled UI Simple Sidenav — adapted from dribbble.com/shots/24366431
+ *
+ * Dark obsidian dual-state side navigation:
+ * - Collapsed slim icon rail (~68px) with floating right hover tooltips
+ * - Expanded panel (~256px) with top profile header (avatar + name + search + menu bar toggle),
+ *   primary links, hairline-bracketed expandable groups with tabular count badges,
+ *   floating `+` pop-out quick-action menu, and bottom Color Theme, Support, Settings & Sign Out links.
+ */
+export function SimpleSidenav() {
+  const pathname = usePathname();
+  const router = useRouter();
+  const { user } = useAuth();
+  const { isAdmin, isMod, isUploader } = useIsAdmin();
+  const { settings, updateSettings } = useReaderSettings();
+  const liveSettings = useLiveSiteSettings();
+  const showAdmin = isAdmin || isMod || isUploader;
+
+  const [collapsed, setCollapsed] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [catalogExpanded, setCatalogExpanded] = useState(true);
+  const [communityExpanded, setCommunityExpanded] = useState(false);
+  const [quickMenuOpen, setQuickMenuOpen] = useState(false);
+  const [themePopoverOpen, setThemePopoverOpen] = useState(false);
+  const [displayName, setDisplayName] = useState<string>(liveSettings.siteName);
+  const [avatarUrl, setAvatarUrl] = useState<string>("");
+  const themePopoverRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem(COLLAPSED_STORAGE_KEY) === "1") {
+        setCollapsed(true);
+      }
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    const syncProfile = () => {
+      const prefs = loadLocalProfilePrefs();
+      setAvatarUrl(prefs.avatarUrl || "");
+      if (user) {
+        setDisplayName(
+          prefs.displayName || String(user.user_metadata?.username || "Reader")
+        );
+      } else {
+        setDisplayName(liveSettings.siteName);
+      }
+    };
+    syncProfile();
+    window.addEventListener(PROFILE_SYNC_EVENT, syncProfile);
+    return () => window.removeEventListener(PROFILE_SYNC_EVENT, syncProfile);
+  }, [user, liveSettings.siteName]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() === "k" && (e.metaKey || e.ctrlKey)) {
+        e.preventDefault();
+        setSearchOpen((prev) => !prev);
+      }
+      if (e.key.toLowerCase() === "b" && (e.metaKey || e.ctrlKey)) {
+        e.preventDefault();
+        toggleCollapsed();
+      }
+      if (e.key === "Escape") {
+        setQuickMenuOpen(false);
+        setThemePopoverOpen(false);
+        setMobileOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  useEffect(() => {
+    setMobileOpen(false);
+    setQuickMenuOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!themePopoverOpen) return;
+    const onMouseDown = (e: MouseEvent) => {
+      if (
+        themePopoverRef.current &&
+        !themePopoverRef.current.contains(e.target as Node)
+      ) {
+        setThemePopoverOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onMouseDown);
+    return () => document.removeEventListener("mousedown", onMouseDown);
+  }, [themePopoverOpen]);
+
+  const toggleCollapsed = () => {
+    setCollapsed((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(COLLAPSED_STORAGE_KEY, next ? "1" : "0");
+      } catch {}
+      setQuickMenuOpen(false);
+      return next;
+    });
+  };
+
+  const handleSignOut = async () => {
+    if (!isSupabaseConfigured()) {
+      signOutDemoAdmin();
+      router.push("/");
+      return;
+    }
+    await supabase.auth.signOut();
+    router.push("/");
+  };
+
+  const handleRandom = () => {
+    const pick = DEMO_SERIES[Math.floor(Math.random() * DEMO_SERIES.length)];
+    if (pick) router.push(`/title/${pick.slug}`);
+  };
+
+  const isActive = (href: string, exact = false) => {
+    if (exact) return pathname === href;
+    if (href === "/home") return pathname === "/home" || pathname === "/";
+    return pathname.startsWith(href);
+  };
+
+  const totalChapters = DEMO_SERIES.reduce((sum, s) => sum + s.chapters.length, 0);
+
+  const initials = (displayName || TEMPLATE_CONFIG.shortName)
+    .slice(0, 2)
+    .toUpperCase();
+
+  const activeTheme =
+    SITE_COLOR_THEMES[settings.colorTheme] || SITE_COLOR_THEMES["obsidian-violet"];
+  const activeAccentHex = /^#[0-9a-fA-F]{6}$/.test(settings.customAccentHex)
+    ? settings.customAccentHex
+    : activeTheme.accentHex;
+
+  const renderRailTooltip = (label: string, isSlim: boolean) => {
+    if (!isSlim) return null;
+    return (
+      <span className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-3 z-50 whitespace-nowrap rounded-lg border border-white/15 bg-[#141518] px-2.5 py-1 text-xs font-medium text-white opacity-0 shadow-xl transition-opacity duration-150 group-hover:opacity-100">
+        {label}
+      </span>
+    );
+  };
+
+  const renderSidenavBody = (isSlim: boolean) => (
+    <div className="flex h-full flex-col px-2.5 py-3.5 text-neutral-300 select-none">
+      {/* ─── Top Profile Header (avatar + name + search + menu bar toggle) ─── */}
+      <div
+        className={cn(
+          "mb-4 flex items-center gap-2.5",
+          isSlim ? "justify-center" : "justify-between px-1.5"
+        )}
+      >
+        <Link
+          href={user ? "/profile" : "/auth"}
+          className={cn(
+            "group relative flex items-center gap-2.5 min-w-0",
+            isSlim && "justify-center"
+          )}
+          title={displayName}
+        >
+          {user && avatarUrl ? (
+            <img
+              src={avatarUrl}
+              alt={displayName}
+              className="h-8 w-8 shrink-0 rounded-full object-cover border border-purple-500/45 shadow-[0_0_10px_rgba(168,85,247,0.35)]"
+            />
+          ) : (
+            <img
+              src={liveSettings.logoUrl || "/brand/logo-crest.png?v=empress1"}
+              alt={liveSettings.siteName}
+              className="h-8 w-8 shrink-0 object-contain drop-shadow-[0_0_10px_rgba(168,85,247,0.45)]"
+            />
+          )}
+          {!isSlim && (
+            <span className="truncate text-sm font-semibold text-white">
+              {displayName}
+            </span>
+          )}
+          {renderRailTooltip(displayName, isSlim)}
+        </Link>
+
+        {!isSlim && (
+          <div className="flex items-center gap-0.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setSearchOpen(true)}
+              aria-label="Search (Ctrl+K)"
+              title="Search (Ctrl+K)"
+              className="grid h-7 w-7 place-items-center rounded-md text-neutral-400 hover:bg-white/[0.06] hover:text-white transition-colors cursor-pointer"
+            >
+              <Search className="h-4 w-4 stroke-[1.7]" />
+            </button>
+
+            <button
+              type="button"
+              onClick={toggleCollapsed}
+              aria-label="Shrink sidebar"
+              title="Shrink sidebar (Ctrl+B)"
+              className="hidden lg:grid h-7 w-7 place-items-center rounded-md text-neutral-400 hover:bg-white/[0.06] hover:text-white transition-colors cursor-pointer"
+            >
+              <Menu className="h-4 w-4 stroke-[1.7]" />
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Slim rail expand button */}
+      {isSlim && (
+        <button
+          type="button"
+          onClick={toggleCollapsed}
+          aria-label="Expand sidebar"
+          title="Expand sidebar (Ctrl+B)"
+          className="group relative mx-auto mb-2 grid h-9 w-9 place-items-center rounded-lg text-neutral-400 hover:bg-[#1f2024] hover:text-white transition-colors cursor-pointer"
+        >
+          <Menu className="h-[18px] w-[18px] stroke-[1.7]" />
+          {renderRailTooltip("Expand", isSlim)}
+        </button>
+      )}
+
+      {/* ─── Primary Top Items ─── */}
+      <nav className="space-y-0.5" aria-label="Primary">
+        {[
+          { label: "Home", href: "/home", icon: Home },
+          { label: "Browse", href: "/browse", icon: Compass, ext: true },
+          { label: "Rankings", href: "/rankings", icon: Trophy },
+        ].map((item) => {
+          const active = isActive(item.href);
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={cn(
+                "group relative flex items-center rounded-lg transition-colors",
+                isSlim ? "mx-auto h-10 w-10 justify-center" : "gap-2.5 px-2.5 py-2 text-[13px] font-medium",
+                active
+                  ? "bg-[#1f2024] text-white"
+                  : "text-neutral-400 hover:bg-[#16171b] hover:text-white"
+              )}
+            >
+              {item.href === "/profile" && avatarUrl ? (
+                <img
+                  src={avatarUrl}
+                  alt={displayName}
+                  className="h-5 w-5 shrink-0 rounded-full object-cover border border-white/25"
+                />
+              ) : (
+                <item.icon className="h-[18px] w-[18px] shrink-0 stroke-[1.65]" />
+              )}
+              {!isSlim && (
+                <>
+                  <span className="flex-1 truncate">{item.label}</span>
+                  {item.ext && (
+                    <ExternalLink className="h-3.5 w-3.5 text-neutral-500" />
+                  )}
+                </>
+              )}
+              {renderRailTooltip(item.label, isSlim)}
+            </Link>
+          );
+        })}
+      </nav>
+
+      {/* ─── Hairline-Bracketed Expandable Groups (Posts / Pages style) ─── */}
+      <div className="my-3 border-y border-white/[0.08] py-3 space-y-1">
+        {/* Catalog Group (with + Floating Pop-Out Quick Action Menu) */}
+        <div className="relative">
+          <div
+            className={cn(
+              "group relative flex items-center rounded-lg transition-colors",
+              isSlim ? "mx-auto h-10 w-10 justify-center" : "px-2.5 py-2",
+              catalogExpanded && !isSlim
+                ? "bg-[#191a1e] text-white"
+                : "text-neutral-400 hover:bg-[#16171b] hover:text-white"
+            )}
+          >
+            <button
+              type="button"
+              onClick={() => (isSlim ? setQuickMenuOpen((v) => !v) : setCatalogExpanded((v) => !v))}
+              className={cn(
+                "flex items-center gap-2.5 flex-1 min-w-0 text-left text-[13px] font-medium cursor-pointer",
+                isSlim && "justify-center"
+              )}
+            >
+              <BookOpen className="h-[18px] w-[18px] shrink-0 stroke-[1.65]" />
+              {!isSlim && <span className="truncate">Catalog</span>}
+            </button>
+
+            {!isSlim && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setQuickMenuOpen((v) => !v);
+                }}
+                aria-label="Quick actions"
+                className="grid h-6 w-6 place-items-center rounded text-neutral-400 hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
+              >
+                <Plus className="h-3.5 w-3.5 stroke-[2]" />
+              </button>
+            )}
+            {renderRailTooltip("Catalog", isSlim)}
+          </div>
+
+          {/* Signature Untitled UI Floating Pop-Out Menu */}
+          {quickMenuOpen && (
+            <div className="absolute left-full top-0 ml-2.5 z-50 w-48 rounded-xl border border-white/12 bg-[#111216] p-1.5 shadow-2xl">
+              <button
+                type="button"
+                onClick={handleRandom}
+                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-neutral-200 hover:bg-[#1f2024] hover:text-white transition-colors cursor-pointer"
+              >
+                <Dice5 className="h-3.5 w-3.5 text-neutral-400" />
+                Random Series
+              </button>
+              <Link
+                href="/request-series"
+                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-neutral-200 hover:bg-[#1f2024] hover:text-white transition-colors"
+              >
+                <Plus className="h-3.5 w-3.5 text-neutral-400" />
+                Request Series
+              </Link>
+              {showAdmin && (
+                <Link
+                  href="/admin/upload"
+                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-neutral-200 hover:bg-[#1f2024] hover:text-white transition-colors"
+                >
+                  <Plus className="h-3.5 w-3.5 text-purple-400" />
+                  Upload Chapter
+                </Link>
+              )}
+              {showAdmin && (
+                <Link
+                  href="/admin/catalog"
+                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-neutral-200 hover:bg-[#1f2024] hover:text-white transition-colors"
+                >
+                  <LayoutGrid className="h-3.5 w-3.5 text-purple-400" />
+                  Manage Catalog
+                </Link>
+              )}
+              {isAdmin && (
+                <Link
+                  href="/admin/team"
+                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-neutral-200 hover:bg-[#1f2024] hover:text-white transition-colors"
+                >
+                  <Shield className="h-3.5 w-3.5 text-purple-400" />
+                  Team &amp; Roles
+                </Link>
+              )}
+            </div>
+          )}
+
+          {/* Indented Sub-items with Tabular Count Badges */}
+          {!isSlim && catalogExpanded && (
+            <div className="mt-1 space-y-0.5 pl-9 pr-1">
+              {[
+                { label: "Manhwa", href: "/browse?type=manhwa", count: DEMO_SERIES.length },
+                { label: "Chapters", href: "/browse", count: totalChapters },
+                { label: "Novels", href: "/novels" },
+                { label: "Library", href: "/library" },
+              ].map((sub) => (
+                <Link
+                  key={sub.label}
+                  href={sub.href}
+                  className="flex items-center justify-between rounded-md px-2 py-1.5 text-[13px] text-neutral-400 hover:bg-[#16171b] hover:text-white transition-colors"
+                >
+                  <span className="truncate">{sub.label}</span>
+                  {sub.count !== undefined && (
+                    <span className="rounded bg-[#26282c] px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-neutral-200 leading-none">
+                      {sub.count}
+                    </span>
+                  )}
+                </Link>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Community Group */}
+        <div>
+          <button
+            type="button"
+            onClick={() => (isSlim ? router.push("/leaderboard") : setCommunityExpanded((v) => !v))}
+            className={cn(
+              "group relative flex w-full items-center rounded-lg transition-colors cursor-pointer",
+              isSlim ? "mx-auto h-10 w-10 justify-center" : "gap-2.5 px-2.5 py-2 text-[13px] font-medium",
+              communityExpanded && !isSlim
+                ? "bg-[#191a1e] text-white"
+                : "text-neutral-400 hover:bg-[#16171b] hover:text-white"
+            )}
+          >
+            <LayoutGrid className="h-[18px] w-[18px] shrink-0 stroke-[1.65]" />
+            {!isSlim && (
+              <>
+                <span className="flex-1 text-left truncate">Community</span>
+                <Plus
+                  className={cn(
+                    "h-3.5 w-3.5 text-neutral-500 transition-transform",
+                    communityExpanded && "rotate-45"
+                  )}
+                />
+              </>
+            )}
+            {renderRailTooltip("Community", isSlim)}
+          </button>
+
+          {!isSlim && communityExpanded && (
+            <div className="mt-1 space-y-0.5 pl-9 pr-1">
+              {[
+                { label: "Leaderboard", href: "/leaderboard" },
+                { label: "For You", href: "/recommendations" },
+                { label: "Articles", href: "/articles" },
+              ].map((sub) => (
+                <Link
+                  key={sub.href}
+                  href={sub.href}
+                  className="flex items-center justify-between rounded-md px-2 py-1.5 text-[13px] text-neutral-400 hover:bg-[#16171b] hover:text-white transition-colors"
+                >
+                  <span className="truncate">{sub.label}</span>
+                </Link>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* ─── Lower Primary Links ─── */}
+      <div className="space-y-0.5">
+        {[
+          { label: "Tags", href: "/tags", icon: Tag },
+          { label: "Profile", href: "/profile", icon: Users },
+          ...(showAdmin
+            ? [{ label: "Admin", href: "/admin", icon: Shield }]
+            : []),
+          ...(isAdmin
+            ? [{ label: "Site Control", href: "/admin/settings", icon: SlidersHorizontal }]
+            : []),
+        ].map((item) => {
+          const active = isActive(item.href);
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={cn(
+                "group relative flex items-center rounded-lg transition-colors",
+                isSlim ? "mx-auto h-10 w-10 justify-center" : "gap-2.5 px-2.5 py-2 text-[13px] font-medium",
+                active
+                  ? "bg-[#1f2024] text-white"
+                  : "text-neutral-400 hover:bg-[#16171b] hover:text-white"
+              )}
+            >
+              {item.href === "/profile" && avatarUrl ? (
+                <img
+                  src={avatarUrl}
+                  alt={displayName}
+                  className="h-5 w-5 shrink-0 rounded-full object-cover border border-white/25"
+                />
+              ) : (
+                <item.icon className="h-[18px] w-[18px] shrink-0 stroke-[1.65]" />
+              )}
+              {!isSlim && <span className="truncate">{item.label}</span>}
+              {renderRailTooltip(item.label, isSlim)}
+            </Link>
+          );
+        })}
+      </div>
+
+      {/* ─── Bottom Utility Links (Color Theme + Support & Settings) ─── */}
+      <div className="mt-auto pt-4 space-y-0.5 relative">
+        <div ref={themePopoverRef} className="relative">
+          <button
+            type="button"
+            onClick={() => setThemePopoverOpen((v) => !v)}
+            className={cn(
+              "group relative flex w-full items-center rounded-lg transition-colors cursor-pointer",
+              isSlim ? "mx-auto h-10 w-10 justify-center" : "gap-2.5 px-2.5 py-2 text-[13px] font-medium",
+              themePopoverOpen
+                ? "bg-[#1f2024] text-white"
+                : "text-neutral-400 hover:bg-[#16171b] hover:text-white"
+            )}
+            aria-label="Color Theme"
+          >
+            <Palette className="h-[18px] w-[18px] shrink-0 stroke-[1.65]" />
+            {!isSlim && (
+              <>
+                <span className="flex-1 text-left truncate">Color Theme</span>
+                <span
+                  className="h-3 w-3 rounded-full border border-white/25 shrink-0"
+                  style={{ backgroundColor: activeAccentHex }}
+                />
+              </>
+            )}
+            {renderRailTooltip("Color Theme", isSlim)}
+          </button>
+
+          {themePopoverOpen && (
+            <div
+              data-lenis-prevent
+              data-lenis-prevent-wheel
+              data-lenis-prevent-touch
+              onWheel={(e) => e.stopPropagation()}
+              className="absolute bottom-full left-0 mb-2 lg:bottom-0 lg:left-full lg:mb-0 lg:ml-2.5 z-50 w-[min(16rem,calc(100vw-2.5rem))] rounded-xl border border-white/15 bg-[#111216] p-3 shadow-2xl space-y-2.5"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-neutral-300">
+                  Color Theme
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setThemePopoverOpen(false)}
+                  className="text-neutral-400 hover:text-white cursor-pointer"
+                  aria-label="Close theme picker"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+              <div
+                data-lenis-prevent
+                data-lenis-prevent-wheel
+                data-lenis-prevent-touch
+                onWheel={(e) => e.stopPropagation()}
+                className="space-y-1 max-h-56 overflow-y-auto overscroll-contain pr-1 [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,0.24)_transparent]"
+              >
+                {Object.values(SITE_COLOR_THEMES).map((t) => {
+                  const active = settings.colorTheme === t.key;
+                  return (
+                    <button
+                      key={t.key}
+                      type="button"
+                      onClick={() => {
+                        updateSettings({
+                          colorTheme: t.key as SiteColorThemeKey,
+                          customAccentHex: "",
+                        });
+                      }}
+                      className={cn(
+                        "flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition-colors cursor-pointer",
+                        active
+                          ? "bg-white/10 text-white"
+                          : "text-neutral-300 hover:bg-white/[0.05]"
+                      )}
+                    >
+                      <span className="flex items-center gap-2 min-w-0">
+                        <span className="flex -space-x-1 shrink-0">
+                          <span
+                            className="h-3 w-3 rounded-full border border-white/20"
+                            style={{ backgroundColor: t.bg }}
+                          />
+                          <span
+                            className="h-3 w-3 rounded-full border border-white/20"
+                            style={{ backgroundColor: t.surface }}
+                          />
+                          <span
+                            className="h-3 w-3 rounded-full border border-white/20"
+                            style={{ backgroundColor: t.accentHex }}
+                          />
+                        </span>
+                        <span className="truncate font-medium">{t.label}</span>
+                      </span>
+                      {active && <Check className="h-3.5 w-3.5 shrink-0 text-white" />}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="pt-2 border-t border-white/10 flex items-center justify-between gap-2">
+                <span className="text-[11px] text-neutral-400">Custom Accent</span>
+                <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                  <span className="font-mono text-[10px] text-neutral-300 uppercase">
+                    {activeAccentHex}
+                  </span>
+                  <input
+                    type="color"
+                    value={activeAccentHex}
+                    onChange={(e) => updateSettings({ customAccentHex: e.target.value })}
+                    className="h-6 w-6 rounded border border-white/20 bg-transparent cursor-pointer"
+                    aria-label="Custom accent color"
+                  />
+                </label>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {[
+          { label: "Support", href: "/contact", icon: LifeBuoy },
+          { label: "Settings", href: "/settings", icon: Settings },
+        ].map((item) => {
+          const active = isActive(item.href);
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={cn(
+                "group relative flex items-center rounded-lg transition-colors",
+                isSlim ? "mx-auto h-10 w-10 justify-center" : "gap-2.5 px-2.5 py-2 text-[13px] font-medium",
+                active
+                  ? "bg-[#1f2024] text-white"
+                  : "text-neutral-400 hover:bg-[#16171b] hover:text-white"
+              )}
+            >
+              {item.href === "/profile" && avatarUrl ? (
+                <img
+                  src={avatarUrl}
+                  alt={displayName}
+                  className="h-5 w-5 shrink-0 rounded-full object-cover border border-white/25"
+                />
+              ) : (
+                <item.icon className="h-[18px] w-[18px] shrink-0 stroke-[1.65]" />
+              )}
+              {!isSlim && <span className="truncate">{item.label}</span>}
+              {renderRailTooltip(item.label, isSlim)}
+            </Link>
+          );
+        })}
+
+        {user && (
+          <button
+            type="button"
+            onClick={handleSignOut}
+            aria-label="Sign Out"
+            className={cn(
+              "group relative flex w-full items-center rounded-lg text-neutral-400 transition-colors hover:bg-rose-500/10 hover:text-rose-300 cursor-pointer",
+              isSlim ? "mx-auto h-10 w-10 justify-center" : "gap-2.5 px-2.5 py-2 text-[13px] font-medium"
+            )}
+          >
+            <LogOut className="h-[18px] w-[18px] shrink-0 stroke-[1.65]" />
+            {!isSlim && <span className="truncate">Sign Out</span>}
+            {renderRailTooltip("Sign Out", isSlim)}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+
+  return (
+    <>
+      {/* Desktop Sticky Sidenav (Expanded or Slim Icon Rail) */}
+      <aside
+        data-lenis-prevent
+        className={cn(
+          "hidden lg:flex relative sticky top-0 h-screen shrink-0 flex-col overflow-visible border-r border-white/[0.08] bg-[var(--sidebar,#0a0a0c)] transition-[width] duration-200 z-40",
+          collapsed ? "w-[68px]" : "w-[256px]"
+        )}
+      >
+        {renderSidenavBody(collapsed)}
+      </aside>
+
+      {/* Mobile Compact Header + Slide-Out Sidenav Drawer */}
+      <header className="lg:hidden sticky top-0 z-40 flex h-14 items-center justify-between border-b border-white/[0.08] bg-[#0a0a0c]/95 px-4 backdrop-blur-md">
+        <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => setMobileOpen(true)}
+            aria-label="Open navigation menu"
+            className="grid h-9 w-9 place-items-center rounded-lg text-neutral-300 hover:bg-white/10"
+          >
+            <Menu className="h-5 w-5" />
+          </button>
+          <Link href="/home" className="flex items-center">
+            <BrandLogo size="sm" withWordmark />
+          </Link>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setSearchOpen(true)}
+            aria-label="Search"
+            className="grid h-9 w-9 place-items-center rounded-lg text-neutral-300 hover:bg-white/10"
+          >
+            <Search className="h-4.5 w-4.5" />
+          </button>
+          <Link
+            href={user ? "/profile" : "/auth"}
+            className="grid h-8 w-8 place-items-center overflow-hidden rounded-full border border-white/15 bg-purple-700/40 text-[11px] font-bold text-white"
+          >
+            {avatarUrl ? (
+              <img src={avatarUrl} alt={displayName} className="h-full w-full object-cover" />
+            ) : (
+              initials
+            )}
+          </Link>
+        </div>
+      </header>
+
+      {mobileOpen && (
+        <div className="lg:hidden fixed inset-0 z-50 flex">
+          <div
+            className="fixed inset-0 bg-black/75 backdrop-blur-sm"
+            onClick={() => setMobileOpen(false)}
+          />
+          <aside
+            data-lenis-prevent
+            className="relative z-10 w-[264px] max-w-[82vw] h-full border-r border-white/10 bg-[#0a0a0c] shadow-2xl"
+          >
+            <button
+              type="button"
+              onClick={() => setMobileOpen(false)}
+              aria-label="Close navigation menu"
+              className="absolute right-2.5 top-3.5 grid h-7 w-7 place-items-center rounded-md text-neutral-400 hover:bg-white/10 hover:text-white"
+            >
+              <X className="h-4 w-4" />
+            </button>
+            {renderSidenavBody(false)}
+          </aside>
+        </div>
+      )}
+
+      {/* Search Modal (Ctrl+K / ⌘K) */}
+      {searchOpen && (
+        <Suspense fallback={null}>
+          <NavbarSearch open={searchOpen} onOpenChange={setSearchOpen} />
+        </Suspense>
+      )}
+    </>
+  );
+}

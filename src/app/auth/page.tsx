@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { BookOpen, Mail, Lock, User, ArrowRight, ArrowLeft, Sparkles, Eye, EyeOff, UserRound, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { supabase, REMEMBER_ME_KEY } from "@/integrations/supabase/client";
+import { supabase, REMEMBER_ME_KEY, isSupabaseConfigured } from "@/integrations/supabase/client";
+import { DEMO_ADMIN_CREDENTIALS, signInDemoAdmin } from "@/lib/demo-auth";
 import { useAuth, signInAsGuest } from "@/hooks/useAuth";
 import { SITE_NAME } from "@/lib/brand";
 import { Input } from "@/components/ui/input";
@@ -58,20 +59,50 @@ export default function AuthPage() {
 
   const [loading, setLoading] = useState(false);
 
+  const isDemoMode = !isSupabaseConfigured();
+
   const onSignIn = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setLoading(true);
     const fd = new FormData(e.currentTarget);
+    const identifier = String(fd.get("email") || "");
+    const password = String(fd.get("password") || "");
+
+    if (isDemoMode) {
+      const res = signInDemoAdmin(identifier, password);
+      setLoading(false);
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
+      toast.success("Signed in as Demo Admin");
+      router.push("/admin");
+      return;
+    }
+
     if (typeof window !== "undefined") {
       window.localStorage.setItem(REMEMBER_ME_KEY, rememberMe ? "1" : "0");
     }
     const { error } = await supabase.auth.signInWithPassword({
-      email: String(fd.get("email")),
-      password: String(fd.get("password")),
+      email: identifier,
+      password,
     });
     setLoading(false);
     if (error) toast.error(error.message);
     else toast.success("Welcome back");
+  };
+
+  const onQuickDemoAdminSignIn = () => {
+    const res = signInDemoAdmin(
+      DEMO_ADMIN_CREDENTIALS.email,
+      DEMO_ADMIN_CREDENTIALS.password
+    );
+    if (!res.ok) {
+      toast.error(res.error);
+      return;
+    }
+    toast.success("Signed in as Demo Admin");
+    router.push("/admin");
   };
 
   const onSignUp = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -341,14 +372,16 @@ export default function AuthPage() {
               ) : (
                 <form onSubmit={onSignIn} className="space-y-5">
                   <div className="space-y-2">
-                    <Label className="text-xs font-bold uppercase tracking-[0.04em] text-neutral-300">Email</Label>
+                    <Label className="text-xs font-bold uppercase tracking-[0.04em] text-neutral-300">
+                      {isDemoMode ? "Email or Admin ID" : "Email"}
+                    </Label>
                     <div className="relative">
                       <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-500" />
                       <Input
                         name="email"
-                        type="email"
+                        type={isDemoMode ? "text" : "email"}
                         required
-                        placeholder="you@example.com"
+                        placeholder={isDemoMode ? DEMO_ADMIN_CREDENTIALS.email : "you@example.com"}
                         id="signin-email"
                         className="h-12 rounded border border-neutral-800 bg-neutral-950 pl-11 text-sm text-white placeholder:text-neutral-600 focus-visible:ring-1 focus-visible:ring-neutral-500 transition-all"
                       />
@@ -411,6 +444,49 @@ export default function AuthPage() {
                     Sign in
                     <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5 stroke-[2]" />
                   </button>
+
+                  {isDemoMode && (
+                    <div className="rounded-lg border border-purple-500/30 bg-purple-950/20 p-4 space-y-2.5 text-xs">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold uppercase tracking-wider text-purple-300">
+                          Demo Admin Access
+                        </span>
+                        <span className="text-[10px] text-neutral-400">
+                          Local preview only
+                        </span>
+                      </div>
+                      <div className="space-y-1 font-mono text-[11px] text-neutral-200">
+                        <div>
+                          ID / Email:{" "}
+                          <span className="text-white select-all">
+                            {DEMO_ADMIN_CREDENTIALS.email}
+                          </span>{" "}
+                          <span className="text-neutral-400">(or </span>
+                          <span className="text-white select-all">
+                            {DEMO_ADMIN_CREDENTIALS.username}
+                          </span>
+                          <span className="text-neutral-400">)</span>
+                        </div>
+                        <div>
+                          Password:{" "}
+                          <span className="text-white select-all">
+                            {DEMO_ADMIN_CREDENTIALS.password}
+                          </span>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={onQuickDemoAdminSignIn}
+                        className="w-full rounded border border-purple-400/50 bg-purple-600/20 hover:bg-purple-600/35 py-2 text-[11px] font-semibold text-purple-100 transition-colors cursor-pointer"
+                      >
+                        Sign in as Demo Admin
+                      </button>
+                      <p className="text-[10px] text-neutral-400">
+                        Automatically disabled once Supabase is configured in{" "}
+                        <code className="text-neutral-300">.env.local</code>.
+                      </p>
+                    </div>
+                  )}
                 </form>
               )}
             </TabsContent>

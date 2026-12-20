@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase, isSupabaseConfigured } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
 import { Flame, BookOpen, Calendar as CalendarIcon } from "lucide-react";
 import { useState, useMemo } from "react";
@@ -25,6 +25,25 @@ export function ReadingHeatmap() {
   const heatmapData = useQuery({
     queryKey: ["profile", "reading-heatmap"],
     queryFn: async () => {
+      if (!isSupabaseConfigured()) {
+        // Deterministic demo reading history so the heatmap & streak cards look alive in Demo Mode
+        const demoCounts: Record<string, number> = {};
+        const today = new Date();
+        for (let i = 0; i < 365; i++) {
+          const d = new Date(today);
+          d.setDate(d.getDate() - i);
+          const key = toLocalYYYYMMDD(d);
+          if (i < 7) {
+            demoCounts[key] = [3, 5, 2, 7, 4, 6, 3][i];
+          } else if ((i * 17 + 13) % 11 === 0) {
+            demoCounts[key] = 1 + ((i * 7) % 9);
+          } else if (i < 120 && i % 5 === 0) {
+            demoCounts[key] = 1 + (i % 6);
+          }
+        }
+        return demoCounts;
+      }
+
       const { data: u } = await supabase.auth.getUser();
       if (!u.user) return {};
 
@@ -171,71 +190,73 @@ export function ReadingHeatmap() {
   }, [weeks]);
 
   return (
-    <div className="space-y-6">
+    <div className="w-full min-w-0 space-y-4">
       {/* Header */}
-      <div>
-        <h2 className="text-2xl font-bold">Reading Activity</h2>
-        <p className="text-sm text-muted-foreground">
-          Your reading activity over the last year
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h2 className="text-lg sm:text-xl font-bold text-white">Reading Activity</h2>
+          <p className="text-xs sm:text-sm text-muted-foreground">
+            Your reading activity over the last year
+          </p>
+        </div>
       </div>
 
       {/* Stats Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card className="p-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-violet-500/10">
-              <CalendarIcon className="h-5 w-5 text-violet-500" />
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
+        <Card className="p-3 sm:p-4 border-white/10 bg-black/35">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <div className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-lg bg-violet-500/10">
+              <CalendarIcon className="h-4 w-4 sm:h-5 sm:w-5 text-violet-400" />
             </div>
-            <div>
-              <p className="text-2xl font-bold">{totalDays}</p>
-              <p className="text-xs text-muted-foreground">Days Active</p>
-            </div>
-          </div>
-        </Card>
-
-        <Card className="p-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-500/10">
-              <BookOpen className="h-5 w-5 text-blue-500" />
-            </div>
-            <div>
-              <p className="text-2xl font-bold">{totalChapters}</p>
-              <p className="text-xs text-muted-foreground">Chapters Read</p>
+            <div className="min-w-0">
+              <p className="text-xl sm:text-2xl font-bold tabular-nums leading-tight">{totalDays}</p>
+              <p className="text-[11px] sm:text-xs text-muted-foreground truncate">Days Active</p>
             </div>
           </div>
         </Card>
 
-        <Card className="p-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-orange-500/10">
-              <Flame className="h-5 w-5 text-orange-500" />
+        <Card className="p-3 sm:p-4 border-white/10 bg-black/35">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <div className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-lg bg-blue-500/10">
+              <BookOpen className="h-4 w-4 sm:h-5 sm:w-5 text-blue-400" />
             </div>
-            <div>
-              <p className="text-2xl font-bold">{currentStreak}</p>
-              <p className="text-xs text-muted-foreground">Current Streak</p>
+            <div className="min-w-0">
+              <p className="text-xl sm:text-2xl font-bold tabular-nums leading-tight">{totalChapters}</p>
+              <p className="text-[11px] sm:text-xs text-muted-foreground truncate">Chapters Read</p>
             </div>
           </div>
         </Card>
 
-        <Card className="p-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-green-500/10">
-              <Flame className="h-5 w-5 text-green-500" />
+        <Card className="p-3 sm:p-4 border-white/10 bg-black/35">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <div className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-lg bg-orange-500/10">
+              <Flame className="h-4 w-4 sm:h-5 sm:w-5 text-orange-400" />
             </div>
-            <div>
-              <p className="text-2xl font-bold">{maxStreak}</p>
-              <p className="text-xs text-muted-foreground">Longest Streak</p>
+            <div className="min-w-0">
+              <p className="text-xl sm:text-2xl font-bold tabular-nums leading-tight">{currentStreak}</p>
+              <p className="text-[11px] sm:text-xs text-muted-foreground truncate">Current Streak</p>
+            </div>
+          </div>
+        </Card>
+
+        <Card className="p-3 sm:p-4 border-white/10 bg-black/35">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <div className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-lg bg-green-500/10">
+              <Flame className="h-4 w-4 sm:h-5 sm:w-5 text-green-400" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-xl sm:text-2xl font-bold tabular-nums leading-tight">{maxStreak}</p>
+              <p className="text-[11px] sm:text-xs text-muted-foreground truncate">Longest Streak</p>
             </div>
           </div>
         </Card>
       </div>
 
       {/* Heatmap */}
-      <Card className="p-6">
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h3 className="font-semibold">Activity Calendar</h3>
+      <Card className="w-full min-w-0 overflow-hidden p-4 sm:p-5 border-white/10 bg-black/35">
+        <div className="space-y-3 sm:space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm sm:text-base font-semibold">Activity Calendar</h3>
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
               <span>Less</span>
               <div className="flex gap-1">
@@ -250,13 +271,16 @@ export function ReadingHeatmap() {
           </div>
 
           {/* Calendar Grid */}
-          <div className="overflow-x-auto">
-            <div className="inline-block min-w-full">
+          <div
+            data-lenis-prevent
+            className="w-full overflow-x-auto pb-2 [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,0.22)_transparent]"
+          >
+            <div className="inline-block min-w-max">
               <div className="flex flex-col gap-1">
                 {/* Month labels row */}
                 <div className="flex gap-1 mb-1">
                   {/* Spacer to align with weekday labels */}
-                  <div className="w-6" />
+                  <div className="w-6 shrink-0" />
                   
                   {/* Month columns */}
                   <div className="flex gap-1">
@@ -325,8 +349,14 @@ export function ReadingHeatmap() {
         <div
           className="fixed z-50 rounded-lg border bg-popover px-3 py-2 text-sm shadow-lg pointer-events-none"
           style={{
-            left: `${mousePosition.x + 10}px`,
-            top: `${mousePosition.y + 10}px`,
+            left: `${Math.min(
+              typeof window !== "undefined" ? window.innerWidth - 190 : mousePosition.x + 10,
+              mousePosition.x + 12
+            )}px`,
+            top: `${Math.min(
+              typeof window !== "undefined" ? window.innerHeight - 90 : mousePosition.y + 10,
+              mousePosition.y + 12
+            )}px`,
           }}
         >
           <p className="font-medium">

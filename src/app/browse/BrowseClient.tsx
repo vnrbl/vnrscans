@@ -2,7 +2,8 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Search, LayoutGrid, List, Star, X, BookOpen, Check, Layers, Infinity as InfinityIcon, Loader2, ArrowUp } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase, isSupabaseConfigured } from "@/integrations/supabase/client";
+import { getDemoBrowseInitialData } from "@/data/demo-catalog";
 import { SeriesGrid } from "@/components/SeriesGrid";
 import { SectionPagination } from "@/components/SectionPagination";
 import { OptimizedImage } from "@/components/OptimizedImage";
@@ -85,6 +86,7 @@ function BrowsePageContent({ initialData }: { initialData?: BrowseInitialData })
 
   // Real-time synchronization: automatically update the catalog when any series or chapter is added, updated, or removed in the DB
   useEffect(() => {
+    if (!isSupabaseConfigured()) return;
     const channel = supabase
       .channel("browse-catalog-realtime")
       .on(
@@ -290,6 +292,9 @@ function BrowsePageContent({ initialData }: { initialData?: BrowseInitialData })
     queryKey: ["genres", "active-series"],
     initialData: initialData?.genres,
     queryFn: async () => {
+      if (!isSupabaseConfigured()) {
+        return getDemoBrowseInitialData().genres;
+      }
       const [genresRes, tagsRes] = await Promise.all([
         supabase
           .from("genres")
@@ -331,6 +336,9 @@ function BrowsePageContent({ initialData }: { initialData?: BrowseInitialData })
     queryKey: ["tags", "active-series"],
     initialData: initialData?.tags,
     queryFn: async () => {
+      if (!isSupabaseConfigured()) {
+        return getDemoBrowseInitialData().tags;
+      }
       const { data, error } = await supabase
         .from("tags")
         .select("id,name,slug,color,icon,series_tags!inner(series_id)")
@@ -489,6 +497,62 @@ function BrowsePageContent({ initialData }: { initialData?: BrowseInitialData })
     refetchOnMount: true,
     refetchOnWindowFocus: true,
     queryFn: async () => {
+      if (!isSupabaseConfigured()) {
+        let items = [...getDemoBrowseInitialData().defaultManhwa];
+        if (typeFilters.length > 0) {
+          items = items.filter((s) => typeFilters.includes(s.type));
+        }
+        if (statusFilter !== "all") {
+          items = items.filter((s) => s.status === statusFilter);
+        }
+        if (contentRating !== "all") {
+          items = items.filter((s) => s.content_rating === contentRating);
+        }
+        if (genreFilters.length > 0) {
+          items = items.filter((s) =>
+            genreFilters.every((gf) =>
+              s.series_genres.some(
+                (sg: any) =>
+                  sg.genre?.slug?.toLowerCase() === gf.toLowerCase() ||
+                  sg.genre?.name?.toLowerCase() === gf.toLowerCase()
+              )
+            )
+          );
+        }
+        if (tagFilters.length > 0) {
+          items = items.filter((s) =>
+            tagFilters.every((tf) =>
+              s.series_tags.some(
+                (st: any) =>
+                  st.tag?.slug?.toLowerCase() === tf.toLowerCase() ||
+                  st.tag?.name?.toLowerCase() === tf.toLowerCase()
+              )
+            )
+          );
+        }
+        if (debouncedSearchQuery.trim()) {
+          const q = debouncedSearchQuery.trim().toLowerCase();
+          items = items.filter(
+            (s) =>
+              s.title.toLowerCase().includes(q) ||
+              (s.alternative_titles || "").toLowerCase().includes(q) ||
+              (s.description || "").toLowerCase().includes(q)
+          );
+        }
+        if (sortBy === "views" || sortBy === "popular") {
+          items.sort((a, b) => (b.view_count || 0) - (a.view_count || 0));
+        } else if (sortBy === "rating") {
+          items.sort((a, b) => (b.rating_average || 0) - (a.rating_average || 0));
+        } else if (sortBy === "az" || sortBy === "title") {
+          items.sort((a, b) => a.title.localeCompare(b.title));
+        } else {
+          items.sort(
+            (a, b) =>
+              new Date(b.updated_at || 0).getTime() - new Date(a.updated_at || 0).getTime()
+          );
+        }
+        return items;
+      }
       let query = supabase
         .from("series")
         .select("id,slug,title,alternative_titles,description,cover_url,type,rating_average,status,author,artist,release_year,created_at,updated_at,view_count,content_rating,chapter_count,series_genres(genre:genres(id,name,slug)),series_tags(tag:tags(id,name,slug))")
@@ -736,13 +800,11 @@ function BrowsePageContent({ initialData }: { initialData?: BrowseInitialData })
     <div className="min-h-screen bg-background">
       <div className="container mx-auto px-4 py-6 sm:px-6 md:px-8 lg:px-12 xl:px-16">
         {/* Header */}
-        <div className="mb-6 sm:mb-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div className="mb-6 sm:mb-8 pb-5 border-b border-white/[0.08] flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2.5">
-              <span className="h-2 w-2 rounded-full bg-purple-400 shadow-[0_0_8px_rgba(168,85,247,0.8)] animate-pulse" />
-              <h1 className="text-2xl sm:text-3xl font-bold uppercase tracking-[0.04em] text-white">Browse Catalog</h1>
-            </div>
-            <p className="mt-1.5 text-xs text-muted-foreground font-light">Explore indexed series by genre, tags, status, and community ratings</p>
+            <span className="editorial-eyebrow mb-2">01 / Catalog Directory</span>
+            <h1 className="text-2xl sm:text-3xl font-bold uppercase tracking-[0.04em] text-white">Browse Catalog</h1>
+            <p className="mt-1.5 text-xs text-neutral-400 font-light">Explore indexed series by genre, tags, status, and community ratings</p>
           </div>
         </div>
 

@@ -3,7 +3,8 @@
 import { useState, useEffect, useRef, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { useNavigate } from "@/lib/router-compat";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase, isSupabaseConfigured } from "@/integrations/supabase/client";
+import { searchDemoSeries } from "@/data/demo-catalog";
 import {
   BookOpen,
   Books,
@@ -103,6 +104,17 @@ export function NavbarSearch({ open, onOpenChange }: NavbarSearchProps) {
       if (q.length >= 2) {
         setSearching(true);
         try {
+          if (!isSupabaseConfigured()) {
+            const results = searchDemoSeries(rawQ, selectedCategory);
+            if (selectedCategory === "groups") {
+              setGroupResults(results as string[]);
+              searchCacheRef.current.set(cacheKey, { series: [], users: [], groups: results as string[] });
+            } else {
+              setSeriesResults(results as any[]);
+              searchCacheRef.current.set(cacheKey, { series: results as any[], users: [], groups: [] });
+            }
+            return;
+          }
           if (selectedCategory === "users") {
             const { data: usersData, error } = await supabase
               .from("profiles")

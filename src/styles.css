@@ -1255,4 +1255,168 @@ body {
   box-shadow: none !important;
 }
 
+/* ───────────────────────────────────────────────────────────────────────────
+ *  Editorial Studio Layer (inspired by lenis.dev, animejs.com, awwwards.com,
+ *  dribbble.com, and unsection.com) — compositor-only & reduced-motion safe
+ * ─────────────────────────────────────────────────────────────────────────── */
+
+:root {
+  color-scheme: dark;
+  --accent-hex: #a855f7;
+  --accent-hsl: 271 91% 65%;
+}
+
+/* Subtle animejs.com-style technical hairline studio grid */
+.bg-tech-grid {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+/* Numbered monospace section index (awwwards.com / lenis.dev) */
+.editorial-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.62);
+}
+
+.editorial-eyebrow::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background-color: var(--accent-hex, #a855f7);
+  flex-shrink: 0;
+}
+
+/* Matte obsidian bento card (dribbble.com / unsection.com) */
+.bento-surface {
+  background: var(--surface-theme, #0b0b10);
+  border: 1px solid var(--border-theme, rgba(255, 255, 255, 0.08));
+  transition: border-color 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.25s ease,
+    transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.bento-surface:hover {
+  border-color: var(--accent-hex, rgba(255, 255, 255, 0.18));
+}
+
+/* Light-mode surface harmony for Clean Paper theme */
+html[data-color-theme="clean-paper"] {
+  --foreground: #0f172a;
+  --card-foreground: #0f172a;
+  --popover: #ffffff;
+  --popover-foreground: #0f172a;
+  --muted: #e2e8f0;
+  --muted-foreground: #475569;
+  --secondary: #e2e8f0;
+  --secondary-foreground: #1e293b;
+  --border: rgba(15, 23, 42, 0.12);
+}
+
+html[data-color-theme="clean-paper"] body {
+  background-color: var(--background, #f5f6f8);
+  color: #0f172a;
+}
+
+html[data-color-theme="clean-paper"] .editorial-eyebrow {
+  color: rgba(15, 23, 42, 0.68);
+}
+
+html[data-color-theme="clean-paper"] .text-white {
+  color: #0f172a;
+}
+
+html[data-color-theme="clean-paper"] .text-neutral-300,
+html[data-color-theme="clean-paper"] .text-neutral-400 {
+  color: #475569;
+}
+
+html[data-color-theme="clean-paper"] .bg-\[\#06060a\],
+html[data-color-theme="clean-paper"] .bg-\[\#0a0a0c\],
+html[data-color-theme="clean-paper"] .bg-\[\#0b0b12\],
+html[data-color-theme="clean-paper"] .bg-\[\#08080c\] {
+  background-color: var(--surface-theme, #ffffff);
+}
+
+/* Native CSS scroll-driven progress rail (Modern Web Guidance) */
+.scroll-progress-rail {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  z-index: 90;
+  pointer-events: none;
+  transform-origin: 0% 50%;
+  transform: scaleX(0);
+  background: linear-gradient(
+    90deg,
+    var(--accent-hex, #a855f7),
+    rgba(255, 255, 255, 0.85)
+  );
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports ((animation-timeline: scroll()) and (animation-range: entry)) {
+    @keyframes scrollRailGrow {
+      from {
+        transform: scaleX(0);
+      }
+      to {
+        transform: scaleX(1);
+      }
+    }
+
+    .scroll-progress-rail {
+      animation: scrollRailGrow auto linear both;
+      animation-timeline: scroll(root block);
+    }
+  }
+}
+
+html[data-reduced-motion="true"] *,
+html[data-reduced-motion="true"] *::before,
+html[data-reduced-motion="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+/* Global multi-device overflow safety & crisp touch ergonomics.
+   Uses `overflow-x: clip` (never `hidden`) so `position: sticky` keeps working everywhere. */
+html,
+body {
+  max-width: 100%;
+  overflow-x: clip;
+  -webkit-tap-highlight-color: transparent;
+}
+
+img {
+  max-width: 100%;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-hex, #a855f7);
+  outline-offset: 2px;
+}
+
+
 

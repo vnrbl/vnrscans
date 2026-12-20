@@ -3,10 +3,16 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState, useEffect, useRef, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Analytics } from "@vercel/analytics/react";
 
 import dynamic from "next/dynamic";
 import { Navbar } from "@/components/Navbar";
+import { SimpleSidenav } from "@/components/SimpleSidenav";
+import { TEMPLATE_CONFIG, type SiteNavbarVariant } from "@/config/template";
+import {
+  SITE_NAVBAR_EVENT,
+  getActiveNavbarVariant,
+} from "@/lib/site-layout-store";
+import { useLiveSiteSettings } from "@/lib/site-settings-store";
 
 const AnnouncementBanner = dynamic(
   () => import("@/components/AnnouncementBanner").then((m) => m.AnnouncementBanner),
@@ -18,7 +24,8 @@ const Footer = dynamic(
   { ssr: true }
 );
 import { Toaster } from "@/components/ui/sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase, isSupabaseConfigured } from "@/integrations/supabase/client";
+import { SmoothScrollProvider } from "@/components/motion/SmoothScrollProvider";
 import { isReaderLayoutPath } from "@/lib/layout";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import { ReaderSettingsProvider } from "@/contexts/ReaderSettingsContext";
@@ -34,11 +41,6 @@ const CommandSearchModal = dynamic(
 
 const PwaInstallPrompt = dynamic(
   () => import("@/components/PwaInstallPrompt").then((m) => m.PwaInstallPrompt),
-  { ssr: false }
-);
-
-const ShootingStarCursor = dynamic(
-  () => import("@/components/effects/ShootingStarCursor").then((m) => m.ShootingStarCursor),
   { ssr: false }
 );
 
@@ -76,8 +78,23 @@ export function Providers({ children }: { children: ReactNode }) {
 function AppShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
+  const liveSettings = useLiveSiteSettings();
   const bare = isReaderLayoutPath(pathname) || pathname.startsWith("/auth");
   const lastAuthUserId = useRef<string | null | undefined>(undefined);
+  const [navbarVariant, setNavbarVariant] = useState<SiteNavbarVariant>(
+    TEMPLATE_CONFIG.defaultNavbar
+  );
+
+  useEffect(() => {
+    const syncNavbar = () => setNavbarVariant(getActiveNavbarVariant());
+    syncNavbar();
+    window.addEventListener(SITE_NAVBAR_EVENT, syncNavbar);
+    window.addEventListener("storage", syncNavbar);
+    return () => {
+      window.removeEventListener(SITE_NAVBAR_EVENT, syncNavbar);
+      window.removeEventListener("storage", syncNavbar);
+    };
+  }, []);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -90,6 +107,7 @@ function AppShell({ children }: { children: ReactNode }) {
   }, [pathname, router]);
 
   useEffect(() => {
+    if (!isSupabaseConfigured()) return;
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       const nextUserId = session?.user?.id ?? null;
       if (event === "INITIAL_SESSION" || event === "TOKEN_REFRESHED") {
@@ -109,30 +127,79 @@ function AppShell({ children }: { children: ReactNode }) {
 
   if (bare) {
     return (
-      <>
+      <SmoothScrollProvider>
         <NavigationProgress />
         {children}
         <Toaster />
-        <Analytics />
         <CommandSearchModal />
         <PwaInstallPrompt />
-      </>
+      </SmoothScrollProvider>
+    );
+  }
+
+  const ambientBackdrop =
+    liveSettings.enableAmbientBg && liveSettings.siteAmbientBgUrl ? (
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
+      >
+        <img
+          src={liveSettings.siteAmbientBgUrl}
+          alt=""
+          className="h-full w-full object-cover object-top opacity-[0.18] saturate-110 scale-105"
+        />
+        <div className="absolute inset-0 bg-gradient-to-b from-background/75 via-background/88 to-background" />
+      </div>
+    ) : null;
+
+  const maintenanceBanner = liveSettings.maintenanceMode ? (
+    <div className="relative z-50 border-b border-amber-500/35 bg-amber-950/85 px-4 py-2 text-center text-xs font-medium text-amber-100 backdrop-blur-md">
+      {liveSettings.maintenanceMessage}
+    </div>
+  ) : null;
+
+  if (navbarVariant === "sidenav") {
+    return (
+      <SmoothScrollProvider>
+        <div
+          className="relative flex min-h-screen flex-col lg:flex-row bg-background"
+          suppressHydrationWarning
+        >
+          {ambientBackdrop}
+          <NavigationProgress />
+          <div className="relative z-40">
+            <SimpleSidenav />
+          </div>
+          <div className="relative z-10 flex min-w-0 flex-1 flex-col">
+            {maintenanceBanner}
+            <AnnouncementBanner />
+            <main className="flex-1">{children}</main>
+            <Footer />
+          </div>
+          <Toaster />
+          <PwaInstallPrompt />
+        </div>
+      </SmoothScrollProvider>
     );
   }
 
   return (
-    <div className="flex min-h-screen flex-col" suppressHydrationWarning>
-      <ShootingStarCursor />
-      <NavigationProgress />
-      <AnnouncementBanner />
-      <Navbar />
-      <main className="flex-1 pb-[calc(3.5rem+env(safe-area-inset-bottom,0px))] sm:pb-0">
-        {children}
-      </main>
-      <Footer />
-      <Toaster />
-      <Analytics />
-      <PwaInstallPrompt />
-    </div>
+    <SmoothScrollProvider>
+      <div className="relative flex min-h-screen flex-col bg-background" suppressHydrationWarning>
+        {ambientBackdrop}
+        <div className="relative z-10 flex min-h-screen flex-col">
+          {maintenanceBanner}
+          <NavigationProgress />
+          <AnnouncementBanner />
+          <Navbar />
+          <main className="flex-1 pb-[calc(3.5rem+env(safe-area-inset-bottom,0px))] sm:pb-0">
+            {children}
+          </main>
+          <Footer />
+        </div>
+        <Toaster />
+        <PwaInstallPrompt />
+      </div>
+    </SmoothScrollProvider>
   );
 }
