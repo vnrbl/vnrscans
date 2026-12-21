@@ -44,7 +44,7 @@ const SCRIPT_FONT = {
 
 export function HiveEditorialHero({
   slides,
-  studioNote = "Darker Stories, Sharper Scans",
+  studioNote,
 }: {
   slides: HiveHeroSlide[];
   studioNote?: string;
@@ -171,9 +171,17 @@ export function HiveEditorialHero({
     ? `/title/${activeSlide.slug}/${activeSlide.firstChapterSlug}`
     : `/title/${activeSlide.slug}`;
 
-  const noteParts = studioNote.includes(",")
-    ? studioNote.split(",").map((part) => part.trim()).filter(Boolean)
-    : ["Darker Stories", "Sharper Scans"];
+  const activeSiteName = liveSettings.siteName || "MommyScans";
+  const noteParts =
+    studioNote && studioNote.trim()
+      ? studioNote
+          .split(",")
+          .map((part) => part.trim())
+          .filter(Boolean)
+      : [
+          activeSiteName,
+          /mommy/i.test(activeSiteName) ? "Spoils You Daily" : "Finest Scans Daily",
+        ];
 
   const featuredGlassBg = isLight
     ? "linear-gradient(155deg, color-mix(in srgb, var(--accent-secondary) 24%, rgba(255,255,255,0.82)), color-mix(in srgb, var(--accent-secondary) 12%, rgba(244,245,248,0.88)))"
@@ -420,8 +428,11 @@ export function HiveEditorialHero({
               isLight ? "text-foreground/85" : "text-white"
             }`}
           >
-            <span className="block">{noteParts[0] || "Darker Stories"}</span>
-            <span className="block">{noteParts[1] || "Sharper Scans"}</span>
+            <span className="block">{noteParts[0] || activeSiteName}</span>
+            <span className="block">
+              {noteParts[1] ||
+                (/mommy/i.test(activeSiteName) ? "Spoils You Daily" : "Finest Scans Daily")}
+            </span>
           </div>
           <svg
             viewBox="0 0 150 14"
