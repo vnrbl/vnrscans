@@ -54,24 +54,33 @@ import { formatAppDate } from "@/lib/date";
 import { fetchSeriesBySlug } from "@/lib/series-slug";
 import { getCleanChapterSlug } from "@/lib/chapter-utils";
 
+import { TopFollowersWidget } from "@/components/series/SeriesFollowersStack";
+
 function SideWidgets({
   seriesId,
+  slug,
+  followersCount,
   seriesStatus,
   totalChapters,
   chapters,
 }: {
   seriesId: string;
+  slug: string;
+  followersCount: number;
   seriesStatus?: string | null;
   totalChapters: number;
   chapters?: Array<{ id: string; chapter_number: number }>;
 }) {
   return (
-    <aside className="space-y-6 min-w-0">
+    <aside className="space-y-4 sm:space-y-5 min-w-0">
       {/* Feature 1: Share Series Feature */}
       <ShareWidget />
 
       {/* Feature 2: Personal Reading Progress Tracker */}
       <ReadingProgressWidget seriesId={seriesId} totalChapters={totalChapters} chapters={chapters} />
+
+      {/* Feature 3: Live Top Followers */}
+      <TopFollowersWidget seriesId={seriesId} slug={slug} followersCount={followersCount} />
     </aside>
   );
 }
@@ -101,6 +110,7 @@ export default function TitleDetailPageContent({
   initialChaptersData?: any[];
 }) {
   const { user } = useAuth();
+  const qc = useQueryClient();
 
   const seriesQ = useQuery({
     queryKey: ["series", "detail", slug],
@@ -113,6 +123,24 @@ export default function TitleDetailPageContent({
     retry: false,
     staleTime: 1000 * 60 * 5,
     gcTime: 1000 * 60 * 20,
+  });
+
+  // Always-fresh live view_count & rating_average (never stuck on ISR cache)
+  const liveStatsQ = useQuery({
+    queryKey: ["series-live-stats", seriesQ.data?.id],
+    queryFn: async () => {
+      if (!seriesQ.data?.id) return null;
+      const { data, error } = await supabase
+        .from("series")
+        .select("view_count, rating_average")
+        .eq("id", seriesQ.data.id)
+        .maybeSingle();
+      if (error) throw error;
+      return data as { view_count: number; rating_average: number } | null;
+    },
+    enabled: !!seriesQ.data?.id && isSupabaseConfigured() && !isDemoSeriesId(seriesQ.data?.id),
+    staleTime: 0,
+    refetchOnMount: "always",
   });
 
   // Lightweight queries that only affect SeriesHeader props
@@ -128,7 +156,8 @@ export default function TitleDetailPageContent({
       return count ?? 0;
     },
     enabled: !!seriesQ.data && isSupabaseConfigured() && !isDemoSeriesId(seriesQ.data?.id),
-    staleTime: 1000 * 60 * 2,
+    staleTime: 0,
+    refetchOnMount: "always",
   });
 
   const ratingsCount = useQuery({
@@ -143,8 +172,86 @@ export default function TitleDetailPageContent({
       return count ?? 0;
     },
     enabled: !!seriesQ.data && isSupabaseConfigured() && !isDemoSeriesId(seriesQ.data?.id),
-    staleTime: 1000 * 60 * 2,
+    staleTime: 0,
+    refetchOnMount: "always",
   });
+
+  // Session-deduplicated view increment when visiting /title/[slug]
+  const activeSeriesId = seriesQ.data?.id;
+  React.useEffect(() => {
+    if (!activeSeriesId || !isSupabaseConfigured() || isDemoSeriesId(activeSeriesId)) return;
+    const key = `vnr-viewed-series-${activeSeriesId}`;
+    try {
+      if (sessionStorage.getItem(key)) return;
+      sessionStorage.setItem(key, "1");
+    } catch {}
+    (async () => {
+      try {
+        const { error } = await supabase.rpc("increment_series_view", { _series_id: activeSeriesId });
+        if (!error) {
+          qc.setQueryData(
+            ["series-live-stats", activeSeriesId],
+            (old: { view_count: number; rating_average: number } | null | undefined) => {
+              if (old) return { ...old, view_count: Number(old.view_count || 0) + 1 };
+              return {
+                view_count: Number(seriesQ.data?.view_count || 0) + 1,
+                rating_average: Number(seriesQ.data?.rating_average || 0),
+              };
+            }
+          );
+        }
+      } catch {}
+    })();
+  }, [activeSeriesId, qc, seriesQ.data?.rating_average, seriesQ.data?.view_count]);
+
+  // Real-time subscription for live views, follows, and ratings
+  React.useEffect(() => {
+    if (!activeSeriesId || !isSupabaseConfigured() || isDemoSeriesId(activeSeriesId)) return;
+    const channel = supabase
+      .channel(`series-live-${activeSeriesId}`)
+      .on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "series", filter: `id=eq.${activeSeriesId}` },
+        (payload: any) => {
+          const next = payload?.new;
+          if (!next) return;
+          qc.setQueryData(["series-live-stats", activeSeriesId], {
+            view_count: Number(next.view_count ?? 0),
+            rating_average: Number(next.rating_average ?? 0),
+          });
+          qc.setQueryData(["series", "detail", slug], (old: any) =>
+            old
+              ? {
+                  ...old,
+                  view_count: next.view_count ?? old.view_count,
+                  rating_average: next.rating_average ?? old.rating_average,
+                }
+              : old
+          );
+        }
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "user_library", filter: `series_id=eq.${activeSeriesId}` },
+        () => {
+          qc.invalidateQueries({ queryKey: ["followers-count", slug] });
+          qc.invalidateQueries({ queryKey: ["series-followers", activeSeriesId] });
+        }
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "ratings", filter: `series_id=eq.${activeSeriesId}` },
+        () => {
+          qc.invalidateQueries({ queryKey: ["ratings-count", slug] });
+          qc.invalidateQueries({ queryKey: ["series-live-stats", activeSeriesId] });
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [activeSeriesId, qc, slug]);
 
   const seriesRank = useQuery({
     queryKey: ["series-rank", slug],
@@ -223,6 +330,17 @@ export default function TitleDetailPageContent({
   }
 
   const s = seriesQ.data;
+  const liveSeries = React.useMemo(
+    () =>
+      liveStatsQ.data
+        ? {
+            ...s,
+            view_count: liveStatsQ.data.view_count,
+            rating_average: liveStatsQ.data.rating_average,
+          }
+        : s,
+    [s, liveStatsQ.data]
+  );
 
   // --------------- Derived props (stable across renders) ---------------
 
@@ -360,7 +478,7 @@ export default function TitleDetailPageContent({
           ]}
         />
 
-        <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:gap-8 lg:gap-10">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:gap-8 lg:gap-10">
           {/* Left sidebar — cover & actions (memoized) */}
           <SeriesActions
             slug={slug}
@@ -374,7 +492,7 @@ export default function TitleDetailPageContent({
 
           {/* Right — metadata (memoized, never re-renders on chapter interactions) */}
           <SeriesHeader
-            series={s}
+            series={liveSeries}
             slug={slug}
             genres={genres}
             tags={tags}
@@ -406,6 +524,8 @@ export default function TitleDetailPageContent({
           {/* Side panel */}
           <SideWidgets
             seriesId={s.id}
+            slug={slug}
+            followersCount={followersCount.data ?? 0}
             seriesStatus={s.status}
             totalChapters={uniqueChapterCount || (initialChaptersData?.length ?? 0)}
             chapters={initialChaptersData || []}
@@ -443,7 +563,7 @@ export default function TitleDetailPageContent({
               seriesId={s.id}
               seriesTitle={s.title}
               slug={slug}
-              currentRating={s.rating_average}
+              currentRating={liveSeries.rating_average}
             />
           )}
 

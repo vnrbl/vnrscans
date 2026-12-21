@@ -89,15 +89,32 @@ export const SeriesActions = React.memo(function SeriesActions({
     }
   };
 
+  const toDbReadingStatus = (val?: string): "reading" | "completed" | "plan_to_read" | "dropped" => {
+    if (val === "reading" || val === "rereading") return "reading";
+    if (val === "completed") return "completed";
+    if (val === "dropped") return "dropped";
+    return "plan_to_read";
+  };
+
   const handleLocalBookmarkChange = (val: string) => {
     setLocalBookmarkStatus(val);
     try {
       if (val === "none") localStorage.removeItem(`mommyscans_bookmark_${slug}`);
       else localStorage.setItem(`mommyscans_bookmark_${slug}`, val);
     } catch {}
-    if (user && isFollowing.data && val !== "none") {
-      setStatus.mutate(val as any);
-      return;
+    if (user) {
+      if (val === "none") {
+        if (isFollowing.data) {
+          toggleFollow.mutate(undefined);
+          return;
+        }
+      } else if (isFollowing.data) {
+        setStatus.mutate(toDbReadingStatus(val));
+        return;
+      } else {
+        toggleFollow.mutate(toDbReadingStatus(val));
+        return;
+      }
     }
     const labelMap: Record<string, string> = {
       none: "Removed from bookmarks",
@@ -356,7 +373,7 @@ export const SeriesActions = React.memo(function SeriesActions({
   });
 
   const toggleFollow = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (initialStatus?: "reading" | "completed" | "plan_to_read" | "dropped") => {
       if (!user) throw new Error("Sign in to follow");
       if (isFollowing.data) {
         await supabase.from("user_library").delete().eq("user_id", user.id).eq("series_id", seriesId);
@@ -365,15 +382,21 @@ export const SeriesActions = React.memo(function SeriesActions({
       await supabase.from("user_library").insert({
         user_id: user.id,
         series_id: seriesId,
-        reading_status: "plan_to_read",
+        reading_status: initialStatus ?? "plan_to_read",
       });
       return { wasFollowing: false };
     },
     onMutate: async () => {
-      await qc.cancelQueries({ queryKey: ["following", slug] });
-      const previousValue = qc.getQueryData(["following", slug]);
-      qc.setQueryData(["following", slug], (old: boolean | undefined) => !old);
-      return { previousValue };
+      await qc.cancelQueries({ queryKey: ["following", slug, user?.id] });
+      await qc.cancelQueries({ queryKey: ["followers-count", slug] });
+      const previousValue = qc.getQueryData<boolean>(["following", slug, user?.id]);
+      const previousCount = qc.getQueryData<number>(["followers-count", slug]);
+      const nextFollowing = !previousValue;
+      qc.setQueryData(["following", slug, user?.id], nextFollowing);
+      if (typeof previousCount === "number") {
+        qc.setQueryData(["followers-count", slug], Math.max(0, previousCount + (nextFollowing ? 1 : -1)));
+      }
+      return { previousValue, previousCount };
     },
     onSuccess: (result) => {
       if (result?.wasFollowing) {
@@ -384,7 +407,10 @@ export const SeriesActions = React.memo(function SeriesActions({
     },
     onError: (err: any, _vars, context) => {
       if (context?.previousValue !== undefined) {
-        qc.setQueryData(["following", slug], context.previousValue);
+        qc.setQueryData(["following", slug, user?.id], context.previousValue);
+      }
+      if (context?.previousCount !== undefined) {
+        qc.setQueryData(["followers-count", slug], context.previousCount);
       }
       toast.error(err.message);
     },
@@ -393,6 +419,8 @@ export const SeriesActions = React.memo(function SeriesActions({
       qc.invalidateQueries({ queryKey: ["library-status", slug] });
       qc.invalidateQueries({ queryKey: ["library"] });
       qc.invalidateQueries({ queryKey: ["followers-count", slug] });
+      qc.invalidateQueries({ queryKey: ["series-followers", seriesId] });
+      qc.invalidateQueries({ queryKey: ["series-live-stats", seriesId] });
       qc.invalidateQueries({ queryKey: ["profile"] });
       qc.invalidateQueries({ queryKey: ["user-stats"] });
       qc.invalidateQueries({ queryKey: ["xp-history"] });
@@ -409,6 +437,8 @@ export const SeriesActions = React.memo(function SeriesActions({
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["rating", slug] });
+      qc.invalidateQueries({ queryKey: ["ratings-count", slug] });
+      qc.invalidateQueries({ queryKey: ["series-live-stats", seriesId] });
       qc.invalidateQueries({ queryKey: ["series", "detail", slug] });
       qc.invalidateQueries({ queryKey: ["profile"] });
       qc.invalidateQueries({ queryKey: ["xp-history"] });
@@ -440,307 +470,356 @@ export const SeriesActions = React.memo(function SeriesActions({
   });
 
   return (
-    <aside className="mx-auto w-full max-w-[200px] shrink-0 sm:mx-0 sm:sticky sm:top-20 sm:w-[236px] lg:w-[252px] sm:max-w-none">
-      <div 
-        onClick={() => {
-          if (allCovers.length > 0) {
-            setActiveView("grid");
-            setIsGalleryOpen(true);
-          }
-        }}
-        className="overflow-hidden rounded-xl border border-border/40 bg-secondary shadow-2xl transition-all duration-300 relative group cursor-pointer"
-      >
-        {allCovers.length > 0 ? (
-          <div className="relative aspect-[2/3] w-full bg-black/60 overflow-hidden flex items-center justify-center">
-            {/* Blurred Backdrop */}
-            {isVideoUrl(allCovers[activeCoverIdx]) ? (
-              <video
-                src={allCovers[activeCoverIdx]}
-                autoPlay
-                loop
-                muted
-                playsInline
-                className="absolute inset-0 h-full w-full object-cover blur-md opacity-25 scale-105 pointer-events-none"
-              />
-            ) : (
-              <img
-                src={allCovers[activeCoverIdx]}
-                alt=""
-                className="absolute inset-0 h-full w-full object-cover blur-md opacity-25 scale-105 pointer-events-none"
-              />
+    <aside className="w-full shrink-0 sm:mx-0 sm:sticky sm:top-20 sm:w-[236px] lg:w-[252px]">
+      {/* Mobile: balanced side-by-side cover + compact action panel. Desktop (sm+): classic stacked sidebar. */}
+      <div className="grid grid-cols-[120px_minmax(0,1fr)] gap-3.5 items-start sm:block">
+        <div
+          onClick={() => {
+            if (allCovers.length > 0) {
+              setActiveView("grid");
+              setIsGalleryOpen(true);
+            }
+          }}
+          className="overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--surface-1)] shadow-2xl transition-all duration-300 relative group cursor-pointer"
+        >
+          {allCovers.length > 0 ? (
+            <div className="relative aspect-[2/3] w-full bg-black/60 overflow-hidden flex items-center justify-center">
+              {/* Blurred Backdrop */}
+              {isVideoUrl(allCovers[activeCoverIdx]) ? (
+                <video
+                  src={allCovers[activeCoverIdx]}
+                  autoPlay
+                  loop
+                  muted
+                  playsInline
+                  className="absolute inset-0 h-full w-full object-cover blur-md opacity-25 scale-105 pointer-events-none"
+                />
+              ) : (
+                <img
+                  src={allCovers[activeCoverIdx]}
+                  alt=""
+                  className="absolute inset-0 h-full w-full object-cover blur-md opacity-25 scale-105 pointer-events-none"
+                />
+              )}
+              {/* Main Image */}
+              {isVideoUrl(allCovers[activeCoverIdx]) ? (
+                <video
+                  src={allCovers[activeCoverIdx]}
+                  autoPlay
+                  loop
+                  muted
+                  playsInline
+                  className="relative z-10 w-full h-full object-cover"
+                />
+              ) : (
+                <Image
+                  src={allCovers[activeCoverIdx]}
+                  alt={title}
+                  fill
+                  priority
+                  unoptimized
+                  sizes="(max-width: 640px) 132px, 252px"
+                  className="relative z-10 object-cover transition-transform duration-500 hover:scale-102"
+                  referrerPolicy="no-referrer"
+                />
+              )}
+              {/* Favorite Cover Heart Button */}
+              {(() => {
+                const currentUrl = allCovers[activeCoverIdx];
+                const isFav = favCoverUrl === currentUrl;
+                return (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      const favKey = `fav-cover-${seriesId}`;
+                      if (isFav) {
+                        try { localStorage.removeItem(favKey); } catch {}
+                        setFavCoverUrl(null);
+                        toast.success("Removed from favorite covers");
+                      } else {
+                        try { localStorage.setItem(favKey, currentUrl); } catch {}
+                        setFavCoverUrl(currentUrl);
+                        toast.success("Set as favorite cover!");
+                      }
+                    }}
+                    className={`absolute top-2 right-2 p-1.5 sm:p-2 rounded-full backdrop-blur-md border transition-all duration-300 z-20 hover:scale-110 shadow-md ${
+                      isFav
+                        ? "bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--text-on-primary)]"
+                        : "bg-black/60 border-white/10 text-white/80 hover:text-white"
+                    }`}
+                    aria-label="Set as favorite cover"
+                  >
+                    <Heart className={`h-3.5 w-3.5 sm:h-4 sm:w-4 ${isFav ? "fill-current" : ""}`} />
+                  </button>
+                );
+              })()}
+
+              {allCovers.length > 1 && (
+                <>
+                  {/* Left Arrow */}
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setActiveCoverIdx(prev => (prev - 1 + allCovers.length) % allCovers.length);
+                    }}
+                    className="absolute left-1.5 sm:left-2.5 top-1/2 -translate-y-1/2 p-1.5 sm:p-2 rounded-full bg-black/75 backdrop-blur border border-white/10 text-white hover:bg-black/90 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-all duration-300 z-10 hover:scale-105 shadow-md shadow-black/30"
+                    aria-label="Previous cover"
+                  >
+                    <ChevronLeft className="h-3.5 w-3.5" />
+                  </button>
+                  {/* Right Arrow */}
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setActiveCoverIdx(prev => (prev + 1) % allCovers.length);
+                    }}
+                    className="absolute right-1.5 sm:right-2.5 top-1/2 -translate-y-1/2 p-1.5 sm:p-2 rounded-full bg-black/75 backdrop-blur border border-white/10 text-white hover:bg-black/90 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-all duration-300 z-10 hover:scale-105 shadow-md shadow-black/30"
+                    aria-label="Next cover"
+                  >
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </button>
+                  {/* Dots Indicator inside a pill container */}
+                  <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex items-center justify-center gap-1.5 z-10 px-2 py-1 rounded-full bg-black/45 backdrop-blur-sm border border-white/5">
+                    {allCovers.map((_, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          setActiveCoverIdx(idx);
+                        }}
+                        className={`h-1 rounded-full transition-all duration-300 ${
+                          activeCoverIdx === idx ? "bg-[var(--accent-primary)] w-3.5" : "bg-white/60 w-1"
+                        }`}
+                        aria-label={`Go to cover ${idx + 1}`}
+                      />
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+          ) : (
+            <div className="flex aspect-[2/3] items-center justify-center text-[var(--text-muted)]">
+              <BookOpen className="h-10 w-10 sm:h-12 sm:w-12" />
+            </div>
+          )}
+        </div>
+
+        {/* Action stack: right column on mobile, directly below cover on sm+ */}
+        <div className="min-w-0 sm:mt-4 space-y-2 sm:space-y-2.5">
+          {hasChapters && readChapterSlug && (
+            <Link
+              href={`/title/${slug}/${readChapterSlug}`}
+              className="block"
+            >
+              <Button
+                className="h-10 sm:h-11 w-full bg-[var(--accent-primary)] text-xs sm:text-sm font-semibold hover:brightness-110 text-[var(--text-on-primary)] px-3 truncate rounded-xl cursor-pointer transition-all"
+                style={{ boxShadow: "0 8px 24px color-mix(in srgb, var(--accent-primary) 28%, transparent)" }}
+              >
+                <BookOpen className="mr-1.5 sm:mr-2 h-4 w-4 shrink-0" />
+                <span className="truncate">{readButtonText}</span>
+              </Button>
+            </Link>
+          )}
+
+          {/* atsu.moe Bookmark Status Dropdown */}
+          <Select
+            value={user && isFollowing.data ? (libraryStatus.data ?? "reading") : localBookmarkStatus}
+            onValueChange={handleLocalBookmarkChange}
+          >
+            <SelectTrigger className="h-9 sm:h-10 w-full rounded-xl border-[var(--border-default)] bg-[var(--surface-1)] text-xs font-semibold text-[var(--text-primary)]">
+              <div className="flex items-center gap-1.5 sm:gap-2 truncate">
+                <Bookmark className="h-3.5 w-3.5 text-[var(--accent-primary)] shrink-0" />
+                <SelectValue placeholder="Bookmark Status" />
+              </div>
+            </SelectTrigger>
+            <SelectContent className="bg-[var(--surface-1)] border-[var(--border-default)] text-[var(--text-primary)]">
+              <SelectItem value="none">Add to Bookmarks</SelectItem>
+              <SelectItem value="reading">Reading</SelectItem>
+              <SelectItem value="rereading">Rereading</SelectItem>
+              <SelectItem value="plan_to_read">Planned</SelectItem>
+              <SelectItem value="completed">Completed</SelectItem>
+              <SelectItem value="paused">Paused</SelectItem>
+              <SelectItem value="dropped">Dropped</SelectItem>
+            </SelectContent>
+          </Select>
+
+          {/* Compact 2-column row on mobile, vertical stack on sm+ */}
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-col sm:gap-2.5">
+            {user && !isFollowing.data && (
+              <Button
+                className="h-9 sm:h-10 w-full rounded-xl bg-[var(--surface-2)] font-semibold hover:brightness-110 text-[var(--text-primary)] border border-[var(--border-default)] text-xs px-2 cursor-pointer"
+                onClick={() => toggleFollow.mutate(undefined)}
+              >
+                <UserPlus className="mr-1.5 h-3.5 w-3.5 shrink-0" />
+                <span className="sm:hidden truncate">Follow</span>
+                <span className="hidden sm:inline">Follow Series</span>
+              </Button>
             )}
-            {/* Main Image */}
-            {isVideoUrl(allCovers[activeCoverIdx]) ? (
-              <video
-                src={allCovers[activeCoverIdx]}
-                autoPlay
-                loop
-                muted
-                playsInline
-                className="relative z-10 w-full h-full object-cover"
-              />
-            ) : (
-              <Image
-                src={allCovers[activeCoverIdx]}
-                alt={title}
-                fill
-                priority
-                unoptimized
-                sizes="(max-width: 640px) 180px, 220px"
-                className="relative z-10 object-cover transition-transform duration-500 hover:scale-102"
-                referrerPolicy="no-referrer"
-              />
-            )}
-            {/* Favorite Cover Heart Button */}
-            {(() => {
-              const currentUrl = allCovers[activeCoverIdx];
-              const isFav = favCoverUrl === currentUrl;
-              return (
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    const favKey = `fav-cover-${seriesId}`;
-                    if (isFav) {
-                      try { localStorage.removeItem(favKey); } catch {}
-                      setFavCoverUrl(null);
-                      toast.success("Removed from favorite covers");
+
+            {user && isFollowing.data && (
+              <div className="flex gap-1.5 sm:gap-2 min-w-0">
+                <Button
+                  variant="outline"
+                  className="h-9 sm:h-10 flex-1 min-w-0 rounded-xl border-[var(--border-default)] bg-[var(--surface-2)] text-[var(--text-primary)] text-xs px-2 cursor-pointer"
+                  onClick={() => toggleFollow.mutate(undefined)}
+                >
+                  <UserCheck className="mr-1 h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" />
+                  <span className="truncate">Following</span>
+                </Button>
+
+                <Select
+                  defaultValue="all"
+                  onValueChange={(val) => {
+                    if (val === "all") {
+                      toast.success("Notifications: All! You will get alerts when new chapters drop.");
+                    } else if (val === "personalized") {
+                      toast.info("Notifications: Personalized updates enabled.");
                     } else {
-                      try { localStorage.setItem(favKey, currentUrl); } catch {}
-                      setFavCoverUrl(currentUrl);
-                      toast.success("Set as favorite cover!");
+                      toast.info("Release notifications turned off.");
                     }
                   }}
-                  className={`absolute top-2.5 right-2.5 p-2 rounded-full backdrop-blur-md border transition-all duration-300 z-20 hover:scale-110 shadow-md ${
-                    isFav
-                      ? "bg-pink-600/85 border-pink-500 text-white"
-                      : "bg-black/60 border-white/10 text-white/80 hover:text-white"
-                  }`}
-                  aria-label="Set as favorite cover"
                 >
-                  <Heart className={`h-4 w-4 ${isFav ? "fill-current" : ""}`} />
-                </button>
-              );
-            })()}
-
-            {allCovers.length > 1 && (
-              <>
-                {/* Left Arrow */}
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    setActiveCoverIdx(prev => (prev - 1 + allCovers.length) % allCovers.length);
-                  }}
-                  className="absolute left-2.5 top-1/2 -translate-y-1/2 p-2 rounded-full bg-black/75 backdrop-blur border border-white/10 text-white hover:bg-black/90 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-all duration-300 z-10 hover:scale-105 shadow-md shadow-black/30"
-                  aria-label="Previous cover"
-                >
-                  <ChevronLeft className="h-3.5 w-3.5" />
-                </button>
-                {/* Right Arrow */}
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    setActiveCoverIdx(prev => (prev + 1) % allCovers.length);
-                  }}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-2 rounded-full bg-black/75 backdrop-blur border border-white/10 text-white hover:bg-black/90 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-all duration-300 z-10 hover:scale-105 shadow-md shadow-black/30"
-                  aria-label="Next cover"
-                >
-                  <ChevronRight className="h-3.5 w-3.5" />
-                </button>
-                {/* Dots Indicator inside a pill container */}
-                <div className="absolute bottom-2.5 left-1/2 -translate-x-1/2 flex items-center justify-center gap-1.5 z-10 px-2.5 py-1.5 rounded-full bg-black/45 backdrop-blur-sm border border-white/5">
-                  {allCovers.map((_, idx) => (
-                    <button
-                      key={idx}
-                      type="button"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        setActiveCoverIdx(idx);
-                      }}
-                      className={`h-1 rounded-full transition-all duration-300 ${
-                        activeCoverIdx === idx ? "bg-primary w-3.5" : "bg-white/60 w-1"
-                      }`}
-                      aria-label={`Go to cover ${idx + 1}`}
-                    />
-                  ))}
-                </div>
-              </>
+                  <SelectTrigger
+                    className="hidden sm:flex h-10 w-11 px-0 justify-center rounded-xl border-[var(--border-default)] bg-[var(--surface-1)]"
+                    title="Release Notifications"
+                  >
+                    <BellRing className="h-4 w-4 text-[var(--accent-primary)]" />
+                  </SelectTrigger>
+                  <SelectContent align="end" className="bg-[var(--surface-1)] border-[var(--border-default)] text-[var(--text-primary)]">
+                    <SelectItem value="all">
+                      <div className="flex items-center gap-2">
+                        <BellRing className="h-4 w-4 text-[var(--accent-primary)]" />
+                        <span>All Notifications</span>
+                      </div>
+                    </SelectItem>
+                    <SelectItem value="personalized">
+                      <div className="flex items-center gap-2">
+                        <Bell className="h-4 w-4 text-[var(--text-muted)]" />
+                        <span>Personalized</span>
+                      </div>
+                    </SelectItem>
+                    <SelectItem value="none">
+                      <div className="flex items-center gap-2">
+                        <BellOff className="h-4 w-4 text-[var(--text-muted)]" />
+                        <span>None</span>
+                      </div>
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
             )}
-          </div>
-        ) : (
-          <div className="flex aspect-[2/3] items-center justify-center text-muted-foreground">
-            <BookOpen className="h-12 w-12" />
-          </div>
-        )}
-      </div>
 
-      <div className="mt-4 space-y-2.5">
-        {hasChapters && readChapterSlug && (
-          <Link
-            href={`/title/${slug}/${readChapterSlug}`}
-            className="block"
-          >
-            <Button className="h-11 w-full bg-purple-600 text-sm font-semibold hover:bg-purple-500 text-white shadow-lg shadow-purple-950/50 px-3 truncate rounded-xl cursor-pointer">
-              <BookOpen className="mr-2 h-4 w-4 shrink-0" />
-              <span className="truncate">{readButtonText}</span>
-            </Button>
-          </Link>
-        )}
+            {!user && (
+              <Link href={`/auth?redirect=${encodeURIComponent(`/title/${slug}`)}`} className="block min-w-0">
+                <Button
+                  className="h-9 sm:h-10 w-full rounded-xl bg-[var(--surface-2)] font-semibold hover:brightness-110 text-[var(--text-primary)] border border-[var(--border-default)] text-xs px-2 cursor-pointer"
+                >
+                  <UserPlus className="mr-1.5 h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">Follow</span>
+                </Button>
+              </Link>
+            )}
 
-        {/* atsu.moe Bookmark Status Dropdown (works for signed-in users & guests/demo) */}
-        <Select
-          value={user && isFollowing.data ? (libraryStatus.data ?? "reading") : localBookmarkStatus}
-          onValueChange={handleLocalBookmarkChange}
-        >
-          <SelectTrigger className="h-10 w-full rounded-xl border-white/12 bg-[#141419] text-xs font-semibold text-neutral-100">
-            <div className="flex items-center gap-2">
-              <Bookmark className="h-3.5 w-3.5 text-purple-400" />
-              <SelectValue placeholder="Bookmark Status" />
-            </div>
-          </SelectTrigger>
-          <SelectContent className="bg-[#141419] border-white/15">
-            <SelectItem value="none">Add to Bookmarks</SelectItem>
-            <SelectItem value="reading">Reading</SelectItem>
-            <SelectItem value="rereading">Rereading</SelectItem>
-            <SelectItem value="plan_to_read">Planned</SelectItem>
-            <SelectItem value="completed">Completed</SelectItem>
-            <SelectItem value="paused">Paused</SelectItem>
-            <SelectItem value="dropped">Dropped</SelectItem>
-          </SelectContent>
-        </Select>
-
-        {user && !isFollowing.data && (
-          <Button
-            className="h-10 w-full rounded-xl bg-white/10 font-semibold hover:bg-white/15 text-white border border-white/10 text-xs"
-            onClick={() => toggleFollow.mutate()}
-          >
-            <UserPlus className="mr-2 h-3.5 w-3.5" />
-            Follow Series
-          </Button>
-        )}
-
-        {user && isFollowing.data && (
-          <div className="flex gap-2">
+            {/* Mark as Favorite Button */}
             <Button
               variant="outline"
-              className="h-10 flex-1 border-border/60"
-              onClick={() => toggleFollow.mutate()}
+              onClick={() => toggleFavorite.mutate()}
+              className={`h-9 sm:h-10 w-full min-w-0 rounded-xl font-semibold transition-all duration-200 gap-1.5 px-2 text-xs cursor-pointer ${
+                isFavorited.data
+                  ? "text-[var(--accent-primary)] border-[var(--border-default)]"
+                  : "border-[var(--border-default)] bg-[var(--surface-1)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              }`}
+              style={
+                isFavorited.data
+                  ? {
+                      backgroundColor: "color-mix(in srgb, var(--accent-primary) 14%, transparent)",
+                    }
+                  : undefined
+              }
             >
-              <UserCheck className="mr-2 h-4 w-4" />
-              Following
+              <Heart
+                className={`h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0 transition-transform duration-200 ${
+                  isFavorited.data ? "fill-current scale-110" : ""
+                }`}
+              />
+              <span className="sm:hidden truncate">{isFavorited.data ? "Favorited" : "Favorite"}</span>
+              <span className="hidden sm:inline truncate">{isFavorited.data ? "Favorited" : "Mark as Favorite"}</span>
             </Button>
-            
-            <Select
-              defaultValue="all"
-              onValueChange={(val) => {
-                if (val === "all") {
-                  toast.success("Notifications: All! You will get alerts when new chapters drop.");
-                } else if (val === "personalized") {
-                  toast.info("Notifications: Personalized updates enabled.");
-                } else {
-                  toast.info("Release notifications turned off.");
-                }
-              }}
-            >
-              <SelectTrigger className="h-10 w-12 px-0 justify-center border-border/60 bg-secondary/50" title="Release Notifications">
-                <BellRing className="h-4 w-4 text-primary animate-pulse" />
-              </SelectTrigger>
-              <SelectContent align="end">
-                <SelectItem value="all">
-                  <div className="flex items-center gap-2">
-                    <BellRing className="h-4 w-4 text-primary" />
-                    <span>All Notifications</span>
-                  </div>
-                </SelectItem>
-                <SelectItem value="personalized">
-                  <div className="flex items-center gap-2">
-                    <Bell className="h-4 w-4 text-muted-foreground" />
-                    <span>Personalized</span>
-                  </div>
-                </SelectItem>
-                <SelectItem value="none">
-                  <div className="flex items-center gap-2">
-                    <BellOff className="h-4 w-4 text-muted-foreground" />
-                    <span>None</span>
-                  </div>
-                </SelectItem>
-              </SelectContent>
-            </Select>
           </div>
-        )}
 
-        {/* Mark as Favorite Button */}
-        <Button
-          variant="outline"
-          onClick={() => toggleFavorite.mutate()}
-          className={`h-10 w-full font-semibold transition-all duration-200 gap-2 cursor-pointer ${
-            isFavorited.data
-              ? "border-rose-500/50 bg-rose-950/30 text-rose-400 hover:bg-rose-950/50 hover:text-rose-300 shadow-[0_0_12px_rgba(244,63,94,0.18)]"
-              : "border-border/60 hover:text-rose-400 hover:bg-rose-950/10"
-          }`}
-        >
-          <Heart
-            className={`h-4 w-4 transition-transform duration-200 ${
-              isFavorited.data ? "fill-rose-500 text-rose-500 scale-110" : "text-muted-foreground"
-            }`}
-          />
-          <span>{isFavorited.data ? "Favorited" : "Mark as Favorite"}</span>
-        </Button>
+          {/* Inline 5-star quick rating bar */}
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-1)]/80 px-2.5 py-1.5 sm:mt-1 sm:justify-center sm:border-0 sm:bg-transparent sm:p-0">
+            <span className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)] sm:hidden">
+              {myRating.data ? `Rated ${myRating.data}/5` : "Rate"}
+            </span>
+            <div className="flex items-center gap-1 sm:gap-1.5">
+              {[1, 2, 3, 4, 5].map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  onClick={() => {
+                    if (!user) {
+                      toast.info("Sign in to rate this series");
+                      return;
+                    }
+                    rate.mutate(n);
+                  }}
+                  className="cursor-pointer p-0.5 transition-transform active:scale-90"
+                  aria-label={`Rate ${n}`}
+                >
+                  <Star
+                    className={`h-4 w-4 sm:h-5 sm:w-5 transition duration-200 ${
+                      (myRating.data ?? 0) >= n
+                        ? "fill-[var(--accent-highlight)] text-[var(--accent-highlight)]"
+                        : "text-[var(--text-muted)] hover:text-[var(--accent-highlight)]"
+                    }`}
+                  />
+                </button>
+              ))}
+            </div>
+          </div>
 
-        {hasLocalHistory && (
-          <button
-            type="button"
-            onClick={handleClearHistory}
-            className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.02] hover:bg-rose-950/25 py-2 text-[11px] font-medium text-neutral-400 hover:text-rose-300 cursor-pointer transition-colors"
-          >
-            <RotateCcw className="h-3 w-3" />
-            Clear history
-          </button>
-        )}
+          {hasLocalHistory && (
+            <button
+              type="button"
+              onClick={handleClearHistory}
+              className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-1)] hover:brightness-110 py-1.5 sm:py-2 text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
+            >
+              <RotateCcw className="h-3 w-3" />
+              Clear history
+            </button>
+          )}
+        </div>
       </div>
 
-      {/* atsu.moe External Tracker Links */}
-      <div className="mt-4 pt-3.5 border-t border-white/10 space-y-2">
-        <div className="text-[10px] font-mono uppercase tracking-wider text-neutral-500 text-center sm:text-left">
+      {/* atsu.moe External Tracker Links — 4-col compact single row on mobile, 2x2 on desktop */}
+      <div className="mt-3 sm:mt-4 pt-3 border-t border-[var(--border-subtle)] space-y-1.5">
+        <div className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)] text-left">
           External Trackers
         </div>
-        <div className="grid grid-cols-2 gap-1.5">
+        <div className="grid grid-cols-4 sm:grid-cols-2 gap-1.5">
           {externalTrackers.map((tr) => (
             <a
               key={tr.label}
               href={tr.href}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center justify-center gap-1 rounded-lg border border-white/10 bg-[#141419] hover:text-white px-2.5 py-1.5 text-[11px] font-medium text-neutral-300 transition-colors"
+              className="inline-flex items-center justify-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-1)] hover:text-[var(--text-primary)] px-2 py-1.5 text-[11px] font-medium text-[var(--text-secondary)] transition-colors"
             >
-              <span>{tr.label}</span>
-              <ExternalLink className="h-2.5 w-2.5 opacity-60" />
+              <span className="truncate">{tr.label}</span>
+              <ExternalLink className="h-2.5 w-2.5 opacity-60 shrink-0" />
             </a>
           ))}
         </div>
       </div>
-
-      {user && (
-        <div className="mt-5 flex justify-center gap-1.5">
-          {[1, 2, 3, 4, 5].map((n) => (
-            <button key={n} onClick={() => rate.mutate(n)} aria-label={`Rate ${n}`}>
-              <Star
-                className={`h-5 w-5 transition duration-200 ${
-                  (myRating.data ?? 0) >= n
-                    ? "fill-primary text-primary filter drop-shadow-[0_0_4px_rgba(236,72,153,0.2)]"
-                    : "text-muted-foreground hover:text-primary"
-                }`}
-              />
-            </button>
-          ))}
-        </div>
-      )}
 
       {allCovers.length > 0 && (
         <Dialog open={isGalleryOpen} onOpenChange={setIsGalleryOpen}>

@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { Star, BookOpen, Trophy, Users, Heart, ChevronDown, ChevronUp, Tag, Clock } from "lucide-react";
+import { Star, BookOpen, Trophy, Users, Heart, ChevronDown, ChevronUp, Tag, Clock, Eye } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { LiveSeriesEditor } from "@/components/admin/LiveSeriesEditor";
 import { FormattedText } from "@/components/FormattedText";
@@ -161,29 +161,34 @@ export const SeriesHeader = React.memo(function SeriesHeader({
   }, [genres, tags, CORE_GENRES_SET]);
 
   return (
-    <main className="min-w-0 flex-1 text-center sm:text-left">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+    <main className="min-w-0 flex-1 text-left">
+      <div className="mb-2 sm:mb-3 flex flex-wrap items-center justify-between gap-2">
         {/* Breadcrumb lives at the page level (TitleDetailPageContent) — intentionally empty here */}
 
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => toggleFavorite.mutate()}
-            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-sans font-semibold border transition-all duration-200 cursor-pointer shadow-sm ${
+            className={`hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-sans font-semibold border transition-all duration-200 cursor-pointer shadow-sm ${
               isFavorited.data
-                ? "border-rose-500/50 bg-rose-950/30 text-rose-300 hover:bg-rose-950/50 shadow-[0_0_10px_rgba(244,63,94,0.2)]"
-                : "border-white/10 bg-neutral-900/70 text-neutral-400 hover:text-rose-400"
+                ? "text-[var(--accent-primary)] border-[var(--border-default)]"
+                : "border-[var(--border-subtle)] bg-[var(--surface-1)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
             }`}
+            style={
+              isFavorited.data
+                ? { backgroundColor: "color-mix(in srgb, var(--accent-primary) 14%, transparent)" }
+                : undefined
+            }
             title={isFavorited.data ? "Favorited" : "Mark as Favorite"}
           >
-            <Heart className={`h-3.5 w-3.5 transition-transform duration-200 ${isFavorited.data ? "fill-rose-500 text-rose-500 scale-110" : ""}`} />
+            <Heart className={`h-3.5 w-3.5 transition-transform duration-200 ${isFavorited.data ? "fill-current scale-110" : ""}`} />
             <span>{isFavorited.data ? "Favorited" : "Favorite"}</span>
           </button>
           <LiveSeriesEditor series={s} slug={slug} />
         </div>
       </div>
 
-      <div className="mb-2.5 flex flex-wrap items-center justify-center gap-1.5 sm:justify-start">
+      <div className="mb-2 flex flex-wrap items-center justify-start gap-1.5">
         <span className="rounded-full uppercase text-[10px] font-mono font-bold tracking-wider px-2 py-0.5 bg-purple-950/50 text-purple-300 border border-purple-500/30">
           {s.type}
         </span>
@@ -233,30 +238,47 @@ export const SeriesHeader = React.memo(function SeriesHeader({
         <p className="mt-1.5 text-xs leading-relaxed text-neutral-400 font-sans font-normal">{s.alternative_titles}</p>
       )}
 
-      <div className="mt-3.5 flex flex-wrap items-center justify-center gap-x-3 sm:gap-x-4 gap-y-2 text-xs sm:justify-start font-sans">
+      <div className="mt-3 flex flex-wrap items-center justify-start gap-x-3 sm:gap-x-4 gap-y-2 text-xs font-sans">
         {seriesRank && (
-          <span className="inline-flex items-center gap-1.5 rounded-md bg-amber-500/10 border border-amber-500/25 px-2 py-0.5 text-xs font-mono font-bold text-amber-300 shadow-sm shadow-amber-500/5">
-            <Trophy className="h-3.5 w-3.5 text-amber-400" />
-            <span>#{seriesRank.toLocaleString()}</span>
+          <span
+            className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border-subtle)] px-2 py-0.5 text-xs font-mono font-bold"
+            style={{
+              backgroundColor: "color-mix(in srgb, var(--accent-highlight) 14%, transparent)",
+              color: "var(--accent-highlight)",
+            }}
+          >
+            <Trophy className="h-3.5 w-3.5" />
+            <span className="tabular-nums">#{seriesRank.toLocaleString()}</span>
           </span>
         )}
-        <span className="inline-flex items-center gap-1.5 text-neutral-400">
-          <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
-          <span className="font-mono font-bold text-white">
+        <span className="inline-flex items-center gap-1 text-[var(--text-secondary)]">
+          <Star className="h-3.5 w-3.5 fill-[var(--accent-highlight)] text-[var(--accent-highlight)]" />
+          <span className="font-mono font-bold text-[var(--text-primary)] tabular-nums">
             {Number(s.rating_average || 0).toFixed(1)}
           </span>
-          <span className="text-[11px] text-neutral-500 font-sans">({ratingsCount?.toLocaleString() ?? 0})</span>
+          <span className="text-[11px] text-[var(--text-muted)] font-sans tabular-nums">({ratingsCount?.toLocaleString() ?? 0})</span>
         </span>
-        <span className="inline-flex items-center gap-1.5 text-neutral-400">
-          <Users className="h-3.5 w-3.5 text-neutral-400" />
-          <span className="font-mono font-bold text-white">
+        <Link
+          href={`/title/${slug}/followers`}
+          className="inline-flex items-center gap-1 text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+        >
+          <Users className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+          <span className="font-mono font-bold text-[var(--text-primary)] tabular-nums">
             {followersCount?.toLocaleString() ?? 0}
           </span>
-          <span className="text-[11px] text-neutral-500 font-sans">followers</span>
+          <span className="text-[11px] text-[var(--text-muted)] font-sans">followers</span>
+        </Link>
+        <span className="inline-flex items-center gap-1 text-[var(--text-secondary)] font-sans">
+          <Eye className="h-3.5 w-3.5 text-[var(--accent-secondary)]" />
+          <span className="font-mono font-bold text-[var(--text-primary)] tabular-nums">{Number(s.view_count || 0).toLocaleString()}</span>
+          <span className="text-[11px] text-[var(--text-muted)]">views</span>
         </span>
-        <span className="text-neutral-400 font-sans">
-          <span className="font-mono font-bold text-white">{Number(s.view_count || 0).toLocaleString()}</span>
-          <span className="text-[11px] text-neutral-500 ml-1">views</span>
+        <span
+          className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-1)] px-1.5 py-0.5 text-[9px] font-mono font-bold uppercase tracking-wider text-[var(--accent-secondary)]"
+          title="Views, follows, and ratings sync in real time"
+        >
+          <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent-secondary)] animate-pulse" />
+          Live
         </span>
         {uniqueChapterCount > 0 && (() => {
           const totalMin = Math.round(uniqueChapterCount * 3.5);
@@ -264,51 +286,51 @@ export const SeriesHeader = React.memo(function SeriesHeader({
           const mins = totalMin % 60;
           const label = hrs > 0 ? `~${hrs}h ${mins}m` : `~${totalMin}m`;
           return (
-            <span className="inline-flex items-center gap-1 text-neutral-400 font-sans">
-              <Clock className="h-3.5 w-3.5 text-purple-400" />
-              <span className="font-mono font-bold text-purple-200">{label}</span>
-              <span className="text-[11px] text-neutral-500">read time</span>
+            <span className="inline-flex items-center gap-1 text-[var(--text-secondary)] font-sans">
+              <Clock className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+              <span className="font-mono font-bold text-[var(--text-primary)] tabular-nums">{label}</span>
+              <span className="text-[11px] text-[var(--text-muted)]">read time</span>
             </span>
           );
         })()}
       </div>
 
       {/* atsu.moe 5-Column Metadata Strip */}
-      <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 rounded-2xl border border-white/10 bg-[#111116]/90 p-3.5 text-left">
+      <div className="mt-3.5 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-1)]/90 p-3 sm:p-3.5 text-left">
         <div className="min-w-0">
-          <div className="text-[9px] font-mono font-bold uppercase tracking-widest text-neutral-500">Type</div>
-          <div className="mt-0.5 text-xs font-semibold text-white capitalize truncate">{s.type || "Manhwa"}</div>
+          <div className="text-[9px] font-mono font-bold uppercase tracking-widest text-[var(--text-muted)]">Type</div>
+          <div className="mt-0.5 text-xs font-semibold text-[var(--text-primary)] capitalize truncate">{s.type || "Manhwa"}</div>
         </div>
         <div className="min-w-0">
-          <div className="text-[9px] font-mono font-bold uppercase tracking-widest text-neutral-500">Status</div>
-          <div className="mt-0.5 text-xs font-semibold text-emerald-300 truncate">{statusLabel(s.status || "ongoing")}</div>
+          <div className="text-[9px] font-mono font-bold uppercase tracking-widest text-[var(--text-muted)]">Status</div>
+          <div className="mt-0.5 text-xs font-semibold text-[var(--accent-secondary)] truncate">{statusLabel(s.status || "ongoing")}</div>
         </div>
         <div className="min-w-0">
-          <div className="text-[9px] font-mono font-bold uppercase tracking-widest text-neutral-500">Year</div>
-          <div className="mt-0.5 text-xs font-semibold text-white font-mono truncate">{s.release_year || "2024"}</div>
+          <div className="text-[9px] font-mono font-bold uppercase tracking-widest text-[var(--text-muted)]">Year</div>
+          <div className="mt-0.5 text-xs font-semibold text-[var(--text-primary)] font-mono truncate">{s.release_year || "2024"}</div>
         </div>
         <div className="min-w-0">
-          <div className="text-[9px] font-mono font-bold uppercase tracking-widest text-neutral-500">Author</div>
-          <div className="mt-0.5 text-xs font-semibold text-white truncate">
+          <div className="text-[9px] font-mono font-bold uppercase tracking-widest text-[var(--text-muted)]">Author</div>
+          <div className="mt-0.5 text-xs font-semibold text-[var(--text-primary)] truncate">
             {authors.length > 0 ? authors[0] : artists.length > 0 ? artists[0] : "Studio Staff"}
           </div>
         </div>
         <div className="min-w-0 col-span-2 sm:col-span-1">
-          <div className="text-[9px] font-mono font-bold uppercase tracking-widest text-neutral-500">Other Names</div>
-          <div className="mt-0.5 text-xs font-medium text-neutral-300 truncate" title={s.alternative_titles || ""}>
+          <div className="text-[9px] font-mono font-bold uppercase tracking-widest text-[var(--text-muted)]">Other Names</div>
+          <div className="mt-0.5 text-xs font-medium text-[var(--text-secondary)] truncate" title={s.alternative_titles || ""}>
             {s.alternative_titles || "—"}
           </div>
         </div>
       </div>
 
       {/* Series followed by ElasticStack */}
-      <div className="mt-3 flex items-center justify-center sm:justify-start">
+      <div className="mt-3 flex items-center justify-start">
         <SeriesFollowersStack
           seriesId={s.id}
           seriesTitle={s.title}
           slug={slug}
           followersCount={followersCount}
-          itemSize={32}
+          itemSize={30}
         />
       </div>
 
@@ -319,7 +341,7 @@ export const SeriesHeader = React.memo(function SeriesHeader({
       )}
 
       {/* Mobile Toggle Button for Metadata (Genres, Tags, Authors, Artists, Details) */}
-      <div className="sm:hidden mt-3 flex items-center justify-center">
+      <div className="sm:hidden mt-3 flex items-center justify-start">
         <button
           type="button"
           onClick={() => setShowMobileMetadata((prev) => !prev)}
