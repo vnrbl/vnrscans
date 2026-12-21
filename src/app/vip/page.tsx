@@ -128,6 +128,8 @@ export default function VipPage() {
     () => Boolean(myStatus?.subscriptions.some((s) => Boolean(s.stripe_customer_id))),
     [myStatus?.subscriptions]
   );
+  const isLifetimeVip = Boolean(myStatus?.isVip && !myStatus.vipExpiresAt);
+  const isTimedVip = Boolean(myStatus?.isVip && myStatus.vipExpiresAt);
 
   const handleClaimGift = async (subscriptionId: string) => {
     setClaimingId(subscriptionId);
@@ -566,6 +568,7 @@ export default function VipPage() {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-5 items-stretch">
         {plans.map((plan) => {
           const isCurrent = Boolean(myStatus?.isVip && myStatus.vipTier === plan.id);
+          const blockedByLifetime = isLifetimeVip;
           const isBusy = busyPlanId === plan.id;
           const offer = getPlanOffer(plan, billing);
           const monthlyEq =
@@ -658,10 +661,10 @@ export default function VipPage() {
                 <Button
                   type="button"
                   onClick={() => void handleCheckout(plan)}
-                  disabled={isCurrent || Boolean(busyPlanId)}
+                  disabled={blockedByLifetime || Boolean(busyPlanId)}
                   className="h-11 w-full rounded-xl text-xs font-bold gap-2 cursor-pointer"
                   style={
-                    !isCurrent && plan.is_popular
+                    !blockedByLifetime && plan.is_popular
                       ? { backgroundColor: plan.badge_color, color: "#09090b" }
                       : undefined
                   }
@@ -671,19 +674,23 @@ export default function VipPage() {
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
                       Redirecting to {activeGatewayMeta.name}...
                     </>
-                  ) : isCurrent ? (
-                    "Current Active Plan"
+                  ) : blockedByLifetime ? (
+                    isCurrent ? "Lifetime VIP Active" : "Covered by Lifetime VIP"
                   ) : (
                     <>
                       <Lock className="h-3.5 w-3.5" />
-                      {user
-                        ? `Pay with ${activeGatewayMeta.name} — ${formatUsdCents(offer.priceCents, plan.currency)}`
-                        : "Sign In to Subscribe"}
+                      {!user
+                        ? "Sign In to Subscribe"
+                        : isTimedVip
+                          ? `Extend +${billing === "yearly" ? "1 yr" : "1 mo"} — ${formatUsdCents(offer.priceCents, plan.currency)}`
+                          : `Pay with ${activeGatewayMeta.name} — ${formatUsdCents(offer.priceCents, plan.currency)}`}
                     </>
                   )}
                 </Button>
                 <p className="text-center text-[10px] text-muted-foreground font-mono">
-                  {activeGatewayMeta.shortLabel} • Instant activation • No manual TX ID
+                  {isTimedVip
+                    ? "Stacks onto your current expiry as 1 active VIP"
+                    : `${activeGatewayMeta.shortLabel} • Instant activation • No manual TX ID`}
                 </p>
               </div>
             </div>

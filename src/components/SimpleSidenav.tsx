@@ -4,6 +4,7 @@ import React, { lazy, Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  Bell,
   BookOpen,
   Check,
   ChevronRight,
@@ -48,6 +49,10 @@ import {
   type PresenceStatus,
 } from "@/lib/roles-store";
 import { AvatarMedia } from "@/components/profile/AvatarMedia";
+import {
+  SidenavNotificationsPanel,
+  useSidenavNotifications,
+} from "@/components/notifications/SidenavNotificationsPopover";
 import { cn } from "@/lib/utils";
 
 const NavbarSearch = lazy(() =>
@@ -82,6 +87,7 @@ export function SimpleSidenav() {
   const [communityExpanded, setCommunityExpanded] = useState(false);
   const [quickMenuOpen, setQuickMenuOpen] = useState(false);
   const [themePopoverOpen, setThemePopoverOpen] = useState(false);
+  const [notifPopoverOpen, setNotifPopoverOpen] = useState(false);
   const [displayName, setDisplayName] = useState<string>(liveSettings.siteName);
   const [username, setUsername] = useState<string>("reader");
   const [presence, setPresence] = useState<PresenceStatus>("online");
@@ -89,6 +95,8 @@ export function SimpleSidenav() {
   const [avatarFrame, setAvatarFrame] = useState<MediaFraming>(DEFAULT_AVATAR_FRAME);
   const [avatarShape, setAvatarShape] = useState<AvatarShape>("rounded");
   const themePopoverRef = useRef<HTMLDivElement | null>(null);
+  const notifPopoverRef = useRef<HTMLDivElement | null>(null);
+  const { unreadCount } = useSidenavNotifications();
 
   useEffect(() => {
     try {
@@ -134,6 +142,7 @@ export function SimpleSidenav() {
       if (e.key === "Escape") {
         setQuickMenuOpen(false);
         setThemePopoverOpen(false);
+        setNotifPopoverOpen(false);
         setMobileOpen(false);
       }
     };
@@ -170,6 +179,20 @@ export function SimpleSidenav() {
     document.addEventListener("mousedown", onMouseDown);
     return () => document.removeEventListener("mousedown", onMouseDown);
   }, [themePopoverOpen]);
+
+  useEffect(() => {
+    if (!notifPopoverOpen) return;
+    const onMouseDown = (e: MouseEvent) => {
+      if (
+        notifPopoverRef.current &&
+        !notifPopoverRef.current.contains(e.target as Node)
+      ) {
+        setNotifPopoverOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onMouseDown);
+    return () => document.removeEventListener("mousedown", onMouseDown);
+  }, [notifPopoverOpen]);
 
   const toggleCollapsed = () => {
     setCollapsed((prev) => {
@@ -524,8 +547,69 @@ export function SimpleSidenav() {
         })}
       </div>
 
-      {/* ─── Bottom Utility Links (Color Theme + Support & Settings) ─── */}
+      {/* ─── Bottom Utility Links (Notifications + Color Theme + Support & Settings) ─── */}
       <div className="mt-auto pt-4 space-y-0.5 relative">
+        {/* Notifications & Messages Bell (live DB-synced) */}
+        <div ref={notifPopoverRef} className="relative">
+          <button
+            type="button"
+            onClick={() => {
+              setThemePopoverOpen(false);
+              setQuickMenuOpen(false);
+              setNotifPopoverOpen((v) => !v);
+            }}
+            className={cn(
+              "group relative flex w-full items-center rounded-lg transition-colors cursor-pointer",
+              isSlim ? "mx-auto h-10 w-10 justify-center" : "gap-2.5 px-2.5 py-2 text-[13px] font-medium",
+              notifPopoverOpen
+                ? "bg-[var(--surface-2)] text-white"
+                : "text-neutral-400 hover:bg-[var(--surface-1)] hover:text-white"
+            )}
+            aria-label="Notifications and messages"
+          >
+            <span className="relative inline-flex shrink-0">
+              <Bell className="h-[18px] w-[18px] stroke-[1.65]" />
+              {isSlim && unreadCount > 0 && (
+                <span
+                  className="absolute -right-1.5 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full px-1 text-[9px] font-mono font-bold leading-none tabular-nums"
+                  style={{
+                    backgroundColor: "var(--accent-primary)",
+                    color: "var(--text-on-primary)",
+                  }}
+                >
+                  {unreadCount > 9 ? "9+" : unreadCount}
+                </span>
+              )}
+            </span>
+            {!isSlim && (
+              <>
+                <span className="flex-1 text-left truncate">Notifications</span>
+                {unreadCount > 0 && (
+                  <span
+                    className="rounded-full px-1.5 py-0.5 text-[10px] font-mono font-bold leading-none tabular-nums shrink-0"
+                    style={{
+                      backgroundColor: "var(--accent-primary)",
+                      color: "var(--text-on-primary)",
+                    }}
+                  >
+                    {unreadCount > 9 ? "9+" : unreadCount}
+                  </span>
+                )}
+              </>
+            )}
+            {renderRailTooltip(
+              unreadCount > 0 ? `Notifications (${unreadCount})` : "Notifications",
+              isSlim
+            )}
+          </button>
+
+          <SidenavNotificationsPanel
+            open={notifPopoverOpen}
+            onClose={() => setNotifPopoverOpen(false)}
+            className="absolute bottom-full left-0 mb-2 lg:bottom-0 lg:left-full lg:mb-0 lg:ml-2.5 z-50 w-[min(22rem,calc(100vw-2rem))]"
+          />
+        </div>
+
         <div ref={themePopoverRef} className="relative">
           <button
             type="button"
@@ -880,6 +964,24 @@ export function SimpleSidenav() {
           >
             <Search className="h-4.5 w-4.5" />
           </button>
+          <Link
+            href="/notifications"
+            aria-label="Notifications"
+            className="relative grid h-9 w-9 place-items-center rounded-lg text-neutral-300 hover:bg-white/10"
+          >
+            <Bell className="h-4.5 w-4.5" />
+            {unreadCount > 0 && (
+              <span
+                className="absolute right-0.5 top-0.5 grid h-4 min-w-4 place-items-center rounded-full px-1 text-[9px] font-mono font-bold leading-none tabular-nums"
+                style={{
+                  backgroundColor: "var(--accent-primary)",
+                  color: "var(--text-on-primary)",
+                }}
+              >
+                {unreadCount > 9 ? "9+" : unreadCount}
+              </span>
+            )}
+          </Link>
           <Link
             href={user ? "/profile" : "/auth"}
             className="grid h-8 w-8 place-items-center overflow-hidden rounded-full border border-white/15 bg-purple-700/40 text-[11px] font-bold text-white"

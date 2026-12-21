@@ -217,37 +217,28 @@ export async function activateVipFromStripeSession(session: any): Promise<{
 
   const admin = getSupabaseAdmin();
 
-  const { error: subErr } = await admin.from("vip_subscriptions").upsert(
-    {
-      user_id: userId,
-      plan_id: planId,
-      billing_cycle: billingCycle,
-      status: "active",
-      payment_provider: "stripe",
-      payment_reference: stripeSubscriptionId || stripeSessionId,
-      stripe_session_id: stripeSessionId || null,
-      stripe_customer_id: stripeCustomerId,
-      stripe_subscription_id: stripeSubscriptionId,
-      amount_cents: Math.max(0, Math.round(amountCents)),
-      starts_at: nowIso,
-      expires_at: expiresAt,
-      updated_at: nowIso,
-    },
-    { onConflict: "stripe_session_id" }
-  );
-  if (subErr) throw subErr;
+  const { data: rpcData, error: rpcErr } = await admin.rpc("upsert_paid_vip_subscription", {
+    _user_id: userId,
+    _plan_id: planId,
+    _billing_cycle: billingCycle,
+    _provider: "stripe",
+    _payment_reference: stripeSubscriptionId || stripeSessionId,
+    _amount_cents: Math.max(0, Math.round(amountCents)),
+    _stripe_session_id: stripeSessionId || null,
+    _stripe_customer_id: stripeCustomerId,
+    _stripe_subscription_id: stripeSubscriptionId,
+    _gateway_order_id: null,
+  });
+  if (rpcErr) throw rpcErr;
 
-  const { error: profErr } = await admin
-    .from("profiles")
-    .update({
-      is_vip: true,
-      vip_tier: planId,
-      vip_expires_at: expiresAt,
-    })
-    .eq("user_id", userId);
-  if (profErr) throw profErr;
-
-  return { userId, planId, billingCycle, expiresAt };
+  return {
+    userId,
+    planId: String((rpcData as any)?.plan_id || planId),
+    billingCycle: ((rpcData as any)?.billing_cycle === "yearly" ? "yearly" : "monthly") as
+      | "monthly"
+      | "yearly",
+    expiresAt: String((rpcData as any)?.expires_at || expiresAt),
+  };
 }
 
 export async function syncVipFromStripeSubscription(subscription: any): Promise<void> {

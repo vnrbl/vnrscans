@@ -53,6 +53,22 @@ export async function POST(req: Request) {
         : paymentConfig.defaultGateway;
 
     const admin = getSupabaseAdmin();
+
+    // Prevent purchasing a second VIP while Lifetime VIP is active
+    const { data: activeSub } = await admin
+      .from("vip_subscriptions")
+      .select("id, billing_cycle, expires_at")
+      .eq("user_id", user.id)
+      .eq("status", "active")
+      .maybeSingle();
+
+    if (activeSub && (activeSub.billing_cycle === "lifetime" || !activeSub.expires_at)) {
+      return NextResponse.json(
+        { error: "You already have an active Lifetime VIP membership." },
+        { status: 409 }
+      );
+    }
+
     const { data: plan, error: planErr } = await admin
       .from("vip_plans")
       .select("*")

@@ -124,40 +124,24 @@ export async function activateVipFromGatewayOrder(params: {
   subscriptionId?: string | null;
 }): Promise<{ expiresAt: string | null }> {
   const admin = getSupabaseAdmin();
-  const nowIso = new Date().toISOString();
-  const expiresAt = computeExpiryIso(params.billingCycle);
 
-  const { error: subErr } = await admin.from("vip_subscriptions").upsert(
-    {
-      user_id: params.userId,
-      plan_id: params.planId,
-      billing_cycle: params.billingCycle,
-      status: "active",
-      payment_provider: params.provider,
-      payment_reference: params.subscriptionId || params.gatewayOrderId,
-      gateway_order_id: `${params.provider}:${params.gatewayOrderId}`,
-      stripe_customer_id: params.customerId ?? null,
-      stripe_subscription_id: params.subscriptionId ?? null,
-      amount_cents: Math.max(0, Math.round(params.amountCents)),
-      starts_at: nowIso,
-      expires_at: expiresAt,
-      updated_at: nowIso,
-    },
-    { onConflict: "gateway_order_id" }
-  );
-  if (subErr) throw subErr;
+  const { data: rpcData, error: rpcErr } = await admin.rpc("upsert_paid_vip_subscription", {
+    _user_id: params.userId,
+    _plan_id: params.planId,
+    _billing_cycle: params.billingCycle,
+    _provider: params.provider,
+    _payment_reference: params.subscriptionId || params.gatewayOrderId,
+    _amount_cents: Math.max(0, Math.round(params.amountCents)),
+    _stripe_session_id: null,
+    _stripe_customer_id: params.customerId ?? null,
+    _stripe_subscription_id: params.subscriptionId ?? null,
+    _gateway_order_id: `${params.provider}:${params.gatewayOrderId}`,
+  });
+  if (rpcErr) throw rpcErr;
 
-  const { error: profErr } = await admin
-    .from("profiles")
-    .update({
-      is_vip: true,
-      vip_tier: params.planId,
-      vip_expires_at: expiresAt,
-    })
-    .eq("user_id", params.userId);
-  if (profErr) throw profErr;
-
-  return { expiresAt };
+  return {
+    expiresAt: (rpcData as any)?.expires_at ?? computeExpiryIso(params.billingCycle),
+  };
 }
 
 function bytesToBase64(bytes: ArrayBuffer): string {

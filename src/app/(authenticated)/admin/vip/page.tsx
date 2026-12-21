@@ -174,11 +174,23 @@ export default function AdminVipPage() {
   }, []);
 
   const kpis = useMemo(() => {
-    const active = subs.filter((s) => s.status === "active").length;
+    const active = new Set(subs.filter((s) => s.status === "active").map((s) => s.user_id)).size;
     const pending = subs.filter((s) => s.status === "pending" || s.status === "granted").length;
     const activePlans = plans.filter((p) => p.is_active).length;
     return { active, pending, activePlans };
   }, [subs, plans]);
+
+  const selectedUserActiveSub = useMemo(
+    () =>
+      grantUserId
+        ? subs.find((s) => s.user_id === grantUserId && s.status === "active") || null
+        : null,
+    [grantUserId, subs]
+  );
+  const selectedUserIsLifetime = Boolean(
+    selectedUserActiveSub &&
+      (selectedUserActiveSub.billing_cycle === "lifetime" || !selectedUserActiveSub.expires_at)
+  );
 
   const handlePlanChange = (id: string, patch: Partial<VipPlan>) => {
     setPlans((prev) => prev.map((p) => (p.id === id ? { ...p, ...patch } : p)));
@@ -545,13 +557,23 @@ export default function AdminVipPage() {
             <Button
               size="sm"
               onClick={() => void handleDirectGrant()}
-              disabled={granting || !grantUserId}
+              disabled={granting || !grantUserId || selectedUserIsLifetime}
               className="h-10 px-4 text-xs"
             >
               {granting ? "..." : "Grant"}
             </Button>
           </div>
         </div>
+        {selectedUserIsLifetime && (
+          <p className="text-[11px] font-mono text-amber-300">
+            This member already has an active Lifetime VIP — granting another Lifetime VIP is blocked.
+          </p>
+        )}
+        {selectedUserActiveSub && !selectedUserIsLifetime && (
+          <p className="text-[11px] font-mono text-neutral-300">
+            This member has an active {selectedUserActiveSub.billing_cycle} VIP — claiming a gift will stack +{grantCycle === "yearly" ? "1 year" : grantCycle === "monthly" ? "1 month" : "upgrade to Lifetime"} onto their single active membership.
+          </p>
+        )}
       </div>
 
       {/* Subscriptions Queue */}
