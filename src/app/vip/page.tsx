@@ -21,6 +21,14 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth, useIsAdmin } from "@/hooks/useAuth";
 import { useLiveSiteSettings } from "@/lib/site-settings-store";
 import {
+  DEFAULT_PAYMENT_CONFIG,
+  PAYMENT_GATEWAY_CATALOG,
+  formatLocalCurrencyEstimate,
+  type GatewayRuntimeStatus,
+  type PaymentConfig,
+  type PaymentGatewayId,
+} from "@/lib/payment-gateways";
+import {
   DEFAULT_VIP_PLANS,
   claimVipGift,
   fetchActiveVipPlans,
@@ -32,11 +40,29 @@ import {
 import { formatAppDate } from "@/lib/date";
 import { Button } from "@/components/ui/button";
 
-interface GatewayStatus {
+interface MultiGatewayStatusResponse {
+  paymentConfig: PaymentConfig;
+  gateways: Record<PaymentGatewayId, GatewayRuntimeStatus>;
   configured: boolean;
   webhookConfigured: boolean;
   mode: "live" | "test" | "unconfigured";
-  provider: "stripe";
+  provider: PaymentGatewayId;
+}
+
+function submitHiddenPostForm(action: string, fields: Record<string, string>) {
+  const form = document.createElement("form");
+  form.method = "POST";
+  form.action = action;
+  form.style.display = "none";
+  for (const [k, v] of Object.entries(fields)) {
+    const input = document.createElement("input");
+    input.type = "hidden";
+    input.name = k;
+    input.value = v;
+    form.appendChild(input);
+  }
+  document.body.appendChild(form);
+  form.submit();
 }
 
 export default function VipPage() {
@@ -47,6 +73,7 @@ export default function VipPage() {
   const liveSettings = useLiveSiteSettings();
 
   const [billing, setBilling] = useState<"monthly" | "yearly">("monthly");
+  const [selectedGateway, setSelectedGateway] = useState<PaymentGatewayId | null>(null);
   const [busyPlanId, setBusyPlanId] = useState<string | null>(null);
   const [claimingId, setClaimingId] = useState<string | null>(null);
   const [portalBusy, setPortalBusy] = useState(false);
@@ -61,11 +88,9 @@ export default function VipPage() {
 
   const gatewayQ = useQuery({
     queryKey: ["vip-gateway-status"],
-    queryFn: async (): Promise<GatewayStatus> => {
+    queryFn: async (): Promise<MultiGatewayStatusResponse | null> => {
       const res = await fetch("/api/vip/gateway-status", { cache: "no-store" });
-      if (!res.ok) {
-        return { configured: false, webhookConfigured: false, mode: "unconfigured", provider: "stripe" };
-      }
+      if (!res.ok) return null;
       return res.json();
     },
     staleTime: 30_000,
@@ -77,6 +102,21 @@ export default function VipPage() {
     enabled: Boolean(user?.id),
     staleTime: 15_000,
   });
+
+  const paymentConfig: PaymentConfig = gatewayQ.data?.paymentConfig || DEFAULT_PAYMENT_CONFIG;
+  const enabledGateways = paymentConfig.enabledGateways;
+  const activeGateway: PaymentGatewayId =
+    selectedGateway && enabledGateways.includes(selectedGateway)
+      ? selectedGateway
+      : paymentConfig.defaultGateway;
+  const activeGatewayMeta = PAYMENT_GATEWAY_CATALOG[activeGateway];
+  const activeGatewayReady = Boolean(gatewayQ.data?.gateways?.[activeGateway]?.configured);
+
+  useEffect(() => {
+    if (!selectedGateway && paymentConfig.defaultGateway) {
+      setSelectedGateway(paymentConfig.defaultGateway);
+    }
+  }, [paymentConfig.defaultGateway, selectedGateway]);
 
   const plans = plansQ.data && plansQ.data.length > 0 ? plansQ.data : DEFAULT_VIP_PLANS;
   const myStatus = statusQ.data;
@@ -108,12 +148,12 @@ export default function VipPage() {
     }
   };
 
-  // Automatically verify real Stripe Checkout return
+  // Automatically verify return from ANY configured payment gateway
   useEffect(() => {
     if (handledCheckoutRef.current || typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
     const state = params.get("checkout");
-    const sessionId = params.get("session_id");
+    const gateway = (params.get("gateway") || "stripe").toLowerCase();
 
     if (state === "cancelled") {
       handledCheckoutRef.current = true;
@@ -122,7 +162,24 @@ export default function VipPage() {
       return;
     }
 
-    if (state === "success" && sessionId && user?.id) {
+    const sessionId = params.get("session_id");
+    const paypalToken = params.get("token");
+    const pidx = params.get("pidx");
+    const purchaseOrderId = params.get("purchase_order_id");
+    const esewaData = params.get("data");
+    const razorpayLinkId = params.get("razorpay_payment_link_id");
+    const npId = params.get("NP_id");
+
+    const hasVerifyToken =
+      Boolean(sessionId) ||
+      Boolean(paypalToken) ||
+      Boolean(pidx) ||
+      Boolean(esewaData) ||
+      Boolean(razorpayLinkId) ||
+      Boolean(npId) ||
+      gateway === "lemonsqueezy";
+
+    if (state === "success" && hasVerifyToken && user?.id) {
       handledCheckoutRef.current = true;
       setVerifying(true);
       (async () => {
@@ -137,17 +194,30 @@ export default function VipPage() {
               "Content-Type": "application/json",
               Authorization: `Bearer ${token}`,
             },
-            body: JSON.stringify({ sessionId }),
+            body: JSON.stringify({
+              gateway,
+              sessionId,
+              orderId: paypalToken,
+              pidx,
+              purchaseOrderId,
+              data: esewaData,
+              paymentLinkId: razorpayLinkId,
+              paymentId: npId,
+            }),
           });
           const payload: any = await res.json().catch(() => ({}));
           if (!res.ok) throw new Error(payload?.error || "Could not verify payment session.");
 
-          await qc.invalidateQueries({ queryKey: ["vip-my-status", user.id] });
-          await qc.invalidateQueries({ queryKey: ["profile"] });
+          await Promise.all([
+            qc.invalidateQueries({ queryKey: ["vip-my-status", user.id] }),
+            qc.invalidateQueries({ queryKey: ["my-vip-access", user.id] }),
+            qc.invalidateQueries({ queryKey: ["profile"] }),
+          ]);
+
           if (payload?.active) {
             toast.success("Payment confirmed! Your VIP membership is now active.");
           } else {
-            toast.info("Payment is still processing. Your VIP badge will appear shortly.");
+            toast.info("Payment received and processing. Your VIP badge will activate shortly.");
           }
         } catch (err: any) {
           toast.error(err?.message || "Payment verification error.");
@@ -183,14 +253,24 @@ export default function VipPage() {
         body: JSON.stringify({
           planId: plan.id,
           billingCycle: billing,
+          gateway: activeGateway,
         }),
       });
       const payload: any = await res.json().catch(() => ({}));
 
-      if (!res.ok || !payload?.url) {
+      if (!res.ok) {
         throw new Error(
           payload?.error || "Payment gateway is temporarily unavailable. Please try again soon."
         );
+      }
+
+      if (payload?.formAction && payload?.formFields) {
+        submitHiddenPostForm(payload.formAction, payload.formFields);
+        return;
+      }
+
+      if (!payload?.url) {
+        throw new Error("Gateway did not return a checkout URL.");
       }
 
       window.location.assign(payload.url);
@@ -222,7 +302,7 @@ export default function VipPage() {
     }
   };
 
-  const gatewayReady = Boolean(gatewayQ.data?.configured);
+  const enabledNamesSummary = enabledGateways.map((g) => PAYMENT_GATEWAY_CATALOG[g].name).join(" • ");
 
   return (
     <div className="container mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-10 sm:py-14 space-y-10">
@@ -243,8 +323,8 @@ export default function VipPage() {
           Upgrade Your {liveSettings.siteName} Experience
         </h1>
         <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
-          Support faster translations, read ad-free with zero hold timers, and unlock exclusive
-          profile flair &amp; animated media perks. Instant activation via secure Stripe checkout.
+          Unlock offline chapter downloads, animated GIF/video avatars &amp; banners, reader Auto
+          Scroll &amp; Double-Page Spread — from just <strong className="text-foreground">$1/mo</strong>.
         </p>
 
         {/* Always-on discount offer banner */}
@@ -261,47 +341,85 @@ export default function VipPage() {
         </div>
 
         {/* Billing Toggle */}
-        <div className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-1)] p-1 mt-2">
-          <button
-            type="button"
-            onClick={() => setBilling("monthly")}
-            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold cursor-pointer transition-colors ${
-              billing === "monthly"
-                ? "bg-[var(--primary)] text-[var(--primary-foreground)]"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            Monthly
-            <span
-              className="rounded-full px-1.5 py-0.5 text-[10px] font-mono font-bold"
-              style={{
-                backgroundColor: "color-mix(in srgb, var(--accent-highlight) 22%, transparent)",
-                color: billing === "monthly" ? "var(--primary-foreground)" : "var(--accent-highlight)",
-              }}
+        <div className="flex flex-col items-center gap-3 pt-1">
+          <div className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-1)] p-1">
+            <button
+              type="button"
+              onClick={() => setBilling("monthly")}
+              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold cursor-pointer transition-colors ${
+                billing === "monthly"
+                  ? "bg-[var(--primary)] text-[var(--primary-foreground)]"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
             >
-              -50%
-            </span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setBilling("yearly")}
-            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold cursor-pointer transition-colors ${
-              billing === "yearly"
-                ? "bg-[var(--primary)] text-[var(--primary-foreground)]"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            Yearly
-            <span
-              className="rounded-full px-1.5 py-0.5 text-[10px] font-mono font-bold"
-              style={{
-                backgroundColor: "color-mix(in srgb, var(--accent-secondary) 22%, transparent)",
-                color: billing === "yearly" ? "var(--primary-foreground)" : "var(--accent-secondary)",
-              }}
+              Monthly
+              <span
+                className="rounded-full px-1.5 py-0.5 text-[10px] font-mono font-bold"
+                style={{
+                  backgroundColor: "color-mix(in srgb, var(--accent-highlight) 22%, transparent)",
+                  color: billing === "monthly" ? "var(--primary-foreground)" : "var(--accent-highlight)",
+                }}
+              >
+                -50%
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setBilling("yearly")}
+              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold cursor-pointer transition-colors ${
+                billing === "yearly"
+                  ? "bg-[var(--primary)] text-[var(--primary-foreground)]"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
             >
-              Up to -63%
-            </span>
-          </button>
+              Yearly
+              <span
+                className="rounded-full px-1.5 py-0.5 text-[10px] font-mono font-bold"
+                style={{
+                  backgroundColor: "color-mix(in srgb, var(--accent-secondary) 22%, transparent)",
+                  color: billing === "yearly" ? "var(--primary-foreground)" : "var(--accent-secondary)",
+                }}
+              >
+                Up to -63%
+              </span>
+            </button>
+          </div>
+
+          {/* Multi-Gateway Payment Method Selector (when admin enabled > 1 gateway) */}
+          {enabledGateways.length > 1 && (
+            <div className="flex flex-wrap items-center justify-center gap-1.5">
+              <span className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground mr-1">
+                Pay via:
+              </span>
+              {enabledGateways.map((gwId) => {
+                const meta = PAYMENT_GATEWAY_CATALOG[gwId];
+                const isSelected = activeGateway === gwId;
+                return (
+                  <button
+                    key={gwId}
+                    type="button"
+                    onClick={() => setSelectedGateway(gwId)}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold cursor-pointer transition-colors ${
+                      isSelected
+                        ? "border-[var(--accent-secondary)] text-[var(--text-primary)]"
+                        : "border-[var(--border-subtle)] bg-[var(--surface-1)] text-muted-foreground hover:text-foreground"
+                    }`}
+                    style={
+                      isSelected
+                        ? { backgroundColor: "color-mix(in srgb, var(--accent-secondary) 16%, var(--surface-1))" }
+                        : undefined
+                    }
+                  >
+                    <CreditCard className="h-3 w-3" />
+                    <span>{meta.name}</span>
+                    {meta.currencyHint !== "USD" && (
+                      <span className="text-[9px] font-mono opacity-80">{meta.currencyHint}</span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
 
@@ -309,26 +427,23 @@ export default function VipPage() {
       {verifying && (
         <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-1)] p-4 flex items-center justify-center gap-2.5 text-sm font-semibold text-foreground">
           <Loader2 className="h-4 w-4 animate-spin text-[var(--accent-primary)]" />
-          Confirming your payment with Stripe and activating VIP...
+          Confirming your payment and activating VIP...
         </div>
       )}
 
-      {/* Admin-only setup notice when Stripe keys haven't been attached yet */}
-      {isAdmin && gatewayQ.isSuccess && !gatewayReady && (
+      {/* Admin-only setup notice when selected gateway needs secrets */}
+      {isAdmin && gatewayQ.isSuccess && !activeGatewayReady && (
         <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-1)] p-4 flex flex-wrap items-center justify-between gap-3">
           <div className="text-xs text-muted-foreground leading-relaxed">
-            <strong className="text-foreground">Admin Setup:</strong> Stripe live/test checkout is ready in code — connect{" "}
+            <strong className="text-foreground">Admin Setup:</strong> Selected gateway{" "}
+            <strong className="text-foreground">{activeGatewayMeta.name}</strong> needs secrets (
             <code className="rounded bg-[var(--surface-2)] px-1.5 py-0.5 font-mono text-[11px] text-foreground">
-              STRIPE_SECRET_KEY
-            </code>{" "}
-            and{" "}
-            <code className="rounded bg-[var(--surface-2)] px-1.5 py-0.5 font-mono text-[11px] text-foreground">
-              STRIPE_WEBHOOK_SECRET
-            </code>{" "}
-            to enable instant card checkout.
+              {activeGatewayMeta.requiredSecrets.join(", ")}
+            </code>
+            ) or switch your country preset in VIP Studio.
           </div>
           <Button asChild size="sm" variant="outline" className="text-xs shrink-0">
-            <Link href="/admin/vip">Open Stripe Setup</Link>
+            <Link href="/admin/vip">Manage Gateways</Link>
           </Button>
         </div>
       )}
@@ -455,6 +570,7 @@ export default function VipPage() {
           const offer = getPlanOffer(plan, billing);
           const monthlyEq =
             billing === "yearly" ? Math.round(offer.priceCents / 12) : offer.priceCents;
+          const localEst = formatLocalCurrencyEstimate(offer.priceCents, activeGateway, paymentConfig);
 
           return (
             <div
@@ -514,6 +630,7 @@ export default function VipPage() {
                   className="text-[11px] font-mono font-semibold"
                   style={{ color: "var(--accent-secondary)" }}
                 >
+                  {localEst ? `${localEst} • ` : ""}
                   {billing === "yearly"
                     ? `Just ${formatUsdCents(monthlyEq, plan.currency)}/mo • Save ${formatUsdCents(offer.savingsCents, plan.currency)}/yr`
                     : `Save ${formatUsdCents(offer.savingsCents, plan.currency)}/mo — Special offer applied`}
@@ -552,19 +669,21 @@ export default function VipPage() {
                   {isBusy ? (
                     <>
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      Redirecting to Checkout...
+                      Redirecting to {activeGatewayMeta.name}...
                     </>
                   ) : isCurrent ? (
                     "Current Active Plan"
                   ) : (
                     <>
                       <Lock className="h-3.5 w-3.5" />
-                      {user ? `Subscribe — ${formatUsdCents(offer.priceCents, plan.currency)}/${billing === "yearly" ? "yr" : "mo"}` : "Sign In to Subscribe"}
+                      {user
+                        ? `Pay with ${activeGatewayMeta.name} — ${formatUsdCents(offer.priceCents, plan.currency)}`
+                        : "Sign In to Subscribe"}
                     </>
                   )}
                 </Button>
                 <p className="text-center text-[10px] text-muted-foreground font-mono">
-                  Card • Apple Pay • Google Pay • Cancel anytime
+                  {activeGatewayMeta.shortLabel} • Instant activation • No manual TX ID
                 </p>
               </div>
             </div>
@@ -576,11 +695,10 @@ export default function VipPage() {
       <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-1)] px-5 py-3.5 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-[11px] font-mono text-muted-foreground">
         <span className="inline-flex items-center gap-1.5 text-foreground font-semibold">
           <Lock className="h-3.5 w-3.5 text-[var(--accent-secondary)]" />
-          Secured by Stripe
+          Supported: {enabledNamesSummary}
         </span>
-        <span>Instant automatic activation</span>
-        <span>No manual receipt or TX ID needed</span>
-        <span>Manage or cancel in 1 click</span>
+        <span>Instant automatic verification</span>
+        <span>Zero manual receipt pasting</span>
       </div>
 
       {/* Key VIP Perks Strip */}
@@ -588,20 +706,20 @@ export default function VipPage() {
         {[
           {
             icon: Zap,
-            title: "Instant Hold Bypass",
-            desc: "Read newly dropped chapters immediately while supporting the scanlation team.",
+            title: "Auto Scroll & Spread",
+            desc: "Hands-free Auto Scroll (creep/jump) and Double-Page Spread reading modes.",
             color: "var(--accent-primary)",
           },
           {
             icon: ShieldCheck,
-            title: "Clean Ad-Free Reader",
-            desc: "Distraction-free scrolling across manga, manhwa, manhua, and light novels.",
+            title: "Animated GIF & Video Profile",
+            desc: "Upload animated GIF & short MP4 avatars and profile cover banners.",
             color: "var(--accent-secondary)",
           },
           {
             icon: Download,
-            title: "Profile & Offline Flair",
-            desc: "Golden VIP crown badge, custom role highlight, and priority offline access.",
+            title: "Offline Chapter Downloads",
+            desc: "Save single or batch chapters offline and read anywhere without internet.",
             color: "var(--accent-highlight)",
           },
         ].map((item) => (

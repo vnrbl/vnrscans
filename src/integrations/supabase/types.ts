@@ -2083,6 +2083,7 @@ export type Database = {
           footer_variant: string
           id: string
           navbar_variant: string
+          payment_config: Json
           updated_at: string
           updated_by: string | null
         }
@@ -2097,6 +2098,7 @@ export type Database = {
           footer_variant?: string
           id?: string
           navbar_variant?: string
+          payment_config?: Json
           updated_at?: string
           updated_by?: string | null
         }
@@ -2110,6 +2112,7 @@ export type Database = {
           footer_variant?: string
           id?: string
           navbar_variant?: string
+          payment_config?: Json
           updated_at?: string
           updated_by?: string | null
         }
@@ -2332,6 +2335,7 @@ export type Database = {
           created_at: string
           expires_at: string | null
           id: string
+          gateway_order_id: string | null
           notes: string | null
           payment_provider: string
           payment_reference: string | null
@@ -2351,6 +2355,7 @@ export type Database = {
           created_at?: string
           expires_at?: string | null
           id?: string
+          gateway_order_id?: string | null
           notes?: string | null
           payment_provider?: string
           payment_reference?: string | null
@@ -2369,6 +2374,7 @@ export type Database = {
           created_at?: string
           expires_at?: string | null
           id?: string
+          gateway_order_id?: string | null
           notes?: string | null
           payment_provider?: string
           payment_reference?: string | null

@@ -6,10 +6,21 @@ import {
   Copy,
   CreditCard,
   Crown,
+  Globe2,
   Save,
   UserPlus,
   X,
 } from "lucide-react";
+import {
+  ALL_PAYMENT_GATEWAY_IDS,
+  COUNTRY_PAYMENT_PRESETS,
+  DEFAULT_PAYMENT_CONFIG,
+  PAYMENT_GATEWAY_CATALOG,
+  type CountryPresetId,
+  type GatewayRuntimeStatus,
+  type PaymentConfig,
+  type PaymentGatewayId,
+} from "@/lib/payment-gateways";
 import { toast } from "sonner";
 import { isSupabaseConfigured, supabase } from "@/integrations/supabase/client";
 import {
@@ -51,18 +62,85 @@ export default function AdminVipPage() {
   const [grantPlanId, setGrantPlanId] = useState("empress");
   const [grantCycle, setGrantCycle] = useState<VipBillingCycle>("monthly");
   const [granting, setGranting] = useState(false);
-  const [gateway, setGateway] = useState<{
-    configured: boolean;
-    webhookConfigured: boolean;
-    mode: "live" | "test" | "unconfigured";
-  } | null>(null);
+  const [paymentConfig, setPaymentConfig] = useState<PaymentConfig>(DEFAULT_PAYMENT_CONFIG);
+  const [gatewayStatuses, setGatewayStatuses] = useState<Record<PaymentGatewayId, GatewayRuntimeStatus> | null>(null);
+  const [savingGateways, setSavingGateways] = useState(false);
 
   const loadGatewayStatus = async () => {
     try {
       const res = await fetch("/api/vip/gateway-status", { cache: "no-store" });
-      if (res.ok) setGateway(await res.json());
+      if (res.ok) {
+        const data: any = await res.json();
+        if (data?.paymentConfig) setPaymentConfig(data.paymentConfig);
+        if (data?.gateways) setGatewayStatuses(data.gateways);
+      }
     } catch {}
   };
+
+  const handleApplyCountryPreset = (countryId: CountryPresetId) => {
+    const preset = COUNTRY_PAYMENT_PRESETS.find((c) => c.id === countryId);
+    if (!preset) return;
+    setPaymentConfig((prev) => ({
+      ...prev,
+      country: preset.id,
+      defaultGateway: preset.defaultGateway,
+      enabledGateways: [...preset.enabledGateways],
+    }));
+    toast.info(`Preset applied: ${preset.label}. Click "Save Payment Settings" to publish.`);
+  };
+
+  const handleToggleGateway = (gwId: PaymentGatewayId, enabled: boolean) => {
+    setPaymentConfig((prev) => {
+      const next = enabled
+        ? Array.from(new Set([...prev.enabledGateways, gwId]))
+        : prev.enabledGateways.filter((id) => id !== gwId);
+      if (next.length === 0) {
+        toast.error("Keep at least 1 payment gateway enabled.");
+        return prev;
+      }
+      const defaultGateway = next.includes(prev.defaultGateway) ? prev.defaultGateway : next[0];
+      return { ...prev, enabledGateways: next, defaultGateway };
+    });
+  };
+
+  const handleSavePaymentConfig = async () => {
+    setSavingGateways(true);
+    try {
+      const { data: sessData } = await supabase.auth.getSession();
+      const token = sessData?.session?.access_token;
+      if (!token) throw new Error("Please sign in again.");
+
+      const res = await fetch("/api/vip/gateway-status", {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(paymentConfig),
+      });
+      const payload: any = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(payload?.error || "Failed to save payment settings.");
+      if (payload?.paymentConfig) setPaymentConfig(payload.paymentConfig);
+      if (payload?.gateways) setGatewayStatuses(payload.gateways);
+      toast.success("Country & payment gateway settings saved live!");
+    } catch (err: any) {
+      toast.error(err?.message || "Could not save payment settings.");
+    } finally {
+      setSavingGateways(false);
+    }
+  };
+
+  const missingSecretsForEnabled = useMemo(() => {
+    if (!gatewayStatuses) return [] as Array<{ gateway: PaymentGatewayId; name: string; secrets: string[]; webhookPath?: string }>;
+    return paymentConfig.enabledGateways
+      .filter((gw) => !gatewayStatuses[gw]?.configured)
+      .map((gw) => ({
+        gateway: gw,
+        name: PAYMENT_GATEWAY_CATALOG[gw].name,
+        secrets: PAYMENT_GATEWAY_CATALOG[gw].requiredSecrets,
+        webhookPath: PAYMENT_GATEWAY_CATALOG[gw].webhookPath,
+      }));
+  }, [paymentConfig.enabledGateways, gatewayStatuses]);
 
   const loadAll = async () => {
     if (!isSupabaseConfigured()) {
@@ -172,68 +250,230 @@ export default function AdminVipPage() {
         </div>
       </div>
 
-      {/* Stripe Payment Gateway Status */}
-      <div className="rounded-2xl border border-white/10 bg-[var(--surface-1)]/90 p-5 space-y-3">
+      {/* Country & Multi-Gateway Payment Studio */}
+      <div className="rounded-2xl border border-white/10 bg-[var(--surface-1)]/90 p-5 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <CreditCard className="h-4 w-4" style={{ color: "var(--accent-secondary)" }} />
-            <h2 className="text-sm font-bold text-white">Stripe Payment Gateway</h2>
+          <div className="space-y-0.5">
+            <div className="flex items-center gap-2">
+              <Globe2 className="h-4 w-4" style={{ color: "var(--accent-secondary)" }} />
+              <h2 className="text-sm font-bold text-white">Country &amp; Payment Gateways</h2>
+            </div>
+            <p className="text-xs text-neutral-400">
+              Choose your country preset or toggle any payment gateways you want readers to use on <span className="font-mono text-white">/vip</span>.
+            </p>
           </div>
-          <div className="flex items-center gap-2 text-[11px] font-mono">
-            <span
-              className="rounded-full px-2.5 py-0.5 font-bold uppercase"
-              style={{
-                backgroundColor: gateway?.configured
-                  ? "color-mix(in srgb, var(--accent-secondary) 20%, transparent)"
-                  : "color-mix(in srgb, var(--accent-primary) 18%, transparent)",
-                color: gateway?.configured ? "var(--accent-secondary)" : "var(--accent-primary)",
-              }}
-            >
-              {gateway?.configured
-                ? `Checkout ${gateway.mode.toUpperCase()}`
-                : "Needs STRIPE_SECRET_KEY"}
-            </span>
-            <span
-              className="rounded-full px-2.5 py-0.5 font-bold uppercase"
-              style={{
-                backgroundColor: gateway?.webhookConfigured
-                  ? "color-mix(in srgb, var(--accent-secondary) 20%, transparent)"
-                  : "color-mix(in srgb, var(--accent-highlight) 18%, transparent)",
-                color: gateway?.webhookConfigured
-                  ? "var(--accent-secondary)"
-                  : "var(--accent-highlight)",
-              }}
-            >
-              {gateway?.webhookConfigured ? "Webhook Active" : "Needs Webhook Secret"}
-            </span>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-300">
-          <span className="text-neutral-400">Webhook URL:</span>
-          <code className="rounded bg-black/50 border border-white/10 px-2 py-1 font-mono text-[11px] text-white">
-            https://vnrscans.com/api/vip/webhook
-          </code>
           <Button
             type="button"
             size="sm"
-            variant="outline"
-            className="h-7 text-[11px] gap-1"
-            onClick={() => {
-              navigator.clipboard?.writeText("https://vnrscans.com/api/vip/webhook");
-              toast.success("Copied webhook URL");
-            }}
+            disabled={savingGateways}
+            onClick={() => void handleSavePaymentConfig()}
+            className="h-9 px-4 text-xs font-bold gap-1.5"
           >
-            <Copy className="h-3 w-3" />
-            Copy
+            <Save className="h-3.5 w-3.5" />
+            {savingGateways ? "Saving..." : "Save Payment Settings"}
           </Button>
         </div>
 
-        {!gateway?.configured && (
-          <div className="rounded-xl bg-black/40 border border-white/10 p-3 space-y-1.5 font-mono text-[11px] text-neutral-300">
-            <div className="text-neutral-400">Run in terminal to connect live/test Stripe keys:</div>
-            <div className="text-white select-all">npx wrangler secret put STRIPE_SECRET_KEY --config wrangler.jsonc</div>
-            <div className="text-white select-all">npx wrangler secret put STRIPE_WEBHOOK_SECRET --config wrangler.jsonc</div>
+        {/* Country Preset Picker */}
+        <div className="grid gap-3 sm:grid-cols-[1fr_auto] items-end rounded-xl border border-white/10 bg-black/30 p-3.5">
+          <div className="space-y-1">
+            <Label className="text-[11px] text-neutral-300">Operating Country / Region Preset</Label>
+            <select
+              value={paymentConfig.country}
+              onChange={(e) => handleApplyCountryPreset(e.target.value as CountryPresetId)}
+              className="h-10 w-full rounded-lg border border-white/15 bg-black/50 px-3 text-xs text-white"
+            >
+              {COUNTRY_PAYMENT_PRESETS.map((preset) => (
+                <option key={preset.id} value={preset.id} className="bg-[var(--surface-2)]">
+                  {preset.label} — {preset.description}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="text-[11px] font-mono text-neutral-400 pb-2">
+            Default: <span className="text-white font-bold uppercase">{PAYMENT_GATEWAY_CATALOG[paymentConfig.defaultGateway].name}</span>
+          </div>
+        </div>
+
+        {/* All 7 Gateway Toggle Cards */}
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {ALL_PAYMENT_GATEWAY_IDS.map((gwId) => {
+            const meta = PAYMENT_GATEWAY_CATALOG[gwId];
+            const enabled = paymentConfig.enabledGateways.includes(gwId);
+            const isDefault = paymentConfig.defaultGateway === gwId;
+            const status = gatewayStatuses?.[gwId];
+
+            return (
+              <div
+                key={gwId}
+                className="rounded-xl border border-white/10 bg-black/30 p-3.5 space-y-2.5"
+                style={
+                  enabled
+                    ? {
+                        backgroundColor: "color-mix(in srgb, var(--accent-secondary) 8%, rgba(0,0,0,0.35))",
+                      }
+                    : undefined
+                }
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <CreditCard className="h-3.5 w-3.5 shrink-0" style={{ color: enabled ? "var(--accent-secondary)" : "var(--text-muted)" }} />
+                      <span className="text-xs font-bold text-white">{meta.name}</span>
+                      <span className="rounded bg-white/10 px-1.5 py-0.5 text-[9px] font-mono text-neutral-300">
+                        {meta.currencyHint}
+                      </span>
+                    </div>
+                    <div className="text-[10px] text-neutral-400 mt-0.5">{meta.regions}</div>
+                  </div>
+                  <Switch
+                    checked={enabled}
+                    onCheckedChange={(checked) => handleToggleGateway(gwId, checked)}
+                  />
+                </div>
+
+                <p className="text-[11px] text-neutral-300 leading-snug">{meta.description}</p>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  <span
+                    className="rounded-full px-2 py-0.5 text-[9px] font-mono font-bold uppercase"
+                    style={{
+                      backgroundColor: status?.configured
+                        ? "color-mix(in srgb, var(--accent-secondary) 20%, transparent)"
+                        : "color-mix(in srgb, var(--accent-highlight) 16%, transparent)",
+                      color: status?.configured ? "var(--accent-secondary)" : "var(--accent-highlight)",
+                    }}
+                  >
+                    {status?.configured ? `Ready (${status.mode})` : "Needs Secrets"}
+                  </span>
+
+                  {enabled && (
+                    <button
+                      type="button"
+                      onClick={() => setPaymentConfig((prev) => ({ ...prev, defaultGateway: gwId }))}
+                      className={`rounded-full px-2 py-0.5 text-[9px] font-mono font-bold uppercase cursor-pointer transition-colors ${
+                        isDefault
+                          ? "bg-[var(--accent-primary)] text-[var(--text-on-primary)]"
+                          : "bg-white/10 text-neutral-300 hover:text-white"
+                      }`}
+                    >
+                      {isDefault ? "Default" : "Set Default"}
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Regional Currency Rates & Lemon Squeezy Variants */}
+        {(paymentConfig.enabledGateways.includes("khalti") ||
+          paymentConfig.enabledGateways.includes("esewa") ||
+          paymentConfig.enabledGateways.includes("razorpay")) && (
+          <div className="grid gap-3 sm:grid-cols-2 rounded-xl border border-white/10 bg-black/25 p-3.5">
+            {(paymentConfig.enabledGateways.includes("khalti") ||
+              paymentConfig.enabledGateways.includes("esewa")) && (
+              <div className="space-y-1">
+                <Label className="text-[11px] text-neutral-300">NPR Exchange Rate (1 USD = ? NPR)</Label>
+                <Input
+                  type="number"
+                  min="1"
+                  step="0.5"
+                  value={paymentConfig.nprRate}
+                  onChange={(e) =>
+                    setPaymentConfig((prev) => ({ ...prev, nprRate: Number(e.target.value) || 135 }))
+                  }
+                  className="h-9 bg-black/40 border-white/15 text-xs font-mono"
+                />
+              </div>
+            )}
+            {paymentConfig.enabledGateways.includes("razorpay") && (
+              <div className="space-y-1">
+                <Label className="text-[11px] text-neutral-300">INR Exchange Rate (1 USD = ? INR)</Label>
+                <Input
+                  type="number"
+                  min="1"
+                  step="0.5"
+                  value={paymentConfig.inrRate}
+                  onChange={(e) =>
+                    setPaymentConfig((prev) => ({ ...prev, inrRate: Number(e.target.value) || 84 }))
+                  }
+                  className="h-9 bg-black/40 border-white/15 text-xs font-mono"
+                />
+              </div>
+            )}
+          </div>
+        )}
+
+        {paymentConfig.enabledGateways.includes("lemonsqueezy") && (
+          <div className="rounded-xl border border-white/10 bg-black/25 p-3.5 space-y-2.5">
+            <div className="text-[11px] font-bold text-white">Lemon Squeezy Variant IDs (per plan)</div>
+            <div className="grid gap-2.5 sm:grid-cols-3">
+              {plans.map((p) => (
+                <div key={p.id} className="space-y-1.5 rounded-lg bg-black/35 p-2.5 border border-white/5">
+                  <div className="text-[11px] font-semibold text-neutral-200">{p.name}</div>
+                  <Input
+                    value={paymentConfig.lemonVariantMonthly[p.id] || ""}
+                    onChange={(e) =>
+                      setPaymentConfig((prev) => ({
+                        ...prev,
+                        lemonVariantMonthly: { ...prev.lemonVariantMonthly, [p.id]: e.target.value },
+                      }))
+                    }
+                    placeholder="Monthly Variant ID"
+                    className="h-8 bg-black/40 border-white/15 text-[11px] font-mono"
+                  />
+                  <Input
+                    value={paymentConfig.lemonVariantYearly[p.id] || ""}
+                    onChange={(e) =>
+                      setPaymentConfig((prev) => ({
+                        ...prev,
+                        lemonVariantYearly: { ...prev.lemonVariantYearly, [p.id]: e.target.value },
+                      }))
+                    }
+                    placeholder="Yearly Variant ID"
+                    className="h-8 bg-black/40 border-white/15 text-[11px] font-mono"
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Dynamic Secret Setup Box for enabled gateways still missing secrets */}
+        {missingSecretsForEnabled.length > 0 && (
+          <div className="rounded-xl bg-black/40 border border-white/10 p-3.5 space-y-2 font-mono text-[11px] text-neutral-300">
+            <div className="text-neutral-400">Add secrets for your enabled gateways in terminal:</div>
+            {missingSecretsForEnabled.map((item) => (
+              <div key={item.gateway} className="space-y-1">
+                <div className="text-[10px] uppercase tracking-wider" style={{ color: "var(--accent-highlight)" }}>
+                  {item.name}
+                </div>
+                {item.secrets.map((sec) => (
+                  <div key={sec} className="text-white select-all">
+                    npx wrangler secret put {sec} --config wrangler.jsonc
+                  </div>
+                ))}
+                {item.webhookPath && (
+                  <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                    <span className="text-[10px] text-neutral-400">
+                      Webhook: https://vnrscans.com{item.webhookPath}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(`https://vnrscans.com${item.webhookPath}`);
+                        toast.success(`Copied ${item.name} webhook URL`);
+                      }}
+                      className="inline-flex items-center gap-1 rounded bg-white/10 px-1.5 py-0.5 text-[9px] text-white cursor-pointer"
+                    >
+                      <Copy className="h-2.5 w-2.5" />
+                      Copy
+                    </button>
+                  </div>
+                )}
+              </div>
+            ))}
           </div>
         )}
       </div>
