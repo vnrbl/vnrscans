@@ -8,6 +8,7 @@
 
 export const MEDIA_PREFIXES = [
   "covers",
+  "chapters",
   "chapter-pages",
   "avatars",
   "comments",
@@ -84,7 +85,7 @@ export function sanitizeMediaPrefix(prefix: string, maxDepth = 3): string | null
 
 export function isStaffOnlyPrefix(prefix: string): boolean {
   const top = prefix.split("/")[0];
-  return top === "covers" || top === "chapter-pages" || top === "banners";
+  return top === "covers" || top === "chapters" || top === "chapter-pages" || top === "banners";
 }
 
 export function validateMediaKey(key: string): string | null {

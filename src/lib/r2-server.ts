@@ -29,8 +29,6 @@ export interface CloudflareMediaRuntime {
   ctx: { waitUntil?: (promise: Promise<unknown>) => void } | null;
 }
 
-let cachedPromise: Promise<CloudflareMediaRuntime> | null = null;
-
 async function resolveRuntime(): Promise<CloudflareMediaRuntime> {
   try {
     const mod = await import("@opennextjs/cloudflare");
@@ -46,10 +44,7 @@ async function resolveRuntime(): Promise<CloudflareMediaRuntime> {
 }
 
 export async function getCloudflareMediaRuntime(): Promise<CloudflareMediaRuntime> {
-  if (!cachedPromise) {
-    cachedPromise = resolveRuntime().catch(() => ({ bucket: null, ctx: null }));
-  }
-  return cachedPromise;
+  return resolveRuntime().catch(() => ({ bucket: null, ctx: null }));
 }
 
 export async function getMediaBucket(): Promise<MediaR2Bucket | null> {
