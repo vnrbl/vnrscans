@@ -43,6 +43,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
+import { useVipAccess } from "@/hooks/useVipAccess";
 import { isSupabaseConfigured, supabase } from "@/integrations/supabase/client";
 import {
   SocialLinksDisplay,
@@ -323,6 +324,7 @@ function SeriesTypeDonut() {
 
 export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: ProfileTab } = {}) {
   const { user, loading: authLoading } = useAuth();
+  const { isVip } = useVipAccess();
   const { settings, updateSettings } = useReaderSettings();
 
   const [activeTab, setActiveTab] = useState<ProfileTab>(initialTab);
@@ -652,8 +654,25 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
     };
   }, [prefs.bannerUrl]);
 
+  const isAnimatedMediaFile = (file: File) =>
+    file.type === "image/gif" ||
+    file.type.startsWith("video/") ||
+    /\.(gif|mp4|webm|mov)$/i.test(file.name);
+
   const handleBannerSelected = async (file?: File | null) => {
     if (!file) return;
+    if (isAnimatedMediaFile(file) && !isVip) {
+      toast.error("Animated GIF & video covers require VIP", {
+        description: "Static images are free. Upgrade from $1/mo for animated banners.",
+        action: {
+          label: "Unlock VIP",
+          onClick: () => {
+            window.location.href = "/vip";
+          },
+        },
+      });
+      return;
+    }
     setBannerUploading(true);
     try {
       const result = await uploadProfileBanner(file, user?.id);
@@ -685,6 +704,18 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
 
   const handleAvatarSelected = async (file?: File | null) => {
     if (!file) return;
+    if (isAnimatedMediaFile(file) && !isVip) {
+      toast.error("Animated GIF & video avatars require VIP", {
+        description: "Static images are free. Upgrade from $1/mo for animated avatars.",
+        action: {
+          label: "Unlock VIP",
+          onClick: () => {
+            window.location.href = "/vip";
+          },
+        },
+      });
+      return;
+    }
     setAvatarUploading(true);
     try {
       const url = await uploadReaderAvatar(file, user?.id);

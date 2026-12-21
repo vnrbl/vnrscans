@@ -1,7 +1,13 @@
 import { isSupabaseConfigured, supabase } from "@/integrations/supabase/client";
 
 export type VipBillingCycle = "monthly" | "yearly" | "lifetime";
-export type VipSubscriptionStatus = "pending" | "active" | "expired" | "cancelled" | "rejected";
+export type VipSubscriptionStatus =
+  | "pending"
+  | "granted"
+  | "active"
+  | "expired"
+  | "cancelled"
+  | "rejected";
 
 export interface VipPlan {
   id: string;
@@ -353,69 +359,22 @@ function computeExpiryIso(cycle: VipBillingCycle, from: Date): string | null {
 }
 
 export async function approveVipSubscriptionAdmin(sub: VipSubscription): Promise<void> {
-  const now = new Date();
-  const expiresAt = computeExpiryIso(sub.billing_cycle, now);
-
-  const { error: subErr } = await supabase
-    .from("vip_subscriptions")
-    .update({
-      status: "active",
-      starts_at: now.toISOString(),
-      expires_at: expiresAt,
-      updated_at: now.toISOString(),
-    })
-    .eq("id", sub.id);
-  if (subErr) throw subErr;
-
-  const { error: profErr } = await supabase
-    .from("profiles")
-    .update({
-      is_vip: true,
-      vip_tier: sub.plan_id,
-      vip_expires_at: expiresAt,
-    })
-    .eq("user_id", sub.user_id);
-  if (profErr) throw profErr;
+  const { error } = await (supabase.rpc as any)("admin_set_vip_subscription_status", {
+    _subscription_id: sub.id,
+    _status: "active",
+  });
+  if (error) throw error;
 }
 
 export async function updateVipSubscriptionStatusAdmin(
   sub: VipSubscription,
   status: VipSubscriptionStatus
 ): Promise<void> {
-  const { error: subErr } = await supabase
-    .from("vip_subscriptions")
-    .update({ status, updated_at: new Date().toISOString() })
-    .eq("id", sub.id);
-  if (subErr) throw subErr;
-
-  if (status === "active") {
-    await approveVipSubscriptionAdmin(sub);
-    return;
-  }
-
-  // Clear profiles.is_vip only if the user has no other active subscription
-  const { data: others } = await supabase
-    .from("vip_subscriptions")
-    .select("id, plan_id, expires_at")
-    .eq("user_id", sub.user_id)
-    .eq("status", "active")
-    .limit(1);
-
-  if (!others || others.length === 0) {
-    await supabase
-      .from("profiles")
-      .update({ is_vip: false, vip_tier: null, vip_expires_at: null })
-      .eq("user_id", sub.user_id);
-  } else {
-    await supabase
-      .from("profiles")
-      .update({
-        is_vip: true,
-        vip_tier: others[0].plan_id,
-        vip_expires_at: others[0].expires_at ?? null,
-      })
-      .eq("user_id", sub.user_id);
-  }
+  const { error } = await (supabase.rpc as any)("admin_set_vip_subscription_status", {
+    _subscription_id: sub.id,
+    _status: status,
+  });
+  if (error) throw error;
 }
 
 export async function grantVipToUserAdmin(
@@ -423,31 +382,50 @@ export async function grantVipToUserAdmin(
   planId: string,
   billingCycle: VipBillingCycle,
   notes?: string
-): Promise<void> {
-  const now = new Date();
-  const expiresAt = computeExpiryIso(billingCycle, now);
-
-  const { error: subErr } = await supabase.from("vip_subscriptions").insert({
-    user_id: userId,
-    plan_id: planId,
-    billing_cycle: billingCycle,
-    status: "active",
-    payment_provider: "admin_grant",
-    payment_reference: "Manual admin grant",
-    amount_cents: 0,
-    starts_at: now.toISOString(),
-    expires_at: expiresAt,
-    notes: notes?.trim() || null,
+): Promise<string> {
+  const { data, error } = await (supabase.rpc as any)("admin_grant_vip_gift", {
+    _target_user_id: userId,
+    _plan_id: planId,
+    _billing_cycle: billingCycle,
+    _note: notes?.trim() || "VIP Gift from Admin Studio",
   });
-  if (subErr) throw subErr;
+  if (error) throw error;
+  return String(data || "");
+}
 
-  const { error: profErr } = await supabase
-    .from("profiles")
-    .update({
-      is_vip: true,
-      vip_tier: planId,
-      vip_expires_at: expiresAt,
-    })
-    .eq("user_id", userId);
-  if (profErr) throw profErr;
+export async function claimVipGift(subscriptionId: string): Promise<{
+  subscription_id: string;
+  plan_id: string;
+  plan_name: string;
+  billing_cycle: VipBillingCycle;
+  expires_at: string | null;
+}> {
+  const { data, error } = await (supabase.rpc as any)("claim_vip_gift", {
+    _subscription_id: subscriptionId,
+  });
+  if (error) throw error;
+  return data;
+}
+
+export interface UnclaimedVipGift extends VipSubscription {
+  plan?: VipPlan | null;
+}
+
+export async function fetchMyUnclaimedVipGifts(userId: string): Promise<UnclaimedVipGift[]> {
+  if (!isSupabaseConfigured() || !userId) return [];
+  const [subsRes, plansRes] = await Promise.all([
+    supabase
+      .from("vip_subscriptions")
+      .select("*")
+      .eq("user_id", userId)
+      .eq("status", "granted")
+      .order("created_at", { ascending: false }),
+    supabase.from("vip_plans").select("*").order("position", { ascending: true }),
+  ]);
+  if (subsRes.error || !subsRes.data) return [];
+  const planMap = new Map((plansRes.data ?? []).map((p: any) => [p.id, normalizePlanRow(p)]));
+  return (subsRes.data as VipSubscription[]).map((s) => ({
+    ...s,
+    plan: planMap.get(s.plan_id) ?? null,
+  }));
 }

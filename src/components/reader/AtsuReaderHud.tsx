@@ -17,7 +17,10 @@ import {
   RotateCcw,
   SlidersHorizontal,
   X,
+  Crown,
 } from "lucide-react";
+import { toast } from "sonner";
+import { useVipAccess } from "@/hooks/useVipAccess";
 import {
   useReaderSettings,
   resolveReaderContainerLayout,
@@ -151,6 +154,19 @@ export function AtsuReaderHud({
   onReloadPages,
 }: AtsuReaderHudProps) {
   const { settings, updateSettings } = useReaderSettings();
+  const { isVip } = useVipAccess();
+
+  const promptVipUnlock = (featureName: string) => {
+    toast.error(`${featureName} requires VIP`, {
+      description: "Upgrade from $1/mo to unlock Auto Scroll & Double-Page Spread.",
+      action: {
+        label: "Unlock VIP",
+        onClick: () => {
+          window.location.href = "/vip";
+        },
+      },
+    });
+  };
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [viewportWidth, setViewportWidth] = useState(1280);
 
@@ -759,13 +775,33 @@ export function AtsuReaderHud({
 
                   {/* Auto Scroll */}
                   <div className="space-y-2 rounded-xl border border-white/[0.08] bg-white/[0.02] p-3">
-                    <div className="text-xs font-medium text-neutral-200">Auto Scroll</div>
+                    <div className="flex items-center justify-between text-xs font-medium text-neutral-200">
+                      <span>Auto Scroll</span>
+                      {!isVip && (
+                        <span
+                          className="inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[9px] font-mono font-bold uppercase"
+                          style={{
+                            backgroundColor: "color-mix(in srgb, var(--accent-highlight) 18%, transparent)",
+                            color: "var(--accent-highlight)",
+                          }}
+                        >
+                          <Crown className="h-2.5 w-2.5" />
+                          VIP
+                        </span>
+                      )}
+                    </div>
                     <div className="grid grid-cols-3 gap-1 rounded-lg bg-black/40 p-1">
                       {(["off", "creep", "jump"] as const).map((mode) => (
                         <button
                           key={mode}
                           type="button"
-                          onClick={() => updateSettings({ autoScrollMode: mode })}
+                          onClick={() => {
+                            if (mode !== "off" && !isVip) {
+                              promptVipUnlock("Auto Scroll");
+                              return;
+                            }
+                            updateSettings({ autoScrollMode: mode });
+                          }}
                           className={`rounded-md py-1 text-[11px] font-semibold capitalize cursor-pointer transition-colors ${
                             settings.autoScrollMode === mode
                               ? "bg-purple-600 text-white"
@@ -814,13 +850,33 @@ export function AtsuReaderHud({
 
                   {/* Single | Spread */}
                   <div className="space-y-1.5">
-                    <div className="text-[11px] font-medium text-neutral-300">Page Layout</div>
+                    <div className="flex items-center justify-between text-[11px] font-medium text-neutral-300">
+                      <span>Page Layout</span>
+                      {!isVip && (
+                        <span
+                          className="inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[9px] font-mono font-bold uppercase"
+                          style={{
+                            backgroundColor: "color-mix(in srgb, var(--accent-highlight) 18%, transparent)",
+                            color: "var(--accent-highlight)",
+                          }}
+                        >
+                          <Crown className="h-2.5 w-2.5" />
+                          VIP Spread
+                        </span>
+                      )}
+                    </div>
                     <div className="grid grid-cols-2 gap-1 rounded-xl border border-white/10 bg-black/40 p-1">
                       {(["single", "spread"] as const).map((layout) => (
                         <button
                           key={layout}
                           type="button"
-                          onClick={() => updateSettings({ pageLayout: layout })}
+                          onClick={() => {
+                            if (layout === "spread" && !isVip) {
+                              promptVipUnlock("Double-Page Spread Mode");
+                              return;
+                            }
+                            updateSettings({ pageLayout: layout });
+                          }}
                           className={`rounded-lg py-1.5 text-xs font-semibold capitalize cursor-pointer transition-colors ${
                             settings.pageLayout === layout
                               ? "bg-white/14 text-white"

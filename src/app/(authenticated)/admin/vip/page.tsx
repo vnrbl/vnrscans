@@ -97,7 +97,7 @@ export default function AdminVipPage() {
 
   const kpis = useMemo(() => {
     const active = subs.filter((s) => s.status === "active").length;
-    const pending = subs.filter((s) => s.status === "pending").length;
+    const pending = subs.filter((s) => s.status === "pending" || s.status === "granted").length;
     const activePlans = plans.filter((p) => p.is_active).length;
     return { active, pending, activePlans };
   }, [subs, plans]);
@@ -148,7 +148,7 @@ export default function AdminVipPage() {
     try {
       await grantVipToUserAdmin(grantUserId, grantPlanId, grantCycle);
       setGrantUserId("");
-      toast.success("VIP granted and activated!");
+      toast.success("VIP gift sent to member's notifications — awaiting manual claim!");
       await loadAll();
     } catch (err: any) {
       toast.error(err?.message || "Failed to grant VIP");
@@ -366,12 +366,14 @@ export default function AdminVipPage() {
                           className={`text-[10px] uppercase font-mono ${
                             sub.status === "active"
                               ? "border-emerald-500/40 text-emerald-300"
-                              : sub.status === "pending"
-                                ? "border-amber-500/40 text-amber-300"
-                                : "border-white/15 text-neutral-400"
+                              : sub.status === "granted"
+                                ? "border-amber-500/50 text-amber-200"
+                                : sub.status === "pending"
+                                  ? "border-amber-500/40 text-amber-300"
+                                  : "border-white/15 text-neutral-400"
                           }`}
                         >
-                          {sub.status}
+                          {sub.status === "granted" ? "Awaiting Claim" : sub.status}
                         </Badge>
                       </div>
                       <div className="text-[11px] font-mono text-neutral-400 truncate">
@@ -384,7 +386,7 @@ export default function AdminVipPage() {
                   </div>
 
                   <div className="flex items-center gap-1.5">
-                    {sub.status !== "active" && (
+                    {sub.status !== "active" && sub.status !== "granted" && (
                       <Button
                         size="sm"
                         disabled={busy}
@@ -393,6 +395,17 @@ export default function AdminVipPage() {
                       >
                         <Check className="h-3.5 w-3.5" />
                         Approve
+                      </Button>
+                    )}
+                    {sub.status === "granted" && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={busy}
+                        onClick={() => void handleSubAction(sub, "cancelled")}
+                        className="h-8 text-xs border-white/15"
+                      >
+                        Cancel Gift
                       </Button>
                     )}
                     {sub.status === "pending" && (

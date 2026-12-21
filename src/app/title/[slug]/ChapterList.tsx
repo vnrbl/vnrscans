@@ -16,6 +16,7 @@ import {
   Check,
   Pencil,
   Plus,
+  Crown,
 } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -23,6 +24,7 @@ import { supabase, isSupabaseConfigured } from "@/integrations/supabase/client";
 import { revalidateCatalog, seriesCacheTags } from "@/lib/catalog-revalidate";
 import { getDemoChaptersForSeries, isDemoSeriesId } from "@/data/demo-catalog";
 import { useAuth, useIsAdmin } from "@/hooks/useAuth";
+import { useVipAccess } from "@/hooks/useVipAccess";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -97,6 +99,7 @@ export const ChapterList = React.memo(function ChapterList({
   initialChaptersData,
 }: ChapterListProps) {
   const { user } = useAuth();
+  const { isVip } = useVipAccess();
   const { isAdmin, isMod, isUploader } = useIsAdmin();
   const canManage = isAdmin || isMod || isUploader;
   const qc = useQueryClient();
@@ -390,6 +393,19 @@ export const ChapterList = React.memo(function ChapterList({
       return;
     }
 
+    if (!isVip) {
+      toast.error("Offline chapter downloads require VIP", {
+        description: "Upgrade from $1/mo to save chapters offline and read anywhere.",
+        action: {
+          label: "Unlock VIP",
+          onClick: () => {
+            window.location.href = "/vip";
+          },
+        },
+      });
+      return;
+    }
+
     if (downloadingChapterId) {
       toast.error("Another chapter is currently downloading. Please wait.");
       return;
@@ -543,12 +559,32 @@ export const ChapterList = React.memo(function ChapterList({
             <Button
               variant="outline"
               size="icon"
-              onClick={() => setDownloadModalOpen(true)}
-              title="Download Chapters"
-              aria-label="Download Chapters"
-              className="h-9 w-9 rounded-lg border-[var(--border-theme)] bg-[var(--surface-2)] text-foreground hover:bg-primary/15 hover:text-primary transition-colors cursor-pointer"
+              onClick={() => {
+                if (!isVip) {
+                  toast.error("Batch offline downloads require VIP", {
+                    description: "Upgrade from $1/mo to unlock offline chapter downloads.",
+                    action: {
+                      label: "Unlock VIP",
+                      onClick: () => {
+                        window.location.href = "/vip";
+                      },
+                    },
+                  });
+                  return;
+                }
+                setDownloadModalOpen(true);
+              }}
+              title={isVip ? "Download Chapters" : "Download Chapters (VIP)"}
+              aria-label={isVip ? "Download Chapters" : "Download Chapters (VIP)"}
+              className="relative h-9 w-9 rounded-lg border-[var(--border-theme)] bg-[var(--surface-2)] text-foreground hover:bg-primary/15 hover:text-primary transition-colors cursor-pointer"
             >
               <DownloadSvgIcon className="h-4 w-4" />
+              {!isVip && (
+                <Crown
+                  className="absolute -top-1 -right-1 h-3 w-3 rounded-full bg-[var(--surface-1)] p-0.5"
+                  style={{ color: "var(--accent-highlight)" }}
+                />
+              )}
             </Button>
 
             {canManage && (

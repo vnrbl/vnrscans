@@ -25,7 +25,10 @@ import {
   Sparkles,
   ChevronLeft,
   ChevronRight,
+  Crown,
 } from "lucide-react";
+import { useAuth } from "@/hooks/useAuth";
+import { claimVipGift, fetchMyUnclaimedVipGifts } from "@/lib/vip";
 
 const iconMap: Record<string, any> = {
   chapter: BookOpen,
@@ -57,8 +60,58 @@ type Notification = {
 };
 
 export default function NotificationsPage() {
+  const { user } = useAuth();
   const qc = useQueryClient();
   const [filter, setFilter] = useState<string>("all");
+  const [claimingId, setClaimingId] = useState<string | null>(null);
+
+  const giftsQ = useQuery({
+    queryKey: ["vip-unclaimed-gifts", user?.id],
+    queryFn: () => fetchMyUnclaimedVipGifts(user!.id),
+    enabled: Boolean(user?.id),
+    staleTime: 15 * 1000,
+    refetchOnWindowFocus: true,
+  });
+
+  useEffect(() => {
+    if (!user?.id) return;
+    const channel = supabase
+      .channel(`notif-page-${user.id}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "user_notifications", filter: `user_id=eq.${user.id}` },
+        () => {
+          qc.invalidateQueries({ queryKey: ["notifications"] });
+          qc.invalidateQueries({ queryKey: ["vip-unclaimed-gifts", user.id] });
+        }
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [user?.id, qc]);
+
+  const handleClaimVip = async (subscriptionId: string) => {
+    setClaimingId(subscriptionId);
+    try {
+      const res = await claimVipGift(subscriptionId);
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["vip-unclaimed-gifts", user?.id] }),
+        qc.invalidateQueries({ queryKey: ["vip-my-status", user?.id] }),
+        qc.invalidateQueries({ queryKey: ["my-vip-access", user?.id] }),
+        qc.invalidateQueries({ queryKey: ["notifications"] }),
+        qc.invalidateQueries({ queryKey: ["profile"] }),
+      ]);
+      toast.success(`Claimed ${res.plan_name || "VIP"}! Your perks are now active.`);
+    } catch (err: any) {
+      toast.error(err?.message || "Could not claim VIP gift");
+    } finally {
+      setClaimingId(null);
+    }
+  };
+
+  const unclaimedGifts = giftsQ.data || [];
+  const unclaimedGiftIds = new Set(unclaimedGifts.map((g) => g.id));
 
   const notifications = useQuery({
     queryKey: ["notifications"],
@@ -215,6 +268,58 @@ export default function NotificationsPage() {
         </div>
       </div>
 
+      {/* Pending VIP Gifts waiting to be claimed manually */}
+      {unclaimedGifts.length > 0 && (
+        <div className="mb-6 space-y-2.5">
+          {unclaimedGifts.map((gift) => (
+            <div
+              key={gift.id}
+              className="rounded-2xl border p-4 flex flex-wrap items-center justify-between gap-3"
+              style={{
+                borderColor: "color-mix(in srgb, var(--accent-highlight) 50%, var(--border-subtle))",
+                background:
+                  "linear-gradient(135deg, color-mix(in srgb, var(--accent-highlight) 16%, var(--surface-1)), var(--surface-1))",
+              }}
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div
+                  className="grid h-10 w-10 shrink-0 place-items-center rounded-xl"
+                  style={{
+                    backgroundColor: "color-mix(in srgb, var(--accent-highlight) 22%, var(--surface-2))",
+                    color: "var(--accent-highlight)",
+                  }}
+                >
+                  <Crown className="h-5 w-5" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-sm font-bold text-foreground">
+                    VIP Gift Waiting: {gift.plan?.name || gift.plan_id}
+                  </div>
+                  <div className="text-xs text-muted-foreground">
+                    {gift.billing_cycle} membership • Click Claim VIP to activate manually
+                  </div>
+                </div>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                disabled={claimingId === gift.id}
+                onClick={() => void handleClaimVip(gift.id)}
+                className="gap-1.5 text-xs font-bold cursor-pointer"
+                style={{ backgroundColor: "var(--accent-highlight)", color: "#09090b" }}
+              >
+                {claimingId === gift.id ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Crown className="h-3.5 w-3.5" />
+                )}
+                Claim VIP Now
+              </Button>
+            </div>
+          ))}
+        </div>
+      )}
+
       {/* Filter tabs */}
       <div className="mb-6 flex flex-wrap items-center gap-2">
         <FilterPill active={filter === "all"} onClick={() => setFilter("all")} count={allNotifications.length}>
@@ -261,7 +366,11 @@ export default function NotificationsPage() {
               </p>
               <Card className="divide-y divide-border/40 overflow-hidden">
                 {items.map((n) => {
-                  const Icon = iconMap[n.notification_type] || Check;
+                  const isVipGift = n.icon === "vip_gift" || (n.link_url || "").includes("claim=");
+                  const claimMatch = (n.link_url || "").match(/claim=([0-9a-f-]+)/i);
+                  const claimSubId = claimMatch?.[1] || null;
+                  const canClaimInline = Boolean(claimSubId && unclaimedGiftIds.has(claimSubId));
+                  const Icon = isVipGift ? Crown : iconMap[n.notification_type] || Check;
                   return (
                     <div
                       key={n.id}
@@ -274,14 +383,24 @@ export default function NotificationsPage() {
                       {/* Icon */}
                       <div
                         className={`mt-0.5 grid h-10 w-10 flex-shrink-0 place-items-center rounded-full transition-colors ${
-                          !n.is_read
-                            ? "bg-violet-500/20 ring-2 ring-violet-500/30"
-                            : "bg-violet-500/10"
+                          isVipGift
+                            ? ""
+                            : !n.is_read
+                              ? "bg-violet-500/20 ring-2 ring-violet-500/30"
+                              : "bg-violet-500/10"
                         }`}
+                        style={
+                          isVipGift
+                            ? {
+                                backgroundColor: "color-mix(in srgb, var(--accent-highlight) 20%, transparent)",
+                                color: "var(--accent-highlight)",
+                              }
+                            : undefined
+                        }
                       >
                         <Icon
                           className={`h-5 w-5 ${
-                            !n.is_read ? "text-violet-600" : "text-violet-500"
+                            isVipGift ? "" : !n.is_read ? "text-violet-600" : "text-violet-500"
                           }`}
                         />
                       </div>
@@ -307,6 +426,32 @@ export default function NotificationsPage() {
                             </p>
                             {n.message && (
                               <p className="mt-1 text-xs text-muted-foreground">{n.message}</p>
+                            )}
+                            {isVipGift && claimSubId && (
+                              <div className="mt-2">
+                                {canClaimInline ? (
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    disabled={claimingId === claimSubId}
+                                    onClick={() => void handleClaimVip(claimSubId)}
+                                    className="h-7 px-3 text-[11px] font-bold gap-1 cursor-pointer"
+                                    style={{ backgroundColor: "var(--accent-highlight)", color: "#09090b" }}
+                                  >
+                                    {claimingId === claimSubId ? (
+                                      <Loader2 className="h-3 w-3 animate-spin" />
+                                    ) : (
+                                      <Crown className="h-3 w-3" />
+                                    )}
+                                    Claim VIP
+                                  </Button>
+                                ) : (
+                                  <span className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-2)] px-2.5 py-0.5 text-[10px] font-mono font-semibold text-muted-foreground">
+                                    <Check className="h-3 w-3" />
+                                    Claimed
+                                  </span>
+                                )}
+                              </div>
                             )}
                             <p className="mt-1.5 text-xs text-muted-foreground">
                               {formatDistanceToNow(new Date(n.created_at), { addSuffix: true })}

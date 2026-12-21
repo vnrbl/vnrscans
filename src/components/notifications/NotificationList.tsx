@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@/lib/router-compat";
 import { formatDistanceToNow } from "date-fns";
-import { Check, Trophy, BookOpen, Users, MessageSquare, Target, Loader2, CheckCheck } from "lucide-react";
+import { Check, Trophy, BookOpen, Users, MessageSquare, Target, Loader2, CheckCheck, Crown } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -143,7 +143,8 @@ export function NotificationList({ notifications, isLoading, onMarkAllRead, onCl
       <ScrollArea className="h-80 pr-1">
         <div className="divide-y">
           {notifications.map((notification) => {
-            const Icon = iconMap[notification.notification_type] || Check;
+            const isVipGift = notification.icon === "vip_gift" || (notification.link_url || "").includes("claim=");
+            const Icon = isVipGift ? Crown : iconMap[notification.notification_type] || Check;
             const content = (
               <div
                 className={`flex gap-3 p-4 transition-all duration-200 hover:bg-secondary/50 cursor-pointer ${
@@ -167,7 +168,17 @@ export function NotificationList({ notifications, isLoading, onMarkAllRead, onCl
                     <p className={`text-sm ${
                       !notification.is_read ? "font-semibold" : "font-medium"
                     }`}>{notification.title}</p>
-                    {!notification.is_read && (
+                    {isVipGift ? (
+                      <span
+                        className="shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-mono font-bold uppercase"
+                        style={{
+                          backgroundColor: "color-mix(in srgb, var(--accent-highlight) 20%, transparent)",
+                          color: "var(--accent-highlight)",
+                        }}
+                      >
+                        Claim
+                      </span>
+                    ) : !notification.is_read && (
                       <div className="h-2 w-2 rounded-full bg-violet-500 flex-shrink-0 mt-1 animate-pulse" />
                     )}
                   </div>

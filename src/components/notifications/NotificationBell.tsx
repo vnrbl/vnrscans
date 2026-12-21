@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link } from "@/lib/router-compat";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Bell } from "lucide-react";
@@ -37,9 +37,33 @@ export function NotificationBell() {
       }
       return data || [];
     },
-    staleTime: 1 * 60 * 1000, // 1 minute
-    refetchInterval: 2 * 60 * 1000, // Refetch every 2 minutes
+    staleTime: 15 * 1000,
+    refetchOnWindowFocus: true,
+    refetchInterval: 30 * 1000,
   });
+
+  useEffect(() => {
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+    let active = true;
+    supabase.auth.getUser().then(({ data: u }) => {
+      if (!active || !u.user?.id) return;
+      channel = supabase
+        .channel(`notif-bell-${u.user.id}`)
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "user_notifications", filter: `user_id=eq.${u.user.id}` },
+          () => {
+            qc.invalidateQueries({ queryKey: ["notifications"] });
+            qc.invalidateQueries({ queryKey: ["vip-unclaimed-gifts"] });
+          }
+        )
+        .subscribe();
+    });
+    return () => {
+      active = false;
+      if (channel) supabase.removeChannel(channel);
+    };
+  }, [qc]);
 
   // Mark all as read with optimistic updates
   const markAllRead = useMutation({

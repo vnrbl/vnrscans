@@ -22,6 +22,7 @@ import { useAuth, useIsAdmin } from "@/hooks/useAuth";
 import { useLiveSiteSettings } from "@/lib/site-settings-store";
 import {
   DEFAULT_VIP_PLANS,
+  claimVipGift,
   fetchActiveVipPlans,
   fetchMyVipStatus,
   formatUsdCents,
@@ -47,6 +48,7 @@ export default function VipPage() {
 
   const [billing, setBilling] = useState<"monthly" | "yearly">("monthly");
   const [busyPlanId, setBusyPlanId] = useState<string | null>(null);
+  const [claimingId, setClaimingId] = useState<string | null>(null);
   const [portalBusy, setPortalBusy] = useState(false);
   const [verifying, setVerifying] = useState(false);
   const handledCheckoutRef = useRef(false);
@@ -78,10 +80,33 @@ export default function VipPage() {
 
   const plans = plansQ.data && plansQ.data.length > 0 ? plansQ.data : DEFAULT_VIP_PLANS;
   const myStatus = statusQ.data;
+  const pendingGifts = useMemo(
+    () => (myStatus?.subscriptions || []).filter((s) => s.status === "granted"),
+    [myStatus?.subscriptions]
+  );
   const hasStripeCustomer = useMemo(
     () => Boolean(myStatus?.subscriptions.some((s) => Boolean(s.stripe_customer_id))),
     [myStatus?.subscriptions]
   );
+
+  const handleClaimGift = async (subscriptionId: string) => {
+    setClaimingId(subscriptionId);
+    try {
+      const res = await claimVipGift(subscriptionId);
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["vip-my-status", user?.id] }),
+        qc.invalidateQueries({ queryKey: ["my-vip-access", user?.id] }),
+        qc.invalidateQueries({ queryKey: ["vip-unclaimed-gifts", user?.id] }),
+        qc.invalidateQueries({ queryKey: ["notifications"] }),
+        qc.invalidateQueries({ queryKey: ["profile"] }),
+      ]);
+      toast.success(`Claimed ${res.plan_name || "VIP"}! Your perks are now active.`);
+    } catch (err: any) {
+      toast.error(err?.message || "Could not claim VIP gift.");
+    } finally {
+      setClaimingId(null);
+    }
+  };
 
   // Automatically verify real Stripe Checkout return
   useEffect(() => {
@@ -305,6 +330,64 @@ export default function VipPage() {
           <Button asChild size="sm" variant="outline" className="text-xs shrink-0">
             <Link href="/admin/vip">Open Stripe Setup</Link>
           </Button>
+        </div>
+      )}
+
+      {/* Pending VIP Gifts waiting for manual claim */}
+      {user && pendingGifts.length > 0 && (
+        <div className="space-y-2.5">
+          {pendingGifts.map((gift) => {
+            const giftPlan = plans.find((p) => p.id === gift.plan_id);
+            return (
+              <div
+                key={gift.id}
+                className="rounded-2xl border p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3"
+                style={{
+                  borderColor: "color-mix(in srgb, var(--accent-highlight) 50%, var(--border-subtle))",
+                  background:
+                    "linear-gradient(135deg, color-mix(in srgb, var(--accent-highlight) 18%, var(--surface-1)), var(--surface-1))",
+                }}
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div
+                    className="grid h-10 w-10 shrink-0 place-items-center rounded-xl"
+                    style={{
+                      backgroundColor: "color-mix(in srgb, var(--accent-highlight) 22%, var(--surface-2))",
+                      color: "var(--accent-highlight)",
+                    }}
+                  >
+                    <Crown className="h-5 w-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-sm font-bold text-foreground">
+                      VIP Gift Waiting: {giftPlan?.name || gift.plan_id}
+                    </div>
+                    <div className="text-xs text-muted-foreground">
+                      {gift.billing_cycle} plan • Click Claim VIP to activate your membership manually.
+                    </div>
+                  </div>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={claimingId === gift.id}
+                  onClick={() => void handleClaimGift(gift.id)}
+                  className="text-xs font-bold gap-1.5 cursor-pointer"
+                  style={{
+                    backgroundColor: "var(--accent-highlight)",
+                    color: "#09090b",
+                  }}
+                >
+                  {claimingId === gift.id ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Crown className="h-3.5 w-3.5" />
+                  )}
+                  Claim VIP Gift
+                </Button>
+              </div>
+            );
+          })}
         </div>
       )}
 
