@@ -241,7 +241,7 @@ async function seedDemoCatalog() {
             slug: ch.slug,
             chapter_number: ch.chapter_number,
             title: ch.title,
-            chapter_type: ch.chapter_type,
+            chapter_type: ch.chapter_type === "novel" ? "novel" : "image",
             status: ch.status,
             scanlation_group: ch.scanlation_group,
             created_at: ch.created_at,
