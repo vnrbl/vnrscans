@@ -34,12 +34,14 @@ const HomeHeroCarousel = dynamic(
 import { OptimizedImage } from "@/components/OptimizedImage";
 import { useReaderSettings } from "@/contexts/ReaderSettingsContext";
 import { BrandLogo } from "@/components/BrandLogo";
+import { HiveEditorialHero, type HiveHeroSlide } from "@/components/home/HiveEditorialHero";
 import { useLiveSiteSettings } from "@/lib/site-settings-store";
 import { CountryFlag, getTypeLabel } from "@/components/CountryFlag";
 import { formatTimeAgo, formatUserDateTime, getUserTimeZone } from "@/lib/date";
 
 const LATEST_UPDATES_CHAPTER_LIMIT = 5;
-const LATEST_UPDATES_PAGE_SIZE = 1000;
+const LATEST_UPDATES_PAGE_SIZE = 1000; // Full catalog, fetched on demand
+const LATEST_UPDATES_INITIAL_LIMIT = 48; // Keep in sync with src/lib/home-latest.ts
 const HOME_HORIZONTAL_CARD_LIMIT = 30;
 const LATEST_UPDATES_ROWS_PER_BATCH = 6;
 const LATEST_UPDATES_DESKTOP_COLUMNS = 4;
@@ -422,75 +424,19 @@ function HomeContent({ initialData }: { initialData?: HomeInitialData }) {
       if (!isSupabaseConfigured()) {
         return getDemoHomeInitialData().latestUpdates;
       }
-      const [rpcRes, allSeriesRes] = await Promise.all([
-        supabase.rpc("get_series_with_latest_chapters", { limit_count: LATEST_UPDATES_PAGE_SIZE }),
-        supabase.from("series").select("id,slug,title,cover_url,type,updated_at").order("title"),
-      ]);
-      if (rpcRes.error) throw rpcRes.error;
-
-      const rpcMap = new Map((rpcRes.data ?? []).map((s: any) => [s.id, s]));
-      let fullSeriesList = (allSeriesRes.data ?? []).map((s: any) => {
-        const existing = rpcMap.get(s.id);
-        if (existing) {
-          // Ensure sorting strictly matches the newest timestamp between DB record and visible chapter cards
-          const chTimestamps = (existing.recent_chapters ?? [])
-            .map((c: any) => new Date(c.created_at || 0).getTime())
-            .filter((t: number) => !isNaN(t) && t > 0);
-          const dbTimestamp = existing.latest_chapter_created_at
-            ? new Date(existing.latest_chapter_created_at).getTime()
-            : 0;
-          const bestTimestamp = Math.max(dbTimestamp, ...chTimestamps);
-          const bestDateStr = bestTimestamp > 0 ? new Date(bestTimestamp).toISOString() : existing.latest_chapter_created_at;
-
-          return {
-            ...existing,
-            latest_chapter_created_at: bestDateStr,
-          };
-        }
-        return {
-          id: s.id,
-          slug: s.slug,
-          title: s.title,
-          cover_url: s.cover_url,
-          type: s.type,
-          latest_chapter_created_at: s.updated_at,
-          recent_chapters: [],
-        };
-      });
-
+      const res = await fetch(`/api/home/latest-updates?limit=${LATEST_UPDATES_INITIAL_LIMIT}`);
+      if (!res.ok) throw new Error("Failed to load latest updates");
+      const json = (await res.json()) as { series?: HomeLatestUpdate[] };
+      let list = json.series ?? [];
       if (!settings.showNovelsOnHome) {
-        fullSeriesList = fullSeriesList.filter((series: any) => series.type !== "novel");
+        list = list.filter((series) => series.type !== "novel");
       }
-
-      fullSeriesList.sort(
-        (a: any, b: any) =>
-          new Date(b.latest_chapter_created_at || 0).getTime() -
-          new Date(a.latest_chapter_created_at || 0).getTime()
-      );
-
-      return fullSeriesList.map((series: any) => ({
-        id: series.id,
-        slug: series.slug,
-        title: series.title,
-        cover_url: series.cover_url,
-        type: series.type,
-        recent_chapters: (series.recent_chapters ?? []).map((ch: any) => ({
-          id: ch.id,
-          slug: ch.slug,
-          chapter_number: Number(ch.chapter_number),
-          title: ch.title,
-          created_at: ch.created_at,
-          scheduled_at: ch.scheduled_at || null,
-          status: ch.status || (ch.scheduled_at && new Date(ch.scheduled_at) > new Date() ? "scheduled" : "published"),
-        })),
-      }));
+      return list;
     },
     initialData: latestUpdatesInitialData,
-    initialDataUpdatedAt: 0, // Immediately stale on client mount: triggers fast background refetch
-    staleTime: 1000 * 30, // 30 seconds cache
+    staleTime: 1000 * 30, // Server HTML stays fresh for 30s; realtime invalidations refresh it
     gcTime: 1000 * 60 * 30,
     refetchInterval: false, // Live updates handled by Supabase Realtime channel below
-    refetchOnMount: true,
     refetchOnWindowFocus: true,
   });
 
@@ -567,57 +513,117 @@ function HomeContent({ initialData }: { initialData?: HomeInitialData }) {
     <div className="min-h-screen">
       <WelcomeBanner />
 
-      {liveSettings.showHeroBanner && (
-        <section className="container mx-auto px-3 sm:px-6 md:px-8 lg:px-12 xl:px-16 pt-3 sm:pt-4 pb-3">
-          <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-[#050508] min-h-[230px] sm:min-h-[300px] lg:min-h-[380px] xl:min-h-[420px] flex items-end shadow-2xl">
-            <img
-              src={liveSettings.heroBannerUrl || "/brand/mommyscans-hero.jpg?v=manhwa2k"}
-              alt={`${liveSettings.siteName} ensemble artwork`}
-              className="absolute inset-0 h-full w-full object-cover object-top"
-            />
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 bg-gradient-to-r from-[#050508]/95 via-[#050508]/78 sm:via-[#050508]/58 to-transparent"
-            />
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 bg-gradient-to-t from-[#050508]/95 via-[#050508]/20 to-[#050508]/30"
-            />
-            <div className="relative z-10 w-full max-w-xl p-4 sm:p-8 lg:p-10 space-y-2.5 sm:space-y-3">
-              <div className="flex items-center gap-2.5 sm:gap-3.5">
-                <BrandLogo size="xl" imgClassName="h-11 w-11 sm:h-14 sm:w-14 lg:h-16 lg:w-16" />
-                <div className="min-w-0">
-                  <span className="editorial-eyebrow text-purple-300 block mb-0.5 sm:mb-1 text-[10px] sm:text-[11px]">
-                    Pure Korean Manhwa
-                  </span>
-                  <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black tracking-tight text-white leading-[1.05] truncate">
-                    {liveSettings.siteName}
-                  </h1>
-                </div>
-              </div>
-              <p className="text-xs sm:text-base text-neutral-300 max-w-md leading-relaxed line-clamp-2 sm:line-clamp-none">
-                {liveSettings.tagline}
-              </p>
-              <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 pt-1 sm:pt-2">
-                <Link
-                  to="/browse"
-                  className="inline-flex min-h-[42px] items-center justify-center rounded-xl bg-primary px-4 sm:px-5 py-2 text-xs sm:text-sm font-semibold text-primary-foreground shadow-lg transition-transform hover:scale-[1.02]"
-                >
-                  Browse Catalog
-                </Link>
-                <Link
-                  to="/title/solo-leveling"
-                  className="inline-flex min-h-[42px] items-center justify-center rounded-xl border border-white/20 bg-white/10 px-4 sm:px-5 py-2 text-xs sm:text-sm font-semibold text-white backdrop-blur-md transition-colors hover:bg-white/20"
-                >
-                  Featured Series
-                </Link>
-              </div>
-            </div>
-          </div>
-        </section>
-      )}
+      {liveSettings.showHeroBanner && (() => {
+        const EDITORIAL_COPY: Record<string, { top: string; bottom: string; tag: string; accent: string }> = {
+          "solo-leveling": {
+            top: "ARISE FROM",
+            bottom: "SHADOWS",
+            tag: "THE WEAKEST HUNTER RISES",
+            accent: "#a855f7",
+          },
+          "omniscient-reader": {
+            top: "SURVIVE",
+            bottom: "THE STORY",
+            tag: "ONLY ONE KNOWS THE END",
+            accent: "#38bdf8",
+          },
+          "tower-of-god": {
+            top: "CLIMB THE",
+            bottom: "TOWER",
+            tag: "EVERY FLOOR DEMANDS A PRICE",
+            accent: "#f59e0b",
+          },
+          "return-of-the-blossoming-blade": {
+            top: "MOUNT HUA",
+            bottom: "REBORN",
+            tag: "PETALS STRIKE LIKE STEEL",
+            accent: "#e11d48",
+          },
+          "the-greatest-estate-developer": {
+            top: "BUILD AN",
+            bottom: "EMPIRE",
+            tag: "CHAOS, COINS & BLUEPRINTS",
+            accent: "#10b981",
+          },
+        };
 
-      <HomeHeroCarousel initialItems={initialData?.carouselItems} />
+        // Unwrap nested CarouselItem `{ id, series: { ... } }` properly!
+        const rawList =
+          Array.isArray(initialData?.carouselItems) && initialData.carouselItems.length > 0
+            ? initialData.carouselItems.map((ci: any) => ci?.series || ci).filter(Boolean)
+            : DEMO_SERIES;
+
+        // Deduplicate by slug and ensure up to 5 rich distinct featured series
+        const seen = new Set<string>();
+        const mergedSeries: any[] = [];
+        for (const s of [...rawList, ...DEMO_SERIES]) {
+          const slug = String(s?.slug || "").trim();
+          if (!slug || seen.has(slug)) continue;
+          seen.add(slug);
+          const demoMatch = DEMO_SERIES.find((d) => d.slug === slug);
+          mergedSeries.push({
+            ...(demoMatch || {}),
+            ...s,
+            slug,
+            title: s?.title || demoMatch?.title || slug,
+            cover_url: s?.cover_url || demoMatch?.cover_url,
+            banner_url: s?.banner_url || demoMatch?.banner_url,
+            description: s?.description || demoMatch?.description,
+            type: s?.type || demoMatch?.type || "manhwa",
+            status: s?.status || demoMatch?.status || "ongoing",
+            rating_average: s?.rating_average ?? demoMatch?.rating_average ?? 4.8,
+            chapters: s?.chapters || demoMatch?.chapters || [],
+            genreSlugs: demoMatch?.genreSlugs || ["action", "fantasy"],
+            accentHex: demoMatch?.accentHex || "#a855f7",
+          });
+          if (mergedSeries.length >= 5) break;
+        }
+
+        const heroSlides: HiveHeroSlide[] = mergedSeries.map((item: any) => {
+          const slug = item.slug;
+          const copy = EDITORIAL_COPY[slug];
+          const words = String(item.title).trim().split(/\s+/);
+          const mid = Math.ceil(words.length / 2);
+          const genres =
+            Array.isArray(item.genres) && item.genres.length > 0
+              ? item.genres.map((g: any) => (typeof g === "string" ? g : g.name)).filter(Boolean)
+              : (item.genreSlugs || ["action", "fantasy"]).map(
+                  (g: string) => g.charAt(0).toUpperCase() + g.slice(1).replace(/-/g, " ")
+                );
+          const firstChapter = Array.isArray(item.chapters) && item.chapters.length > 0
+            ? item.chapters[0]?.slug
+            : undefined;
+
+          return {
+            id: String(item.id || slug),
+            slug,
+            title: String(item.title),
+            headlineTop: copy?.top || words.slice(0, mid).join(" "),
+            headlineBottom: copy?.bottom || words.slice(mid).join(" ") || "READ NOW",
+            accentTagline: copy?.tag || "PREMIUM SCANLATION EDITION",
+            bannerUrl:
+              item.banner_url ||
+              item.cover_url ||
+              liveSettings.heroBannerUrl ||
+              "/brand/mommyscans-hero.jpg?v=manhwa2k",
+            coverUrl:
+              item.cover_url ||
+              "/brand/mommyscans-hero.jpg?v=manhwa2k",
+            genres,
+            chapterCount: Number(
+              item.chapter_count ?? item.chapters?.length ?? 5
+            ),
+            accentHex: copy?.accent || item.accentHex || "#a855f7",
+            rating: Number(item.rating_average || 4.8),
+            status: String(item.status || "ongoing"),
+            synopsis: String(item.description || "").trim(),
+            type: String(item.type || "manhwa"),
+            firstChapterSlug: firstChapter,
+          };
+        });
+
+        return <HiveEditorialHero slides={heroSlides} />;
+      })()}
 
       {user && (
         <>
@@ -654,7 +660,10 @@ function HomeContent({ initialData }: { initialData?: HomeInitialData }) {
       {liveSettings.showLatestSection && !isSectionHidden('latest-updates') && (
         <div className="pt-2">
           <div className="container mx-auto px-4 sm:px-6 md:px-8 lg:px-12 xl:px-16">
-            <span className="editorial-eyebrow">01 / Latest Releases</span>
+            <div className="flex items-center gap-2.5">
+              <span className="h-[2px] w-8 rounded-full bg-primary" />
+              <span className="editorial-eyebrow">01 / Latest Releases</span>
+            </div>
           </div>
           <LatestUpdatesSection
             sectionId="latest-updates"
@@ -664,6 +673,7 @@ function HomeContent({ initialData }: { initialData?: HomeInitialData }) {
             series={latestUpdates.data ?? []}
             loading={latestUpdates.isLoading}
             userId={user?.id}
+            includeNovels={settings.showNovelsOnHome}
           />
         </div>
       )}
@@ -672,7 +682,10 @@ function HomeContent({ initialData }: { initialData?: HomeInitialData }) {
       {liveSettings.showTrendingSection && !isSectionHidden('popular') && (
         <div className="pt-2 border-t border-white/[0.06]">
           <div className="container mx-auto px-4 sm:px-6 md:px-8 lg:px-12 xl:px-16 pt-6">
-            <span className="editorial-eyebrow">02 / Most Read</span>
+            <div className="flex items-center gap-2.5">
+              <span className="h-[2px] w-8 rounded-full bg-primary" />
+              <span className="editorial-eyebrow">02 / Most Read</span>
+            </div>
           </div>
           <SeriesCarouselSection
             sectionId="popular"
@@ -689,7 +702,10 @@ function HomeContent({ initialData }: { initialData?: HomeInitialData }) {
       {!isSectionHidden('high-score') && (
         <div className="pt-2 border-t border-white/[0.06]">
           <div className="container mx-auto px-4 sm:px-6 md:px-8 lg:px-12 xl:px-16 pt-6">
-            <span className="editorial-eyebrow">03 / Top Rated</span>
+            <div className="flex items-center gap-2.5">
+              <span className="h-[2px] w-8 rounded-full bg-primary" />
+              <span className="editorial-eyebrow">03 / Top Rated</span>
+            </div>
           </div>
           <SeriesCarouselSection
             sectionId="high-score"
@@ -808,7 +824,7 @@ function ChapterCarouselSection({
       <div className="mb-4 sm:mb-5 flex items-center justify-between gap-2 sm:gap-4">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="h-2 w-2 rounded-full bg-purple-400 shadow-[0_0_8px_rgba(168,85,247,0.8)] animate-pulse shrink-0" />
+            <span className="h-2 w-2 rounded-full bg-purple-400 shadow-[0_0_8px_var(--accent-glow)] animate-pulse shrink-0" />
             {icon && <span className="text-purple-400 shrink-0">{icon}</span>}
             <h2 className="font-display text-lg sm:text-xl md:text-2xl font-bold text-white uppercase tracking-wide truncate" title={title}>
               {title}
@@ -931,7 +947,7 @@ function FollowedUpdatesCarouselSection({
       <div className="mb-4 sm:mb-5 flex items-center justify-between gap-2 sm:gap-4">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="h-2 w-2 rounded-full bg-purple-400 shadow-[0_0_8px_rgba(168,85,247,0.8)] animate-pulse shrink-0" />
+            <span className="h-2 w-2 rounded-full bg-purple-400 shadow-[0_0_8px_var(--accent-glow)] animate-pulse shrink-0" />
             <h2 className="font-display text-lg sm:text-xl md:text-2xl font-bold text-white uppercase tracking-wide truncate" title={title}>
               {title}
             </h2>
@@ -1054,7 +1070,7 @@ function SeriesCarouselSection({
       <div className="mb-4 sm:mb-5 flex items-center justify-between gap-2 sm:gap-4">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="h-2 w-2 rounded-full bg-purple-400 shadow-[0_0_8px_rgba(168,85,247,0.8)] animate-pulse shrink-0" />
+            <span className="h-2 w-2 rounded-full bg-purple-400 shadow-[0_0_8px_var(--accent-glow)] animate-pulse shrink-0" />
             <h2 className="font-display text-lg sm:text-xl md:text-2xl font-bold text-white uppercase tracking-wide truncate" title={title}>
               {title}
             </h2>
@@ -1186,6 +1202,7 @@ function LatestUpdatesSection({
   userId,
   sectionId,
   onHide,
+  includeNovels,
 }: {
   title: string;
   description?: string;
@@ -1209,13 +1226,53 @@ function LatestUpdatesSection({
   userId?: string;
   sectionId?: string;
   onHide?: () => void;
+  includeNovels: boolean;
 }) {
   const [visibleCount, setVisibleCount] = React.useState(LATEST_UPDATES_BATCH_SIZE);
+  const [fullSeries, setFullSeries] = React.useState<typeof series | null>(null);
+  const [loadingMore, setLoadingMore] = React.useState(false);
+
+  // Fresh server/realtime data replaces any expanded list.
+  React.useEffect(() => {
+    setFullSeries(null);
+  }, [series]);
+
+  const allSeries = fullSeries ?? series;
 
   // Prevent background query refetches from resetting user's expanded scroll state
   React.useEffect(() => {
-    setVisibleCount((prev) => Math.min(prev, Math.max(LATEST_UPDATES_BATCH_SIZE, series.length)));
-  }, [series.length]);
+    setVisibleCount((prev) => Math.min(prev, Math.max(LATEST_UPDATES_BATCH_SIZE, allSeries.length)));
+  }, [allSeries.length]);
+
+  const handleLoadMore = async () => {
+    if (loadingMore) return;
+    let available = allSeries.length;
+    // Initial HTML only has 48 series; fetch the full catalog once when needed.
+    if (
+      !fullSeries &&
+      allSeries.length >= LATEST_UPDATES_INITIAL_LIMIT &&
+      visibleCount + LATEST_UPDATES_BATCH_SIZE > available
+    ) {
+      setLoadingMore(true);
+      try {
+        const res = await fetch(`/api/home/latest-updates?limit=${LATEST_UPDATES_PAGE_SIZE}`);
+        if (res.ok) {
+          const json = (await res.json()) as { series?: HomeLatestUpdate[] };
+          let loaded = json.series ?? [];
+          if (!includeNovels) loaded = loaded.filter((s) => s.type !== "novel");
+          setFullSeries(loaded as typeof series);
+          available = loaded.length;
+        }
+      } catch {
+        // Keep the already loaded items; the reader can try again.
+      } finally {
+        setLoadingMore(false);
+      }
+    }
+    setVisibleCount((count) =>
+      Math.min(count + LATEST_UPDATES_BATCH_SIZE, Math.max(available, count))
+    );
+  };
 
   // Fetch reading history to determine read status
   const readingHistoryQuery = useQuery({
@@ -1235,8 +1292,9 @@ function LatestUpdatesSection({
   });
 
   const readChapterIds = new Set(readingHistoryQuery.data ?? []);
-  const visibleSeries = series.slice(0, visibleCount);
-  const hasMoreSeries = visibleCount < series.length;
+  const visibleSeries = allSeries.slice(0, visibleCount);
+  const hasMoreSeries = visibleCount < allSeries.length;
+  const hasCatalogMore = !fullSeries && allSeries.length >= LATEST_UPDATES_INITIAL_LIMIT;
 
   const isNewChapter = (createdAt: string) => {
     if (!createdAt) return false;
@@ -1252,7 +1310,7 @@ function LatestUpdatesSection({
       <div className="mb-4 sm:mb-5 flex items-center justify-between gap-2 sm:gap-4">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="h-2 w-2 rounded-full bg-purple-400 shadow-[0_0_8px_rgba(168,85,247,0.8)] animate-pulse shrink-0" />
+            <span className="h-2 w-2 rounded-full bg-purple-400 shadow-[0_0_8px_var(--accent-glow)] animate-pulse shrink-0" />
             <h2 className="font-display text-lg sm:text-xl md:text-2xl font-bold text-white uppercase tracking-wide truncate" title={title}>
               {title}
             </h2>
@@ -1420,7 +1478,7 @@ function LatestUpdatesSection({
                                   Ch. {chapter.chapter_number}
                                 </span>
                                 {isNew && !isRead && !isScheduledLock && (
-                                  <span className="shrink-0 rounded-[3px] bg-purple-600 px-1.5 py-0.5 text-[9px] font-bold text-white uppercase tracking-wide shadow-[0_0_8px_rgba(168,85,247,0.5)]">
+                                  <span className="shrink-0 rounded-[3px] bg-purple-600 px-1.5 py-0.5 text-[9px] font-bold text-white uppercase tracking-wide shadow-[0_0_8px_var(--accent-glow)]">
                                     NEW
                                   </span>
                                 )}
@@ -1454,15 +1512,18 @@ function LatestUpdatesSection({
               <ChevronUp className="h-4 w-4 text-neutral-400" />
               Show Less
             </Button>
-            {hasMoreSeries && (
+            {(hasMoreSeries || hasCatalogMore) && (
               <Button
                 variant="outline"
-                className="min-w-40 gap-2 border-white/10 bg-surface-1/80 hover:bg-surface-2 hover:border-purple-500/40 text-white transition-all cursor-pointer"
-                onClick={() => setVisibleCount((count) => Math.min(count + LATEST_UPDATES_BATCH_SIZE, series.length))}
+                disabled={loadingMore}
+                className="min-w-40 gap-2 border-white/10 bg-surface-1/80 hover:bg-surface-2 hover:border-purple-500/40 text-white transition-all cursor-pointer disabled:opacity-60 disabled:cursor-wait"
+                onClick={handleLoadMore}
               >
-                Load More
+                {loadingMore ? "Loading..." : "Load More"}
                 <span className="text-xs text-neutral-400">
-                  {Math.min(visibleCount, series.length)}/{series.length}
+                  {hasCatalogMore
+                    ? `${Math.min(visibleCount, allSeries.length)} loaded`
+                    : `${Math.min(visibleCount, allSeries.length)}/${allSeries.length}`}
                 </span>
               </Button>
             )}

@@ -144,7 +144,7 @@ export default function AdminSettingsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="rounded-2xl border border-white/10 bg-[#0b0b12]/90 backdrop-blur-md p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
+      <div className="rounded-2xl border border-white/10 bg-[var(--surface-1)]/90 backdrop-blur-md p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 mb-1">
             <span className="editorial-eyebrow">Admin Only</span>
@@ -187,7 +187,7 @@ export default function AdminSettingsPage() {
               className={`rounded-xl border p-3 text-left transition-all cursor-pointer ${
                 active
                   ? "border-purple-500/60 bg-purple-500/15 text-white shadow-sm"
-                  : "border-white/10 bg-[#0b0b12]/80 text-neutral-400 hover:border-white/25 hover:text-white"
+                  : "border-white/10 bg-[var(--surface-1)]/80 text-neutral-400 hover:border-white/25 hover:text-white"
               }`}
             >
               <div className="flex items-center gap-2 text-xs font-semibold">
@@ -205,7 +205,7 @@ export default function AdminSettingsPage() {
       {/* TAB 1: IDENTITY & ARTWORK */}
       {activeTab === "identity" && (
         <div className="grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
-          <div className="rounded-2xl border border-white/10 bg-[#0b0b12]/90 p-5 sm:p-6 space-y-5">
+          <div className="rounded-2xl border border-white/10 bg-[var(--surface-1)]/90 p-5 sm:p-6 space-y-5">
             <div>
               <h2 className="text-base font-bold text-white">Site Identity &amp; Links</h2>
               <p className="text-xs text-neutral-400">
@@ -334,7 +334,7 @@ export default function AdminSettingsPage() {
 
           {/* Live Artwork Previews */}
           <div className="space-y-4">
-            <div className="rounded-2xl border border-white/10 bg-[#0b0b12]/90 p-4 space-y-2.5">
+            <div className="rounded-2xl border border-white/10 bg-[var(--surface-1)]/90 p-4 space-y-2.5">
               <div className="flex items-center gap-2 text-xs font-semibold text-white">
                 <ImageIcon className="h-3.5 w-3.5 text-purple-400" />
                 Live Hero Preview
@@ -345,7 +345,7 @@ export default function AdminSettingsPage() {
                   alt="Hero preview"
                   className="h-full w-full object-cover object-top"
                 />
-                <div className="absolute inset-0 bg-gradient-to-r from-[#050508]/95 via-[#050508]/45 to-transparent" />
+                <div className="absolute inset-0 bg-gradient-to-r from-[var(--background)]/95 via-[var(--background)]/45 to-transparent" />
                 <div className="absolute inset-y-0 left-0 flex flex-col justify-end p-4">
                   <div className="text-[10px] font-mono uppercase tracking-widest text-purple-300">
                     Manhwa • Manga • Manhua
@@ -360,18 +360,18 @@ export default function AdminSettingsPage() {
               </div>
             </div>
 
-            <div className="rounded-2xl border border-white/10 bg-[#0b0b12]/90 p-4 space-y-2.5">
+            <div className="rounded-2xl border border-white/10 bg-[var(--surface-1)]/90 p-4 space-y-2.5">
               <div className="flex items-center gap-2 text-xs font-semibold text-white">
                 <ImageIcon className="h-3.5 w-3.5 text-purple-400" />
                 Live Footer &amp; Ambient BG Preview
               </div>
-              <div className="relative aspect-[16/9] overflow-hidden rounded-xl border border-white/10 bg-[#08080c]">
+              <div className="relative aspect-[16/9] overflow-hidden rounded-xl border border-white/10 bg-[var(--background)]">
                 <img
                   src={liveSettings.footerBgUrl || "/brand/mommyscans-footer-bg.jpg"}
                   alt="Footer background preview"
                   className="h-full w-full object-cover object-top opacity-65"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#050508] via-transparent to-[#050508]/40" />
+                <div className="absolute inset-0 bg-gradient-to-t from-[var(--background)] via-transparent to-[var(--background)]/40" />
                 <div className="absolute bottom-3 left-4 right-4 flex items-center justify-between text-[11px] text-neutral-300">
                   <span className="font-semibold text-white">{liveSettings.siteName}</span>
                   <span>{liveSettings.contactEmail}</span>
@@ -384,7 +384,7 @@ export default function AdminSettingsPage() {
 
       {/* TAB 2: LAYOUT & GLOBAL THEME */}
       {activeTab === "layout" && (
-        <div className="rounded-2xl border border-white/10 bg-[#0b0b12]/90 p-5 sm:p-6 space-y-6">
+        <div className="rounded-2xl border border-white/10 bg-[var(--surface-1)]/90 p-5 sm:p-6 space-y-6">
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <Label className="text-sm font-semibold text-white">
@@ -535,7 +535,7 @@ export default function AdminSettingsPage() {
 
       {/* TAB 3: FEATURES & READER POLICY */}
       {activeTab === "features" && (
-        <div className="rounded-2xl border border-white/10 bg-[#0b0b12]/90 p-5 sm:p-6 space-y-5">
+        <div className="rounded-2xl border border-white/10 bg-[var(--surface-1)]/90 p-5 sm:p-6 space-y-5">
           <div className="grid gap-3 sm:grid-cols-2">
             {[
               { key: "enableNovels" as const, label: "Light Novels Module", desc: "Show Novels links & admin writer tab" },
@@ -616,7 +616,7 @@ export default function AdminSettingsPage() {
 
       {/* TAB 4: SCANLATION WORKFLOW & WEBHOOKS */}
       {activeTab === "workflow" && (
-        <div className="rounded-2xl border border-white/10 bg-[#0b0b12]/90 p-5 sm:p-6 space-y-5">
+        <div className="rounded-2xl border border-white/10 bg-[var(--surface-1)]/90 p-5 sm:p-6 space-y-5">
           <div className="space-y-2">
             <Label className="text-sm text-white">Discord Release Webhook URL</Label>
             <div className="flex flex-col sm:flex-row gap-2">
@@ -685,7 +685,7 @@ export default function AdminSettingsPage() {
 
       {/* TAB 5: MAINTENANCE & SECURITY */}
       {activeTab === "security" && (
-        <div className="rounded-2xl border border-white/10 bg-[#0b0b12]/90 p-5 sm:p-6 space-y-5">
+        <div className="rounded-2xl border border-white/10 bg-[var(--surface-1)]/90 p-5 sm:p-6 space-y-5">
           <div className="rounded-xl border border-amber-500/25 bg-amber-950/15 p-4 space-y-3">
             <div className="flex items-center justify-between">
               <div>

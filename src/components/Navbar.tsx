@@ -28,8 +28,14 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { SpotlightNavbar } from "@/components/ui/spotlight-navbar";
 import { BrandLogo } from "@/components/BrandLogo";
+import { AvatarMedia } from "@/components/profile/AvatarMedia";
 import { useLiveSiteSettings } from "@/lib/site-settings-store";
-import { loadLocalProfilePrefs, PROFILE_SYNC_EVENT } from "@/lib/roles-store";
+import {
+  DEFAULT_AVATAR_FRAME,
+  loadLocalProfilePrefs,
+  PROFILE_SYNC_EVENT,
+  type MediaFraming,
+} from "@/lib/roles-store";
 const NotificationBell = lazy(() => import("@/components/notifications/NotificationBell").then(m => ({ default: m.NotificationBell })));
 
 
@@ -56,10 +62,15 @@ export function Navbar() {
   const [navDiceFace, setNavDiceFace] = useState(6);
   const [mounted, setMounted] = useState(false);
   const [localAvatarUrl, setLocalAvatarUrl] = useState<string>("");
+  const [localAvatarFrame, setLocalAvatarFrame] = useState<MediaFraming>(DEFAULT_AVATAR_FRAME);
 
   useEffect(() => {
     setMounted(true);
-    const syncAvatar = () => setLocalAvatarUrl(loadLocalProfilePrefs().avatarUrl || "");
+    const syncAvatar = () => {
+      const p = loadLocalProfilePrefs();
+      setLocalAvatarUrl(p.avatarUrl || "");
+      setLocalAvatarFrame(p.avatarFrame || DEFAULT_AVATAR_FRAME);
+    };
     syncAvatar();
     window.addEventListener(PROFILE_SYNC_EVENT, syncAvatar);
     return () => window.removeEventListener(PROFILE_SYNC_EVENT, syncAvatar);
@@ -182,27 +193,9 @@ export function Navbar() {
     navigate({ to: "/" });
   };
 
-  // ─── Dice-powered random series ───────────────────────────────────────────
-  const handleRandom = async () => {
-    if (isRolling) return;
-    // Determine dice result up-front so animation CSS can target the right face
-    const roll = (Math.floor(Math.random() * 6) + 1) as 1 | 2 | 3 | 4 | 5 | 6;
-    setDiceResult(roll);
-    setDiceSeries([]);
-    setDiceOpen(true);
-    setIsRolling(true);
-
-    const { data, error } = await supabase
-      .from("series")
-      .select("id,slug,title,cover_url,type")
-      .eq("is_hidden", false)
-      .limit(24);
-
-    if (!error && data && data.length > 0) {
-      const shuffled = [...data].sort(() => Math.random() - 0.5);
-      setDiceSeries(shuffled.slice(0, 6) as DiceSeries[]);
-    }
-    setTimeout(() => setIsRolling(false), 3000);
+  // ─── Dice-powered random series (Global KaynScans-inspired 3D Dice Modal) ───
+  const handleRandom = () => {
+    window.dispatchEvent(new Event("open-dice-roll"));
   };
 
   const handleDiceNavigate = (slug: string) => {
@@ -344,6 +337,7 @@ export function Navbar() {
                     <NavbarAvatarFrame 
                       avatarUrl={localAvatarUrl || userStats.data?.avatar_url}
                       avatarFrame={userStats.data?.avatar_frame || 'none'}
+                      framing={localAvatarFrame}
                       accentColor={userStats.data?.accent_color || '#8B5CF6'}
                       username={isGuest ? "Guest" : userStats.data?.username}
                     />
@@ -655,11 +649,13 @@ export function Navbar() {
 function NavbarAvatarFrame({
   avatarUrl,
   avatarFrame,
+  framing,
   accentColor,
   username
 }: {
   avatarUrl?: string | null;
   avatarFrame: string;
+  framing?: MediaFraming;
   accentColor: string;
   username?: string | null;
 }) {
@@ -752,13 +748,11 @@ function NavbarAvatarFrame({
         }}
       >
         {avatarUrl ? (
-          <img
+          <AvatarMedia
             src={avatarUrl}
             alt={username || "Profile"}
-            width={innerSize}
-            height={innerSize}
+            framing={framing}
             className="h-full w-full object-cover rounded-full"
-            decoding="async"
           />
         ) : (
           <div 

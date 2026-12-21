@@ -16,25 +16,25 @@ export default function manifest(): MetadataRoute.Manifest {
     background_color: "#050508",
     icons: [
       {
-        src: "/web-app-manifest-192x192.png?v=empress1",
+        src: "/web-app-manifest-192x192.png?v=crimson1",
         sizes: "192x192",
         type: "image/png",
         purpose: "any",
       },
       {
-        src: "/web-app-manifest-192x192.png?v=empress1",
+        src: "/web-app-manifest-192x192.png?v=crimson1",
         sizes: "192x192",
         type: "image/png",
         purpose: "maskable",
       },
       {
-        src: "/web-app-manifest-512x512.png?v=empress1",
+        src: "/web-app-manifest-512x512.png?v=crimson1",
         sizes: "512x512",
         type: "image/png",
         purpose: "any",
       },
       {
-        src: "/web-app-manifest-512x512.png?v=empress1",
+        src: "/web-app-manifest-512x512.png?v=crimson1",
         sizes: "512x512",
         type: "image/png",
         purpose: "maskable",

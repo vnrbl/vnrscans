@@ -69,14 +69,14 @@ export default function AdminDashboardPage() {
   return (
     <div className="space-y-6">
       {/* Studio Hero Header */}
-      <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-[#0b0b12]">
+      <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-[var(--surface-1)]">
         <img
           src={liveSettings.heroBannerUrl || "/brand/mommyscans-hero.jpg?v=2k"}
           alt=""
           aria-hidden="true"
           className="absolute inset-0 h-full w-full object-cover object-top opacity-25"
         />
-        <div className="absolute inset-0 bg-gradient-to-r from-[#08080c] via-[#08080c]/88 to-[#08080c]/45" />
+        <div className="absolute inset-0 bg-gradient-to-r from-[var(--background)] via-[var(--background)]/88 to-[var(--background)]/45" />
         <div className="relative p-6 flex flex-wrap items-center justify-between gap-4">
           <div className="space-y-1.5">
             <span className="editorial-eyebrow text-purple-300">
@@ -110,7 +110,7 @@ export default function AdminDashboardPage() {
         ].map((kpi) => (
           <div
             key={kpi.label}
-            className="rounded-2xl border border-white/10 bg-[#0b0b12]/90 p-4 space-y-1.5"
+            className="rounded-2xl border border-white/10 bg-[var(--surface-1)]/90 p-4 space-y-1.5"
           >
             <div className="flex items-center justify-between text-neutral-400">
               <span className="text-[11px] font-mono uppercase tracking-wider">
@@ -127,7 +127,7 @@ export default function AdminDashboardPage() {
       </div>
 
       {/* Interactive Scanlation Pipeline Queue */}
-      <div className="rounded-2xl border border-white/10 bg-[#0b0b12]/90 p-5 space-y-4">
+      <div className="rounded-2xl border border-white/10 bg-[var(--surface-1)]/90 p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-bold text-white">Scanlation Pipeline Queue</h2>
@@ -254,7 +254,7 @@ export default function AdminDashboardPage() {
           <Link
             key={card.href}
             href={card.href}
-            className="group rounded-2xl border border-white/10 bg-[#0b0b12]/90 hover:border-purple-500/45 p-4 space-y-2 transition-all"
+            className="group rounded-2xl border border-white/10 bg-[var(--surface-1)]/90 hover:border-purple-500/45 p-4 space-y-2 transition-all"
           >
             <div className="flex items-center justify-between">
               <card.icon className="h-5 w-5 text-purple-400" />

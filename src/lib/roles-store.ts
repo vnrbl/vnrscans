@@ -51,11 +51,37 @@ export interface LocalMemberRecord {
   joinedAt: string;
 }
 
+export interface MediaFraming {
+  x: number; // 0..100 horizontal focal point %
+  y: number; // 0..100 vertical focal point %
+  zoom: number; // 1.0..2.5 scale
+  dim?: number; // 0..60 cover backdrop dim % (cover only)
+}
+
+export type AvatarShape = "rounded" | "circle";
+
+export const DEFAULT_AVATAR_FRAME: MediaFraming = { x: 50, y: 50, zoom: 1 };
+export const DEFAULT_BANNER_FRAME: MediaFraming = { x: 50, y: 25, zoom: 1, dim: 22 };
+
+export const READER_TITLE_PRESETS = [
+  "Shadow Monarch",
+  "Binge Sovereign",
+  "Night Owl",
+  "Day-One Reader",
+  "Lore Keeper",
+  "Scanlation Patron",
+] as const;
+
 export interface LocalProfilePrefs {
   displayName: string;
   avatarUrl?: string;
+  avatarFrame?: MediaFraming;
+  avatarShape?: AvatarShape;
   bio: string;
+  pronouns?: string;
+  readerTitle?: string;
   bannerUrl: string;
+  bannerFrame?: MediaFraming;
   customStatus: string;
   presence: PresenceStatus;
   accentHex: string;
@@ -82,27 +108,27 @@ export const BANNER_PRESETS = [
   {
     id: "solo-leveling",
     label: "Solo Leveling",
-    url: "/demo-catalog/banners/solo-leveling.jpg",
+    url: "/demo-catalog/banners/solo-leveling.webp",
   },
   {
     id: "omniscient-reader",
     label: "Omniscient Reader",
-    url: "/demo-catalog/banners/omniscient-reader.jpg",
+    url: "/demo-catalog/banners/omniscient-reader.webp",
   },
   {
     id: "tower-of-god",
     label: "Tower of God",
-    url: "/demo-catalog/banners/tower-of-god.jpg",
+    url: "/demo-catalog/banners/tower-of-god.webp",
   },
   {
     id: "estate-developer",
     label: "Estate Developer",
-    url: "/demo-catalog/banners/the-greatest-estate-developer.jpg",
+    url: "/demo-catalog/banners/the-greatest-estate-developer.webp",
   },
   {
     id: "blossoming-blade",
     label: "Blossoming Blade",
-    url: "/demo-catalog/banners/return-of-the-blossoming-blade.jpg",
+    url: "/demo-catalog/banners/return-of-the-blossoming-blade.webp",
   },
   {
     id: "obsidian-violet",
@@ -293,7 +319,7 @@ export const DEMO_TEAM_MEMBERS: LocalMemberRecord[] = [
     email: "admin@demo.local",
     bio: "Managing releases, scanlation QC, and reader experience. Currently binging Omniscient Reader & Solo Leveling.",
     avatarUrl: null,
-    bannerUrl: "/demo-catalog/banners/solo-leveling.jpg",
+    bannerUrl: "/demo-catalog/banners/solo-leveling.webp",
     customStatus: "Reviewing Chapter 5 proofs",
     presence: "online",
     roleIds: ["role-group-lead", "role-admin", "role-vip"],
@@ -311,7 +337,7 @@ export const DEMO_TEAM_MEMBERS: LocalMemberRecord[] = [
     email: "minji@demo.local",
     bio: "Lead Korean translator. Murim & fantasy enthusiast.",
     avatarUrl: null,
-    bannerUrl: "/demo-catalog/banners/return-of-the-blossoming-blade.jpg",
+    bannerUrl: "/demo-catalog/banners/return-of-the-blossoming-blade.webp",
     customStatus: "Translating Blossoming Blade Ch. 5",
     presence: "online",
     roleIds: ["role-translator", "role-qc"],
@@ -329,7 +355,7 @@ export const DEMO_TEAM_MEMBERS: LocalMemberRecord[] = [
     email: "kai@demo.local",
     bio: "SFX redraws, bubbles, and crisp webtoon lettering.",
     avatarUrl: null,
-    bannerUrl: "/demo-catalog/banners/omniscient-reader.jpg",
+    bannerUrl: "/demo-catalog/banners/omniscient-reader.webp",
     customStatus: "Cleaning ORV spread panels",
     presence: "idle",
     roleIds: ["role-typesetter", "role-uploader"],
@@ -347,7 +373,7 @@ export const DEMO_TEAM_MEMBERS: LocalMemberRecord[] = [
     email: "sora@demo.local",
     bio: "Keeping comment threads friendly and spoiler-tagged.",
     avatarUrl: null,
-    bannerUrl: "/demo-catalog/banners/tower-of-god.jpg",
+    bannerUrl: "/demo-catalog/banners/tower-of-god.webp",
     customStatus: "Checking report queue",
     presence: "dnd",
     roleIds: ["role-moderator"],
@@ -365,7 +391,7 @@ export const DEMO_TEAM_MEMBERS: LocalMemberRecord[] = [
     email: "reader1@demo.local",
     bio: "Water is good. Lloyd is water.",
     avatarUrl: null,
-    bannerUrl: "/demo-catalog/banners/the-greatest-estate-developer.jpg",
+    bannerUrl: "/demo-catalog/banners/the-greatest-estate-developer.webp",
     customStatus: "Waiting for next update",
     presence: "online",
     roleIds: ["role-vip", "role-member"],
@@ -398,8 +424,13 @@ export const DEMO_TEAM_MEMBERS: LocalMemberRecord[] = [
 
 export const DEFAULT_PROFILE_PREFS: LocalProfilePrefs = {
   displayName: "Group Lead",
+  avatarFrame: DEFAULT_AVATAR_FRAME,
+  avatarShape: "rounded",
   bio: "Scanlation lead & late-night manhwa reader. Organizing clean chapters, crisp typography, and zero-lag reading across desktop and mobile.",
-  bannerUrl: "/demo-catalog/banners/solo-leveling.jpg",
+  pronouns: "",
+  readerTitle: "Shadow Monarch",
+  bannerUrl: "/demo-catalog/banners/solo-leveling.webp",
+  bannerFrame: DEFAULT_BANNER_FRAME,
   customStatus: "Reading Solo Leveling • Ch. 5",
   presence: "online",
   accentHex: "#a855f7",
@@ -466,7 +497,16 @@ export function loadLocalProfilePrefs(): LocalProfilePrefs {
   try {
     const raw = window.localStorage.getItem(PROFILE_PREFS_KEY);
     if (!raw) return DEFAULT_PROFILE_PREFS;
-    return { ...DEFAULT_PROFILE_PREFS, ...JSON.parse(raw) };
+    const parsed = JSON.parse(raw) as Partial<LocalProfilePrefs>;
+    return {
+      ...DEFAULT_PROFILE_PREFS,
+      ...parsed,
+      avatarFrame: { ...DEFAULT_AVATAR_FRAME, ...(parsed.avatarFrame || {}) },
+      bannerFrame: { ...DEFAULT_BANNER_FRAME, ...(parsed.bannerFrame || {}) },
+      avatarShape: parsed.avatarShape === "circle" ? "circle" : "rounded",
+      pronouns: parsed.pronouns ?? "",
+      readerTitle: parsed.readerTitle || DEFAULT_PROFILE_PREFS.readerTitle,
+    };
   } catch {
     return DEFAULT_PROFILE_PREFS;
   }

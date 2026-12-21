@@ -1127,7 +1127,7 @@ function BrowsePageContent({ initialData }: { initialData?: BrowseInitialData })
                 }}
                 className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition-all cursor-pointer ${
                   browseMode === "paged"
-                    ? "bg-purple-600 text-white shadow-[0_0_12px_rgba(147,51,234,0.4)]"
+                    ? "bg-purple-600 text-white shadow-[0_0_12px_var(--accent-glow)]"
                     : "text-muted-foreground hover:text-foreground"
                 }`}
                 title="Page navigation (same to history pages)"
@@ -1147,7 +1147,7 @@ function BrowsePageContent({ initialData }: { initialData?: BrowseInitialData })
                 }}
                 className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition-all cursor-pointer ${
                   browseMode === "infinite"
-                    ? "bg-purple-600 text-white shadow-[0_0_12px_rgba(147,51,234,0.4)]"
+                    ? "bg-purple-600 text-white shadow-[0_0_12px_var(--accent-glow)]"
                     : "text-muted-foreground hover:text-foreground"
                 }`}
                 title="Continuous infinite scrolling"
@@ -1239,7 +1239,7 @@ function BrowsePageContent({ initialData }: { initialData?: BrowseInitialData })
               ) : (
                 <div className="mt-12 flex flex-col sm:flex-row items-center justify-between gap-4 py-6 border-t border-border/30 text-xs text-muted-foreground">
                   <div className="flex items-center gap-2">
-                    <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.6)]" />
+                    <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_var(--accent-secondary-glow)]" />
                     <span className="font-medium text-foreground">You've reached the end</span>
                     <span>• All {totalItems} manga loaded</span>
                   </div>

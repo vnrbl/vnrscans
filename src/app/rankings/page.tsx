@@ -219,9 +219,9 @@ function RankingList({
 
   // Helper classes for top 3 badges
   const rankBadges = [
-    "bg-gradient-to-br from-amber-400 via-yellow-300 to-amber-500 shadow-[0_0_15px_rgba(250,204,21,0.25)] text-amber-950 border border-yellow-300/30",
-    "bg-gradient-to-br from-slate-300 via-gray-100 to-slate-400 shadow-[0_0_15px_rgba(241,245,249,0.2)] text-slate-900 border border-slate-200/20",
-    "bg-gradient-to-br from-amber-700 via-amber-600 to-orange-800 shadow-[0_0_15px_rgba(194,65,12,0.15)] text-amber-50 border border-amber-600/20",
+    "bg-gradient-to-br from-amber-400 via-yellow-300 to-amber-500 shadow-[0_0_15px_var(--accent-highlight-glow)] text-amber-950 border border-yellow-300/30",
+    "bg-gradient-to-br from-slate-300 via-gray-100 to-slate-400 shadow-[0_0_15px_var(--accent-secondary-glow)] text-slate-900 border border-slate-200/20",
+    "bg-gradient-to-br from-amber-700 via-amber-600 to-orange-800 shadow-[0_0_15px_var(--accent-highlight-glow)] text-amber-50 border border-amber-600/20",
   ];
 
   return (

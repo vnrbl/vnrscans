@@ -126,22 +126,22 @@ function buildChapters(
         {
           id: `${chId}-p1`,
           page_number: 1,
-          image_url: `/demo-catalog/pages/${seriesSlug}-ch${num}-banner.jpg`,
+          image_url: `/demo-catalog/pages/${seriesSlug}-ch${num}-banner.webp`,
         },
         {
           id: `${chId}-p2`,
           page_number: 2,
-          image_url: `/demo-catalog/pages/${seriesSlug}-panel-1.jpg`,
+          image_url: `/demo-catalog/pages/${seriesSlug}-panel-1.webp`,
         },
         {
           id: `${chId}-p3`,
           page_number: 3,
-          image_url: `/demo-catalog/pages/${seriesSlug}-panel-2.jpg`,
+          image_url: `/demo-catalog/pages/${seriesSlug}-panel-2.webp`,
         },
         {
           id: `${chId}-p4`,
           page_number: 4,
-          image_url: `/demo-catalog/pages/${seriesSlug}-ch${num}-outro.jpg`,
+          image_url: `/demo-catalog/pages/${seriesSlug}-ch${num}-outro.webp`,
         },
       ],
     };
@@ -156,8 +156,8 @@ export const DEMO_SERIES: DemoSeriesRecord[] = [
     alternative_titles: "Na Honjaman Level Up, Only I Level Up",
     description:
       "In a world where hunters—humans who possess magical abilities—must battle deadly monsters to protect humanity from certain annihilation, a notoriously weak hunter named Sung Jinwoo finds himself in a seemingly endless struggle for survival. After barely surviving a hidden double dungeon, a mysterious System selects him as its sole Player, unlocking the rare ability to level up without limit.",
-    cover_url: "/demo-catalog/covers/solo-leveling.jpg",
-    banner_url: "/demo-catalog/banners/solo-leveling.jpg",
+    cover_url: "/demo-catalog/covers/solo-leveling.webp",
+    banner_url: "/demo-catalog/banners/solo-leveling.webp",
     type: "manhwa",
     status: "completed",
     rating_average: 9.6,
@@ -188,8 +188,8 @@ export const DEMO_SERIES: DemoSeriesRecord[] = [
     alternative_titles: "Omniscient Reader's Viewpoint, Jeonjijeok Dokja Sijeom",
     description:
       "Kim Dokja is an ordinary office worker whose sole hobby is reading his favorite web novel, 'Three Ways to Survive the Apocalypse.' When the final chapter finishes, the real world suddenly collapses into the exact deadly scenarios of the novel. As the only person who knows how the story ends, Dokja sets out to rewrite the fate of humanity.",
-    cover_url: "/demo-catalog/covers/omniscient-reader.jpg",
-    banner_url: "/demo-catalog/banners/omniscient-reader.jpg",
+    cover_url: "/demo-catalog/covers/omniscient-reader.webp",
+    banner_url: "/demo-catalog/banners/omniscient-reader.webp",
     type: "manhwa",
     status: "ongoing",
     rating_average: 9.7,
@@ -220,8 +220,8 @@ export const DEMO_SERIES: DemoSeriesRecord[] = [
     alternative_titles: "Sinui Tap",
     description:
       "What do you desire? Money and wealth? Honor and pride? Authority and power? Revenge? Or something that transcends them all? Whatever you desire—it's here at the top of the Tower. Twenty-Fifth Bam enters the mysterious labyrinth chasing Rachel, facing fierce tests, enigmatic guardians, and shifting alliances across every floor.",
-    cover_url: "/demo-catalog/covers/tower-of-god.jpg",
-    banner_url: "/demo-catalog/banners/tower-of-god.jpg",
+    cover_url: "/demo-catalog/covers/tower-of-god.webp",
+    banner_url: "/demo-catalog/banners/tower-of-god.webp",
     type: "manhwa",
     status: "ongoing",
     rating_average: 9.3,
@@ -252,8 +252,8 @@ export const DEMO_SERIES: DemoSeriesRecord[] = [
     alternative_titles: "Yeokdaegeum Yeongji Seolgyesa, The World's Best Engineer",
     description:
       "When civil engineering student Kim Suho wakes up inside a fantasy novel as Lloyd Frontera—a lazy noble drowning in crippling debt—he refuses to accept ruin. Armed with modern engineering blueprints, shameless negotiation tactics, and his loyal knight Javier, Lloyd transforms a failing estate into the realm's most outrageous economic powerhouse.",
-    cover_url: "/demo-catalog/covers/the-greatest-estate-developer.png",
-    banner_url: "/demo-catalog/banners/the-greatest-estate-developer.jpg",
+    cover_url: "/demo-catalog/covers/the-greatest-estate-developer.webp",
+    banner_url: "/demo-catalog/banners/the-greatest-estate-developer.webp",
     type: "manhwa",
     status: "ongoing",
     rating_average: 9.8,
@@ -289,8 +289,8 @@ export const DEMO_SERIES: DemoSeriesRecord[] = [
     alternative_titles: "Return of the Mount Hua Sect, Hwasangwihwan",
     description:
       "One hundred years after sacrificing himself to defeat the Heavenly Demon, Chung Myung—the legendary Plum Blossom Sword Saint of Mount Hua—awakens in the body of a young boy. Shocked to discover his proud sect fallen into ruin and buried in debt, he marches back up the mountain with an unbeatable sword and an unhinged temper to restore its glory.",
-    cover_url: "/demo-catalog/covers/return-of-the-blossoming-blade.png",
-    banner_url: "/demo-catalog/banners/return-of-the-blossoming-blade.jpg",
+    cover_url: "/demo-catalog/covers/return-of-the-blossoming-blade.webp",
+    banner_url: "/demo-catalog/banners/return-of-the-blossoming-blade.webp",
     type: "manhwa",
     status: "ongoing",
     rating_average: 9.5,

@@ -59,7 +59,7 @@ export function LeaderboardClient() {
         </nav>
 
         {/* Central Obsidian Feature Card */}
-        <div className="rounded-2xl border border-white/10 bg-[#0a0a0c]/90 backdrop-blur-xl p-8 sm:p-12 md:p-16 text-center space-y-8 shadow-2xl relative overflow-hidden">
+        <div className="rounded-2xl border border-white/10 bg-[var(--surface-1)]/90 backdrop-blur-xl p-8 sm:p-12 md:p-16 text-center space-y-8 shadow-2xl relative overflow-hidden">
           {/* Subtle decorative edge lights */}
           <div className="absolute top-0 left-1/4 right-1/4 h-[1px] bg-gradient-to-r from-transparent via-purple-500/50 to-transparent" />
           <div className="absolute bottom-0 left-1/3 right-1/3 h-[1px] bg-gradient-to-r from-transparent via-amber-500/40 to-transparent" />
@@ -84,7 +84,7 @@ export function LeaderboardClient() {
               }}
             />
             <div className="absolute inset-[3px] rounded-full bg-neutral-950 flex items-center justify-center">
-              <Trophy className="h-10 w-10 sm:h-12 sm:w-12 text-amber-300 drop-shadow-[0_0_12px_rgba(245,158,11,0.5)]" />
+              <Trophy className="h-10 w-10 sm:h-12 sm:w-12 text-amber-300 drop-shadow-[0_0_12px_var(--accent-highlight-glow)]" />
             </div>
           </div>
 

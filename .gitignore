@@ -41,6 +41,7 @@ dist-ssr
 *.sw?
 .vercel
 .next/
+.open-next/
 .astro/
 *.tsbuildinfo
 

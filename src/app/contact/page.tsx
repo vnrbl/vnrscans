@@ -208,7 +208,7 @@ export default function ContactPage() {
                   <Button
                     type="submit"
                     disabled={sending}
-                    className="w-full rounded-xl font-bold text-xs h-12 bg-primary text-primary-foreground hover:bg-primary/95 transition-all shadow-[0_4px_20px_rgba(174,103,250,0.25)] flex items-center justify-center gap-2"
+                    className="w-full rounded-xl font-bold text-xs h-12 bg-primary text-primary-foreground hover:bg-primary/95 transition-all shadow-[0_4px_20px_var(--accent-glow)] flex items-center justify-center gap-2"
                   >
                     {sending ? (
                       "Sending Message..."

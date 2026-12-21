@@ -320,7 +320,7 @@ export async function generateGroupCreditPage(params: {
       im.crossOrigin = "anonymous";
       im.onload = () => resolve(im);
       im.onerror = reject;
-      im.src = "/brand/logo-crest.png?v=empress1";
+      im.src = "/brand/logo-crest.png?v=crimson1";
     });
     ctx.drawImage(crestImg, (W - 210) / 2, 104, 210, 210);
   } catch {}

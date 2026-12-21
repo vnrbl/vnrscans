@@ -157,7 +157,7 @@ export default function AdminTeamPage() {
 
   return (
     <div className="space-y-6">
-      <div className="rounded-2xl border border-white/10 bg-[#0b0b12]/90 p-5 flex flex-wrap items-center justify-between gap-4">
+      <div className="rounded-2xl border border-white/10 bg-[var(--surface-1)]/90 p-5 flex flex-wrap items-center justify-between gap-4">
         <div>
           <span className="editorial-eyebrow text-purple-300">Unified Access Control</span>
           <h1 className="text-2xl font-bold text-white tracking-tight">
@@ -193,7 +193,7 @@ export default function AdminTeamPage() {
       {/* TAB 1: DISCORD ROLES */}
       {tab === "roles" && (
         <div className="grid gap-5 lg:grid-cols-[260px_1fr]">
-          <div className="rounded-2xl border border-white/10 bg-[#0b0b12]/90 p-3 space-y-2">
+          <div className="rounded-2xl border border-white/10 bg-[var(--surface-1)]/90 p-3 space-y-2">
             <Button onClick={handleCreateRole} size="sm" className="w-full bg-purple-600 hover:bg-purple-500 text-xs">
               <Plus className="mr-1.5 h-3.5 w-3.5" />
               Create Role
@@ -221,7 +221,7 @@ export default function AdminTeamPage() {
           </div>
 
           {activeRole && (
-            <div className="rounded-2xl border border-white/10 bg-[#0b0b12]/90 p-5 space-y-5">
+            <div className="rounded-2xl border border-white/10 bg-[var(--surface-1)]/90 p-5 space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
                   <span
@@ -302,7 +302,7 @@ export default function AdminTeamPage() {
 
       {/* TAB 2: MEMBERS */}
       {tab === "members" && (
-        <div className="rounded-2xl border border-white/10 bg-[#0b0b12]/90 p-5 space-y-4">
+        <div className="rounded-2xl border border-white/10 bg-[var(--surface-1)]/90 p-5 space-y-4">
           <div className="relative max-w-sm">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-500" />
             <Input
@@ -368,7 +368,7 @@ export default function AdminTeamPage() {
 
       {/* TAB 3: MODERATION QUEUE */}
       {tab === "moderation" && (
-        <div className="rounded-2xl border border-white/10 bg-[#0b0b12]/90 p-5 space-y-3">
+        <div className="rounded-2xl border border-white/10 bg-[var(--surface-1)]/90 p-5 space-y-3">
           {studio.modQueue.map((item) => (
             <div
               key={item.id}
@@ -424,7 +424,7 @@ export default function AdminTeamPage() {
       {/* TAB 4: ANNOUNCEMENTS */}
       {tab === "announcements" && (
         <div className="space-y-5">
-          <div className="rounded-2xl border border-white/10 bg-[#0b0b12]/90 p-5 space-y-3">
+          <div className="rounded-2xl border border-white/10 bg-[var(--surface-1)]/90 p-5 space-y-3">
             <h3 className="text-sm font-bold text-white">Create Sitewide Announcement</h3>
             <Input
               value={annTitle}
@@ -447,7 +447,7 @@ export default function AdminTeamPage() {
             {studio.announcements.map((a) => (
               <div
                 key={a.id}
-                className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#0b0b12]/90 px-4 py-3"
+                className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-[var(--surface-1)]/90 px-4 py-3"
               >
                 <div>
                   <div className="text-sm font-semibold text-white">{a.title}</div>

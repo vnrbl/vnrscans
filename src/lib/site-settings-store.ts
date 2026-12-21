@@ -65,7 +65,7 @@ export const DEFAULT_LIVE_SITE_SETTINGS: LiveSiteSettings = {
   dmcaEmail: TEMPLATE_CONFIG.dmcaEmail,
   discordUrl: TEMPLATE_CONFIG.socials.discord || "https://discord.com",
   twitterUrl: TEMPLATE_CONFIG.socials.twitter || "https://x.com",
-  logoUrl: "/brand/logo-crest.png?v=empress1",
+  logoUrl: "/brand/logo-crest.png?v=crimson1",
   heroBannerUrl: "/brand/mommyscans-hero.jpg?v=manhwa2k",
   footerBgUrl: "/brand/mommyscans-footer-bg.jpg?v=manhwa2k",
   siteAmbientBgUrl: "/brand/mommyscans-footer-bg.jpg?v=manhwa2k",
@@ -130,9 +130,10 @@ export function getLiveSiteSettings(): LiveSiteSettings {
       !parsed.shortName?.trim() || /^sf$/i.test(parsed.shortName.trim())
         ? DEFAULT_LIVE_SITE_SETTINGS.shortName
         : parsed.shortName;
-    const logoUrl = !parsed.logoUrl?.trim()
-      ? DEFAULT_LIVE_SITE_SETTINGS.logoUrl
-      : parsed.logoUrl;
+    const logoUrl =
+      !parsed.logoUrl?.trim() || parsed.logoUrl.startsWith("/brand/logo-crest.png")
+        ? DEFAULT_LIVE_SITE_SETTINGS.logoUrl
+        : parsed.logoUrl;
     return {
       ...DEFAULT_LIVE_SITE_SETTINGS,
       ...parsed,

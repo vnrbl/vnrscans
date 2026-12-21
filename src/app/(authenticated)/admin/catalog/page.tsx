@@ -85,7 +85,7 @@ export default function AdminCatalogPage() {
 
   return (
     <div className="space-y-6">
-      <div className="rounded-2xl border border-white/10 bg-[#0b0b12]/90 p-5 flex flex-wrap items-center justify-between gap-4">
+      <div className="rounded-2xl border border-white/10 bg-[var(--surface-1)]/90 p-5 flex flex-wrap items-center justify-between gap-4">
         <div>
           <span className="editorial-eyebrow text-purple-300">Library Manager</span>
           <h1 className="text-2xl font-bold text-white tracking-tight">
@@ -109,7 +109,7 @@ export default function AdminCatalogPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search series title or slug..."
-            className="pl-9 bg-[#0b0b12]/90 border-white/10"
+            className="pl-9 bg-[var(--surface-1)]/90 border-white/10"
           />
         </div>
         <div className="flex gap-1.5">
@@ -121,7 +121,7 @@ export default function AdminCatalogPage() {
               className={`rounded-lg border px-3 py-2 text-xs font-medium capitalize cursor-pointer transition-colors ${
                 typeFilter === fmt
                   ? "border-purple-500 bg-purple-500/20 text-white"
-                  : "border-white/10 bg-[#0b0b12] text-neutral-400 hover:text-white"
+                  : "border-white/10 bg-[var(--surface-1)] text-neutral-400 hover:text-white"
               }`}
             >
               {fmt}
@@ -140,7 +140,7 @@ export default function AdminCatalogPage() {
           return (
             <div
               key={s.slug}
-              className="rounded-2xl border border-white/10 bg-[#0b0b12]/90 overflow-hidden"
+              className="rounded-2xl border border-white/10 bg-[var(--surface-1)]/90 overflow-hidden"
             >
               <div className="p-4 flex flex-wrap items-center gap-4">
                 <img
@@ -227,7 +227,7 @@ export default function AdminCatalogPage() {
                       return (
                         <div
                           key={ch.id}
-                          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.07] bg-[#0b0b12] px-3 py-2 text-xs"
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.07] bg-[var(--surface-1)] px-3 py-2 text-xs"
                         >
                           <div className="flex items-center gap-2 min-w-0">
                             <span className="font-mono font-bold text-white">
@@ -281,7 +281,7 @@ export default function AdminCatalogPage() {
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
           <div
             data-lenis-prevent
-            className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border border-white/15 bg-[#0e0e16] p-6 space-y-4"
+            className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border border-white/15 bg-[var(--surface-2)] p-6 space-y-4"
           >
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-bold text-white">
@@ -315,7 +315,7 @@ export default function AdminCatalogPage() {
                   className="h-10 w-full rounded-md border border-white/15 bg-black/50 px-3 text-sm text-white"
                 >
                   {FORMATS.map((f) => (
-                    <option key={f} value={f} className="bg-[#0e0e16]">
+                    <option key={f} value={f} className="bg-[var(--surface-2)]">
                       {f.toUpperCase()}
                     </option>
                   ))}
@@ -331,7 +331,7 @@ export default function AdminCatalogPage() {
                   className="h-10 w-full rounded-md border border-white/15 bg-black/50 px-3 text-sm text-white"
                 >
                   {["Ongoing", "Completed", "Hiatus"].map((st) => (
-                    <option key={st} value={st} className="bg-[#0e0e16]">
+                    <option key={st} value={st} className="bg-[var(--surface-2)]">
                       {st}
                     </option>
                   ))}

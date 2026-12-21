@@ -64,7 +64,11 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { LiveWebGifPicker } from "@/components/comments/LiveWebGifPicker";
 import { saveChapterReadingPosition, getChapterReadingPosition } from "@/lib/reading-position";
-import { useReaderSettings } from "@/contexts/ReaderSettingsContext";
+import {
+  useReaderSettings,
+  resolveReaderContainerLayout,
+} from "@/contexts/ReaderSettingsContext";
+import { AtsuReaderHud, buildReaderImageFilter } from "@/components/reader/AtsuReaderHud";
 import { isChapterSavedOffline, saveChapterOffline } from "@/lib/offlineStorage";
 import {
   Select,
@@ -208,6 +212,58 @@ export default function Reader({
   const canManage = isAdmin || isMod || isUploader;
   const [liveEditOpen, setLiveEditOpen] = useState(false);
   const [liveCreateOpen, setLiveCreateOpen] = useState(false);
+  const [atsuSettingsOpen, setAtsuSettingsOpen] = useState(false);
+  const [activePageIndex, setActivePageIndex] = useState(0);
+  const [scrollPercent, setScrollPercent] = useState(0);
+
+  // Track vertical reading scroll percentage for AtsuReaderHud progress pill & edge bar
+  useEffect(() => {
+    let raf = 0;
+    const handleScroll = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const doc = document.documentElement;
+        const maxScroll = Math.max(1, doc.scrollHeight - window.innerHeight);
+        const pct = Math.max(0, Math.min(100, (window.scrollY / maxScroll) * 100));
+        setScrollPercent(pct);
+      });
+    };
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    handleScroll();
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("scroll", handleScroll);
+    };
+  }, [chapterSlug]);
+
+  // Live auto-scroll driven by atsu.moe settings (creep / jump)
+  useEffect(() => {
+    if (settings.autoScrollMode === "off" || settings.readingMode !== "webtoon") return;
+    const speed = Math.max(10, Math.min(100, settings.autoScrollSpeed || 50));
+    const timer =
+      settings.autoScrollMode === "creep"
+        ? window.setInterval(() => {
+            window.scrollBy({ top: Math.max(0.8, speed / 22), behavior: "auto" });
+          }, 16)
+        : window.setInterval(() => {
+            window.scrollBy({ top: Math.round(window.innerHeight * 0.72), behavior: "smooth" });
+          }, Math.max(1200, 5200 - speed * 38));
+
+    const stopOnUserInput = () => updateSettings({ autoScrollMode: "off" });
+    const stopOnEsc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") updateSettings({ autoScrollMode: "off" });
+    };
+    window.addEventListener("wheel", stopOnUserInput, { passive: true });
+    window.addEventListener("touchmove", stopOnUserInput, { passive: true });
+    window.addEventListener("keydown", stopOnEsc);
+
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("wheel", stopOnUserInput);
+      window.removeEventListener("touchmove", stopOnUserInput);
+      window.removeEventListener("keydown", stopOnEsc);
+    };
+  }, [settings.autoScrollMode, settings.autoScrollSpeed, settings.readingMode, updateSettings]);
 
   const [adminViewBypassed, setAdminViewBypassed] = useState<boolean>(() => {
     if (typeof window !== "undefined" && initialChapterData?.id) {
@@ -1238,12 +1294,24 @@ export default function Reader({
   const isNovel = c.chapter_type === "novel";
 
   return (
-    <div ref={readerWrapperRef} className={`min-h-screen bg-background w-full max-w-full overflow-x-clip ${isFullscreen && isPseudoFullscreenRef.current ? 'reader-fullscreen-wrapper' : ''}`}>
+    <div
+      ref={readerWrapperRef}
+      style={{ backgroundColor: isNovel ? undefined : (settings.readerBgColor || "#000000") }}
+      className={`min-h-screen w-full max-w-full overflow-x-clip ${
+        isNovel ? "bg-background" : ""
+      } ${isFullscreen && isPseudoFullscreenRef.current ? "reader-fullscreen-wrapper" : ""} ${
+        !isNovel && settings.hideCursorWhileReading && !atsuSettingsOpen && !controlsVisible
+          ? "cursor-none"
+          : ""
+      }`}
+    >
       {/* Top Bar - Auto-hide */}
       <div
         data-reader-topbar
         className={`sticky top-0 z-30 w-full transition-transform duration-300 ${
-          controlsVisible ? "translate-y-0" : "-translate-y-full"
+          controlsVisible && (!settings.hideControls || atsuSettingsOpen)
+            ? "translate-y-0"
+            : "-translate-y-full"
         }`}
       >
         <ReaderTopBar
@@ -1264,6 +1332,7 @@ export default function Reader({
           canManage={canManage}
           onLiveEdit={() => setLiveEditOpen(true)}
           onLiveCreate={() => setLiveCreateOpen(true)}
+          onOpenSettings={() => setAtsuSettingsOpen(true)}
         />
       </div>
 
@@ -1393,6 +1462,8 @@ export default function Reader({
               seriesTitle={c.series?.title ?? ""}
               chapterNumber={c.chapter_number}
               chapterSlug={getCleanChapterSlug(c)}
+              activePageIndex={activePageIndex}
+              onActivePageChange={setActivePageIndex}
             />
           )}
         </>
@@ -1400,58 +1471,163 @@ export default function Reader({
     </div>
   </div>
 
-      {/* Floating Controls Sidebar - Scroll-based visibility */}
-      <div
-        data-reader-floating
-        className={`transition-opacity duration-300 ${
-          controlsVisible ? "opacity-100" : "opacity-0 pointer-events-none"
-        }`}
-      >
-        <FloatingControls
-          isFullscreen={isFullscreen}
-          toggleFullscreen={toggleFullscreen}
-          hasPrev={!!prev}
-          hasNext={!!next}
-          onPrev={() =>
-            prev &&
-            navigate({
-              to: "/title/$titleSlug/$chapterSlug",
-              params: { titleSlug: seriesSlug, chapterSlug: getCleanChapterSlug(prev) },
-            })
-          }
-          onNext={() => {
-            awardXp();
-            if (next) {
+      {/* Unified atsu.moe In-Reader Settings HUD for Manga/Manhwa Chapters */}
+      {!isNovel && (
+        <>
+          <AtsuReaderHud
+            open={atsuSettingsOpen}
+            onOpenChange={setAtsuSettingsOpen}
+            seriesSlug={seriesSlug}
+            seriesTitle={c.series?.title ?? ""}
+            chapterNumber={c.chapter_number}
+            totalChapters={navChapters.length}
+            currentChapterIndex={navChapters.findIndex(
+              (ch) => getCleanChapterSlug(ch) === getCleanChapterSlug(chapterSlug)
+            )}
+            hasPrev={!!prev}
+            hasNext={!!next}
+            onPrevChapter={() =>
+              prev &&
               navigate({
                 to: "/title/$titleSlug/$chapterSlug",
-                params: { titleSlug: seriesSlug, chapterSlug: getCleanChapterSlug(next) },
-              });
+                params: { titleSlug: seriesSlug, chapterSlug: getCleanChapterSlug(prev) },
+              })
             }
-          }}
-          seriesSlug={seriesSlug}
-          allChapters={navChapters}
-          currentChapterSlug={getCleanChapterSlug(chapterSlug)}
-          chapterId={c.id}
-          seriesId={c.series_id}
-          seriesTitle={c.series?.title ?? ""}
-          showChapters={showChapters}
-          setShowChapters={setShowChapters}
-          showSpeedControl={showSpeedControl}
-          setShowSpeedControl={setShowSpeedControl}
-          canManage={canManage}
-          onLiveEdit={() => setLiveEditOpen(true)}
-          onLiveCreate={() => setLiveCreateOpen(true)}
-        />
-      </div>
+            onNextChapter={() => {
+              awardXp();
+              if (next) {
+                navigate({
+                  to: "/title/$titleSlug/$chapterSlug",
+                  params: { titleSlug: seriesSlug, chapterSlug: getCleanChapterSlug(next) },
+                });
+              }
+            }}
+            pages={pagesQ.data || []}
+            activePageIndex={activePageIndex}
+            onSelectPage={(idx) => {
+              setActivePageIndex(idx);
+              if (settings.readingMode === "webtoon") {
+                const el = document.getElementById(`chapter-page-${idx}`);
+                if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+              } else {
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }
+            }}
+            scrollPercent={scrollPercent}
+            isFullscreen={isFullscreen}
+            onToggleFullscreen={toggleFullscreen}
+            onOpenChapters={() => setShowChapters((s) => !s)}
+            onReloadPages={() => {
+              pagesQ.refetch();
+              toast.info("Reloading chapter pages…", { duration: 1200 });
+            }}
+          />
 
-      {/* Bottom Nav - Fixed at bottom (Mobile only) */}
+          {/* Quick Chapters Drawer triggered from AtsuReaderHud dock */}
+          {showChapters && (
+            <div
+              data-reader-overlay
+              className="fixed right-16 top-16 z-[65] w-72 sm:w-80 max-w-[calc(100vw-4.5rem)] max-h-[70vh] overflow-hidden rounded-2xl border border-white/12 bg-[#141418]/95 backdrop-blur-xl shadow-2xl"
+            >
+              <div className="sticky top-0 flex items-center justify-between border-b border-white/10 bg-[#141418]/95 px-4 py-3">
+                <span className="text-sm font-bold text-white">Chapters ({navChapters.length})</span>
+                <button
+                  type="button"
+                  onClick={() => setShowChapters(false)}
+                  className="grid h-7 w-7 place-items-center rounded-lg text-neutral-400 hover:bg-white/10 hover:text-white cursor-pointer"
+                  aria-label="Close chapters list"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <div data-lenis-prevent className="max-h-[calc(70vh-3.5rem)] overflow-y-auto p-2.5 space-y-1">
+                {navChapters.map((ch) => {
+                  const cleanChSlug = getCleanChapterSlug(ch);
+                  const isCurrent = cleanChSlug === getCleanChapterSlug(chapterSlug);
+                  return (
+                    <button
+                      key={ch.id}
+                      type="button"
+                      onClick={() => {
+                        navigate({
+                          to: "/title/$titleSlug/$chapterSlug",
+                          params: { titleSlug: seriesSlug, chapterSlug: cleanChSlug },
+                        });
+                        setShowChapters(false);
+                      }}
+                      className={`w-full rounded-xl px-3 py-2 text-left text-xs font-medium cursor-pointer transition-colors ${
+                        isCurrent
+                          ? "bg-purple-600 text-white font-semibold"
+                          : "text-neutral-300 hover:bg-white/10 hover:text-white"
+                      }`}
+                    >
+                      Chapter {ch.chapter_number}
+                      {ch.title ? `: ${ch.title}` : ""}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </>
+      )}
+
+      {/* Legacy Floating Controls Sidebar (Novel reader only — manga uses AtsuReaderHud) */}
+      {isNovel && (
+        <div
+          data-reader-floating
+          className={`transition-opacity duration-300 ${
+            controlsVisible ? "opacity-100" : "opacity-0 pointer-events-none"
+          }`}
+        >
+          <FloatingControls
+            isFullscreen={isFullscreen}
+            toggleFullscreen={toggleFullscreen}
+            hasPrev={!!prev}
+            hasNext={!!next}
+            onPrev={() =>
+              prev &&
+              navigate({
+                to: "/title/$titleSlug/$chapterSlug",
+                params: { titleSlug: seriesSlug, chapterSlug: getCleanChapterSlug(prev) },
+              })
+            }
+            onNext={() => {
+              awardXp();
+              if (next) {
+                navigate({
+                  to: "/title/$titleSlug/$chapterSlug",
+                  params: { titleSlug: seriesSlug, chapterSlug: getCleanChapterSlug(next) },
+                });
+              }
+            }}
+            seriesSlug={seriesSlug}
+            allChapters={navChapters}
+            currentChapterSlug={getCleanChapterSlug(chapterSlug)}
+            chapterId={c.id}
+            seriesId={c.series_id}
+            seriesTitle={c.series?.title ?? ""}
+            showChapters={showChapters}
+            setShowChapters={setShowChapters}
+            showSpeedControl={showSpeedControl}
+            setShowSpeedControl={setShowSpeedControl}
+            canManage={canManage}
+            onLiveEdit={() => setLiveEditOpen(true)}
+            onLiveCreate={() => setLiveCreateOpen(true)}
+          />
+        </div>
+      )}
+
+      {/* Bottom Nav - HiveToons-inspired floating pill dock (Mobile only) */}
       <nav
         data-reader-bottomnav
-        className={`fixed bottom-0 left-0 right-0 z-30 border-t border-border/50 bg-background/95 backdrop-blur-md md:hidden transition-transform duration-300 pb-[max(0.5rem,env(safe-area-inset-bottom,0px))] shadow-xl ${
-          controlsVisible ? "translate-y-0" : "translate-y-full"
+        className={`fixed bottom-0 left-0 right-0 z-30 border-t border-white/10 bg-[#0d0d12]/95 backdrop-blur-xl md:hidden transition-transform duration-300 pb-[max(0.5rem,env(safe-area-inset-bottom,0px))] shadow-2xl ${
+          controlsVisible && (!settings.hideControls || atsuSettingsOpen)
+            ? "translate-y-0"
+            : "translate-y-full"
         }`}
       >
-        <div className="w-full max-w-lg mx-auto flex items-center justify-between gap-1 min-[360px]:gap-1.5 min-[400px]:gap-2 px-2 min-[360px]:px-3 min-[400px]:px-4 py-2">
+        <div className="w-full max-w-md mx-auto flex items-center justify-between gap-2 px-3 py-2">
           <Button
             variant="outline"
             size="sm"
@@ -1463,67 +1639,47 @@ export default function Reader({
                 params: { titleSlug: seriesSlug, chapterSlug: getCleanChapterSlug(prev) },
               })
             }
-            className="shrink-0 h-8 min-[380px]:h-8.5 px-2 min-[360px]:px-2.5 min-[400px]:px-3 text-xs font-medium"
+            className="shrink-0 h-9 px-3 text-xs font-semibold rounded-full border-white/15 bg-white/[0.04]"
           >
-            <ChevronLeft className="h-3.5 w-3.5 min-[380px]:h-4 min-[380px]:w-4 min-[360px]:mr-1" />
-            <span className="hidden min-[340px]:inline">Prev</span>
+            <ChevronLeft className="h-4 w-4 mr-0.5" />
+            Prev
           </Button>
-          <div className="flex items-center gap-0.5 min-[360px]:gap-1 min-[400px]:gap-1.5">
-            <Link to="/home">
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-8 w-8 min-[380px]:h-8.5 min-[380px]:w-8.5 p-0 rounded-lg"
-                title="Home"
+
+          <div className="flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] px-1.5 py-1">
+            {!isNovel && (
+              <button
+                type="button"
+                onClick={() => setShowChapters((s) => !s)}
+                title="Chapters"
+                aria-label="Open chapters"
+                className="grid h-7 w-7 place-items-center rounded-full text-neutral-300 hover:bg-white/10 hover:text-white cursor-pointer"
               >
-                <Home className="h-3.5 w-3.5 min-[380px]:h-4 min-[380px]:w-4" />
-              </Button>
-            </Link>
-            <Link to="/title/$slug" params={{ slug: seriesSlug }}>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-8 w-8 min-[380px]:h-8.5 min-[380px]:w-8.5 p-0 rounded-lg"
-                title="Back to title"
+                <List className="h-4 w-4" />
+              </button>
+            )}
+            {!isNovel && (
+              <button
+                type="button"
+                onClick={() => setAtsuSettingsOpen(true)}
+                title="Reader Settings"
+                aria-label="Open reader settings"
+                className="inline-flex h-7 items-center gap-1 rounded-full bg-purple-600 px-2.5 text-[11px] font-bold text-white shadow cursor-pointer"
               >
-                <BookOpen className="h-3.5 w-3.5 min-[380px]:h-4 min-[380px]:w-4" />
-              </Button>
-            </Link>
-            {/* Auto-scroll Button - Mobile only */}
-            <Button
-              variant={isAutoScrolling ? "default" : "ghost"}
-              size="sm"
-              className="h-8 w-8 min-[380px]:h-8.5 min-[380px]:w-8.5 p-0 rounded-lg"
-              onClick={toggleAutoScroll}
-              title={isAutoScrolling ? "Stop Auto-scroll" : "Start Auto-scroll"}
-            >
-              {isAutoScrolling ? (
-                <Pause className="h-3.5 w-3.5 min-[380px]:h-4 min-[380px]:w-4 text-violet-400" />
-              ) : (
-                <Play className="h-3.5 w-3.5 min-[380px]:h-4 min-[380px]:w-4" />
-              )}
-            </Button>
-            {/* Fullscreen Button - Mobile */}
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-8 w-8 min-[380px]:h-8.5 min-[380px]:w-8.5 p-0 rounded-lg"
+                <Settings className="h-3.5 w-3.5" />
+                <span>Size</span>
+              </button>
+            )}
+            <button
+              type="button"
               onClick={toggleFullscreen}
               title={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
+              aria-label="Toggle fullscreen"
+              className="grid h-7 w-7 place-items-center rounded-full text-neutral-300 hover:bg-white/10 hover:text-white cursor-pointer"
             >
-              {isFullscreen ? (
-                <Minimize className="h-3.5 w-3.5 min-[380px]:h-4 min-[380px]:w-4" />
-              ) : (
-                <Maximize className="h-3.5 w-3.5 min-[380px]:h-4 min-[380px]:w-4" />
-              )}
-            </Button>
-            {/* Report Button - Mobile only */}
-            <ReportButton
-              chapterId={c.id}
-              seriesId={c.series_id}
-              seriesTitle={c.series?.title ?? ""}
-            />
+              {isFullscreen ? <Minimize className="h-3.5 w-3.5" /> : <Maximize className="h-3.5 w-3.5" />}
+            </button>
           </div>
+
           <Button
             size="sm"
             disabled={!next}
@@ -1534,10 +1690,10 @@ export default function Reader({
                 params: { titleSlug: seriesSlug, chapterSlug: getCleanChapterSlug(next) },
               })
             }
-            className="shrink-0 h-8 min-[380px]:h-8.5 px-2 min-[360px]:px-2.5 min-[400px]:px-3 text-xs font-medium"
+            className="shrink-0 h-9 px-3 text-xs font-semibold rounded-full bg-purple-600 hover:bg-purple-500 text-white"
           >
-            <span className="hidden min-[340px]:inline">Next</span>
-            <ChevronRight className="h-3.5 w-3.5 min-[380px]:h-4 min-[380px]:w-4 min-[360px]:ml-1" />
+            Next
+            <ChevronRight className="h-4 w-4 ml-0.5" />
           </Button>
         </div>
       </nav>
@@ -1622,6 +1778,7 @@ function ReaderTopBar({
   canManage,
   onLiveEdit,
   onLiveCreate,
+  onOpenSettings,
 }: {
   title: string;
   seriesTitle: string;
@@ -1645,6 +1802,7 @@ function ReaderTopBar({
   canManage?: boolean;
   onLiveEdit?: () => void;
   onLiveCreate?: () => void;
+  onOpenSettings?: () => void;
 }) {
   const navigate = useNavigate();
   const showGroupSwitcher = alternateGroups.length > 1;
@@ -1692,6 +1850,19 @@ function ReaderTopBar({
             >
               <SunMoon className="h-3.5 w-3.5 text-amber-400 shrink-0" />
               <span className="hidden min-[520px]:inline capitalize text-[11px] font-medium">{currentFilter}</span>
+            </button>
+          )}
+
+          {/* atsu.moe Reader Settings Drawer Trigger */}
+          {!isNovel && onOpenSettings && (
+            <button
+              type="button"
+              onClick={onOpenSettings}
+              title="Reader Settings (Modes, Width, Filters)"
+              className="flex items-center justify-center gap-1.5 text-xs h-8 sm:h-9 px-2 sm:px-2.5 rounded-lg border border-purple-500/40 bg-purple-600/15 hover:bg-purple-600/25 text-purple-200 transition-colors cursor-pointer shrink-0"
+            >
+              <Settings className="h-3.5 w-3.5 shrink-0" />
+              <span className="hidden sm:inline text-[11px] font-semibold">Settings</span>
             </button>
           )}
 
@@ -2229,6 +2400,8 @@ function ImageView({
   seriesTitle,
   chapterNumber,
   chapterSlug,
+  activePageIndex = 0,
+  onActivePageChange,
 }: {
   pages?: any[];
   loading: boolean;
@@ -2243,9 +2416,99 @@ function ImageView({
   seriesTitle: string;
   chapterNumber: number;
   chapterSlug?: string;
+  activePageIndex?: number;
+  onActivePageChange?: (idx: number) => void;
 }) {
   // ALL HOOKS MUST BE AT THE TOP - BEFORE ANY CONDITIONAL RETURNS
   const { user } = useAuth();
+  const { settings } = useReaderSettings();
+  const [viewportWidth, setViewportWidth] = useState(1280);
+
+  useEffect(() => {
+    const syncViewport = () => setViewportWidth(window.innerWidth);
+    syncViewport();
+    window.addEventListener("resize", syncViewport, { passive: true });
+    window.addEventListener("orientationchange", syncViewport);
+    return () => {
+      window.removeEventListener("resize", syncViewport);
+      window.removeEventListener("orientationchange", syncViewport);
+    };
+  }, []);
+
+  const readerLayout = useMemo(
+    () => resolveReaderContainerLayout(settings, viewportWidth),
+    [settings, viewportWidth]
+  );
+  const imageFilterCss = useMemo(() => buildReaderImageFilter(settings), [settings]);
+  const isPagedMode = settings.readingMode === "page";
+  const isRtlPaged = isPagedMode && settings.readingDirection === "rtl";
+  const spreadStep = settings.pageLayout === "spread" ? 2 : 1;
+
+  // Reset active page when switching chapters
+  useEffect(() => {
+    onActivePageChange?.(0);
+  }, [chapterId]);
+
+  // Track visible page index during vertical scroll for the floating progress pill
+  useEffect(() => {
+    if (isPagedMode || !pages || pages.length === 0 || !onActivePageChange) return;
+    let ticking = false;
+    const onScroll = () => {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(() => {
+        const midY = window.innerHeight * 0.4;
+        let closest = 0;
+        let minDist = Infinity;
+        for (let i = 0; i < pages.length; i++) {
+          const el = document.getElementById(`chapter-page-${i}`);
+          if (!el) continue;
+          const rect = el.getBoundingClientRect();
+          const dist = Math.abs(rect.top - midY);
+          if (dist < minDist) {
+            minDist = dist;
+            closest = i;
+          }
+        }
+        onActivePageChange(closest);
+        ticking = false;
+      });
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [isPagedMode, pages, onActivePageChange]);
+
+  // Keyboard ArrowLeft / ArrowRight navigation in paged mode
+  useEffect(() => {
+    if (!isPagedMode || !pages || pages.length === 0 || !onActivePageChange) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)) return;
+      if (e.key === "ArrowRight") {
+        e.preventDefault();
+        if (isRtlPaged) {
+          onActivePageChange(Math.max(0, activePageIndex - spreadStep));
+        } else if (activePageIndex + spreadStep < pages.length) {
+          onActivePageChange(activePageIndex + spreadStep);
+        } else if (hasNext) {
+          onNext();
+        }
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        if (isRtlPaged) {
+          if (activePageIndex + spreadStep < pages.length) {
+            onActivePageChange(activePageIndex + spreadStep);
+          } else if (hasNext) {
+            onNext();
+          }
+        } else {
+          onActivePageChange(Math.max(0, activePageIndex - spreadStep));
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isPagedMode, isRtlPaged, pages, activePageIndex, spreadStep, hasNext, onNext, onActivePageChange]);
 
   // Exact reading position tracking & continue where left off prompt
   type ContinuePromptData = {
@@ -2609,38 +2872,166 @@ function ImageView({
         </div>
       )}
 
-      {/* Pages */}
-      <div className="mx-auto max-w-3xl w-full px-0 sm:px-2 py-2 sm:py-4">
-        {pages.map((p, idx) => (
-          <ChapterPageItem
-            key={p.id}
-            page={p}
-            index={idx}
-            seriesTitle={seriesTitle}
-            chapterNumber={chapterNumber}
-            isPriority={
-              idx < 2 ||
-              (continuePrompt?.targetPage != null &&
-                Math.abs(idx - continuePrompt.targetPage) <= 2)
-            }
+      {/* Pages — Vertical/Webtoon or Paged (RTL/LTR, Single/Spread, Live Filters) */}
+      {isPagedMode ? (
+        <div className="mx-auto w-full px-2 sm:px-4 py-4 pb-24 flex flex-col items-center">
+          {(() => {
+            const safeIdx = Math.max(0, Math.min(pages.length - 1, activePageIndex));
+            const slice = pages.slice(safeIdx, safeIdx + spreadStep);
+            const orderedPages = isRtlPaged ? [...slice].reverse() : slice;
+            const zoom = Math.max(1, Math.min(2.5, settings.pagedZoom || 1));
+
+            const goPrevPage = () => {
+              if (safeIdx > 0) {
+                onActivePageChange?.(Math.max(0, safeIdx - spreadStep));
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              } else if (hasPrev) {
+                onPrev();
+              }
+            };
+            const goNextPage = () => {
+              if (safeIdx + spreadStep < pages.length) {
+                onActivePageChange?.(safeIdx + spreadStep);
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              } else if (hasNext) {
+                onNext();
+              }
+            };
+
+            const fitClass =
+              settings.pageFit === "height"
+                ? "max-h-[calc(100dvh-7.5rem)] w-auto object-contain"
+                : settings.pageFit === "original"
+                  ? "max-w-none w-auto h-auto"
+                  : "w-full h-auto max-h-[calc(100dvh-6rem)] object-contain";
+
+            return (
+              <div
+                className="relative w-full flex flex-col items-center overflow-x-auto"
+                style={{ minHeight: "70vh" }}
+              >
+                <div
+                  className={`relative flex items-center justify-center ${
+                    settings.pageLayout === "spread" ? "gap-2" : ""
+                  }`}
+                  style={{
+                    maxWidth: settings.pageFit === "original" ? undefined : readerLayout.maxWidthCss,
+                    filter: imageFilterCss !== "none" ? imageFilterCss : undefined,
+                    transform: zoom > 1 ? `scale(${zoom})` : undefined,
+                    transformOrigin: "top center",
+                  }}
+                >
+                  {orderedPages.map((p, i) => (
+                    <img
+                      key={p.id || `${safeIdx}-${i}`}
+                      src={p.image_url}
+                      alt={`${seriesTitle} Chapter ${chapterNumber} Page ${safeIdx + i + 1}`}
+                      loading="eager"
+                      className={`block select-none rounded-sm shadow-2xl ${fitClass}`}
+                    />
+                  ))}
+
+                  {/* Tap Left / Right Invisible Navigation Zones */}
+                  <button
+                    type="button"
+                    aria-label="Tap left page zone"
+                    onClick={isRtlPaged ? goNextPage : goPrevPage}
+                    className="absolute inset-y-0 left-0 w-1/3 cursor-w-resize bg-transparent"
+                  />
+                  <button
+                    type="button"
+                    aria-label="Tap right page zone"
+                    onClick={isRtlPaged ? goPrevPage : goNextPage}
+                    className="absolute inset-y-0 right-0 w-1/3 cursor-e-resize bg-transparent"
+                  />
+                </div>
+
+                {/* Inline Page Stepper */}
+                <div className="mt-5 flex items-center gap-3 rounded-full border border-white/12 bg-[#141418]/90 px-4 py-1.5 text-xs font-mono text-neutral-200">
+                  <button
+                    type="button"
+                    onClick={goPrevPage}
+                    disabled={safeIdx === 0 && !hasPrev}
+                    className="px-2 py-0.5 rounded-md hover:bg-white/10 disabled:opacity-30 cursor-pointer"
+                  >
+                    Prev
+                  </button>
+                  <span className="text-purple-300 font-bold">
+                    {safeIdx + 1}
+                    {slice.length > 1 ? `–${safeIdx + slice.length}` : ""} / {pages.length}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={goNextPage}
+                    disabled={safeIdx + spreadStep >= pages.length && !hasNext}
+                    className="px-2 py-0.5 rounded-md hover:bg-white/10 disabled:opacity-30 cursor-pointer"
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
+            );
+          })()}
+
+          <div className="w-full max-w-3xl mt-6">
+            <div id="chapter-bottom-completion-anchor" className="h-4 w-full" />
+            <ChapterNavigation
+              hasPrev={hasPrev}
+              hasNext={hasNext}
+              onPrev={onPrev}
+              onNext={onNext}
+              seriesSlug={seriesSlug}
+            />
+            <ChapterLikeAndMemes chapterId={chapterId} seriesId={seriesId} />
+          </div>
+        </div>
+      ) : (
+        <div
+          className={`mx-auto w-full ${readerLayout.paddingClass} py-0 sm:py-3 transition-[max-width] duration-200`}
+          style={{
+            maxWidth: readerLayout.maxWidthCss,
+          }}
+        >
+          <div
+            className="flex flex-col w-full"
+            style={{
+              gap: `${Math.max(0, settings.pageGap || 0)}px`,
+              filter: imageFilterCss !== "none" ? imageFilterCss : undefined,
+            }}
+          >
+            {pages.map((p, idx) => (
+              <ChapterPageItem
+                key={p.id}
+                page={p}
+                index={idx}
+                seriesTitle={seriesTitle}
+                chapterNumber={chapterNumber}
+                isPriority={
+                  settings.loadingStrategy === "eager" ||
+                  idx < 2 ||
+                  (continuePrompt?.targetPage != null &&
+                    Math.abs(idx - continuePrompt.targetPage) <= 2)
+                }
+              />
+            ))}
+          </div>
+
+          {/* Chapter bottom completion anchor - triggers Qi when reaching the end */}
+          <div id="chapter-bottom-completion-anchor" className="h-4 w-full" />
+
+          {/* Chapter Navigation Buttons - Above Reactions */}
+          <ChapterNavigation
+            hasPrev={hasPrev}
+            hasNext={hasNext}
+            onPrev={onPrev}
+            onNext={onNext}
+            seriesSlug={seriesSlug}
           />
-        ))}
 
-        {/* Chapter bottom completion anchor - triggers Qi when reaching the end */}
-        <div id="chapter-bottom-completion-anchor" className="h-4 w-full" />
-
-        {/* Chapter Navigation Buttons - Above Reactions */}
-        <ChapterNavigation
-          hasPrev={hasPrev}
-          hasNext={hasNext}
-          onPrev={onPrev}
-          onNext={onNext}
-          seriesSlug={seriesSlug}
-        />
-
-        {/* Like & Memes Section */}
-        <ChapterLikeAndMemes chapterId={chapterId} seriesId={seriesId} />
-      </div>
+          {/* Like & Memes Section */}
+          <ChapterLikeAndMemes chapterId={chapterId} seriesId={seriesId} />
+        </div>
+      )}
     </>
   );
 }

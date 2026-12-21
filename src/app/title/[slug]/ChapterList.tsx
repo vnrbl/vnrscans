@@ -133,7 +133,37 @@ export const ChapterList = React.memo(function ChapterList({
   const [sortOrder, setSortByOrder] = React.useState<"desc" | "asc">("desc");
   const [searchQuery, setSearchQuery] = React.useState<string>("");
   const [currentPage, setCurrentPage] = React.useState<number>(1);
+  const [viewMode, setViewMode] = React.useState<"chapters" | "volumes">("chapters");
+  const [readFilter, setReadFilter] = React.useState<"all" | "unread" | "read">("all");
+  const [localReadIds, setLocalReadIds] = React.useState<Set<string>>(new Set());
+  const [localLastReadNum, setLocalLastReadNum] = React.useState<number | null>(null);
+  const [collapsedVolumes, setCollapsedVolumes] = React.useState<Set<number>>(new Set());
   const ITEMS_PER_PAGE = 15;
+
+  // Sync local read progress for Demo Mode & guest visitors
+  React.useEffect(() => {
+    const syncLocalRead = () => {
+      try {
+        const stored = localStorage.getItem(`mommyscans_read_chapters_${seriesId}`);
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          if (Array.isArray(parsed)) setLocalReadIds(new Set(parsed.map(String)));
+        } else {
+          setLocalReadIds(new Set());
+        }
+        const lastRaw = localStorage.getItem(`vnr-last-read-${slug}`);
+        if (lastRaw) {
+          const last = JSON.parse(lastRaw);
+          if (last?.chapter_number != null) setLocalLastReadNum(Number(last.chapter_number));
+        } else {
+          setLocalLastReadNum(null);
+        }
+      } catch {}
+    };
+    syncLocalRead();
+    window.addEventListener("mommyscans-read-sync", syncLocalRead);
+    return () => window.removeEventListener("mommyscans-read-sync", syncLocalRead);
+  }, [seriesId, slug]);
 
   const handleDeleteChapter = async (chapterId: string, chapterNumber: number) => {
     if (!window.confirm(`Are you sure you want to delete Chapter ${chapterNumber}? This action cannot be undone.`)) {
@@ -159,7 +189,7 @@ export const ChapterList = React.memo(function ChapterList({
 
   React.useEffect(() => {
     setCurrentPage(1);
-  }, [selectedGroup, sortOrder, searchQuery]);
+  }, [selectedGroup, sortOrder, searchQuery, readFilter, viewMode]);
 
   const chaptersQ = useQuery({
     queryKey: ["chapters", slug, selectedGroup, sortOrder],
@@ -289,25 +319,99 @@ export const ChapterList = React.memo(function ChapterList({
     staleTime: 1000 * 60 * 5,
   });
 
+  const readChapters = useQuery({
+    queryKey: ["read-chapters", slug, user?.id],
+    queryFn: async () => {
+      if (!user) return new Set<string>();
+      const { data } = await supabase
+        .from("reading_history")
+        .select("chapter_id")
+        .eq("user_id", user.id)
+        .eq("series_id", seriesId)
+        .gte("progress", 50);
+      return new Set<string>(data?.map((r) => r.chapter_id) ?? []);
+    },
+    enabled: !!user,
+    staleTime: 1000 * 5,
+  });
+
+  // Set of all unique chapter numbers read across Supabase + localStorage
+  const readChapterNumbers = React.useMemo(() => {
+    const set = new Set<number>();
+    if (localLastReadNum != null && chaptersQ.data) {
+      for (const ch of chaptersQ.data) {
+        if (Number(ch.chapter_number) <= localLastReadNum) {
+          set.add(Number(ch.chapter_number));
+        }
+      }
+    }
+    if (chaptersQ.data) {
+      for (const ch of chaptersQ.data) {
+        if (readChapters.data?.has(ch.id) || localReadIds.has(ch.id)) {
+          set.add(Number(ch.chapter_number));
+        }
+      }
+    }
+    return set;
+  }, [readChapters.data, chaptersQ.data, localReadIds, localLastReadNum]);
+
+  const isChapterRead = React.useCallback(
+    (c: any) =>
+      Boolean(
+        readChapters.data?.has(c.id) ||
+          localReadIds.has(c.id) ||
+          readChapterNumbers.has(Number(c.chapter_number))
+      ),
+    [readChapters.data, localReadIds, readChapterNumbers]
+  );
+
+  const readCounts = React.useMemo(() => {
+    const all = chaptersQ.data || [];
+    let read = 0;
+    for (const c of all) {
+      if (isChapterRead(c)) read++;
+    }
+    return { all: all.length, read, unread: Math.max(0, all.length - read) };
+  }, [chaptersQ.data, isChapterRead]);
+
   const filteredChapters = React.useMemo(() => {
-    if (!chaptersQ.data) return [];
-    if (!searchQuery.trim()) return chaptersQ.data;
+    if (!chaptersQ.data) return [] as any[];
+    let list: any[] = chaptersQ.data as any[];
+    if (searchQuery.trim()) {
+      const query = searchQuery.toLowerCase();
+      list = list.filter((c) => {
+        const chapterNum = c.chapter_number?.toString() || "";
+        const chapterTitle = c.title?.toLowerCase() || "";
+        const uploader = ((c as any).uploaded_by || "").toLowerCase();
+        const group = ((c as any).scanlation_group || "").toLowerCase();
 
-    const query = searchQuery.toLowerCase();
-    return chaptersQ.data.filter((c) => {
-      const chapterNum = c.chapter_number?.toString() || "";
-      const chapterTitle = c.title?.toLowerCase() || "";
-      const uploader = ((c as any).uploaded_by || "").toLowerCase();
-      const group = ((c as any).scanlation_group || "").toLowerCase();
+        return (
+          chapterNum.includes(query) ||
+          chapterTitle.includes(query) ||
+          uploader.includes(query) ||
+          group.includes(query)
+        );
+      });
+    }
+    if (readFilter === "read") {
+      list = list.filter((c) => isChapterRead(c));
+    } else if (readFilter === "unread") {
+      list = list.filter((c) => !isChapterRead(c));
+    }
+    return list;
+  }, [chaptersQ.data, searchQuery, readFilter, isChapterRead]);
 
-      return (
-        chapterNum.includes(query) ||
-        chapterTitle.includes(query) ||
-        uploader.includes(query) ||
-        group.includes(query)
-      );
-    });
-  }, [chaptersQ.data, searchQuery]);
+  const groupedVolumes = React.useMemo(() => {
+    const map = new Map<number, any[]>();
+    for (const ch of filteredChapters) {
+      const vol = Math.max(1, Math.ceil(Math.max(1, Number(ch.chapter_number)) / 5));
+      if (!map.has(vol)) map.set(vol, []);
+      map.get(vol)!.push(ch);
+    }
+    const entries = Array.from(map.entries());
+    entries.sort((a, b) => (sortOrder === "desc" ? b[0] - a[0] : a[0] - b[0]));
+    return entries;
+  }, [filteredChapters, sortOrder]);
 
   const totalPages = Math.ceil(filteredChapters.length / ITEMS_PER_PAGE);
   const paginatedChapters = React.useMemo(() => {
@@ -506,34 +610,6 @@ export const ChapterList = React.memo(function ChapterList({
     gcTime: 1000 * 60 * 20,
   });
 
-  const readChapters = useQuery({
-    queryKey: ["read-chapters", slug, user?.id],
-    queryFn: async () => {
-      if (!user) return new Set<string>();
-      const { data } = await supabase
-        .from("reading_history")
-        .select("chapter_id")
-        .eq("user_id", user.id)
-        .eq("series_id", seriesId)
-        .gte("progress", 50);
-      return new Set<string>(data?.map((r) => r.chapter_id) ?? []);
-    },
-    enabled: !!user,
-    staleTime: 1000 * 5,
-  });
-
-  // Set of all unique chapter numbers read across ANY scan source
-  const readChapterNumbers = React.useMemo(() => {
-    const set = new Set<number>();
-    if (!readChapters.data || !chaptersQ.data) return set;
-    for (const ch of chaptersQ.data) {
-      if (readChapters.data.has(ch.id)) {
-        set.add(Number(ch.chapter_number));
-      }
-    }
-    return set;
-  }, [readChapters.data, chaptersQ.data]);
-
   // Per-chapter reader counts (distinct users who have read each chapter).
   const readerCounts = useQuery({
     queryKey: ["chapter-reader-counts", seriesId],
@@ -661,6 +737,50 @@ export const ChapterList = React.memo(function ChapterList({
           </div>
         </div>
 
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {/* atsu.moe Chapters | Volumes Segmented Switcher */}
+          <div className="inline-flex items-center rounded-xl border border-white/10 bg-[#141419] p-1">
+            {(["chapters", "volumes"] as const).map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                onClick={() => setViewMode(mode)}
+                className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold capitalize cursor-pointer transition-colors ${
+                  viewMode === mode
+                    ? "bg-white/14 text-white shadow-sm"
+                    : "text-neutral-400 hover:text-white"
+                }`}
+              >
+                {mode}
+              </button>
+            ))}
+          </div>
+
+          {/* All | Unread | Read Filter Pills */}
+          <div className="inline-flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+            {(
+              [
+                { id: "all", label: `All (${readCounts.all})` },
+                { id: "unread", label: `Unread (${readCounts.unread})` },
+                { id: "read", label: `Read (${readCounts.read})` },
+              ] as const
+            ).map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setReadFilter(f.id)}
+                className={`shrink-0 rounded-full border px-3 py-1 text-xs font-medium cursor-pointer transition-colors ${
+                  readFilter === f.id
+                    ? "border-purple-500/55 bg-purple-500/20 text-purple-100"
+                    : "border-white/10 bg-[#141419] text-neutral-400 hover:text-white"
+                }`}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
         <div className="relative">
           <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400 stroke-[1.8]" />
           <Input
@@ -683,18 +803,79 @@ export const ChapterList = React.memo(function ChapterList({
         <div className="glass-panel rounded-[4px] p-8 text-center text-xs text-muted-foreground font-light">
           {searchQuery ? (
             <>No chapters found matching &quot;{searchQuery}&quot;</>
+          ) : readFilter === "read" ? (
+            <>No read chapters yet. Start reading to track progress here!</>
           ) : selectedGroup !== "all" ? (
             <>No chapters from {selectedGroup}. Try selecting &quot;All Groups&quot;.</>
           ) : (
             <>No chapters yet. Check back soon.</>
           )}
         </div>
+      ) : viewMode === "volumes" ? (
+        <div className="space-y-3">
+          {groupedVolumes.map(([volNum, items]) => {
+            const isCollapsed = collapsedVolumes.has(volNum);
+            return (
+              <div
+                key={volNum}
+                className="overflow-hidden rounded-2xl border border-white/10 bg-[#121217]/90"
+              >
+                <button
+                  type="button"
+                  onClick={() =>
+                    setCollapsedVolumes((prev) => {
+                      const next = new Set(prev);
+                      if (next.has(volNum)) next.delete(volNum);
+                      else next.add(volNum);
+                      return next;
+                    })
+                  }
+                  className="flex w-full items-center justify-between px-4 py-3 text-left hover:bg-white/[0.04] cursor-pointer transition-colors"
+                >
+                  <span className="text-sm font-bold text-white">
+                    Volume {volNum}{" "}
+                    <span className="ml-1.5 text-xs font-mono font-normal text-neutral-400">
+                      ({items.length} ch.)
+                    </span>
+                  </span>
+                  <span className="text-xs font-mono text-purple-300">
+                    {isCollapsed ? "Expand" : "Collapse"}
+                  </span>
+                </button>
+                {!isCollapsed && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 border-t border-white/[0.08] p-3">
+                    {items.map((c) => {
+                      const read = isChapterRead(c);
+                      return (
+                        <Link
+                          key={c.id}
+                          href={`/title/${slug}/${getCleanChapterSlug(c)}`}
+                          className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-xs transition-colors ${
+                            read
+                              ? "border-purple-500/40 bg-purple-950/25 text-purple-200"
+                              : "border-white/[0.08] bg-black/35 text-white hover:border-purple-500/45"
+                          }`}
+                        >
+                          <span className="font-semibold truncate">
+                            Ch. {c.chapter_number}
+                            {c.title ? `: ${c.title}` : ""}
+                          </span>
+                          {read && <Check className="h-3.5 w-3.5 shrink-0 text-purple-400" />}
+                        </Link>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
       ) : (
         <>
           {/* Mobile card layout */}
           <div className="space-y-2 md:hidden">
             {paginatedChapters.map((c) => {
-              const isRead = (readChapters.data?.has(c.id) || readChapterNumbers.has(Number(c.chapter_number))) ?? false;
+              const isRead = isChapterRead(c);
               const isNew = new Date(c.created_at) > new Date(Date.now() - 2 * 60 * 60 * 1000);
               const showNewBadge = isNew && !isRead;
               const uploadedBy = resolveChapterUploader(c);
@@ -714,7 +895,9 @@ export const ChapterList = React.memo(function ChapterList({
               return (
                 <div
                   key={c.id}
-                  className="glass-card block rounded-lg p-3 sm:p-3.5 hover-lift transition-all min-h-[50px]"
+                  className={`glass-card block rounded-lg p-3 sm:p-3.5 hover-lift transition-all min-h-[50px] ${
+                    isRead ? "border-purple-500/35 bg-purple-950/15" : ""
+                  }`}
                 >
                   <div className="flex items-center justify-between gap-3">
                     <div className="min-w-0 flex-1">
@@ -906,7 +1089,7 @@ export const ChapterList = React.memo(function ChapterList({
               </thead>
               <tbody className="divide-y divide-border/20">
                 {paginatedChapters.map((c) => {
-                  const isRead = (readChapters.data?.has(c.id) || readChapterNumbers.has(Number(c.chapter_number))) ?? false;
+                  const isRead = isChapterRead(c);
                   const isNew = new Date(c.created_at) > new Date(Date.now() - 2 * 60 * 60 * 1000);
                   const showNewBadge = isNew && !isRead;
                   const isLatest = latestChapterId === c.id;
@@ -924,7 +1107,7 @@ export const ChapterList = React.memo(function ChapterList({
                   const uploadedBy = resolveChapterUploader(c);
 
                   return (
-                    <tr key={c.id} className="transition-colors hover:bg-surface-2/60 group">
+                    <tr key={c.id} className={`transition-colors hover:bg-surface-2/60 group ${isRead ? "bg-purple-950/15" : ""}`}>
                       <td className="px-3 sm:px-4 py-3">
                         <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
                           <TooltipProvider delayDuration={100}>

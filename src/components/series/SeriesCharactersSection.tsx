@@ -189,7 +189,7 @@ export function SeriesCharactersSection({
       {isHidden && (
         <div
           onClick={toggleHidden}
-          className="rounded-xl border border-white/5 bg-[#0a0a0c] hover:bg-neutral-900/60 px-3.5 py-2.5 flex items-center justify-between cursor-pointer transition-all text-xs text-neutral-400"
+          className="rounded-xl border border-white/5 bg-[var(--surface-1)] hover:bg-neutral-900/60 px-3.5 py-2.5 flex items-center justify-between cursor-pointer transition-all text-xs text-neutral-400"
         >
           <span className="text-3xs font-mono text-neutral-400">
             Characters section hidden ({characters.length} loaded from Fandom). Click to view.
@@ -220,7 +220,7 @@ export function SeriesCharactersSection({
                   <div
                     key={char.id}
                     onClick={() => setSelectedCharacter(char)}
-                    className="group relative flex items-center gap-2.5 p-2 rounded-xl bg-[#0a0a0c] border border-white/10 hover:border-purple-500/40 hover:bg-neutral-900/60 transition-all cursor-pointer shadow-sm"
+                    className="group relative flex items-center gap-2.5 p-2 rounded-xl bg-[var(--surface-1)] border border-white/10 hover:border-purple-500/40 hover:bg-neutral-900/60 transition-all cursor-pointer shadow-sm"
                   >
                     {/* Character Photo Thumbnail */}
                     <div className="relative h-11 w-11 sm:h-12 sm:w-12 rounded-lg overflow-hidden bg-neutral-900 border border-white/10 shrink-0 group-hover:scale-105 transition-transform duration-300">
@@ -267,7 +267,7 @@ export function SeriesCharactersSection({
 
       {/* ─── Deep Details Modal ────────────────────────────────────────── */}
       <Dialog open={!!selectedCharacter} onOpenChange={(open) => !open && setSelectedCharacter(null)}>
-        <DialogContent className="bg-[#0a0a0c] border border-white/15 text-white max-w-lg max-h-[85vh] overflow-y-auto p-5 sm:p-6 space-y-4">
+        <DialogContent className="bg-[var(--surface-1)] border border-white/15 text-white max-w-lg max-h-[85vh] overflow-y-auto p-5 sm:p-6 space-y-4">
           {selectedCharacter && (
             <>
               {/* Modal Header with Character Image & Titles */}
@@ -426,7 +426,7 @@ export function SeriesCharactersSection({
 
       {/* ─── Manual Fandom URL Import Modal ────────────────────────────── */}
       <Dialog open={fandomModalOpen} onOpenChange={setFandomModalOpen}>
-        <DialogContent className="bg-[#0a0a0c] border border-white/15 text-white max-w-md space-y-3">
+        <DialogContent className="bg-[var(--surface-1)] border border-white/15 text-white max-w-md space-y-3">
           <DialogHeader>
             <div className="flex items-center gap-2">
               <Globe className="h-5 w-5 text-purple-400" />

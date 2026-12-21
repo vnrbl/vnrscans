@@ -145,6 +145,16 @@ const nextConfig: NextConfig = {
       "framer-motion",
     ],
   },
+  async redirects() {
+    return [
+      { source: "/login", destination: "/auth", permanent: false },
+      { source: "/signup", destination: "/auth", permanent: false },
+      { source: "/register", destination: "/auth", permanent: false },
+      { source: "/badges", destination: "/profile/badges", permanent: false },
+      { source: "/series/:slug", destination: "/title/:slug", permanent: true },
+      { source: "/manga/:slug", destination: "/title/:slug", permanent: true },
+    ];
+  },
   async rewrites() {
     return [
       {

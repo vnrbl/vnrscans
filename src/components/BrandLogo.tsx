@@ -14,7 +14,7 @@ const SIZE_CLASSES: Record<LogoSize, string> = {
   xl: "h-14 w-14 sm:h-16 sm:w-16",
 };
 
-export const DEFAULT_LOGO_CREST_URL = "/brand/logo-crest.png?v=empress1";
+export const DEFAULT_LOGO_CREST_URL = "/brand/logo-crest.png?v=crimson1";
 
 interface BrandLogoProps {
   size?: LogoSize;
@@ -45,9 +45,10 @@ export function BrandLogo({
         alt={`${name} crest logo`}
         className={cn(
           SIZE_CLASSES[size],
-          "object-contain select-none drop-shadow-[0_0_12px_rgba(168,85,247,0.45)]",
+          "rounded-full object-cover select-none ring-1 ring-primary/40",
           imgClassName
         )}
+        style={{ filter: "drop-shadow(0 0 12px var(--accent-glow))" }}
       />
       {withWordmark && (
         <span
@@ -58,11 +59,11 @@ export function BrandLogo({
         >
           {isMommyScans ? (
             <>
-              <span className="text-white">MOMMY</span>
-              <span className="text-[#a855f7]">SCANS</span>
+              <span className="text-foreground">MOMMY</span>
+              <span className="text-primary">SCANS</span>
             </>
           ) : (
-            <span className="text-white">{name}</span>
+            <span className="text-foreground">{name}</span>
           )}
         </span>
       )}

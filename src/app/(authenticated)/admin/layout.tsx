@@ -131,12 +131,12 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     entry.exact ? pathname === entry.to : pathname.startsWith(entry.to);
 
   return (
-    <div className="min-h-screen bg-[#06060a]/85">
+    <div className="min-h-screen bg-[var(--background)]/85">
       <div className="container mx-auto grid gap-5 px-3 sm:px-6 md:grid-cols-[244px_1fr] md:gap-6 md:px-8 py-4 sm:py-6 lg:px-10 pb-24 sm:pb-12">
         {/* Clean 6-Page MommyScans Studio Sidebar */}
         <aside
           data-lenis-prevent
-          className="min-w-0 md:sticky md:top-20 md:max-h-[calc(100vh-6rem)] md:self-start md:overflow-y-auto rounded-2xl border border-white/10 bg-[#08080c]/95 backdrop-blur-md p-3 space-y-4 flex flex-col"
+          className="min-w-0 md:sticky md:top-20 md:max-h-[calc(100vh-6rem)] md:self-start md:overflow-y-auto rounded-2xl border border-white/10 bg-[var(--sidebar)]/95 backdrop-blur-md p-3 space-y-4 flex flex-col"
         >
           <div className="px-2.5 pt-1 pb-2.5 border-b border-white/[0.08] flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5 min-w-0">
@@ -235,7 +235,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
         {/* Main Studio Workspace */}
         <div className="min-w-0 space-y-5">
-          <header className="rounded-2xl border border-white/10 bg-[#0b0b12]/90 backdrop-blur-md px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-3">
+          <header className="rounded-2xl border border-white/10 bg-[var(--surface-1)]/90 backdrop-blur-md px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">
               <currentEntry.icon className="h-4 w-4 text-purple-400 shrink-0" />
               <span className="text-sm font-semibold text-white truncate">

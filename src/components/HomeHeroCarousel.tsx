@@ -367,7 +367,7 @@ export function HomeHeroCarousel({ initialItems }: { initialItems?: CarouselItem
                 className="focus-ring group/card flex-shrink-0 block"
               >
                 <div
-                  className="relative h-[240px] w-[168px] overflow-hidden rounded-xl border border-white/10 bg-neutral-950 transition-[border-color,box-shadow] duration-300 group-hover/card:border-purple-500/50 group-hover/card:shadow-[0_0_25px_-5px_rgba(168,85,247,0.3)] sm:h-[300px] sm:w-[210px] md:h-[345px] md:w-[240px] lg:h-[390px] lg:w-[270px]"
+                  className="relative h-[240px] w-[168px] overflow-hidden rounded-xl border border-white/10 bg-neutral-950 transition-[border-color,box-shadow] duration-300 group-hover/card:border-purple-500/50 group-hover/card:shadow-[0_0_25px_-5px_var(--accent-glow)] sm:h-[300px] sm:w-[210px] md:h-[345px] md:w-[240px] lg:h-[390px] lg:w-[270px]"
                   onMouseMove={handleCardTilt}
                   onMouseLeave={resetCardTilt}
                 >

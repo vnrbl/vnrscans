@@ -222,14 +222,14 @@ export function StatusDashboard({ site }: StatusDashboardProps) {
   };
 
   return (
-    <div className="min-h-screen bg-[#07080c] text-[#e2e8f0] font-sans antialiased flex flex-col items-center py-12 px-4 relative overflow-hidden select-none">
+    <div className="min-h-screen bg-[var(--background)] text-foreground font-sans antialiased flex flex-col items-center py-12 px-4 relative overflow-hidden select-none">
       {/* Background ambient radial glow */}
       <div className="absolute top-[-20%] left-[50%] -translate-x-1/2 w-[600px] h-[350px] bg-purple-900/10 rounded-full blur-[120px] pointer-events-none" />
 
       {/* Floating Hover Tooltip */}
       {hoveredBar && (
         <div
-          className="absolute z-50 bg-[#0f111a] border border-[#27272a] rounded px-3 py-1.5 text-xs text-[#94a3b8] pointer-events-none shadow-2xl flex flex-col gap-0.5 animate-in fade-in zoom-in-95 duration-100"
+          className="absolute z-50 bg-[var(--surface-2)] border border-[var(--border-theme)] rounded px-3 py-1.5 text-xs text-[var(--muted-foreground)] pointer-events-none shadow-2xl flex flex-col gap-0.5 animate-in fade-in zoom-in-95 duration-100"
           style={{
             left: hoveredBar.x,
             top: hoveredBar.y - 50,
@@ -290,7 +290,7 @@ export function StatusDashboard({ site }: StatusDashboardProps) {
         <div className="flex items-center gap-3.5 mb-8">
           {site === "asura" ? (
             /* Hooded Figure Logo SVG (Asura Scans) */
-            <div className="relative flex items-center justify-center h-12 w-12 rounded-full border border-purple-500/20 bg-[#0c0d12] shadow-[0_0_15px_rgba(124,58,237,0.15)] overflow-hidden shrink-0">
+            <div className="relative flex items-center justify-center h-12 w-12 rounded-full border border-purple-500/20 bg-[var(--surface-1)] shadow-[0_0_15px_var(--accent-glow)] overflow-hidden shrink-0">
               <svg
                 width="44"
                 height="44"
@@ -329,7 +329,7 @@ export function StatusDashboard({ site }: StatusDashboardProps) {
             </div>
           ) : (
             /* Monochromatic Crest Logo (VNR Scans) */
-            <div className="relative flex items-center justify-center h-12 w-12 rounded border border-neutral-800 bg-neutral-950 font-black text-white text-base shadow-[0_0_15px_rgba(255,255,255,0.05)] shrink-0">
+            <div className="relative flex items-center justify-center h-12 w-12 rounded border border-neutral-800 bg-neutral-950 font-black text-white text-base shadow-md shrink-0">
               VS
             </div>
           )}
@@ -343,23 +343,23 @@ export function StatusDashboard({ site }: StatusDashboardProps) {
         <div
           className={`border rounded-lg p-5 w-full flex items-center justify-between mb-8 shadow-xl transition-all duration-300 ${
             overall === "checking"
-              ? "bg-[#0f1118]/80 border-blue-500/20"
+              ? "bg-[var(--surface-1)]/80 border-blue-500/20"
               : overall === "operational"
-              ? "bg-[#0f1915]/60 border-emerald-500/20"
+              ? "bg-[var(--accent-secondary-soft)] border-emerald-500/20"
               : overall === "degraded"
-              ? "bg-[#1f1910]/60 border-amber-500/20"
-              : "bg-[#241313]/60 border-red-500/20"
+              ? "bg-[var(--accent-highlight-soft)] border-amber-500/20"
+              : "bg-[var(--accent-soft)] border-red-500/20"
           }`}
         >
           <div className="flex items-center gap-3.5">
             {overall === "checking" ? (
               <Loader2 className="h-6 w-6 text-blue-400 animate-spin" />
             ) : overall === "operational" ? (
-              <CheckCircle2 className="h-6 w-6 text-[#10b981] drop-shadow-[0_0_8px_rgba(16,185,129,0.3)]" />
+              <CheckCircle2 className="h-6 w-6 text-[var(--accent-secondary)] drop-shadow-[0_0_8px_var(--accent-secondary-glow)]" />
             ) : overall === "degraded" ? (
-              <AlertCircle className="h-6 w-6 text-amber-400 drop-shadow-[0_0_8px_rgba(245,158,11,0.3)]" />
+              <AlertCircle className="h-6 w-6 text-amber-400 drop-shadow-[0_0_8px_var(--accent-highlight-glow)]" />
             ) : (
-              <AlertCircle className="h-6 w-6 text-red-500 drop-shadow-[0_0_8px_rgba(239,68,68,0.3)]" />
+              <AlertCircle className="h-6 w-6 text-red-500 drop-shadow-[0_0_8px_var(--accent-glow)]" />
             )}
             <span className="text-lg font-bold tracking-wide text-white">
               {overall === "checking"
@@ -377,12 +377,12 @@ export function StatusDashboard({ site }: StatusDashboardProps) {
         <div className="mb-6 flex flex-col">
           {/* Custom Underlined Highlight Section Header */}
           <div className="mb-6">
-            <h2 className="text-lg font-extrabold text-white tracking-widest uppercase bg-[#2563eb]/25 border-b border-[#2563eb]/50 px-2 py-0.5 rounded w-fit select-none">
+            <h2 className="text-lg font-extrabold text-white tracking-widest uppercase bg-[var(--accent-secondary-soft)] border-b border-[var(--accent-secondary-border)] px-2 py-0.5 rounded w-fit select-none">
               Services
             </h2>
           </div>
 
-          <div className="bg-[#0c0d12] border border-zinc-800/60 rounded-lg p-6 md:p-8 flex flex-col gap-8 shadow-2xl">
+          <div className="bg-[var(--surface-1)] border border-zinc-800/60 rounded-lg p-6 md:p-8 flex flex-col gap-8 shadow-2xl">
             {Object.values(services).map((service) => (
               <div
                 key={service.name}
@@ -394,8 +394,8 @@ export function StatusDashboard({ site }: StatusDashboardProps) {
                   <div
                     className={`text-[11px] font-extrabold text-black uppercase tracking-wider px-2 py-0.5 rounded-full select-none ${
                       service.uptime === "100%"
-                        ? "bg-[#10b981]"
-                        : "bg-[#34d399]"
+                        ? "bg-[var(--accent-secondary)]"
+                        : "bg-[var(--accent-secondary)]"
                     }`}
                   >
                     {service.uptime}
@@ -409,7 +409,7 @@ export function StatusDashboard({ site }: StatusDashboardProps) {
                     {service.status === "checking" ? (
                       <span className="h-1.5 w-1.5 rounded-full bg-blue-400 animate-ping" />
                     ) : service.status === "operational" ? (
-                      <span className="h-1.5 w-1.5 rounded-full bg-[#10b981]" />
+                      <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent-secondary)]" />
                     ) : service.status === "degraded" ? (
                       <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
                     ) : (
@@ -430,7 +430,7 @@ export function StatusDashboard({ site }: StatusDashboardProps) {
                   {/* Graph Blocks */}
                   <div className="flex items-end gap-[3px] h-8 w-full justify-between lg:justify-start">
                     {service.history.map((bar, index) => {
-                      let barColor = "bg-[#10b981]"; // Default operational green
+                      let barColor = "bg-[var(--accent-secondary)]"; // Default operational green
                       if (bar.status === "degraded") barColor = "bg-amber-400";
                       if (bar.status === "outage") barColor = "bg-red-500";
 

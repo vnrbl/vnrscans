@@ -1,9 +1,15 @@
 "use client";
 
 import React, { memo, forwardRef, useState, useEffect } from "react";
-import { LiquidMetal as LiquidMetalShader } from "@paper-design/shaders-react";
+import dynamic from "next/dynamic";
 import { motion, MotionProps } from "framer-motion";
 import { cn } from "@/lib/utils";
+
+// WebGL shader is split into its own async chunk.
+const LiquidMetalShader = dynamic(
+  () => import("@paper-design/shaders-react").then((m) => m.LiquidMetal),
+  { ssr: false }
+);
 
 // ============================================================================
 // LiquidMetal - Base shader wrapper component with WebGL & CSS fallback
@@ -38,13 +44,36 @@ export const LiquidMetal = memo(function LiquidMetal({
   className,
   style,
 }: LiquidMetalProps) {
-  const [hasWebGl, setHasWebGl] = useState(true);
+  const [hasWebGl, setHasWebGl] = useState(false);
+  const [shaderReady, setShaderReady] = useState(false);
 
   useEffect(() => {
     try {
+      // Respect reduced motion and skip the WebGL shader on small touch screens.
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        setHasWebGl(false);
+        return;
+      }
+      if (window.matchMedia("(max-width: 639px)").matches) {
+        setHasWebGl(false);
+        return;
+      }
       const canvas = document.createElement("canvas");
       const gl = canvas.getContext("webgl") || canvas.getContext("experimental-webgl");
-      if (!gl) setHasWebGl(false);
+      if (!gl) {
+        setHasWebGl(false);
+        return;
+      }
+      setHasWebGl(true);
+      // Mount the shader after first paint so it never delays LCP/INP.
+      const win = window as typeof window & {
+        requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      };
+      if (typeof win.requestIdleCallback === "function") {
+        win.requestIdleCallback(() => setShaderReady(true), { timeout: 1200 });
+      } else {
+        window.setTimeout(() => setShaderReady(true), 250);
+      }
     } catch {
       setHasWebGl(false);
     }
@@ -55,7 +84,7 @@ export const LiquidMetal = memo(function LiquidMetal({
       className={cn("absolute inset-0 z-0 overflow-hidden pointer-events-none", className)}
       style={style}
     >
-      {hasWebGl ? (
+      {hasWebGl && shaderReady ? (
         <LiquidMetalShader
           colorBack={colorBack}
           colorTint={colorTint}
@@ -168,7 +197,7 @@ export const LiquidMetalButton = forwardRef<HTMLButtonElement, LiquidMetalButton
       >
         {/* Outer Container with Liquid Metal Border */}
         <div
-          className="relative rounded-full overflow-hidden shadow-[0_10px_30px_-8px_rgba(168,85,247,0.35)] transition-shadow duration-300 group-hover:shadow-[0_15px_35px_-6px_rgba(168,85,247,0.55)]"
+          className="relative rounded-full overflow-hidden shadow-[0_10px_30px_-8px_var(--accent-glow)] transition-shadow duration-300 group-hover:shadow-[0_15px_35px_-6px_var(--accent-glow)]"
           style={{ padding: borderWidth }}
         >
           {/* Liquid Metal Border Shader Layer */}

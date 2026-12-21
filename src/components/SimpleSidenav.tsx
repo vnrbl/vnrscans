@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   BookOpen,
   Check,
+  ChevronRight,
   Compass,
   Dice5,
   ExternalLink,
@@ -37,7 +38,15 @@ import { useReaderSettings } from "@/contexts/ReaderSettingsContext";
 import { BrandLogo } from "@/components/BrandLogo";
 import { useLiveSiteSettings } from "@/lib/site-settings-store";
 import { DEMO_SERIES } from "@/data/demo-catalog";
-import { loadLocalProfilePrefs, PROFILE_SYNC_EVENT } from "@/lib/roles-store";
+import {
+  DEFAULT_AVATAR_FRAME,
+  loadLocalProfilePrefs,
+  PROFILE_SYNC_EVENT,
+  type AvatarShape,
+  type MediaFraming,
+  type PresenceStatus,
+} from "@/lib/roles-store";
+import { AvatarMedia } from "@/components/profile/AvatarMedia";
 import { cn } from "@/lib/utils";
 
 const NavbarSearch = lazy(() =>
@@ -72,7 +81,11 @@ export function SimpleSidenav() {
   const [quickMenuOpen, setQuickMenuOpen] = useState(false);
   const [themePopoverOpen, setThemePopoverOpen] = useState(false);
   const [displayName, setDisplayName] = useState<string>(liveSettings.siteName);
+  const [username, setUsername] = useState<string>("reader");
+  const [presence, setPresence] = useState<PresenceStatus>("online");
   const [avatarUrl, setAvatarUrl] = useState<string>("");
+  const [avatarFrame, setAvatarFrame] = useState<MediaFraming>(DEFAULT_AVATAR_FRAME);
+  const [avatarShape, setAvatarShape] = useState<AvatarShape>("rounded");
   const themePopoverRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -87,12 +100,18 @@ export function SimpleSidenav() {
     const syncProfile = () => {
       const prefs = loadLocalProfilePrefs();
       setAvatarUrl(prefs.avatarUrl || "");
+      setAvatarFrame(prefs.avatarFrame || DEFAULT_AVATAR_FRAME);
+      setAvatarShape(prefs.avatarShape || "rounded");
+      setPresence(prefs.presence || "online");
       if (user) {
-        setDisplayName(
-          prefs.displayName || String(user.user_metadata?.username || "Reader")
+        const uName = String(
+          user.user_metadata?.username || user.email?.split("@")[0] || "reader"
         );
+        setUsername(uName);
+        setDisplayName(prefs.displayName || uName);
       } else {
-        setDisplayName(liveSettings.siteName);
+        setUsername("guest");
+        setDisplayName("Reader");
       }
     };
     syncProfile();
@@ -161,8 +180,7 @@ export function SimpleSidenav() {
   };
 
   const handleRandom = () => {
-    const pick = DEMO_SERIES[Math.floor(Math.random() * DEMO_SERIES.length)];
-    if (pick) router.push(`/title/${pick.slug}`);
+    window.dispatchEvent(new Event("open-dice-roll"));
   };
 
   const isActive = (href: string, exact = false) => {
@@ -186,7 +204,7 @@ export function SimpleSidenav() {
   const renderRailTooltip = (label: string, isSlim: boolean) => {
     if (!isSlim) return null;
     return (
-      <span className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-3 z-50 whitespace-nowrap rounded-lg border border-white/15 bg-[#141518] px-2.5 py-1 text-xs font-medium text-white opacity-0 shadow-xl transition-opacity duration-150 group-hover:opacity-100">
+      <span className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-3 z-50 whitespace-nowrap rounded-lg border border-white/15 bg-[var(--surface-2)] px-2.5 py-1 text-xs font-medium text-white opacity-0 shadow-xl transition-opacity duration-150 group-hover:opacity-100">
         {label}
       </span>
     );
@@ -194,7 +212,7 @@ export function SimpleSidenav() {
 
   const renderSidenavBody = (isSlim: boolean) => (
     <div className="flex h-full flex-col px-2.5 py-3.5 text-neutral-300 select-none">
-      {/* ─── Top Profile Header (avatar + name + search + menu bar toggle) ─── */}
+      {/* ─── Top Official Brand Header (Site Logo ALWAYS above Home) ─── */}
       <div
         className={cn(
           "mb-4 flex items-center gap-2.5",
@@ -202,32 +220,25 @@ export function SimpleSidenav() {
         )}
       >
         <Link
-          href={user ? "/profile" : "/auth"}
+          href="/home"
           className={cn(
             "group relative flex items-center gap-2.5 min-w-0",
             isSlim && "justify-center"
           )}
-          title={displayName}
+          title={liveSettings.siteName}
         >
-          {user && avatarUrl ? (
-            <img
-              src={avatarUrl}
-              alt={displayName}
-              className="h-8 w-8 shrink-0 rounded-full object-cover border border-purple-500/45 shadow-[0_0_10px_rgba(168,85,247,0.35)]"
-            />
-          ) : (
-            <img
-              src={liveSettings.logoUrl || "/brand/logo-crest.png?v=empress1"}
-              alt={liveSettings.siteName}
-              className="h-8 w-8 shrink-0 object-contain drop-shadow-[0_0_10px_rgba(168,85,247,0.45)]"
-            />
-          )}
+          <img
+            src={liveSettings.logoUrl || "/brand/logo-crest.png?v=crimson1"}
+            alt={liveSettings.siteName}
+            className="h-8 w-8 shrink-0 rounded-full object-cover ring-1 ring-primary/40 transition-transform duration-200 group-hover:scale-105"
+            style={{ filter: "drop-shadow(0 0 12px var(--accent-glow))" }}
+          />
           {!isSlim && (
-            <span className="truncate text-sm font-semibold text-white">
-              {displayName}
+            <span className="truncate text-sm font-black tracking-tight text-white">
+              {liveSettings.siteName}
             </span>
           )}
-          {renderRailTooltip(displayName, isSlim)}
+          {renderRailTooltip(liveSettings.siteName, isSlim)}
         </Link>
 
         {!isSlim && (
@@ -262,7 +273,7 @@ export function SimpleSidenav() {
           onClick={toggleCollapsed}
           aria-label="Expand sidebar"
           title="Expand sidebar (Ctrl+B)"
-          className="group relative mx-auto mb-2 grid h-9 w-9 place-items-center rounded-lg text-neutral-400 hover:bg-[#1f2024] hover:text-white transition-colors cursor-pointer"
+          className="group relative mx-auto mb-2 grid h-9 w-9 place-items-center rounded-lg text-neutral-400 hover:bg-[var(--surface-2)] hover:text-white transition-colors cursor-pointer"
         >
           <Menu className="h-[18px] w-[18px] stroke-[1.7]" />
           {renderRailTooltip("Expand", isSlim)}
@@ -285,16 +296,14 @@ export function SimpleSidenav() {
                 "group relative flex items-center rounded-lg transition-colors",
                 isSlim ? "mx-auto h-10 w-10 justify-center" : "gap-2.5 px-2.5 py-2 text-[13px] font-medium",
                 active
-                  ? "bg-[#1f2024] text-white"
-                  : "text-neutral-400 hover:bg-[#16171b] hover:text-white"
+                  ? "bg-[var(--surface-2)] text-white"
+                  : "text-neutral-400 hover:bg-[var(--surface-1)] hover:text-white"
               )}
             >
               {item.href === "/profile" && avatarUrl ? (
-                <img
-                  src={avatarUrl}
-                  alt={displayName}
-                  className="h-5 w-5 shrink-0 rounded-full object-cover border border-white/25"
-                />
+                <div className="h-5 w-5 shrink-0 overflow-hidden rounded-full border border-white/25">
+                  <AvatarMedia src={avatarUrl} alt={displayName} framing={avatarFrame} />
+                </div>
               ) : (
                 <item.icon className="h-[18px] w-[18px] shrink-0 stroke-[1.65]" />
               )}
@@ -321,8 +330,8 @@ export function SimpleSidenav() {
               "group relative flex items-center rounded-lg transition-colors",
               isSlim ? "mx-auto h-10 w-10 justify-center" : "px-2.5 py-2",
               catalogExpanded && !isSlim
-                ? "bg-[#191a1e] text-white"
-                : "text-neutral-400 hover:bg-[#16171b] hover:text-white"
+                ? "bg-[var(--surface-2)] text-white"
+                : "text-neutral-400 hover:bg-[var(--surface-1)] hover:text-white"
             )}
           >
             <button
@@ -355,18 +364,18 @@ export function SimpleSidenav() {
 
           {/* Signature Untitled UI Floating Pop-Out Menu */}
           {quickMenuOpen && (
-            <div className="absolute left-full top-0 ml-2.5 z-50 w-48 rounded-xl border border-white/12 bg-[#111216] p-1.5 shadow-2xl">
+            <div className="absolute left-full top-0 ml-2.5 z-50 w-48 rounded-xl border border-white/12 bg-[var(--surface-1)] p-1.5 shadow-2xl">
               <button
                 type="button"
                 onClick={handleRandom}
-                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-neutral-200 hover:bg-[#1f2024] hover:text-white transition-colors cursor-pointer"
+                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-neutral-200 hover:bg-[var(--surface-2)] hover:text-white transition-colors cursor-pointer"
               >
                 <Dice5 className="h-3.5 w-3.5 text-neutral-400" />
                 Random Series
               </button>
               <Link
                 href="/request-series"
-                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-neutral-200 hover:bg-[#1f2024] hover:text-white transition-colors"
+                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-neutral-200 hover:bg-[var(--surface-2)] hover:text-white transition-colors"
               >
                 <Plus className="h-3.5 w-3.5 text-neutral-400" />
                 Request Series
@@ -374,7 +383,7 @@ export function SimpleSidenav() {
               {showAdmin && (
                 <Link
                   href="/admin/upload"
-                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-neutral-200 hover:bg-[#1f2024] hover:text-white transition-colors"
+                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-neutral-200 hover:bg-[var(--surface-2)] hover:text-white transition-colors"
                 >
                   <Plus className="h-3.5 w-3.5 text-purple-400" />
                   Upload Chapter
@@ -383,7 +392,7 @@ export function SimpleSidenav() {
               {showAdmin && (
                 <Link
                   href="/admin/catalog"
-                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-neutral-200 hover:bg-[#1f2024] hover:text-white transition-colors"
+                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-neutral-200 hover:bg-[var(--surface-2)] hover:text-white transition-colors"
                 >
                   <LayoutGrid className="h-3.5 w-3.5 text-purple-400" />
                   Manage Catalog
@@ -392,7 +401,7 @@ export function SimpleSidenav() {
               {isAdmin && (
                 <Link
                   href="/admin/team"
-                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-neutral-200 hover:bg-[#1f2024] hover:text-white transition-colors"
+                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-neutral-200 hover:bg-[var(--surface-2)] hover:text-white transition-colors"
                 >
                   <Shield className="h-3.5 w-3.5 text-purple-400" />
                   Team &amp; Roles
@@ -413,11 +422,11 @@ export function SimpleSidenav() {
                 <Link
                   key={sub.label}
                   href={sub.href}
-                  className="flex items-center justify-between rounded-md px-2 py-1.5 text-[13px] text-neutral-400 hover:bg-[#16171b] hover:text-white transition-colors"
+                  className="flex items-center justify-between rounded-md px-2 py-1.5 text-[13px] text-neutral-400 hover:bg-[var(--surface-1)] hover:text-white transition-colors"
                 >
                   <span className="truncate">{sub.label}</span>
                   {sub.count !== undefined && (
-                    <span className="rounded bg-[#26282c] px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-neutral-200 leading-none">
+                    <span className="rounded bg-[var(--surface-2)] px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-foreground leading-none">
                       {sub.count}
                     </span>
                   )}
@@ -436,8 +445,8 @@ export function SimpleSidenav() {
               "group relative flex w-full items-center rounded-lg transition-colors cursor-pointer",
               isSlim ? "mx-auto h-10 w-10 justify-center" : "gap-2.5 px-2.5 py-2 text-[13px] font-medium",
               communityExpanded && !isSlim
-                ? "bg-[#191a1e] text-white"
-                : "text-neutral-400 hover:bg-[#16171b] hover:text-white"
+                ? "bg-[var(--surface-2)] text-white"
+                : "text-neutral-400 hover:bg-[var(--surface-1)] hover:text-white"
             )}
           >
             <LayoutGrid className="h-[18px] w-[18px] shrink-0 stroke-[1.65]" />
@@ -465,7 +474,7 @@ export function SimpleSidenav() {
                 <Link
                   key={sub.href}
                   href={sub.href}
-                  className="flex items-center justify-between rounded-md px-2 py-1.5 text-[13px] text-neutral-400 hover:bg-[#16171b] hover:text-white transition-colors"
+                  className="flex items-center justify-between rounded-md px-2 py-1.5 text-[13px] text-neutral-400 hover:bg-[var(--surface-1)] hover:text-white transition-colors"
                 >
                   <span className="truncate">{sub.label}</span>
                 </Link>
@@ -479,7 +488,6 @@ export function SimpleSidenav() {
       <div className="space-y-0.5">
         {[
           { label: "Tags", href: "/tags", icon: Tag },
-          { label: "Profile", href: "/profile", icon: Users },
           ...(showAdmin
             ? [{ label: "Admin", href: "/admin", icon: Shield }]
             : []),
@@ -496,16 +504,14 @@ export function SimpleSidenav() {
                 "group relative flex items-center rounded-lg transition-colors",
                 isSlim ? "mx-auto h-10 w-10 justify-center" : "gap-2.5 px-2.5 py-2 text-[13px] font-medium",
                 active
-                  ? "bg-[#1f2024] text-white"
-                  : "text-neutral-400 hover:bg-[#16171b] hover:text-white"
+                  ? "bg-[var(--surface-2)] text-white"
+                  : "text-neutral-400 hover:bg-[var(--surface-1)] hover:text-white"
               )}
             >
               {item.href === "/profile" && avatarUrl ? (
-                <img
-                  src={avatarUrl}
-                  alt={displayName}
-                  className="h-5 w-5 shrink-0 rounded-full object-cover border border-white/25"
-                />
+                <div className="h-5 w-5 shrink-0 overflow-hidden rounded-full border border-white/25">
+                  <AvatarMedia src={avatarUrl} alt={displayName} framing={avatarFrame} />
+                </div>
               ) : (
                 <item.icon className="h-[18px] w-[18px] shrink-0 stroke-[1.65]" />
               )}
@@ -526,8 +532,8 @@ export function SimpleSidenav() {
               "group relative flex w-full items-center rounded-lg transition-colors cursor-pointer",
               isSlim ? "mx-auto h-10 w-10 justify-center" : "gap-2.5 px-2.5 py-2 text-[13px] font-medium",
               themePopoverOpen
-                ? "bg-[#1f2024] text-white"
-                : "text-neutral-400 hover:bg-[#16171b] hover:text-white"
+                ? "bg-[var(--surface-2)] text-white"
+                : "text-neutral-400 hover:bg-[var(--surface-1)] hover:text-white"
             )}
             aria-label="Color Theme"
           >
@@ -550,7 +556,7 @@ export function SimpleSidenav() {
               data-lenis-prevent-wheel
               data-lenis-prevent-touch
               onWheel={(e) => e.stopPropagation()}
-              className="absolute bottom-full left-0 mb-2 lg:bottom-0 lg:left-full lg:mb-0 lg:ml-2.5 z-50 w-[min(16rem,calc(100vw-2.5rem))] rounded-xl border border-white/15 bg-[#111216] p-3 shadow-2xl space-y-2.5"
+              className="absolute bottom-full left-0 mb-2 lg:bottom-0 lg:left-full lg:mb-0 lg:ml-2.5 z-50 w-[min(16rem,calc(100vw-2.5rem))] rounded-xl border border-white/15 bg-[var(--surface-1)] p-3 shadow-2xl space-y-2.5"
             >
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-neutral-300">
@@ -582,6 +588,8 @@ export function SimpleSidenav() {
                         updateSettings({
                           colorTheme: t.key as SiteColorThemeKey,
                           customAccentHex: "",
+                          customSecondaryHex: "",
+                          customHighlightHex: "",
                         });
                       }}
                       className={cn(
@@ -592,18 +600,18 @@ export function SimpleSidenav() {
                       )}
                     >
                       <span className="flex items-center gap-2 min-w-0">
-                        <span className="flex -space-x-1 shrink-0">
+                        <span className="flex -space-x-1 shrink-0" title="Primary / Secondary / Highlight">
                           <span
-                            className="h-3 w-3 rounded-full border border-white/20"
-                            style={{ backgroundColor: t.bg }}
-                          />
-                          <span
-                            className="h-3 w-3 rounded-full border border-white/20"
-                            style={{ backgroundColor: t.surface }}
-                          />
-                          <span
-                            className="h-3 w-3 rounded-full border border-white/20"
+                            className="h-3 w-3 rounded-full border border-white/25"
                             style={{ backgroundColor: t.accentHex }}
+                          />
+                          <span
+                            className="h-3 w-3 rounded-full border border-white/25"
+                            style={{ backgroundColor: t.secondaryHex }}
+                          />
+                          <span
+                            className="h-3 w-3 rounded-full border border-white/25"
+                            style={{ backgroundColor: t.highlightHex }}
                           />
                         </span>
                         <span className="truncate font-medium">{t.label}</span>
@@ -614,20 +622,91 @@ export function SimpleSidenav() {
                 })}
               </div>
 
-              <div className="pt-2 border-t border-white/10 flex items-center justify-between gap-2">
-                <span className="text-[11px] text-neutral-400">Custom Accent</span>
-                <label className="inline-flex items-center gap-1.5 cursor-pointer">
-                  <span className="font-mono text-[10px] text-neutral-300 uppercase">
-                    {activeAccentHex}
+              {settings.colorTheme === "christmas-noir" && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateSettings({ snowfallEnabled: settings.snowfallEnabled === false })
+                  }
+                  className="flex w-full items-center justify-between gap-2 rounded-lg border border-amber-400/25 bg-emerald-950/40 hover:bg-emerald-900/50 px-2.5 py-2 text-[11px] font-medium text-amber-100 cursor-pointer transition-colors"
+                >
+                  <span>❄️ Snowfall Effect</span>
+                  <span
+                    className={cn(
+                      "rounded-full px-2 py-0.5 text-[10px] font-bold uppercase",
+                      settings.snowfallEnabled !== false
+                        ? "bg-rose-600/80 text-white"
+                        : "bg-white/10 text-neutral-400"
+                    )}
+                  >
+                    {settings.snowfallEnabled !== false ? "On" : "Off"}
                   </span>
-                  <input
-                    type="color"
-                    value={activeAccentHex}
-                    onChange={(e) => updateSettings({ customAccentHex: e.target.value })}
-                    className="h-6 w-6 rounded border border-white/20 bg-transparent cursor-pointer"
-                    aria-label="Custom accent color"
-                  />
-                </label>
+                </button>
+              )}
+
+              <div className="pt-2 border-t border-white/10 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-mono uppercase tracking-wider text-neutral-400">
+                    3-Color Triad
+                  </span>
+                  {(settings.customAccentHex ||
+                    settings.customSecondaryHex ||
+                    settings.customHighlightHex) && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateSettings({
+                          customAccentHex: "",
+                          customSecondaryHex: "",
+                          customHighlightHex: "",
+                        })
+                      }
+                      className="text-[10px] font-semibold text-primary hover:underline cursor-pointer"
+                    >
+                      Reset
+                    </button>
+                  )}
+                </div>
+                <div className="grid grid-cols-3 gap-1.5">
+                  <label className="flex flex-col items-center gap-1 rounded-lg border border-white/10 bg-black/30 p-1.5 cursor-pointer">
+                    <input
+                      type="color"
+                      value={activeAccentHex}
+                      onChange={(e) => updateSettings({ customAccentHex: e.target.value })}
+                      className="h-5 w-8 rounded border-0 bg-transparent cursor-pointer"
+                      aria-label="Primary accent color"
+                    />
+                    <span className="text-[9px] font-mono text-neutral-400">Primary</span>
+                  </label>
+                  <label className="flex flex-col items-center gap-1 rounded-lg border border-white/10 bg-black/30 p-1.5 cursor-pointer">
+                    <input
+                      type="color"
+                      value={
+                        /^#[0-9a-fA-F]{6}$/.test(settings.customSecondaryHex)
+                          ? settings.customSecondaryHex
+                          : activeTheme.secondaryHex
+                      }
+                      onChange={(e) => updateSettings({ customSecondaryHex: e.target.value })}
+                      className="h-5 w-8 rounded border-0 bg-transparent cursor-pointer"
+                      aria-label="Secondary accent color"
+                    />
+                    <span className="text-[9px] font-mono text-neutral-400">Second</span>
+                  </label>
+                  <label className="flex flex-col items-center gap-1 rounded-lg border border-white/10 bg-black/30 p-1.5 cursor-pointer">
+                    <input
+                      type="color"
+                      value={
+                        /^#[0-9a-fA-F]{6}$/.test(settings.customHighlightHex)
+                          ? settings.customHighlightHex
+                          : activeTheme.highlightHex
+                      }
+                      onChange={(e) => updateSettings({ customHighlightHex: e.target.value })}
+                      className="h-5 w-8 rounded border-0 bg-transparent cursor-pointer"
+                      aria-label="Highlight accent color"
+                    />
+                    <span className="text-[9px] font-mono text-neutral-400">Accent</span>
+                  </label>
+                </div>
               </div>
             </div>
           )}
@@ -646,16 +725,14 @@ export function SimpleSidenav() {
                 "group relative flex items-center rounded-lg transition-colors",
                 isSlim ? "mx-auto h-10 w-10 justify-center" : "gap-2.5 px-2.5 py-2 text-[13px] font-medium",
                 active
-                  ? "bg-[#1f2024] text-white"
-                  : "text-neutral-400 hover:bg-[#16171b] hover:text-white"
+                  ? "bg-[var(--surface-2)] text-white"
+                  : "text-neutral-400 hover:bg-[var(--surface-1)] hover:text-white"
               )}
             >
               {item.href === "/profile" && avatarUrl ? (
-                <img
-                  src={avatarUrl}
-                  alt={displayName}
-                  className="h-5 w-5 shrink-0 rounded-full object-cover border border-white/25"
-                />
+                <div className="h-5 w-5 shrink-0 overflow-hidden rounded-full border border-white/25">
+                  <AvatarMedia src={avatarUrl} alt={displayName} framing={avatarFrame} />
+                </div>
               ) : (
                 <item.icon className="h-[18px] w-[18px] shrink-0 stroke-[1.65]" />
               )}
@@ -680,6 +757,84 @@ export function SimpleSidenav() {
             {renderRailTooltip("Sign Out", isSlim)}
           </button>
         )}
+
+        {/* ─── Polished Bottom Profile Dock Card ─── */}
+        <div className="mt-2 border-t border-white/[0.08] pt-2.5">
+          {user ? (
+            <Link
+              href="/profile"
+              title={`${displayName} (@${username})`}
+              className={cn(
+                "group relative flex items-center transition-all duration-200",
+                isSlim
+                  ? "mx-auto h-10 w-10 justify-center rounded-xl border border-white/12 bg-white/[0.05] hover:border-white/25 hover:bg-white/[0.1]"
+                  : "gap-2.5 rounded-2xl border border-white/[0.09] bg-gradient-to-br from-white/[0.06] to-white/[0.02] hover:from-white/[0.1] hover:border-white/20 p-2 shadow-sm"
+              )}
+            >
+              <div className="relative h-9 w-9 shrink-0">
+                <div
+                  className={cn(
+                    "grid h-9 w-9 place-items-center overflow-hidden border border-white/15 text-xs font-black text-white shadow",
+                    avatarShape === "circle" ? "rounded-full" : "rounded-xl"
+                  )}
+                  style={{
+                    background: `linear-gradient(135deg, ${activeAccentHex}, var(--surface-2))`,
+                  }}
+                >
+                  <AvatarMedia
+                    src={avatarUrl}
+                    alt={displayName}
+                    fallback={initials}
+                    framing={avatarFrame}
+                    className="h-full w-full object-cover"
+                  />
+                </div>
+                <span
+                  className={cn(
+                    "absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-[var(--sidebar)]",
+                    presence === "online"
+                      ? "bg-emerald-500"
+                      : presence === "idle"
+                        ? "bg-amber-400"
+                        : presence === "dnd"
+                          ? "bg-rose-500"
+                          : "bg-neutral-500"
+                  )}
+                />
+              </div>
+
+              {!isSlim && (
+                <>
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-xs font-bold text-white leading-tight group-hover:text-white">
+                      {displayName}
+                    </div>
+                    <div className="truncate text-[10px] font-mono text-neutral-400 leading-tight mt-0.5">
+                      @{username}
+                    </div>
+                  </div>
+                  <ChevronRight className="h-3.5 w-3.5 shrink-0 text-neutral-500 transition-transform group-hover:translate-x-0.5 group-hover:text-white" />
+                </>
+              )}
+
+              {renderRailTooltip(`${displayName} — Profile`, isSlim)}
+            </Link>
+          ) : (
+            <Link
+              href="/auth"
+              className={cn(
+                "group relative flex items-center justify-center transition-all duration-200",
+                isSlim
+                  ? "mx-auto h-10 w-10 rounded-xl border border-white/15 bg-white/[0.06] text-white hover:bg-white/[0.14]"
+                  : "gap-2 rounded-2xl border border-white/15 bg-gradient-to-r from-white/[0.08] to-white/[0.04] hover:from-white/[0.14] px-3 py-2.5 text-xs font-bold text-white"
+              )}
+            >
+              <Users className="h-4 w-4 shrink-0" />
+              {!isSlim && <span>Sign In / Profile</span>}
+              {renderRailTooltip("Sign In", isSlim)}
+            </Link>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -690,7 +845,7 @@ export function SimpleSidenav() {
       <aside
         data-lenis-prevent
         className={cn(
-          "hidden lg:flex relative sticky top-0 h-screen shrink-0 flex-col overflow-visible border-r border-white/[0.08] bg-[var(--sidebar,#0a0a0c)] transition-[width] duration-200 z-40",
+          "hidden lg:flex relative sticky top-0 h-screen shrink-0 flex-col overflow-visible border-r border-white/[0.08] bg-[var(--sidebar)] transition-[width] duration-200 z-40",
           collapsed ? "w-[68px]" : "w-[256px]"
         )}
       >
@@ -698,7 +853,7 @@ export function SimpleSidenav() {
       </aside>
 
       {/* Mobile Compact Header + Slide-Out Sidenav Drawer */}
-      <header className="lg:hidden sticky top-0 z-40 flex h-14 items-center justify-between border-b border-white/[0.08] bg-[#0a0a0c]/95 px-4 backdrop-blur-md">
+      <header className="lg:hidden sticky top-0 z-40 flex h-14 items-center justify-between border-b border-white/[0.08] bg-[var(--sidebar)]/95 px-4 backdrop-blur-md">
         <div className="flex items-center gap-2.5">
           <button
             type="button"
@@ -727,7 +882,7 @@ export function SimpleSidenav() {
             className="grid h-8 w-8 place-items-center overflow-hidden rounded-full border border-white/15 bg-purple-700/40 text-[11px] font-bold text-white"
           >
             {avatarUrl ? (
-              <img src={avatarUrl} alt={displayName} className="h-full w-full object-cover" />
+              <AvatarMedia src={avatarUrl} alt={displayName} framing={avatarFrame} className="h-full w-full object-cover" />
             ) : (
               initials
             )}
@@ -743,7 +898,7 @@ export function SimpleSidenav() {
           />
           <aside
             data-lenis-prevent
-            className="relative z-10 w-[264px] max-w-[82vw] h-full border-r border-white/10 bg-[#0a0a0c] shadow-2xl"
+            className="relative z-10 w-[264px] max-w-[82vw] h-full border-r border-white/10 bg-[var(--sidebar)] shadow-2xl"
           >
             <button
               type="button"

@@ -76,29 +76,58 @@ export function PixelatedImageTrail({
   const config = useMemo(() => ({ ...DEFAULT_CONFIG, ...configOverride }), [configOverride]);
 
   useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (window.matchMedia("(hover: none) and (pointer: coarse)").matches) return;
+
     let isActive = true;
+    let started = false;
     validImagesRef.current = [];
 
-    finalImages.forEach((src) => {
-      const image = new Image();
+    // Preload only a small set, and only after the user moves the pointer or
+    // the browser is idle. This keeps the landing page from fetching dozens of
+    // covers during first load.
+    const imagesToPreload = finalImages.slice(0, 8);
+    const startPreload = () => {
+      if (started || !isActive) return;
+      started = true;
+      imagesToPreload.forEach((src) => {
+        const image = new Image();
+        image.onload = () => {
+          if (!isActive || validImagesRef.current.includes(src)) return;
+          validImagesRef.current.push(src);
+        };
+        image.src = src;
+      });
+    };
 
-      image.onload = () => {
-        if (!isActive || validImagesRef.current.includes(src)) {
-          return;
-        }
-
-        validImagesRef.current.push(src);
-      };
-
-      image.src = src;
-    });
+    window.addEventListener("pointermove", startPreload, { once: true, passive: true });
+    const win = window as typeof window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    let idleId: number | undefined;
+    if (typeof win.requestIdleCallback === "function") {
+      idleId = win.requestIdleCallback(startPreload, { timeout: 2500 });
+    } else {
+      idleId = window.setTimeout(startPreload, 1500);
+    }
 
     return () => {
       isActive = false;
+      window.removeEventListener("pointermove", startPreload);
+      if (idleId !== undefined) {
+        if (typeof win.cancelIdleCallback === "function") win.cancelIdleCallback(idleId);
+        else clearTimeout(idleId);
+      }
     };
   }, [finalImagesKey, finalImages]);
 
   useEffect(() => {
+    if (typeof window !== "undefined") {
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      if (window.matchMedia("(hover: none) and (pointer: coarse)").matches) return;
+    }
     const container = containerRef.current;
     if (!container) return;
 

@@ -388,7 +388,7 @@ function UploadStudioInner() {
   return (
     <div className="space-y-6">
       {/* Header + Mode Switcher */}
-      <div className="rounded-2xl border border-white/10 bg-[#0b0b12]/90 p-5 flex flex-wrap items-center justify-between gap-4">
+      <div className="rounded-2xl border border-white/10 bg-[var(--surface-1)]/90 p-5 flex flex-wrap items-center justify-between gap-4">
         <div>
           <span className="editorial-eyebrow text-purple-300">
             Next-Gen Scanlation Ingest
@@ -424,7 +424,7 @@ function UploadStudioInner() {
       </div>
 
       {/* Shared Metadata + Credits Bar */}
-      <div className="rounded-2xl border border-white/10 bg-[#0b0b12]/90 p-5 space-y-4">
+      <div className="rounded-2xl border border-white/10 bg-[var(--surface-1)]/90 p-5 space-y-4">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <div className="space-y-1 lg:col-span-2">
             <Label className="text-[11px] text-neutral-300">Series</Label>
@@ -434,7 +434,7 @@ function UploadStudioInner() {
               className="h-10 w-full rounded-md border border-white/15 bg-black/50 px-3 text-sm text-white"
             >
               {studio.series.map((s) => (
-                <option key={s.slug} value={s.slug} className="bg-[#0b0b12]">
+                <option key={s.slug} value={s.slug} className="bg-[var(--surface-1)]">
                   {s.title} ({s.type.toUpperCase()})
                 </option>
               ))}
@@ -469,7 +469,7 @@ function UploadStudioInner() {
               className="h-10 w-full rounded-md border border-white/15 bg-black/50 px-3 text-sm text-white"
             >
               {Object.entries(STUDIO_STAGE_META).map(([k, m]) => (
-                <option key={k} value={k} className="bg-[#0b0b12]">
+                <option key={k} value={k} className="bg-[var(--surface-1)]">
                   {m.label}
                 </option>
               ))}
@@ -521,7 +521,7 @@ function UploadStudioInner() {
         <div className="grid gap-6 xl:grid-cols-[1fr_300px]">
           <div className="space-y-4">
             {/* Pipeline Optimization Bar */}
-            <div className="rounded-2xl border border-white/10 bg-[#0b0b12]/90 p-4 flex flex-wrap items-center justify-between gap-4">
+            <div className="rounded-2xl border border-white/10 bg-[var(--surface-1)]/90 p-4 flex flex-wrap items-center justify-between gap-4">
               <div className="flex items-center gap-3">
                 <Switch checked={autoSplit} onCheckedChange={setAutoSplit} />
                 <div>
@@ -566,7 +566,7 @@ function UploadStudioInner() {
               className={`rounded-2xl border-2 border-dashed p-8 text-center transition-all ${
                 dropActive
                   ? "border-purple-400 bg-purple-500/15"
-                  : "border-white/15 bg-[#0b0b12]/70 hover:border-purple-500/45"
+                  : "border-white/15 bg-[var(--surface-1)]/70 hover:border-purple-500/45"
               }`}
             >
               {processing ? (
@@ -702,7 +702,7 @@ function UploadStudioInner() {
                       if (dragIdx !== null) handleMovePage(dragIdx, idx);
                       setDragIdx(null);
                     }}
-                    className="group relative rounded-xl border border-white/10 bg-[#0b0b12] overflow-hidden"
+                    className="group relative rounded-xl border border-white/10 bg-[var(--surface-1)] overflow-hidden"
                   >
                     <div className="relative aspect-[2/3] bg-black overflow-hidden">
                       <img
@@ -757,7 +757,7 @@ function UploadStudioInner() {
 
           {/* Right Sidebar: Discord Release Embed Preview & Publish */}
           <div className="space-y-4">
-            <div className="rounded-2xl border border-white/10 bg-[#0b0b12]/90 p-4 space-y-3">
+            <div className="rounded-2xl border border-white/10 bg-[var(--surface-1)]/90 p-4 space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-white inline-flex items-center gap-1.5">
                   <Send className="h-3.5 w-3.5 text-indigo-400" />
@@ -766,7 +766,7 @@ function UploadStudioInner() {
                 <Switch checked={postDiscord} onCheckedChange={setPostDiscord} />
               </div>
 
-              <div className="rounded-lg border-l-4 border-purple-500 bg-[#1e1f22] p-3 space-y-2 text-xs">
+              <div className="rounded-lg border-l-4 border-purple-500 bg-[var(--surface-2)] p-3 space-y-2 text-xs">
                 <div className="text-[10px] font-bold uppercase text-purple-300">
                   {liveSettings.siteName} • New Release
                 </div>
@@ -789,7 +789,7 @@ function UploadStudioInner() {
               </div>
             </div>
 
-            <div className="rounded-2xl border border-white/10 bg-[#0b0b12]/90 p-4 space-y-3">
+            <div className="rounded-2xl border border-white/10 bg-[var(--surface-1)]/90 p-4 space-y-3">
               <div className="space-y-1 text-xs">
                 <Label className="text-neutral-400">Max Width: {maxWidth}px</Label>
                 <div className="grid grid-cols-3 gap-1">
@@ -825,7 +825,7 @@ function UploadStudioInner() {
 
       {/* MODE 2: BATCH MULTI-ZIP QUEUE */}
       {mode === "batch" && (
-        <div className="rounded-2xl border border-white/10 bg-[#0b0b12]/90 p-6 space-y-5">
+        <div className="rounded-2xl border border-white/10 bg-[var(--surface-1)]/90 p-6 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-base font-bold text-white">Batch Multi-ZIP / CBZ Queue</h2>
@@ -927,7 +927,7 @@ function UploadStudioInner() {
 
       {/* MODE 3: LIGHT NOVEL (.DOCX / TEXT) */}
       {mode === "novel" && (
-        <div className="rounded-2xl border border-white/10 bg-[#0b0b12]/90 p-6 space-y-4">
+        <div className="rounded-2xl border border-white/10 bg-[var(--surface-1)]/90 p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-base font-bold text-white">Light Novel Chapter Publisher</h2>
@@ -984,7 +984,7 @@ function UploadStudioInner() {
       {/* Live Reader Preview Modal */}
       {previewOpen && (
         <div className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex flex-col">
-          <div className="flex items-center justify-between border-b border-white/10 bg-[#0a0a0f] px-5 py-3">
+          <div className="flex items-center justify-between border-b border-white/10 bg-[var(--background)] px-5 py-3">
             <div className="text-sm font-bold text-white">
               Live Long-Strip Preview — {selectedSeries?.title} Ch. {chapterNumber} ({pages.length} pages)
             </div>

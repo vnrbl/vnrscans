@@ -120,7 +120,7 @@ async function getTrailCovers(): Promise<string[]> {
       .eq("is_hidden", false)
       .not("cover_url", "is", null)
       .order("view_count", { ascending: false })
-      .limit(20);
+      .limit(8);
 
     if (error || !data || data.length === 0) {
       return isDemoFallbackEnabled() ? getDemoTrailCovers() : [];
@@ -205,7 +205,7 @@ export default async function Home() {
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground overflow-x-hidden">
+    <div className="min-h-screen bg-background text-foreground overflow-x-clip">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteLd) }}

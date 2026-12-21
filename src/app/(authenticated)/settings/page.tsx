@@ -237,7 +237,7 @@ function SettingsConsoleInner() {
 
         <div className="grid gap-6 lg:grid-cols-[248px_1fr] items-start">
           {/* Left Categorized Navigation */}
-          <aside className="lg:sticky lg:top-20 rounded-2xl border border-white/10 bg-[#0d0d14]/95 p-3 space-y-4 overflow-x-auto no-scrollbar">
+          <aside className="lg:sticky lg:top-20 editorial-card rounded-2xl border border-white/10 bg-[var(--surface-1)]/95 p-3 space-y-4 overflow-x-auto no-scrollbar">
             <div className="flex lg:flex-col gap-4 min-w-max lg:min-w-0">
               {SIDEBAR_GROUPS.map((g) => (
                 <div key={g.title} className="space-y-1">
@@ -273,7 +273,7 @@ function SettingsConsoleInner() {
           <main className="space-y-6 min-w-0">
             {/* TAB 1: CONTENT PREFERENCES */}
             {activeTab === "content" && (
-              <div className="rounded-2xl border border-white/10 bg-[#0d0d14]/95 p-6 space-y-6">
+              <div className="editorial-card rounded-2xl border border-white/10 bg-[var(--surface-1)]/95 p-6 space-y-6">
                 <div className="space-y-2.5">
                   <Label className="text-sm font-bold text-white">Enabled Mediums</Label>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
@@ -365,7 +365,7 @@ function SettingsConsoleInner() {
 
             {/* TAB 2: ARRANGE HOME */}
             {activeTab === "arrange" && (
-              <div className="rounded-2xl border border-white/10 bg-[#0d0d14]/95 p-6 space-y-4">
+              <div className="editorial-card rounded-2xl border border-white/10 bg-[var(--surface-1)]/95 p-6 space-y-4">
                 <div>
                   <h2 className="text-base font-bold text-white">Arrange Homepage Sections</h2>
                   <p className="text-xs text-neutral-400">
@@ -433,7 +433,7 @@ function SettingsConsoleInner() {
 
             {/* TAB 3: READING & LAYOUT */}
             {activeTab === "reader" && (
-              <div className="rounded-2xl border border-white/10 bg-[#0d0d14]/95 p-6 space-y-6">
+              <div className="editorial-card rounded-2xl border border-white/10 bg-[var(--surface-1)]/95 p-6 space-y-6">
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-2">
                     <Label className="text-xs font-bold text-white">Reading Direction</Label>
@@ -582,7 +582,7 @@ function SettingsConsoleInner() {
             {/* TAB 4: IMAGE FILTERS & PRELOAD */}
             {activeTab === "filters" && (
               <div className="grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
-                <div className="rounded-2xl border border-white/10 bg-[#0d0d14]/95 p-6 space-y-5">
+                <div className="editorial-card rounded-2xl border border-white/10 bg-[var(--surface-1)]/95 p-6 space-y-5">
                   <div className="space-y-2">
                     <Label className="text-xs font-bold text-white">Page Preloading Strategy</Label>
                     <div className="grid grid-cols-3 gap-2">
@@ -650,7 +650,7 @@ function SettingsConsoleInner() {
                   </Button>
                 </div>
 
-                <div className="rounded-2xl border border-white/10 bg-[#0d0d14]/95 p-4 space-y-2.5">
+                <div className="editorial-card rounded-2xl border border-white/10 bg-[var(--surface-1)]/95 p-4 space-y-2.5">
                   <div className="text-xs font-bold text-white">Live Panel Filter Preview</div>
                   <div className="overflow-hidden rounded-xl border border-white/10 bg-black aspect-[2/3]">
                     <img
@@ -666,7 +666,7 @@ function SettingsConsoleInner() {
 
             {/* TAB 5: COLOR THEME & MOTION */}
             {activeTab === "appearance" && (
-              <div className="rounded-2xl border border-white/10 bg-[#0d0d14]/95 p-6 space-y-6">
+              <div className="editorial-card rounded-2xl border border-white/10 bg-[var(--surface-1)]/95 p-6 space-y-6">
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                   {Object.values(SITE_COLOR_THEMES).map((t) => {
                     const active = settings.colorTheme === t.key;
@@ -718,7 +718,7 @@ function SettingsConsoleInner() {
 
             {/* TAB 6: LIBRARY SYNC & CACHE */}
             {activeTab === "account" && (
-              <div className="rounded-2xl border border-white/10 bg-[#0d0d14]/95 p-6 space-y-4">
+              <div className="editorial-card rounded-2xl border border-white/10 bg-[var(--surface-1)]/95 p-6 space-y-4">
                 <div className="flex items-center justify-between">
                   <div>
                     <h2 className="text-base font-bold text-white">Library Backup &amp; Cache</h2>

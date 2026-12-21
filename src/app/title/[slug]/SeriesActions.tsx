@@ -3,7 +3,7 @@
 import React from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeft, BookOpen, UserPlus, UserCheck, Star, Bookmark, Bell, BellRing, BellOff, ChevronLeft, ChevronRight, Heart, Trash2, Globe } from "lucide-react";
+import { ArrowLeft, BookOpen, UserPlus, UserCheck, Star, Bookmark, Bell, BellRing, BellOff, ChevronLeft, ChevronRight, Heart, Trash2, Globe, ExternalLink, RotateCcw } from "lucide-react";
 import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -63,6 +63,63 @@ export const SeriesActions = React.memo(function SeriesActions({
   const [galleryIdx, setGalleryIdx] = React.useState(0);
   const [activeView, setActiveView] = React.useState<"grid" | "lightbox">("grid");
   const [favCoverUrl, setFavCoverUrl] = React.useState<string | null>(null);
+  const [localBookmarkStatus, setLocalBookmarkStatus] = React.useState<string>("none");
+  const [hasLocalHistory, setHasLocalHistory] = React.useState(false);
+
+  // Sync local bookmark status & history flag for Demo Mode / guests
+  React.useEffect(() => {
+    try {
+      const bm = localStorage.getItem(`mommyscans_bookmark_${slug}`);
+      if (bm) setLocalBookmarkStatus(bm);
+      const last = localStorage.getItem(`vnr-last-read-${slug}`);
+      const readList = localStorage.getItem(`mommyscans_read_chapters_${seriesId}`);
+      setHasLocalHistory(Boolean(last || (readList && readList !== "[]")));
+    } catch {}
+  }, [slug, seriesId]);
+
+  const handleClearHistory = () => {
+    try {
+      localStorage.removeItem(`vnr-last-read-${slug}`);
+      localStorage.removeItem(`mommyscans_read_chapters_${seriesId}`);
+      window.dispatchEvent(new Event("mommyscans-read-sync"));
+      setHasLocalHistory(false);
+      toast.success("Reading history cleared for this series");
+    } catch {
+      toast.error("Could not clear local reading history");
+    }
+  };
+
+  const handleLocalBookmarkChange = (val: string) => {
+    setLocalBookmarkStatus(val);
+    try {
+      if (val === "none") localStorage.removeItem(`mommyscans_bookmark_${slug}`);
+      else localStorage.setItem(`mommyscans_bookmark_${slug}`, val);
+    } catch {}
+    if (user && isFollowing.data && val !== "none") {
+      setStatus.mutate(val as any);
+      return;
+    }
+    const labelMap: Record<string, string> = {
+      none: "Removed from bookmarks",
+      reading: "Marked as Reading",
+      rereading: "Marked as Rereading",
+      plan_to_read: "Added to Planned",
+      completed: "Marked as Completed",
+      paused: "Marked as Paused",
+      dropped: "Marked as Dropped",
+    };
+    toast.success(labelMap[val] || "Bookmark updated");
+  };
+
+  const externalTrackers = React.useMemo(() => {
+    const q = encodeURIComponent(title);
+    return [
+      { label: "AniList", href: `https://anilist.co/search/manga?search=${q}` },
+      { label: "MAL", href: `https://myanimelist.net/manga.php?q=${q}` },
+      { label: "MU", href: `https://www.mangaupdates.com/site/search/result?search=${q}` },
+      { label: "Kitsu", href: `https://kitsu.io/manga?text=${q}` },
+    ];
+  }, [title]);
 
   // Fetch all cover images from the dedicated series_covers table
   const chapterCoversQuery = useQuery({
@@ -383,7 +440,7 @@ export const SeriesActions = React.memo(function SeriesActions({
   });
 
   return (
-    <aside className="mx-auto w-full max-w-[180px] shrink-0 sm:mx-0 sm:max-w-[220px]">
+    <aside className="mx-auto w-full max-w-[200px] shrink-0 sm:mx-0 sm:sticky sm:top-20 sm:w-[236px] lg:w-[252px] sm:max-w-none">
       <div 
         onClick={() => {
           if (allCovers.length > 0) {
@@ -523,47 +580,49 @@ export const SeriesActions = React.memo(function SeriesActions({
         )}
       </div>
 
-      <div className="mt-4 space-y-2">
+      <div className="mt-4 space-y-2.5">
         {hasChapters && readChapterSlug && (
           <Link
             href={`/title/${slug}/${readChapterSlug}`}
             className="block"
           >
-            <Button className="h-11 w-full bg-primary text-sm sm:text-base font-semibold hover:bg-primary/95 text-primary-foreground shadow-md shadow-primary/10 px-3 truncate">
+            <Button className="h-11 w-full bg-purple-600 text-sm font-semibold hover:bg-purple-500 text-white shadow-lg shadow-purple-950/50 px-3 truncate rounded-xl cursor-pointer">
               <BookOpen className="mr-2 h-4 w-4 shrink-0" />
               <span className="truncate">{readButtonText}</span>
             </Button>
           </Link>
         )}
 
+        {/* atsu.moe Bookmark Status Dropdown (works for signed-in users & guests/demo) */}
+        <Select
+          value={user && isFollowing.data ? (libraryStatus.data ?? "reading") : localBookmarkStatus}
+          onValueChange={handleLocalBookmarkChange}
+        >
+          <SelectTrigger className="h-10 w-full rounded-xl border-white/12 bg-[#141419] hover:border-purple-500/40 text-xs font-semibold text-neutral-100">
+            <div className="flex items-center gap-2">
+              <Bookmark className="h-3.5 w-3.5 text-purple-400" />
+              <SelectValue placeholder="Bookmark Status" />
+            </div>
+          </SelectTrigger>
+          <SelectContent className="bg-[#141419] border-white/15">
+            <SelectItem value="none">Add to Bookmarks</SelectItem>
+            <SelectItem value="reading">Reading</SelectItem>
+            <SelectItem value="rereading">Rereading</SelectItem>
+            <SelectItem value="plan_to_read">Planned</SelectItem>
+            <SelectItem value="completed">Completed</SelectItem>
+            <SelectItem value="paused">Paused</SelectItem>
+            <SelectItem value="dropped">Dropped</SelectItem>
+          </SelectContent>
+        </Select>
+
         {user && !isFollowing.data && (
           <Button
-            className="h-11 w-full bg-primary/90 font-semibold hover:bg-primary text-primary-foreground"
+            className="h-10 w-full rounded-xl bg-white/10 font-semibold hover:bg-white/15 text-white border border-white/10 text-xs"
             onClick={() => toggleFollow.mutate()}
           >
-            <UserPlus className="mr-2 h-4 w-4" />
-            Follow
+            <UserPlus className="mr-2 h-3.5 w-3.5" />
+            Follow Series
           </Button>
-        )}
-
-        {user && isFollowing.data && (
-          <Select
-            value={libraryStatus.data ?? "plan_to_read"}
-            onValueChange={(v) => setStatus.mutate(v as any)}
-          >
-            <SelectTrigger className="h-11 w-full border-primary/40 bg-primary/10 font-semibold text-primary">
-              <div className="flex items-center gap-2">
-                <Bookmark className="h-4 w-4" />
-                <SelectValue placeholder="Plan to Read" />
-              </div>
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="plan_to_read">Plan to Read</SelectItem>
-              <SelectItem value="reading">Reading</SelectItem>
-              <SelectItem value="completed">Completed</SelectItem>
-              <SelectItem value="dropped">Dropped</SelectItem>
-            </SelectContent>
-          </Select>
         )}
 
         {user && isFollowing.data && (
@@ -633,6 +692,38 @@ export const SeriesActions = React.memo(function SeriesActions({
           />
           <span>{isFavorited.data ? "Favorited" : "Mark as Favorite"}</span>
         </Button>
+
+        {hasLocalHistory && (
+          <button
+            type="button"
+            onClick={handleClearHistory}
+            className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.02] hover:bg-rose-950/25 hover:border-rose-500/35 py-2 text-[11px] font-medium text-neutral-400 hover:text-rose-300 cursor-pointer transition-colors"
+          >
+            <RotateCcw className="h-3 w-3" />
+            Clear history
+          </button>
+        )}
+      </div>
+
+      {/* atsu.moe External Tracker Links */}
+      <div className="mt-4 pt-3.5 border-t border-white/10 space-y-2">
+        <div className="text-[10px] font-mono uppercase tracking-wider text-neutral-500 text-center sm:text-left">
+          External Trackers
+        </div>
+        <div className="grid grid-cols-2 gap-1.5">
+          {externalTrackers.map((tr) => (
+            <a
+              key={tr.label}
+              href={tr.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center justify-center gap-1 rounded-lg border border-white/10 bg-[#141419] hover:border-purple-500/40 hover:text-white px-2.5 py-1.5 text-[11px] font-medium text-neutral-300 transition-colors"
+            >
+              <span>{tr.label}</span>
+              <ExternalLink className="h-2.5 w-2.5 opacity-60" />
+            </a>
+          ))}
+        </div>
       </div>
 
       {user && (

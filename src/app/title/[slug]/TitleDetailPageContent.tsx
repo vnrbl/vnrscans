@@ -5,6 +5,8 @@ import Image from "next/image";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { 
   BookOpen, 
+  Bookmark,
+  MessageSquare,
   Star, 
   ChevronLeft, 
   ChevronRight, 
@@ -283,6 +285,30 @@ export default function TitleDetailPageContent({
   }, [slug]);
 
   // Compute read button props
+  const [communityTab, setCommunityTab] = useState<"comments" | "characters" | "uploaders" | "related">("comments");
+  const [mobileBookmarked, setMobileBookmarked] = useState(false);
+
+  React.useEffect(() => {
+    try {
+      const bm = localStorage.getItem(`mommyscans_bookmark_${slug}`);
+      setMobileBookmarked(Boolean(bm && bm !== "none"));
+    } catch {}
+  }, [slug]);
+
+  const toggleMobileBookmark = () => {
+    try {
+      if (mobileBookmarked) {
+        localStorage.removeItem(`mommyscans_bookmark_${slug}`);
+        setMobileBookmarked(false);
+        toast.info("Removed from bookmarks");
+      } else {
+        localStorage.setItem(`mommyscans_bookmark_${slug}`, "reading");
+        setMobileBookmarked(true);
+        toast.success("Bookmarked as Reading");
+      }
+    } catch {}
+  };
+
   const dbLastRead = readingHistory.data?.chapters as
     | { slug: string; chapter_number: number }
     | null
@@ -320,7 +346,7 @@ export default function TitleDetailPageContent({
         : "Start Reading";
 
   return (
-    <div className="min-h-screen bg-background relative">
+    <div className="min-h-screen bg-background relative pb-24 sm:pb-12">
       {/* Background decorations container (clipped internally without breaking page scroll) */}
       <div className="absolute inset-0 pointer-events-none overflow-hidden select-none z-0">
         {/* Widescreen official banner backdrop (fallback to cover_url) */}
@@ -356,8 +382,14 @@ export default function TitleDetailPageContent({
           );
         })()}
 
-        {/* Background glow */}
-        <div className="absolute bottom-[-10%] right-[-10%] h-[400px] w-[400px] rounded-full bg-primary/5 blur-[80px]" />
+        {/* Background zero-blur glow */}
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              "radial-gradient(circle 420px at 92% 94%, var(--accent-soft, rgba(168,85,247,0.08)), transparent 72%)",
+          }}
+        />
       </div>
 
       <div className="container mx-auto px-4 sm:px-6 md:px-8 lg:px-12 xl:px-16 py-6 lg:py-8 relative z-10">
@@ -432,30 +464,149 @@ export default function TitleDetailPageContent({
           />
         </div>
 
-        {/* Shared Universe Feature Section */}
-        <div id="shared-universe">
-          <SharedUniverseSection
-            currentSeries={{
-              id: s.id,
-              slug: s.slug,
-              title: s.title,
-              universe: (s as any).universe,
-              universe_role: (s as any).universe_role,
-            }}
-          />
-        </div>
+        {/* atsu.moe Unified Lower Community Tab Bar */}
+        <section id="community-tabs" className="mt-10 space-y-5">
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar rounded-2xl border border-white/10 bg-[#111116]/90 p-1.5">
+            {(
+              [
+                { id: "comments", label: "Comments & Reviews" },
+                { id: "characters", label: "Characters & Cast" },
+                { id: "uploaders", label: "Uploaders" },
+                { id: "related", label: "Related" },
+              ] as const
+            ).map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setCommunityTab(t.id)}
+                className={`shrink-0 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold cursor-pointer transition-colors ${
+                  communityTab === t.id
+                    ? "bg-purple-600 text-white shadow"
+                    : "text-neutral-400 hover:text-white"
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
 
-        {/* Series Comments & Community Reviews Section */}
-        <SeriesReviewsSection
-          seriesId={s.id}
-          seriesTitle={s.title}
-          slug={slug}
-          currentRating={s.rating_average}
-        />
+          {communityTab === "comments" && (
+            <SeriesReviewsSection
+              seriesId={s.id}
+              seriesTitle={s.title}
+              slug={slug}
+              currentRating={s.rating_average}
+            />
+          )}
 
-        {/* Recommendations Section — 7-per-row grid matching story style, genre & plot */}
+          {communityTab === "characters" && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+              {[
+                ...(authors.map((name) => ({ name, role: "Story & Author" }))),
+                ...(artists.map((name) => ({ name, role: "Lead Artist" }))),
+                ...(authors.length === 0 && artists.length === 0
+                  ? [{ name: s.title, role: "Featured Series Cast" }]
+                  : []),
+              ].map((person, i) => (
+                <div
+                  key={`${person.name}-${person.role}-${i}`}
+                  className="flex items-center gap-3.5 rounded-2xl border border-white/10 bg-[#121218] p-4"
+                >
+                  <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-purple-600/20 border border-purple-500/35 text-sm font-black text-purple-200">
+                    {person.name.slice(0, 2).toUpperCase()}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="truncate text-sm font-bold text-white">{person.name}</div>
+                    <div className="text-xs text-neutral-400">{person.role}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {communityTab === "uploaders" && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+              <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#121218] p-4">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-purple-600/25 border border-purple-500/40 text-xs font-black text-white">
+                    MS
+                  </div>
+                  <div className="min-w-0">
+                    <div className="truncate text-sm font-bold text-white">MommyScans Team</div>
+                    <div className="text-xs text-neutral-400">Official Scanlation Group</div>
+                  </div>
+                </div>
+                <span className="shrink-0 rounded-full border border-purple-500/35 bg-purple-500/15 px-2.5 py-1 text-[11px] font-mono font-semibold text-purple-200">
+                  {uniqueChapterCount || initialChaptersData?.length || 0} ch.
+                </span>
+              </div>
+            </div>
+          )}
+
+          {communityTab === "related" && (
+            <div id="shared-universe">
+              <SharedUniverseSection
+                currentSeries={{
+                  id: s.id,
+                  slug: s.slug,
+                  title: s.title,
+                  universe: (s as any).universe,
+                  universe_role: (s as any).universe_role,
+                }}
+              />
+            </div>
+          )}
+        </section>
+
+        {/* Recommendations Section — always visible cleanly below */}
         <div className="mt-14 pt-10 border-t border-border/40">
           <RecommendationsSection currentSeries={s} />
+        </div>
+      </div>
+
+      {/* atsu.moe Mobile Sticky Bottom Floating Action Dock */}
+      <div className="sm:hidden fixed bottom-0 inset-x-0 z-40 border-t border-white/12 bg-[#0e0e14]/95 backdrop-blur-xl px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-10px_30px_rgba(0,0,0,0.65)]">
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={toggleMobileBookmark}
+            aria-label="Toggle bookmark"
+            className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl border cursor-pointer transition-colors ${
+              mobileBookmarked
+                ? "border-purple-500/60 bg-purple-600/25 text-purple-200"
+                : "border-white/12 bg-white/[0.05] text-neutral-300"
+            }`}
+          >
+            <Bookmark className={`h-4 w-4 ${mobileBookmarked ? "fill-purple-400 text-purple-400" : ""}`} />
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setCommunityTab("comments");
+              document.getElementById("community-tabs")?.scrollIntoView({ behavior: "smooth" });
+            }}
+            aria-label="Jump to comments"
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-white/12 bg-white/[0.05] text-neutral-300 cursor-pointer"
+          >
+            <MessageSquare className="h-4 w-4" />
+          </button>
+          {readChapterSlug ? (
+            <Link
+              href={`/title/${slug}/${readChapterSlug}`}
+              className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-sm font-bold text-white shadow-lg shadow-purple-950/60 truncate px-3"
+            >
+              <BookOpen className="h-4 w-4 shrink-0" />
+              <span className="truncate">{readButtonText}</span>
+            </Link>
+          ) : (
+            <button
+              type="button"
+              onClick={() => document.getElementById("chapters-section")?.scrollIntoView({ behavior: "smooth" })}
+              className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-purple-600 text-sm font-bold text-white cursor-pointer"
+            >
+              View Chapters
+            </button>
+          )}
         </div>
       </div>
     </div>

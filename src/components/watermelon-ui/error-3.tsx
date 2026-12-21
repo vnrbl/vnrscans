@@ -11,7 +11,7 @@ export interface ErrorPageProps {
 
 export default function ErrorPage({ error, reset }: ErrorPageProps) {
   return (
-    <div className="relative min-h-screen w-full overflow-hidden bg-[#06060a] font-mono selection:bg-lime-500/30">
+    <div className="relative min-h-screen w-full overflow-hidden bg-[var(--background)] font-mono selection:bg-lime-500/30">
       {/* Background cyber grid */}
       <div className="absolute inset-0 bg-[linear-gradient(to_right,#1f293720_1px,transparent_1px),linear-gradient(to_bottom,#1f293720_1px,transparent_1px)] bg-[size:28px_28px] opacity-40 pointer-events-none" />
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-[500px] w-[500px] rounded-full bg-lime-500/5 blur-[120px] pointer-events-none" />

@@ -159,18 +159,18 @@ function SiteProcessingCenterModal({
       aria-labelledby="processing-task-title"
       className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-200"
     >
-      <div className="relative w-full max-w-md rounded-xl border border-neutral-800 bg-[#08080c] p-6 shadow-2xl shadow-black/80 overflow-hidden backdrop-blur-xl animate-in zoom-in-95 duration-200">
+      <div className="relative w-full max-w-md rounded-xl border border-neutral-800 bg-[var(--surface-1)] p-6 shadow-2xl shadow-black/80 overflow-hidden backdrop-blur-xl animate-in zoom-in-95 duration-200">
         {/* Sleek top hairline accent matching site aesthetic */}
         <div className="absolute top-0 inset-x-0 h-[1.5px] bg-gradient-to-r from-transparent via-purple-500/60 to-transparent" />
 
         {/* ── CENTER RADAR / ORB ANIMATION ────────────────────────────── */}
         <div className="relative mx-auto mb-4 flex h-20 w-20 items-center justify-center">
           {isDone ? (
-            <div className="relative flex h-16 w-16 items-center justify-center rounded-full bg-emerald-500/10 border border-emerald-500/50 text-emerald-400 shadow-[0_0_20px_rgba(16,185,129,0.25)] animate-in zoom-in-75 duration-300">
+            <div className="relative flex h-16 w-16 items-center justify-center rounded-full bg-emerald-500/10 border border-emerald-500/50 text-emerald-400 shadow-[0_0_20px_var(--accent-secondary-glow)] animate-in zoom-in-75 duration-300">
               <Check className="h-8 w-8 stroke-[3] animate-bounce" />
             </div>
           ) : task.error ? (
-            <div className="relative flex h-16 w-16 items-center justify-center rounded-full bg-red-500/10 border border-red-500/40 text-red-400 shadow-[0_0_20px_rgba(239,68,68,0.2)] animate-in zoom-in-75 duration-200">
+            <div className="relative flex h-16 w-16 items-center justify-center rounded-full bg-red-500/10 border border-red-500/40 text-red-400 shadow-[0_0_20px_var(--accent-glow)] animate-in zoom-in-75 duration-200">
               <AlertCircle className="h-8 w-8 stroke-[2.5]" />
             </div>
           ) : (
@@ -183,7 +183,7 @@ function SiteProcessingCenterModal({
                 style={{ animationDuration: "7s" }}
               />
               {/* Inner glowing dark core */}
-              <div className="relative flex h-14 w-14 items-center justify-center rounded-full bg-[#101118] border border-purple-500/30 shadow-inner">
+              <div className="relative flex h-14 w-14 items-center justify-center rounded-full bg-[var(--surface-2)] border border-purple-500/30 shadow-inner">
                 <Loader2 className="h-6 w-6 text-purple-400 animate-spin" />
                 <span className="absolute text-[10px] font-mono font-bold text-neutral-300">
                   {progressPercent}%

@@ -99,7 +99,7 @@ export default function AdminProfilePage() {
   return (
     <div className="space-y-6">
       {/* Staff Identity Hero Card (Separate from Reader /profile) */}
-      <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-[#0b0b12]">
+      <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-[var(--surface-1)]">
         <div className="relative h-36 sm:h-44 w-full overflow-hidden">
           <img
             src={liveSettings.heroBannerUrl || "/brand/mommyscans-hero.jpg"}
@@ -107,7 +107,7 @@ export default function AdminProfilePage() {
             aria-hidden="true"
             className="h-full w-full object-cover object-top opacity-55"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#0b0b12] via-[#0b0b12]/55 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[var(--surface-1)] via-[var(--surface-1)]/55 to-transparent" />
           <div className="absolute top-3 right-3">
             <Badge
               variant="outline"
@@ -123,7 +123,7 @@ export default function AdminProfilePage() {
           <div className="flex items-end gap-4">
             <div className="relative group">
               <div
-                className="grid h-20 w-20 place-items-center overflow-hidden rounded-2xl border-4 border-[#0b0b12] text-xl font-black text-white shadow-xl"
+                className="grid h-20 w-20 place-items-center overflow-hidden rounded-2xl border-4 border-[var(--surface-1)] text-xl font-black text-white shadow-xl"
                 style={{
                   background: `linear-gradient(135deg, ${accentColor}, #14141f)`,
                 }}
@@ -206,7 +206,7 @@ export default function AdminProfilePage() {
 
       <div className="grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
         {/* Editable Staff Card */}
-        <div className="rounded-2xl border border-white/10 bg-[#0b0b12]/90 p-5 sm:p-6 space-y-4">
+        <div className="rounded-2xl border border-white/10 bg-[var(--surface-1)]/90 p-5 sm:p-6 space-y-4">
           <div className="flex items-center gap-2">
             <UserCog className="h-4 w-4 text-purple-400" />
             <h2 className="text-base font-bold text-white">Staff Identity &amp; Credits</h2>
@@ -240,7 +240,7 @@ export default function AdminProfilePage() {
                 className="h-10 w-full rounded-md border border-white/15 bg-black/40 px-3 text-sm text-white focus:outline-none focus:ring-1 focus:ring-purple-500"
               >
                 {DEPARTMENTS.map((dept) => (
-                  <option key={dept} value={dept} className="bg-[#0b0b12]">
+                  <option key={dept} value={dept} className="bg-[var(--surface-1)]">
                     {dept}
                   </option>
                 ))}
@@ -303,7 +303,7 @@ export default function AdminProfilePage() {
 
         {/* Notifications + Session + Recent Admin Activity */}
         <div className="space-y-5">
-          <div className="rounded-2xl border border-white/10 bg-[#0b0b12]/90 p-5 space-y-3">
+          <div className="rounded-2xl border border-white/10 bg-[var(--surface-1)]/90 p-5 space-y-3">
             <h3 className="text-sm font-bold text-white">Staff Preferences</h3>
             <div className="flex items-center justify-between text-xs">
               <div>
@@ -340,7 +340,7 @@ export default function AdminProfilePage() {
             </div>
           </div>
 
-          <div className="rounded-2xl border border-white/10 bg-[#0b0b12]/90 p-5 space-y-3">
+          <div className="rounded-2xl border border-white/10 bg-[var(--surface-1)]/90 p-5 space-y-3">
             <div className="flex items-center gap-2 text-sm font-bold text-white">
               <Clock className="h-4 w-4 text-purple-400" />
               Recent Admin Activity

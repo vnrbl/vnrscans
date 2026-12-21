@@ -5,6 +5,8 @@ import NextLink from "next/link";
 import { ArrowUp } from "lucide-react";
 import { useLiveSiteSettings } from "@/lib/site-settings-store";
 import { BrandLogo } from "@/components/BrandLogo";
+import { ChristmasSnowMountains } from "@/components/footer/ChristmasSnowMountains";
+import { useReaderSettings } from "@/contexts/ReaderSettingsContext";
 
 const LINK_COLUMNS: Array<{
   heading: string;
@@ -60,6 +62,8 @@ const LINK_COLUMNS: Array<{
  */
 export function MarkopoloFooter() {
   const liveSettings = useLiveSiteSettings();
+  const { settings } = useReaderSettings();
+  const isChristmas = settings.colorTheme === "christmas-noir";
   const scrollToTop = () => {
     if (typeof window !== "undefined") {
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -69,7 +73,7 @@ export function MarkopoloFooter() {
   const wordmarkText = liveSettings.siteName.toLowerCase();
 
   return (
-    <footer className="relative bg-[#010101] text-[#8a8d91] overflow-hidden border-t border-white/[0.06]">
+    <footer className="relative bg-[var(--background)] text-[var(--muted-foreground)] overflow-hidden border-t border-[var(--border-theme)]">
       {/* Giant Top Metallic Wordmark (sits behind the atmospheric horizon ridge) */}
       <div
         aria-hidden="true"
@@ -77,17 +81,18 @@ export function MarkopoloFooter() {
       >
         <div className="flex items-center gap-3 sm:gap-5 px-4 whitespace-nowrap">
           <img
-            src={liveSettings.logoUrl || "/brand/logo-crest.png?v=empress1"}
+            src={liveSettings.logoUrl || "/brand/logo-crest.png?v=crimson1"}
             alt=""
-            className="h-[clamp(2.4rem,6.8vw,6rem)] w-[clamp(2.4rem,6.8vw,6rem)] object-contain opacity-40 shrink-0 drop-shadow-[0_0_24px_rgba(168,85,247,0.45)]"
+            className="h-[clamp(2.4rem,6.8vw,6rem)] w-[clamp(2.4rem,6.8vw,6rem)] rounded-full object-cover opacity-45 shrink-0 ring-1 ring-primary/30"
+            style={{ filter: "drop-shadow(0 0 24px var(--accent-glow))" }}
           />
-          <span className="font-semibold leading-[0.85] tracking-[-0.055em] text-[clamp(2.1rem,12.5vw,13.5rem)] bg-gradient-to-b from-white/25 via-white/10 to-transparent bg-clip-text text-transparent">
+          <span className="font-semibold leading-[0.85] tracking-[-0.055em] text-[clamp(2.1rem,12.5vw,13.5rem)] bg-gradient-to-b from-foreground/25 via-foreground/10 to-transparent bg-clip-text text-transparent">
             {wordmarkText}
           </span>
         </div>
       </div>
 
-      {/* Full-bleed dark atmospheric horizon backdrop fading smoothly to #010101 */}
+      {/* Full-bleed dark atmospheric horizon backdrop fading smoothly to theme canvas */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 z-0"
@@ -97,17 +102,27 @@ export function MarkopoloFooter() {
           alt=""
           className="h-full w-full object-cover object-top opacity-50 contrast-110 brightness-90"
         />
-        {/* Multi-stop gradient scrim matching Markopolo's misty black vignette */}
-        <div className="absolute inset-0 bg-gradient-to-b from-[#010101]/55 via-[#180c24]/30 to-[#010101]" />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#010101] via-[#010101]/45 to-transparent" />
+        {/* Multi-stop gradient scrim synced to active theme canvas + accent tint */}
+        <div
+          aria-hidden="true"
+          className="absolute inset-0"
+          style={{
+            background:
+              "linear-gradient(180deg, color-mix(in srgb, var(--background) 62%, transparent) 0%, color-mix(in srgb, var(--accent-primary) 16%, transparent) 46%, var(--background) 100%)",
+          }}
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-[var(--background)] via-[var(--background)]/45 to-transparent" />
       </div>
+
+      {/* Moonlit Snow-Capped Alpine Mountain Horizon (Christmas Noir theme) */}
+      <ChristmasSnowMountains variant="markopolo" />
 
       {/* 4-Column Left-Aligned Navigation Grid */}
       <div className="relative z-10 container mx-auto px-5 sm:px-8 lg:px-12 xl:px-16 pt-36 sm:pt-48 md:pt-56 pb-14 sm:pb-16">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-8 sm:gap-10">
           {LINK_COLUMNS.map((col) => (
             <div key={col.heading} className="space-y-3.5 text-left">
-              <h4 className="font-novel-lora text-xs sm:text-[13px] font-normal text-[#8e9296] tracking-wide">
+              <h4 className="font-novel-lora text-xs sm:text-[13px] font-normal text-[var(--muted-foreground)] tracking-wide">
                 {col.heading}
               </h4>
               <ul className="space-y-2.5 text-xs sm:text-[13px]">
@@ -116,14 +131,14 @@ export function MarkopoloFooter() {
                     {item.isNextLink ? (
                       <NextLink
                         href={item.to}
-                        className="text-white/80 hover:text-white transition-colors"
+                        className="text-foreground/85 hover:text-primary transition-colors"
                       >
                         {item.label}
                       </NextLink>
                     ) : (
                       <Link
                         to={item.to}
-                        className="text-white/80 hover:text-white transition-colors"
+                        className="text-foreground/85 hover:text-primary transition-colors"
                       >
                         {item.label}
                       </Link>
@@ -137,14 +152,14 @@ export function MarkopoloFooter() {
       </div>
 
       {/* Minimal Bottom Utility Bar */}
-      <div className="relative z-10 bg-[#010101]/90 border-t border-white/[0.06]">
+      <div className="relative z-10 bg-[var(--background)]/90 border-t border-[var(--border-theme)]">
         <div className="container mx-auto px-5 sm:px-8 lg:px-12 xl:px-16 py-5 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <p className="inline-flex items-center gap-2 text-[11px] sm:text-xs text-[#6e7175] tracking-tight">
+          <p className="inline-flex items-center gap-2 text-[11px] sm:text-xs text-[var(--muted-foreground)] tracking-tight">
             <BrandLogo size="xs" />
             <span>{new Date().getFullYear()} © {liveSettings.siteName}. All Rights Reserved.</span>
           </p>
 
-          <div className="flex items-center gap-4 text-[#a1a4a8]">
+          <div className="flex items-center gap-4 text-[var(--muted-foreground)]">
             <a
               href={liveSettings.twitterUrl || "https://x.com/"}
               target="_blank"

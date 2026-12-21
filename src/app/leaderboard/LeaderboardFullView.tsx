@@ -784,7 +784,7 @@ export function LeaderboardClient() {
         {/* ─── Current User Standing Dock ───────────────────────────────── */}
         {user ? (
           currentUserStanding && currentUserStanding.user ? (
-            <div className="rounded-xl border border-purple-500/30 bg-[#0a0a0e] p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="rounded-xl border border-purple-500/30 bg-[var(--surface-1)] p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div className="flex items-center gap-3.5">
                 <div className="relative">
                   <LeaderboardAvatar
@@ -948,7 +948,7 @@ export function LeaderboardClient() {
               {!searchQuery.trim() && podiumUsers.length >= 3 && (
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end pt-2">
                   {/* Rank 2 (Silver) */}
-                  <div className="rounded-xl border border-zinc-500/30 bg-[#09090b] p-5 flex flex-col justify-between items-center text-center space-y-4 md:order-1 hover:border-zinc-400/50 transition-all duration-300">
+                  <div className="rounded-xl border border-zinc-500/30 bg-[var(--surface-1)] p-5 flex flex-col justify-between items-center text-center space-y-4 md:order-1 hover:border-zinc-400/50 transition-all duration-300">
                     <div className="w-full flex items-center justify-between text-3xs font-mono font-bold uppercase text-zinc-400">
                       <span>#2 Silver Peak</span>
                       <span>Elder</span>
@@ -991,7 +991,7 @@ export function LeaderboardClient() {
                   </div>
 
                   {/* Rank 1 (Gold - Center) */}
-                  <div className="rounded-xl border border-amber-500/40 bg-[#0a0a0c] p-6 flex flex-col justify-between items-center text-center space-y-4 md:order-2 hover:border-amber-400/60 transition-all duration-300 shadow-lg shadow-amber-500/5">
+                  <div className="rounded-xl border border-amber-500/40 bg-[var(--surface-2)] p-6 flex flex-col justify-between items-center text-center space-y-4 md:order-2 hover:border-amber-400/60 transition-all duration-300 shadow-lg shadow-amber-500/5">
                     <div className="w-full flex items-center justify-between text-3xs font-mono font-bold uppercase text-amber-400">
                       <span className="flex items-center gap-1">
                         <Crown className="h-3 w-3" /> #1 Dao Apex
@@ -1036,7 +1036,7 @@ export function LeaderboardClient() {
                   </div>
 
                   {/* Rank 3 (Bronze) */}
-                  <div className="rounded-xl border border-amber-800/30 bg-[#09090b] p-5 flex flex-col justify-between items-center text-center space-y-4 md:order-3 hover:border-amber-700/50 transition-all duration-300">
+                  <div className="rounded-xl border border-amber-800/30 bg-[var(--surface-1)] p-5 flex flex-col justify-between items-center text-center space-y-4 md:order-3 hover:border-amber-700/50 transition-all duration-300">
                     <div className="w-full flex items-center justify-between text-3xs font-mono font-bold uppercase text-amber-600">
                       <span>#3 Bronze Peak</span>
                       <span>Elder</span>
@@ -1231,7 +1231,7 @@ export function LeaderboardClient() {
                 {RANK_TIERS.map((tier) => (
                   <div
                     key={tier.id}
-                    className={`rounded-2xl border ${tier.borderClass} bg-[#0c0d12] p-5 sm:p-6 flex flex-col justify-between space-y-4 hover:border-purple-500/40 hover:bg-neutral-950 transition-all duration-300 shadow-xl relative overflow-hidden group`}
+                    className={`rounded-2xl border ${tier.borderClass} bg-[var(--surface-1)] p-5 sm:p-6 flex flex-col justify-between space-y-4 hover:border-purple-500/40 hover:bg-neutral-950 transition-all duration-300 shadow-xl relative overflow-hidden group`}
                   >
                     {/* Ambient subtle glow based on tier */}
                     <div
@@ -1303,7 +1303,7 @@ export function LeaderboardClient() {
             <div className="space-y-6">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 {/* Dao Heart Decay Card */}
-                <div className="rounded-2xl border border-white/10 bg-[#0c0d12] p-6 space-y-4 shadow-xl">
+                <div className="rounded-2xl border border-white/10 bg-[var(--surface-1)] p-6 space-y-4 shadow-xl">
                   <div className="flex items-center gap-3">
                     <div className="grid h-9 w-9 place-items-center rounded-lg bg-white/5 border border-white/10 text-purple-400">
                       <Clock className="h-4 w-4" />
@@ -1340,7 +1340,7 @@ export function LeaderboardClient() {
                 </div>
 
                 {/* How to Cultivate Card */}
-                <div className="rounded-2xl border border-white/10 bg-[#0c0d12] p-6 space-y-4 shadow-xl">
+                <div className="rounded-2xl border border-white/10 bg-[var(--surface-1)] p-6 space-y-4 shadow-xl">
                   <div className="flex items-center gap-3">
                     <div className="grid h-9 w-9 place-items-center rounded-lg bg-white/5 border border-white/10 text-amber-400">
                       <Zap className="h-4 w-4" />

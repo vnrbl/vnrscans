@@ -55,7 +55,7 @@ export function KineticTextLoader({
       <div className={cn("relative origin-center", sizeClasses[size])}>
         {/* The moving bouncing dot with purple accent glow */}
         <div 
-          className="absolute z-10 top-[40px] left-[85px] w-[6px] h-[6px] bg-purple-500 dark:bg-purple-400 rounded-full shadow-[0_0_8px_rgba(168,85,247,0.85)]"
+          className="absolute z-10 top-[40px] left-[85px] w-[6px] h-[6px] bg-purple-500 dark:bg-purple-400 rounded-full shadow-[0_0_8px_var(--accent-glow)]"
           style={{ animation: "ktl-dotMove 1800ms cubic-bezier(0.25,0.25,0.75,0.75) infinite" }}
         />
         

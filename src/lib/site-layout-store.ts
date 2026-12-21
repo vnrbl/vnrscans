@@ -69,6 +69,7 @@ export function setAdminNavbarVariant(variant: SiteNavbarVariant): void {
   if (typeof window === "undefined") return;
   try {
     window.localStorage.setItem(SITE_NAVBAR_STORAGE_KEY, variant);
+    document.documentElement.setAttribute("data-nav-variant", variant);
     window.dispatchEvent(new Event(SITE_NAVBAR_EVENT));
   } catch {}
 }

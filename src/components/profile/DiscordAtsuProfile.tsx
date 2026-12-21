@@ -8,43 +8,82 @@ import {
   Check,
   Circle,
   Clock,
+  Crown,
+  ExternalLink,
   Eye,
   EyeOff,
+  Film,
+  Flame,
   Heart,
   Layers,
   MinusCircle,
   Moon,
+  Move,
   Plus,
   Settings,
+  Share2,
   ShieldCheck,
+  SlidersHorizontal,
   Sparkles,
   Star,
   Trash2,
+  Trophy,
   Upload,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
-import { uploadReaderAvatar } from "@/lib/avatar-upload";
+import {
+  clearStoredAvatarBlob,
+  uploadReaderAvatar,
+} from "@/lib/avatar-upload";
+import { AvatarMedia } from "@/components/profile/AvatarMedia";
+import { MediaAdjustModal } from "@/components/profile/MediaAdjustModal";
+import {
+  clearStoredBannerBlob,
+  resolveProfileBannerMedia,
+  uploadProfileBanner,
+} from "@/lib/banner-storage";
 import { DEMO_SERIES } from "@/data/demo-catalog";
 import { useReaderSettings } from "@/contexts/ReaderSettingsContext";
 import {
   BANNER_PRESETS,
+  DEFAULT_AVATAR_FRAME,
+  DEFAULT_BANNER_FRAME,
   PRESENCE_META,
   PROFILE_SYNC_EVENT,
+  READER_TITLE_PRESETS,
   loadLocalProfilePrefs,
   loadLocalRoles,
   saveLocalProfilePrefs,
+  type AvatarShape,
   type LocalProfilePrefs,
+  type MediaFraming,
   type PresenceStatus,
 } from "@/lib/roles-store";
 import { ReadingHeatmap } from "@/components/profile/ReadingHeatmap";
+import {
+  AtsuBadgePill,
+  AtsuBadgesView,
+  BadgeDetailModal,
+} from "@/components/profile/AtsuBadgesView";
+import {
+  BADGE_CATALOG,
+  BADGE_CATEGORIES,
+  BADGE_CATEGORY_LABELS,
+  BADGES_SYNC_EVENT,
+  MAX_EQUIPPED_BADGES,
+  getEquippedBadges,
+  loadEquippedBadgeIds,
+  toggleEquippedBadge,
+  type BadgeItem,
+} from "@/lib/badges-store";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
-type ProfileTab = "overview" | "bookmarks" | "history" | "lists" | "customize";
+type ProfileTab = "overview" | "bookmarks" | "history" | "activity" | "lists" | "badges" | "customize";
 type BookmarkStatus = "all" | "reading" | "completed" | "plan_to_read" | "paused" | "dropped";
 
 interface ReaderList {
@@ -80,18 +119,37 @@ const DEFAULT_LISTS: ReaderList[] = [
   },
 ];
 
-const READER_BADGES = [
-  { label: "Verified", color: "#38bdf8", desc: "Confirmed reader account" },
-  { label: "Early Reader", color: "#a855f7", desc: "Joined during Season 1" },
-  { label: "Manhwa Devotee", color: "#ec4899", desc: "50+ chapters read" },
-  { label: "Binge Master", color: "#f59e0b", desc: "7-day reading streak" },
+const GENRE_AFFINITY = [
+  { label: "Action", pct: 88, color: "var(--accent-primary)" },
+  { label: "Fantasy", pct: 76, color: "var(--accent-secondary)" },
+  { label: "Regression", pct: 64, color: "var(--accent-highlight)" },
+  { label: "Adventure", pct: 52, color: "var(--accent-secondary)" },
+  { label: "Comedy", pct: 39, color: "var(--accent-primary)" },
+];
+
+const WEEK_DAYS = [
+  { label: "M", active: true },
+  { label: "T", active: true },
+  { label: "W", active: true },
+  { label: "T", active: true },
+  { label: "F", active: true },
+  { label: "S", active: true },
+  { label: "S", active: true },
+];
+
+const ACTIVITY_FEED = [
+  { id: "act-1", action: "Finished reading", target: "Solo Leveling — Chapter 5", href: "/title/solo-leveling/chapter-5", time: "2h ago", badge: "Read" },
+  { id: "act-2", action: "Rated 10 / 10", target: "Omniscient Reader", href: "/title/omniscient-reader", time: "5h ago", badge: "Rating" },
+  { id: "act-3", action: "Bookmarked to Reading", target: "The Greatest Estate Developer", href: "/title/the-greatest-estate-developer", time: "1d ago", badge: "Library" },
+  { id: "act-4", action: "Unlocked badge", target: "Night Owl • Tier II", href: "/profile/badges", time: "2d ago", badge: "Badge" },
+  { id: "act-5", action: "Finished reading", target: "Return of the Blossoming Blade — Chapter 5", href: "/title/return-of-the-blossoming-blade/chapter-5", time: "3d ago", badge: "Read" },
 ];
 
 const TYPE_COLORS: Record<string, string> = {
-  manhwa: "#3b82f6",
-  manhua: "#a855f7",
-  manga: "#f97316",
-  novel: "#10b981",
+  manhwa: "var(--accent-secondary)",
+  manhua: "var(--accent-primary)",
+  manga: "var(--accent-highlight)",
+  novel: "var(--accent-secondary)",
 };
 
 function PresenceDot({ status }: { status: PresenceStatus }) {
@@ -119,7 +177,7 @@ function CollageListCard({
   const displayCovers = (covers.length > 0 ? covers : DEMO_SERIES.map((s) => s.cover_url)).slice(0, 5);
 
   return (
-    <div className="group relative overflow-hidden rounded-2xl border border-white/10 bg-[#141419] hover:border-white/25 transition-all">
+    <div className="editorial-card group relative overflow-hidden rounded-2xl border border-white/10 bg-[var(--surface-1)] hover:border-primary/40 transition-all">
       <div className="relative h-40 w-full overflow-hidden bg-black flex">
         {displayCovers.map((url, idx) => (
           <div
@@ -138,7 +196,7 @@ function CollageListCard({
             />
           </div>
         ))}
-        <div className="absolute inset-0 bg-gradient-to-t from-[#0b0b10] via-[#0b0b10]/35 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[var(--surface-1)] via-[var(--surface-1)]/35 to-transparent" />
         <div className="absolute bottom-3 left-3.5 right-3.5 flex items-end justify-between gap-2">
           <div className="min-w-0">
             <div className="truncate text-base font-bold text-white drop-shadow">
@@ -267,9 +325,122 @@ export function DiscordAtsuProfile() {
     }))
   );
 
-  const [accentHex, setAccentHex] = useState("#a855f7");
+  const [accentHex, setAccentHex] = useState("var(--accent-primary)");
   const [avatarUploading, setAvatarUploading] = useState(false);
   const avatarInputRef = useRef<HTMLInputElement>(null);
+  const [bannerUploading, setBannerUploading] = useState(false);
+  const bannerInputRef = useRef<HTMLInputElement>(null);
+  const [resolvedBanner, setResolvedBanner] = useState<{
+    src: string;
+    isVideo: boolean;
+    isGif: boolean;
+  }>({ src: "", isVideo: false, isGif: false });
+  const [equippedBadgeIds, setEquippedBadgeIds] = useState<string[]>([]);
+  const [badgeDrawerOpen, setBadgeDrawerOpen] = useState(false);
+  const [activeBadgeDetail, setActiveBadgeDetail] = useState<BadgeItem | null>(null);
+  const [adjustModal, setAdjustModal] = useState<"avatar" | "cover" | null>(null);
+  const [editingFavorites, setEditingFavorites] = useState(false);
+
+  const avatarFrame: MediaFraming = prefs.avatarFrame || DEFAULT_AVATAR_FRAME;
+  const bannerFrame: MediaFraming = prefs.bannerFrame || DEFAULT_BANNER_FRAME;
+  const avatarShape: AvatarShape = prefs.avatarShape === "circle" ? "circle" : "rounded";
+
+  const bannerMediaStyle: React.CSSProperties = {
+    objectPosition: `${bannerFrame.x}% ${bannerFrame.y}%`,
+    transform: bannerFrame.zoom !== 1 ? `scale(${bannerFrame.zoom})` : undefined,
+    transformOrigin: `${bannerFrame.x}% ${bannerFrame.y}%`,
+  };
+
+  const handleApplyAdjustment = (nextFrame: MediaFraming, nextShape?: AvatarShape) => {
+    if (adjustModal === "avatar") {
+      const next: LocalProfilePrefs = {
+        ...prefs,
+        avatarFrame: nextFrame,
+        avatarShape: nextShape || avatarShape,
+      };
+      setPrefs(next);
+      saveLocalProfilePrefs(next);
+      toast.success("Profile picture framing updated!");
+    } else if (adjustModal === "cover") {
+      const next: LocalProfilePrefs = {
+        ...prefs,
+        bannerFrame: nextFrame,
+      };
+      setPrefs(next);
+      saveLocalProfilePrefs(next);
+      toast.success("Cover banner framing updated!");
+    }
+    setAdjustModal(null);
+  };
+
+  const handleShareProfile = async () => {
+    const url = typeof window !== "undefined" ? window.location.href : "";
+    try {
+      await navigator.clipboard.writeText(url);
+      toast.success("Profile link copied to clipboard!");
+    } catch {
+      toast.error("Could not copy profile link");
+    }
+  };
+
+  const toggleFavoriteSeries = (slug: string) => {
+    const current = prefs.pinnedSeriesSlugs || [];
+    const exists = current.includes(slug);
+    const nextSlugs = exists
+      ? current.filter((s) => s !== slug)
+      : [...current, slug].slice(0, 5);
+    const next = { ...prefs, pinnedSeriesSlugs: nextSlugs };
+    setPrefs(next);
+    saveLocalProfilePrefs(next);
+  };
+
+  useEffect(() => {
+    let cancelled = false;
+    let revokeFn: (() => void) | undefined;
+    resolveProfileBannerMedia(prefs.bannerUrl).then((res) => {
+      if (cancelled) {
+        res.revoke?.();
+        return;
+      }
+      revokeFn = res.revoke;
+      setResolvedBanner({ src: res.src, isVideo: res.isVideo, isGif: res.isGif });
+    });
+    return () => {
+      cancelled = true;
+      revokeFn?.();
+    };
+  }, [prefs.bannerUrl]);
+
+  const handleBannerSelected = async (file?: File | null) => {
+    if (!file) return;
+    setBannerUploading(true);
+    try {
+      const result = await uploadProfileBanner(file, user?.id);
+      const next = { ...prefs, bannerUrl: result.url };
+      setPrefs(next);
+      saveLocalProfilePrefs(next);
+      toast.success(
+        result.mediaType === "video"
+          ? "Mini-video profile cover updated!"
+          : result.mediaType === "gif"
+            ? "Animated GIF profile cover updated!"
+            : "Profile cover updated!"
+      );
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to upload cover media");
+    } finally {
+      setBannerUploading(false);
+    }
+  };
+
+  const handleResetBanner = async () => {
+    await clearStoredBannerBlob();
+    const fallback = BANNER_PRESETS[0]?.url || "/brand/mommyscans-hero.jpg?v=manhwa2k";
+    const next = { ...prefs, bannerUrl: fallback };
+    setPrefs(next);
+    saveLocalProfilePrefs(next);
+    toast.success("Profile cover reset");
+  };
 
   const handleAvatarSelected = async (file?: File | null) => {
     if (!file) return;
@@ -288,6 +459,7 @@ export function DiscordAtsuProfile() {
   };
 
   const handleRemoveAvatar = () => {
+    clearStoredAvatarBlob();
     const next = { ...prefs, avatarUrl: "" };
     setPrefs(next);
     saveLocalProfilePrefs(next);
@@ -295,20 +467,26 @@ export function DiscordAtsuProfile() {
   };
   useEffect(() => {
     setPrefs(loadLocalProfilePrefs());
+    setEquippedBadgeIds(loadEquippedBadgeIds());
     try {
       const saved = window.localStorage.getItem(LISTS_STORAGE_KEY);
       if (saved) setLists(JSON.parse(saved));
     } catch {}
     const sync = () => setPrefs(loadLocalProfilePrefs());
+    const syncBadges = () => setEquippedBadgeIds(loadEquippedBadgeIds());
     window.addEventListener(PROFILE_SYNC_EVENT, sync);
-    return () => window.removeEventListener(PROFILE_SYNC_EVENT, sync);
+    window.addEventListener(BADGES_SYNC_EVENT, syncBadges);
+    return () => {
+      window.removeEventListener(PROFILE_SYNC_EVENT, sync);
+      window.removeEventListener(BADGES_SYNC_EVENT, syncBadges);
+    };
   }, []);
 
   useEffect(() => {
     if (settings.customAccentHex && /^#[0-9a-fA-F]{6}$/.test(settings.customAccentHex)) {
       setAccentHex(settings.customAccentHex);
     } else {
-      setAccentHex("#a855f7");
+      setAccentHex("var(--accent-primary)");
     }
   }, [settings.customAccentHex]);
 
@@ -322,6 +500,23 @@ export function DiscordAtsuProfile() {
     if (typeof window === "undefined") return [];
     return loadLocalRoles().slice(0, 2);
   }, []);
+
+  const equippedBadges = useMemo(() => getEquippedBadges(equippedBadgeIds), [equippedBadgeIds]);
+  const hiddenBadgeCount = Math.max(0, BADGE_CATALOG.length - equippedBadges.length);
+
+  const handleToggleBadgeEquip = (badge: BadgeItem) => {
+    const res = toggleEquippedBadge(badge.id);
+    if (res.limitReached) {
+      toast.error(`You can pin up to ${MAX_EQUIPPED_BADGES} badges on your profile bar.`);
+      return;
+    }
+    setEquippedBadgeIds(res.ids);
+    toast.success(
+      res.equipped
+        ? `Pinned "${badge.title}" to your profile bar`
+        : `Unpinned "${badge.title}"`
+    );
+  };
 
   const persistLists = (next: ReaderList[]) => {
     setLists(next);
@@ -370,28 +565,95 @@ export function DiscordAtsuProfile() {
     <div className="min-h-screen pb-24">
       <div className="container mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-6 space-y-6">
         {/* atsu.moe-Style Public Reader Profile Hero */}
-        <div className="overflow-hidden rounded-3xl border border-white/10 bg-[#0d0d14]/95 shadow-2xl">
-          <div className="relative h-36 sm:h-52 w-full overflow-hidden bg-black">
+        <div className="editorial-card overflow-hidden rounded-3xl border border-white/10 bg-[var(--surface-1)]/95 shadow-2xl">
+          <div className="group/banner relative h-44 sm:h-60 w-full overflow-hidden bg-black">
             {bannerIsGradient ? (
               <div className="h-full w-full" style={{ backgroundImage: prefs.bannerUrl }} />
+            ) : resolvedBanner.isVideo && resolvedBanner.src ? (
+              <video
+                key={resolvedBanner.src}
+                src={resolvedBanner.src}
+                autoPlay
+                loop
+                muted
+                playsInline
+                className="h-full w-full object-cover"
+                style={bannerMediaStyle}
+              />
             ) : (
               <img
-                src={prefs.bannerUrl || "/brand/mommyscans-hero.jpg?v=2k"}
+                src={resolvedBanner.src || "/brand/mommyscans-hero.jpg?v=manhwa2k"}
                 alt=""
-                className="h-full w-full object-cover object-top"
+                className="h-full w-full object-cover"
+                style={bannerMediaStyle}
               />
             )}
-            <div className="absolute inset-0 bg-gradient-to-t from-[#0d0d14] via-[#0d0d14]/35 to-transparent" />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0"
+              style={{ backgroundColor: `rgba(0, 0, 0, ${(bannerFrame.dim ?? 22) / 100})` }}
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-[var(--surface-1)] via-[var(--surface-1)]/35 to-transparent" />
+
+            {/* Top-left quick cover upload & adjust controls */}
+            <div className="absolute top-3.5 left-3.5 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => bannerInputRef.current?.click()}
+                disabled={bannerUploading}
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-black/65 hover:bg-black/85 backdrop-blur-md px-3 py-1 text-[11px] font-semibold text-white cursor-pointer transition-all"
+                title="Upload image, animated GIF, or mini video (.mp4 / .webm)"
+              >
+                <Film className="h-3.5 w-3.5 text-primary" />
+                <span>{bannerUploading ? "Uploading..." : "Change Cover"}</span>
+              </button>
+              {!bannerIsGradient && (
+                <button
+                  type="button"
+                  onClick={() => setAdjustModal("cover")}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-black/65 hover:bg-black/85 backdrop-blur-md px-3 py-1 text-[11px] font-semibold text-white cursor-pointer transition-all"
+                  title="Drag to reposition, zoom, and adjust cover darkness"
+                >
+                  <SlidersHorizontal className="h-3.5 w-3.5 text-[var(--accent-highlight)]" />
+                  <span>Adjust Cover</span>
+                </button>
+              )}
+              <input
+                ref={bannerInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm"
+                className="hidden"
+                onChange={(e) => {
+                  handleBannerSelected(e.target.files?.[0]);
+                  e.target.value = "";
+                }}
+              />
+              {(resolvedBanner.isVideo || resolvedBanner.isGif) && (
+                <span className="rounded-full border border-[var(--accent-secondary-border)] bg-black/70 backdrop-blur-md px-2 py-0.5 text-[10px] font-mono font-bold uppercase text-[var(--accent-secondary)]">
+                  {resolvedBanner.isVideo ? "LIVE VIDEO" : "GIF"}
+                </span>
+              )}
+            </div>
+
             <div className="absolute top-3.5 right-3.5 flex items-center gap-2">
-              <span className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-black/60 backdrop-blur-md px-2.5 py-1 text-[11px] font-mono text-neutral-200">
+              <span className="hidden sm:inline-flex items-center gap-1 rounded-full border border-white/15 bg-black/60 backdrop-blur-md px-2.5 py-1 text-[11px] font-mono text-neutral-200">
                 <Eye className="h-3 w-3" /> 14.2K views
               </span>
+              <button
+                type="button"
+                onClick={handleShareProfile}
+                aria-label="Share profile link"
+                className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-black/65 hover:bg-white/15 backdrop-blur-md px-2.5 py-1 text-xs font-medium text-white transition-colors cursor-pointer"
+              >
+                <Share2 className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Share</span>
+              </button>
               <Link
                 href="/settings"
                 className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-black/65 hover:bg-white/15 backdrop-blur-md px-3 py-1 text-xs font-medium text-white transition-colors"
               >
                 <Settings className="h-3.5 w-3.5" />
-                User Settings
+                <span className="hidden sm:inline">Settings</span>
               </Link>
             </div>
           </div>
@@ -399,38 +661,59 @@ export function DiscordAtsuProfile() {
           <div className="relative px-5 sm:px-8 pb-6 -mt-12 space-y-4">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div className="flex items-end gap-4">
-                {/* atsu.moe Rounded-Square Overlapping Avatar with Photo Upload */}
+                {/* Overlapping Avatar with Upload + Adjust Controls */}
                 <div className="relative group">
                   <div
-                    className="grid h-20 w-20 sm:h-28 sm:w-28 place-items-center overflow-hidden rounded-2xl border-4 border-[#0d0d14] text-2xl sm:text-3xl font-black text-white shadow-xl"
+                    className={`grid h-20 w-20 sm:h-28 sm:w-28 place-items-center overflow-hidden border-4 border-[var(--surface-1)] text-2xl sm:text-3xl font-black text-white shadow-xl ${
+                      avatarShape === "circle" ? "rounded-full" : "rounded-2xl"
+                    }`}
                     style={{
-                      background: `linear-gradient(135deg, ${accentHex}, #13131f)`,
+                      background: `linear-gradient(135deg, ${accentHex}, var(--surface-2))`,
                     }}
                   >
                     {prefs.avatarUrl ? (
-                      <img
+                      <AvatarMedia
                         src={prefs.avatarUrl}
                         alt={displayName}
+                        fallback={initials}
+                        framing={avatarFrame}
                         className="h-full w-full object-cover"
                       />
                     ) : (
                       initials
                     )}
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => avatarInputRef.current?.click()}
-                    disabled={avatarUploading}
-                    aria-label="Upload profile picture"
-                    title="Upload profile picture"
-                    className="absolute inset-1 flex items-center justify-center rounded-xl bg-black/60 text-white opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
+                  <div
+                    className={`absolute inset-1 flex items-center justify-center gap-1.5 bg-black/60 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity ${
+                      avatarShape === "circle" ? "rounded-full" : "rounded-xl"
+                    }`}
                   >
-                    <Camera className="h-5 w-5 sm:h-6 sm:w-6" />
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => avatarInputRef.current?.click()}
+                      disabled={avatarUploading}
+                      aria-label="Upload profile picture"
+                      title="Upload image, GIF, or short video"
+                      className="grid h-8 w-8 sm:h-9 sm:w-9 place-items-center rounded-full bg-white/15 hover:bg-primary text-white transition-colors cursor-pointer"
+                    >
+                      <Camera className="h-4 w-4" />
+                    </button>
+                    {prefs.avatarUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setAdjustModal("avatar")}
+                        aria-label="Adjust profile picture framing"
+                        title="Adjust crop, zoom & shape"
+                        className="grid h-8 w-8 sm:h-9 sm:w-9 place-items-center rounded-full bg-white/15 hover:bg-primary text-white transition-colors cursor-pointer"
+                      >
+                        <Move className="h-4 w-4" />
+                      </button>
+                    )}
+                  </div>
                   <input
                     ref={avatarInputRef}
                     type="file"
-                    accept="image/*"
+                    accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm"
                     className="hidden"
                     onChange={(e) => {
                       handleAvatarSelected(e.target.files?.[0]);
@@ -438,7 +721,7 @@ export function DiscordAtsuProfile() {
                     }}
                   />
                   <span
-                    className="absolute -bottom-1 -right-1 grid h-6 w-6 place-items-center rounded-full border-2 border-[#0d0d14] bg-[#14141d]"
+                    className="absolute -bottom-1 -right-1 grid h-6 w-6 place-items-center rounded-full border-2 border-[var(--surface-1)] bg-[var(--surface-2)]"
                     title={PRESENCE_META[prefs.presence].label}
                   >
                     <PresenceDot status={prefs.presence} />
@@ -447,33 +730,80 @@ export function DiscordAtsuProfile() {
 
                 <div className="pb-1 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
+                    <h1 className="text-2xl sm:text-3xl font-black text-foreground tracking-tight">
                       {displayName}
                     </h1>
-                    <ShieldCheck className="h-5 w-5 text-sky-400" />
+                    <ShieldCheck className="h-5 w-5 text-[var(--accent-secondary)]" />
+                    {prefs.readerTitle && (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-[var(--accent-highlight-border)] bg-[var(--accent-highlight-soft)] px-2.5 py-0.5 text-[10px] font-mono font-bold uppercase tracking-wider text-[var(--accent-highlight)]">
+                        <Crown className="h-3 w-3" />
+                        {prefs.readerTitle}
+                      </span>
+                    )}
                   </div>
-                  <div className="text-xs text-neutral-400 font-mono">
-                    @{username} • <span className="text-neutral-200">128 followers</span> •{" "}
-                    <span className="text-neutral-200">42 following</span>
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground font-mono">
+                    <span>@{username}</span>
+                    {prefs.pronouns && (
+                      <span className="rounded bg-[var(--surface-2)] px-1.5 py-0.5 text-[10px] text-foreground">
+                        {prefs.pronouns}
+                      </span>
+                    )}
+                    <span>•</span>
+                    <span className="text-foreground">128 followers</span>
+                    <span>•</span>
+                    <span className="text-foreground">42 following</span>
                   </div>
+                  {prefs.customStatus && (
+                    <div className="text-[11px] text-primary font-medium">
+                      {prefs.customStatus}
+                    </div>
+                  )}
                 </div>
               </div>
+
+              {/* Social Links Cluster */}
+              {(prefs.discordHandle || prefs.twitterHandle || prefs.websiteUrl) && (
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                  {prefs.discordHandle && (
+                    <span className="rounded-full border border-[var(--border-theme)] bg-[var(--surface-2)] px-2.5 py-1 font-mono text-foreground">
+                      Discord: {prefs.discordHandle}
+                    </span>
+                  )}
+                  {prefs.twitterHandle && (
+                    <a
+                      href={`https://x.com/${prefs.twitterHandle.replace(/^@/, "")}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 rounded-full border border-[var(--border-theme)] bg-[var(--surface-2)] hover:border-primary/50 px-2.5 py-1 font-mono text-foreground transition-colors"
+                    >
+                      @{prefs.twitterHandle.replace(/^@/, "")}
+                      <ExternalLink className="h-3 w-3 opacity-70" />
+                    </a>
+                  )}
+                  {prefs.websiteUrl && (
+                    <a
+                      href={prefs.websiteUrl.startsWith("http") ? prefs.websiteUrl : `https://${prefs.websiteUrl}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 rounded-full border border-[var(--border-theme)] bg-[var(--surface-2)] hover:border-primary/50 px-2.5 py-1 font-mono text-primary transition-colors"
+                    >
+                      Website
+                      <ExternalLink className="h-3 w-3" />
+                    </a>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Horizontal atsu.moe Badge Bar */}
             <div className="flex flex-wrap items-center gap-1.5">
-              {READER_BADGES.map((b) => (
-                <span
-                  key={b.label}
-                  title={b.desc}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[11px] font-semibold text-neutral-100"
-                >
-                  <span
-                    className="h-2 w-2 rounded-full"
-                    style={{ backgroundColor: b.color }}
-                  />
-                  {b.label}
-                </span>
+              {equippedBadges.map((b) => (
+                <AtsuBadgePill
+                  key={b.id}
+                  badge={b}
+                  size="sm"
+                  onClick={() => setActiveBadgeDetail(b)}
+                />
               ))}
               {topRoles.map((r) => (
                 <span
@@ -484,6 +814,15 @@ export function DiscordAtsuProfile() {
                   ● {r.name}
                 </span>
               ))}
+              {hiddenBadgeCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setBadgeDrawerOpen(true)}
+                  className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/[0.06] hover:bg-white/[0.12] px-2.5 py-1 text-[11px] font-semibold text-neutral-200 cursor-pointer transition-colors"
+                >
+                  +{hiddenBadgeCount} more
+                </button>
+              )}
             </div>
 
             {prefs.bio && (
@@ -506,7 +845,7 @@ export function DiscordAtsuProfile() {
           ].map((kpi) => (
             <div
               key={kpi.label}
-              className="rounded-2xl border border-white/10 bg-[#0d0d14]/90 px-4 py-3 text-center"
+              className="editorial-card rounded-2xl border border-white/10 bg-[var(--surface-1)]/90 px-4 py-3 text-center"
             >
               <div className="text-xl font-black text-white tabular-nums">{kpi.value}</div>
               <div className="text-[10px] font-mono uppercase tracking-wider text-neutral-500 mt-0.5">
@@ -517,13 +856,15 @@ export function DiscordAtsuProfile() {
         </div>
 
         {/* Tab Bar */}
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar rounded-2xl border border-white/10 bg-[#0d0d14]/90 p-1.5">
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar rounded-2xl border border-white/10 bg-[var(--surface-1)]/90 p-1.5">
           {(
             [
               { id: "overview", label: "Overview" },
               { id: "bookmarks", label: "Bookmarks" },
               { id: "history", label: "History" },
+              { id: "activity", label: "Activity" },
               { id: "lists", label: `My Lists (${lists.length})` },
+              { id: "badges", label: `Badges (${BADGE_CATALOG.length})` },
               { id: "customize", label: "Customize" },
             ] as Array<{ id: ProfileTab; label: string }>
           ).map((t) => (
@@ -542,43 +883,222 @@ export function DiscordAtsuProfile() {
           ))}
         </div>
 
-        {/* TAB 1: OVERVIEW */}
+        {/* TAB 1: OVERVIEW (atsu.moe × KaynScans Hybrid Showcase) */}
         {activeTab === "overview" && (
           <div className="space-y-6 min-w-0">
-            <div className="grid gap-5 lg:grid-cols-[0.85fr_1.15fr] items-stretch">
-              <div className="rounded-2xl border border-white/10 bg-[#0d0d14]/90 p-5 space-y-4 min-w-0">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-sm font-bold text-white uppercase tracking-wider font-mono">
-                    Series Types
-                  </h2>
-                  <Sparkles className="h-4 w-4 text-purple-400" />
+            {/* KaynScans-Inspired Reader Rank & Reading Streak Strip */}
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="editorial-card rounded-2xl border border-[var(--border-theme)] bg-[var(--surface-1)]/90 p-5 space-y-3.5">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-primary/35 bg-primary/15 text-primary">
+                      <Trophy className="h-5 w-5" />
+                    </span>
+                    <div>
+                      <div className="text-[10px] font-mono uppercase tracking-widest text-muted-foreground">
+                        Reader Rank &amp; Level
+                      </div>
+                      <div className="text-lg font-black text-foreground leading-tight">
+                        Level 24 • <span className="text-primary">{prefs.readerTitle || "Shadow Monarch"}</span>
+                      </div>
+                    </div>
+                  </div>
+                  <span className="rounded-full border border-[var(--accent-highlight-border)] bg-[var(--accent-highlight-soft)] px-2.5 py-0.5 text-[10px] font-mono font-bold text-[var(--accent-highlight)]">
+                    Top 4%
+                  </span>
                 </div>
-                <SeriesTypeDonut />
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-xs font-mono">
+                    <span className="text-muted-foreground">Progress to Level 25</span>
+                    <span className="font-semibold text-foreground tabular-nums">2,480 / 3,000 XP</span>
+                  </div>
+                  <div className="h-2.5 w-full overflow-hidden rounded-full bg-[var(--surface-2)]">
+                    <div
+                      className="h-full rounded-full transition-all duration-500"
+                      style={{
+                        width: "82%",
+                        background: "linear-gradient(90deg, var(--accent-primary), var(--accent-highlight))",
+                      }}
+                    />
+                  </div>
+                </div>
               </div>
 
-              <div className="rounded-2xl border border-white/10 bg-[#0d0d14]/90 p-5 space-y-3 min-w-0">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-sm font-bold text-white uppercase tracking-wider font-mono">
-                    Featured User Lists
-                  </h2>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab("lists")}
-                    className="text-xs font-medium text-purple-300 hover:text-purple-200 cursor-pointer"
-                  >
-                    View all →
-                  </button>
+              <div className="editorial-card rounded-2xl border border-[var(--border-theme)] bg-[var(--surface-1)]/90 p-5 space-y-3.5">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-[var(--accent-secondary-border)] bg-[var(--accent-secondary-soft)] text-[var(--accent-secondary)]">
+                      <Flame className="h-5 w-5" />
+                    </span>
+                    <div>
+                      <div className="text-[10px] font-mono uppercase tracking-widest text-muted-foreground">
+                        Reading Streak
+                      </div>
+                      <div className="text-lg font-black text-foreground leading-tight tabular-nums">
+                        19-Day Streak
+                      </div>
+                    </div>
+                  </div>
+                  <span className="rounded-full border border-[var(--border-theme)] bg-[var(--surface-2)] px-2.5 py-0.5 text-[10px] font-mono font-semibold text-muted-foreground tabular-nums">
+                    Best: 31d
+                  </span>
                 </div>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  {lists.slice(0, 2).map((l) => (
-                    <CollageListCard key={l.id} list={l} authorName={displayName} />
+                <div className="grid grid-cols-7 gap-1.5">
+                  {WEEK_DAYS.map((day, idx) => (
+                    <div
+                      key={`${day.label}-${idx}`}
+                      className={`flex flex-col items-center justify-center rounded-lg border py-1.5 text-[10px] font-mono font-bold ${
+                        day.active
+                          ? "border-[var(--accent-secondary-border)] bg-[var(--accent-secondary-soft)] text-[var(--accent-secondary)]"
+                          : "border-[var(--border-theme)] bg-[var(--surface-2)] text-muted-foreground"
+                      }`}
+                    >
+                      {day.label}
+                    </div>
                   ))}
                 </div>
               </div>
             </div>
 
+            {/* atsu.moe-Inspired Top 5 Favorite Series Showcase */}
+            <div className="editorial-card rounded-2xl border border-[var(--border-theme)] bg-[var(--surface-1)]/90 p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-bold text-foreground uppercase tracking-wider font-mono">
+                    Top Favorite Series
+                  </h2>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    Pinned up to 5 showcase titles on your public profile.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setEditingFavorites((v) => !v)}
+                  className="rounded-full border border-[var(--border-theme)] bg-[var(--surface-2)] hover:border-primary/50 px-3 py-1 text-xs font-semibold text-foreground hover:text-primary transition-colors cursor-pointer"
+                >
+                  {editingFavorites ? "Done Editing" : "Edit Favorites"}
+                </button>
+              </div>
+
+              {editingFavorites && (
+                <div className="flex flex-wrap gap-1.5 rounded-xl border border-[var(--border-theme)] bg-[var(--surface-2)]/60 p-3">
+                  {DEMO_SERIES.map((s) => {
+                    const active = (prefs.pinnedSeriesSlugs || []).includes(s.slug);
+                    return (
+                      <button
+                        key={s.slug}
+                        type="button"
+                        onClick={() => toggleFavoriteSeries(s.slug)}
+                        className={`rounded-lg border px-2.5 py-1 text-xs font-medium cursor-pointer transition-colors ${
+                          active
+                            ? "border-primary bg-primary/15 text-primary"
+                            : "border-[var(--border-theme)] bg-[var(--surface-1)] text-muted-foreground hover:text-foreground"
+                        }`}
+                      >
+                        {active ? "✓ " : "+ "}
+                        {s.title}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+                {((prefs.pinnedSeriesSlugs?.length ? prefs.pinnedSeriesSlugs : DEMO_SERIES.map((s) => s.slug))
+                  .map((slug) => DEMO_SERIES.find((s) => s.slug === slug))
+                  .filter(Boolean)
+                  .slice(0, 5) as typeof DEMO_SERIES).map((s, idx) => (
+                  <Link
+                    key={s.slug}
+                    href={`/title/${s.slug}`}
+                    className="group space-y-1.5 min-w-0"
+                  >
+                    <div className="relative aspect-[2/3] overflow-hidden rounded-xl border border-[var(--border-theme)] bg-black">
+                      <img
+                        src={s.cover_url}
+                        alt={s.title}
+                        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                      />
+                      <span className="absolute left-2 top-2 rounded-md bg-black/75 px-1.5 py-0.5 text-[10px] font-mono font-bold text-[var(--accent-highlight)] backdrop-blur-sm">
+                        #{idx + 1}
+                      </span>
+                      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/35 to-transparent p-2 flex items-center justify-end">
+                        <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-[var(--accent-highlight)]">
+                          <Star className="h-2.5 w-2.5 fill-current" />
+                          {Number(s.rating_average || 4.8).toFixed(1)}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="truncate text-xs font-semibold text-foreground group-hover:text-primary transition-colors">
+                      {s.title}
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            </div>
+
+            {/* Series Types + Genre Affinity + Featured Lists */}
+            <div className="grid gap-5 lg:grid-cols-2 items-stretch">
+              <div className="editorial-card rounded-2xl border border-[var(--border-theme)] bg-[var(--surface-1)]/90 p-5 space-y-4 min-w-0">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-sm font-bold text-foreground uppercase tracking-wider font-mono">
+                    Series Types
+                  </h2>
+                  <Sparkles className="h-4 w-4 text-primary" />
+                </div>
+                <SeriesTypeDonut />
+              </div>
+
+              <div className="editorial-card rounded-2xl border border-[var(--border-theme)] bg-[var(--surface-1)]/90 p-5 space-y-3.5 min-w-0">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-sm font-bold text-foreground uppercase tracking-wider font-mono">
+                    Genre Affinity
+                  </h2>
+                  <span className="rounded-full border border-[var(--accent-highlight-border)] bg-[var(--accent-highlight-soft)] px-2 py-0.5 text-[10px] font-mono font-bold text-[var(--accent-highlight)]">
+                    Avg 9.6 / 10
+                  </span>
+                </div>
+                <div className="space-y-2.5">
+                  {GENRE_AFFINITY.map((g) => (
+                    <div key={g.label} className="space-y-1">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-medium text-foreground">{g.label}</span>
+                        <span className="font-mono text-muted-foreground tabular-nums">{g.pct}%</span>
+                      </div>
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--surface-2)]">
+                        <div
+                          className="h-full rounded-full"
+                          style={{ width: `${g.pct}%`, backgroundColor: g.color }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="editorial-card rounded-2xl border border-[var(--border-theme)] bg-[var(--surface-1)]/90 p-5 space-y-3 min-w-0">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-bold text-foreground uppercase tracking-wider font-mono">
+                  Featured User Lists
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("lists")}
+                  className="text-xs font-medium text-primary hover:opacity-80 cursor-pointer"
+                >
+                  View all →
+                </button>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {lists.slice(0, 2).map((l) => (
+                  <CollageListCard key={l.id} list={l} authorName={displayName} />
+                ))}
+              </div>
+            </div>
+
             {/* Full-Width Responsive Reading Activity Section */}
-            <div className="w-full min-w-0 rounded-2xl border border-white/10 bg-[#0d0d14]/90 p-4 sm:p-6">
+            <div className="editorial-card w-full min-w-0 rounded-2xl border border-[var(--border-theme)] bg-[var(--surface-1)]/90 p-4 sm:p-6">
               <ReadingHeatmap />
             </div>
           </div>
@@ -596,7 +1116,7 @@ export function DiscordAtsuProfile() {
                   className={`rounded-full border px-3 py-1 text-xs capitalize cursor-pointer transition-colors ${
                     bmFilter === st
                       ? "border-purple-500 bg-purple-500/20 text-white"
-                      : "border-white/10 bg-[#0d0d14] text-neutral-400 hover:text-white"
+                      : "border-white/10 bg-[var(--surface-1)] text-neutral-400 hover:text-white"
                   }`}
                 >
                   {st.replace("_", " ")}
@@ -641,7 +1161,7 @@ export function DiscordAtsuProfile() {
 
         {/* TAB 3: HISTORY */}
         {activeTab === "history" && (
-          <div className="rounded-2xl border border-white/10 bg-[#0d0d14]/90 p-5 space-y-4">
+          <div className="editorial-card rounded-2xl border border-white/10 bg-[var(--surface-1)]/90 p-5 space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="text-base font-bold text-white inline-flex items-center gap-2">
                 <Clock className="h-4 w-4 text-purple-400" />
@@ -696,6 +1216,39 @@ export function DiscordAtsuProfile() {
           </div>
         )}
 
+        {/* TAB 3.5: RECENT ACTIVITY TIMELINE */}
+        {activeTab === "activity" && (
+          <div className="editorial-card rounded-2xl border border-[var(--border-theme)] bg-[var(--surface-1)]/90 p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-bold text-foreground inline-flex items-center gap-2">
+                <Layers className="h-4 w-4 text-primary" />
+                Recent Reading Activity
+              </h2>
+              <span className="text-xs font-mono text-muted-foreground">Live timeline</span>
+            </div>
+            <div className="space-y-2.5">
+              {ACTIVITY_FEED.map((act) => (
+                <Link
+                  key={act.id}
+                  href={act.href}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-theme)] bg-[var(--surface-2)]/60 hover:border-primary/45 px-4 py-3 transition-colors"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="rounded-md border border-primary/30 bg-primary/15 px-2 py-0.5 text-[10px] font-mono font-bold uppercase text-primary shrink-0">
+                      {act.badge}
+                    </span>
+                    <div className="min-w-0 text-sm">
+                      <span className="text-muted-foreground">{act.action} </span>
+                      <span className="font-semibold text-foreground">{act.target}</span>
+                    </div>
+                  </div>
+                  <span className="text-xs font-mono text-muted-foreground shrink-0">{act.time}</span>
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* TAB 4: MY LISTS (atsu.moe Diagonal Collage Lists) */}
         {activeTab === "lists" && (
           <div className="space-y-4">
@@ -726,21 +1279,32 @@ export function DiscordAtsuProfile() {
           </div>
         )}
 
+        {/* TAB 4.5: BADGES (atsu.moe Badges Collection) */}
+        {activeTab === "badges" && (
+          <div className="editorial-card rounded-2xl border border-white/10 bg-[var(--surface-1)]/90 p-4 sm:p-6">
+            <AtsuBadgesView compact />
+          </div>
+        )}
+
         {/* TAB 5: CUSTOMIZE */}
         {activeTab === "customize" && (
-          <div className="rounded-2xl border border-white/10 bg-[#0d0d14]/90 p-5 sm:p-6 space-y-5">
-            {/* Profile Picture Upload Card */}
-            <div className="flex flex-col sm:flex-row sm:items-center gap-4 rounded-2xl border border-white/10 bg-black/35 p-4">
+          <div className="editorial-card rounded-2xl border border-white/10 bg-[var(--surface-1)]/90 p-5 sm:p-6 space-y-5">
+            {/* Profile Picture Upload & Framing Card */}
+            <div className="flex flex-col sm:flex-row sm:items-center gap-4 rounded-2xl border border-[var(--border-theme)] bg-[var(--surface-2)]/40 p-4">
               <div
-                className="grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-2xl border border-white/15 text-xl font-black text-white"
+                className={`grid h-20 w-20 shrink-0 place-items-center overflow-hidden border border-[var(--border-theme)] text-xl font-black text-white ${
+                  avatarShape === "circle" ? "rounded-full" : "rounded-2xl"
+                }`}
                 style={{
-                  background: `linear-gradient(135deg, ${accentHex}, #13131f)`,
+                  background: `linear-gradient(135deg, ${accentHex}, var(--surface-2))`,
                 }}
               >
                 {prefs.avatarUrl ? (
-                  <img
+                  <AvatarMedia
                     src={prefs.avatarUrl}
                     alt={displayName}
+                    fallback={initials}
+                    framing={avatarFrame}
                     className="h-full w-full object-cover"
                   />
                 ) : (
@@ -749,9 +1313,9 @@ export function DiscordAtsuProfile() {
               </div>
               <div className="flex-1 min-w-0 space-y-2.5">
                 <div>
-                  <div className="text-sm font-bold text-white">Profile Picture</div>
-                  <div className="text-xs text-neutral-400">
-                    JPG, PNG, WebP, or GIF (auto-cropped square &amp; optimized to 256×256 WebP).
+                  <div className="text-sm font-bold text-foreground">Profile Picture (Image / GIF / Short Video)</div>
+                  <div className="text-xs text-muted-foreground">
+                    JPG, PNG, WebP, animated GIF, or looping short video (MP4/WebM up to 8 MB).
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -760,18 +1324,30 @@ export function DiscordAtsuProfile() {
                     size="sm"
                     onClick={() => avatarInputRef.current?.click()}
                     disabled={avatarUploading}
-                    className="bg-purple-600 hover:bg-purple-500 text-xs"
+                    className="bg-primary text-primary-foreground hover:opacity-95 text-xs"
                   >
                     <Upload className="mr-1.5 h-3.5 w-3.5" />
-                    {avatarUploading ? "Uploading..." : "Upload Photo"}
+                    {avatarUploading ? "Uploading..." : "Upload Photo / GIF / Video"}
                   </Button>
                   {prefs.avatarUrl && (
                     <Button
                       type="button"
                       size="sm"
                       variant="outline"
+                      onClick={() => setAdjustModal("avatar")}
+                      className="border-[var(--border-theme)] text-foreground text-xs"
+                    >
+                      <SlidersHorizontal className="mr-1.5 h-3.5 w-3.5 text-primary" />
+                      Adjust Framing &amp; Zoom
+                    </Button>
+                  )}
+                  {prefs.avatarUrl && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
                       onClick={handleRemoveAvatar}
-                      className="border-rose-500/30 text-rose-300 text-xs"
+                      className="border-primary/35 text-primary text-xs"
                     >
                       <Trash2 className="mr-1.5 h-3.5 w-3.5" />
                       Remove
@@ -779,9 +1355,13 @@ export function DiscordAtsuProfile() {
                   )}
                 </div>
                 <Input
-                  value={prefs.avatarUrl || ""}
+                  value={prefs.avatarUrl?.startsWith("idb://") ? "" : (prefs.avatarUrl || "")}
                   onChange={(e) => setPrefs({ ...prefs, avatarUrl: e.target.value })}
-                  placeholder="Or paste an image URL (https://...)"
+                  placeholder={
+                    prefs.avatarUrl?.startsWith("idb://")
+                      ? "Local video/GIF avatar stored in browser (paste URL to replace)"
+                      : "Or paste a .mp4, .webm, .gif, or image URL (https://...)"
+                  }
                   className="h-8 bg-black/50 border-white/15 text-xs font-mono"
                 />
               </div>
@@ -817,6 +1397,106 @@ export function DiscordAtsuProfile() {
               </div>
             </div>
 
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label className="text-xs text-muted-foreground">Pronouns</Label>
+                <Input
+                  value={prefs.pronouns || ""}
+                  onChange={(e) => setPrefs({ ...prefs, pronouns: e.target.value })}
+                  placeholder="e.g. he/him, she/her, they/them"
+                  className="bg-[var(--surface-2)]/60 border-[var(--border-theme)]"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs text-muted-foreground">Custom Status</Label>
+                <Input
+                  value={prefs.customStatus || ""}
+                  onChange={(e) => setPrefs({ ...prefs, customStatus: e.target.value })}
+                  placeholder="Reading Solo Leveling • Ch. 5"
+                  className="bg-[var(--surface-2)]/60 border-[var(--border-theme)]"
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label className="text-xs text-muted-foreground">Equipped Reader Title</Label>
+                <div className="flex flex-wrap gap-1.5">
+                  {READER_TITLE_PRESETS.map((title) => {
+                    const active = prefs.readerTitle === title;
+                    return (
+                      <button
+                        key={title}
+                        type="button"
+                        onClick={() => setPrefs({ ...prefs, readerTitle: title })}
+                        className={`rounded-full border px-2.5 py-1 text-[11px] font-medium cursor-pointer transition-colors ${
+                          active
+                            ? "border-[var(--accent-highlight-border)] bg-[var(--accent-highlight-soft)] text-[var(--accent-highlight)]"
+                            : "border-[var(--border-theme)] bg-[var(--surface-2)]/60 text-muted-foreground hover:text-foreground"
+                        }`}
+                      >
+                        {title}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs text-muted-foreground">Avatar Frame Shape</Label>
+                <div className="grid grid-cols-2 gap-2">
+                  {(
+                    [
+                      { id: "rounded", label: "Rounded Square" },
+                      { id: "circle", label: "Circle" },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setPrefs({ ...prefs, avatarShape: opt.id })}
+                      className={`rounded-xl border py-2 text-xs font-semibold cursor-pointer transition-colors ${
+                        avatarShape === opt.id
+                          ? "border-primary bg-primary/15 text-primary"
+                          : "border-[var(--border-theme)] bg-[var(--surface-2)]/60 text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div className="space-y-1.5">
+                <Label className="text-xs text-muted-foreground">Discord Handle</Label>
+                <Input
+                  value={prefs.discordHandle || ""}
+                  onChange={(e) => setPrefs({ ...prefs, discordHandle: e.target.value })}
+                  placeholder="username"
+                  className="bg-[var(--surface-2)]/60 border-[var(--border-theme)] text-xs font-mono"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs text-muted-foreground">X / Twitter Handle</Label>
+                <Input
+                  value={prefs.twitterHandle || ""}
+                  onChange={(e) => setPrefs({ ...prefs, twitterHandle: e.target.value })}
+                  placeholder="@handle"
+                  className="bg-[var(--surface-2)]/60 border-[var(--border-theme)] text-xs font-mono"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs text-muted-foreground">Website URL</Label>
+                <Input
+                  value={prefs.websiteUrl || ""}
+                  onChange={(e) => setPrefs({ ...prefs, websiteUrl: e.target.value })}
+                  placeholder="https://yoursite.com"
+                  className="bg-[var(--surface-2)]/60 border-[var(--border-theme)] text-xs font-mono"
+                />
+              </div>
+            </div>
+
             <div className="space-y-1.5">
               <Label className="text-xs text-neutral-300">Bio</Label>
               <Textarea
@@ -827,21 +1507,90 @@ export function DiscordAtsuProfile() {
               />
             </div>
 
-            <div className="space-y-2">
-              <Label className="text-xs text-neutral-300">Profile Banner Preset</Label>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                {BANNER_PRESETS.slice(0, 4).map((b) => {
+            {/* Profile Cover Media (Image / Animated GIF / Mini Video) */}
+            <div className="space-y-3 rounded-2xl border border-white/10 bg-black/35 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <Label className="text-sm font-bold text-white">Profile Cover (Image / GIF / Mini Video)</Label>
+                  <p className="text-xs text-neutral-400 mt-0.5">
+                    Supports JPG, PNG, WebP, animated GIF, or looping mini-videos (.mp4 / .webm up to 12 MB).
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => bannerInputRef.current?.click()}
+                    disabled={bannerUploading}
+                    className="bg-primary text-primary-foreground hover:opacity-95 text-xs"
+                  >
+                    <Film className="mr-1.5 h-3.5 w-3.5" />
+                    {bannerUploading ? "Uploading..." : "Upload Cover Media"}
+                  </Button>
+                  {!bannerIsGradient && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setAdjustModal("cover")}
+                      className="border-[var(--border-theme)] text-foreground text-xs"
+                    >
+                      <SlidersHorizontal className="mr-1.5 h-3.5 w-3.5 text-primary" />
+                      Adjust Framing &amp; Zoom
+                    </Button>
+                  )}
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={handleResetBanner}
+                    className="border-white/15 text-xs"
+                  >
+                    Reset
+                  </Button>
+                </div>
+              </div>
+
+              <Input
+                value={prefs.bannerUrl.startsWith("idb://") ? "" : prefs.bannerUrl}
+                onChange={(e) => setPrefs({ ...prefs, bannerUrl: e.target.value })}
+                placeholder={
+                  prefs.bannerUrl.startsWith("idb://")
+                    ? "Local mini-video / GIF stored in browser (paste URL to replace)"
+                    : "Or paste a .mp4, .webm, .gif, or image URL (https://...)"
+                }
+                className="h-8 bg-black/50 border-white/15 text-xs font-mono"
+              />
+
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                {[
+                  ...BANNER_PRESETS.slice(0, 4),
+                  {
+                    id: "winter-aurora",
+                    label: "Winter Aurora",
+                    url: "linear-gradient(135deg, #052e23 0%, #4c0519 52%, #78350f 100%)",
+                  },
+                ].map((b) => {
                   const active = prefs.bannerUrl === b.url;
+                  const isGrad = b.url.startsWith("linear-gradient");
                   return (
                     <button
                       key={b.id}
                       type="button"
-                      onClick={() => setPrefs({ ...prefs, bannerUrl: b.url })}
+                      onClick={() => {
+                        clearStoredBannerBlob();
+                        setPrefs({ ...prefs, bannerUrl: b.url });
+                      }}
                       className={`relative h-14 overflow-hidden rounded-xl border cursor-pointer ${
                         active ? "border-purple-400 ring-2 ring-purple-500/40" : "border-white/10"
                       }`}
+                      title={b.label}
                     >
-                      <img src={b.url} alt={b.label} className="h-full w-full object-cover" />
+                      {isGrad ? (
+                        <div className="h-full w-full" style={{ backgroundImage: b.url }} />
+                      ) : (
+                        <img src={b.url} alt={b.label} className="h-full w-full object-cover" />
+                      )}
                       {active && (
                         <span className="absolute right-1.5 top-1.5 grid h-5 w-5 place-items-center rounded-full bg-purple-600 text-white">
                           <Check className="h-3 w-3" />
@@ -863,7 +1612,7 @@ export function DiscordAtsuProfile() {
       {/* Create List Modal */}
       {createOpen && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-2xl border border-white/15 bg-[#0e0e16] p-5 space-y-4">
+          <div className="w-full max-w-md rounded-2xl border border-white/15 bg-[var(--surface-1)] p-5 space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold text-white">Create User List</h3>
               <button
@@ -926,6 +1675,99 @@ export function DiscordAtsuProfile() {
           </div>
         </div>
       )}
+      {/* +N more Badge Collection Popover/Modal (grouped by atsu.moe categories) */}
+      {badgeDrawerOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-5"
+          onClick={() => setBadgeDrawerOpen(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Badge collection"
+        >
+          <div
+            data-lenis-prevent
+            className="w-full max-w-2xl max-h-[85vh] overflow-y-auto rounded-3xl border border-white/15 bg-[var(--surface-1)] p-5 sm:p-6 space-y-5 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h3 className="text-lg font-black text-white">Badge Collection</h3>
+                <p className="text-xs text-neutral-400">
+                  {equippedBadgeIds.length} of {MAX_EQUIPPED_BADGES} pinned • Click any badge to inspect tiers
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <Link
+                  href="/profile/badges"
+                  onClick={() => setBadgeDrawerOpen(false)}
+                  className="rounded-xl border border-purple-500/40 bg-purple-500/15 hover:bg-purple-500/25 px-3 py-1.5 text-xs font-semibold text-purple-200 transition-colors"
+                >
+                  View all badges →
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => setBadgeDrawerOpen(false)}
+                  className="grid h-8 w-8 place-items-center rounded-full border border-white/10 bg-white/5 text-neutral-400 hover:text-white cursor-pointer"
+                  aria-label="Close badge collection"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-4">
+              {BADGE_CATEGORIES.map((cat) => {
+                const items = BADGE_CATALOG.filter((b) => b.category === cat);
+                if (items.length === 0) return null;
+                return (
+                  <div key={cat} className="space-y-2">
+                    <div className="text-[10px] font-mono font-bold uppercase tracking-widest text-neutral-500">
+                      {BADGE_CATEGORY_LABELS[cat]}
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {items.map((b) => (
+                        <AtsuBadgePill
+                          key={b.id}
+                          badge={b}
+                          onClick={() => {
+                            setBadgeDrawerOpen(false);
+                            setActiveBadgeDetail(b);
+                          }}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {activeBadgeDetail && (
+        <BadgeDetailModal
+          badge={activeBadgeDetail}
+          isEquipped={equippedBadgeIds.includes(activeBadgeDetail.id)}
+          onToggleEquip={handleToggleBadgeEquip}
+          onClose={() => setActiveBadgeDetail(null)}
+        />
+      )}
+
+      {/* Interactive Drag-to-Reposition & Zoom Studio (Avatar & Cover) */}
+      <MediaAdjustModal
+        open={adjustModal !== null}
+        mode={adjustModal || "cover"}
+        src={
+          adjustModal === "avatar"
+            ? prefs.avatarUrl || ""
+            : resolvedBanner.src || "/brand/mommyscans-hero.jpg?v=manhwa2k"
+        }
+        isVideo={adjustModal === "cover" ? resolvedBanner.isVideo : false}
+        initialFrame={adjustModal === "avatar" ? avatarFrame : bannerFrame}
+        avatarShape={avatarShape}
+        onClose={() => setAdjustModal(null)}
+        onApply={handleApplyAdjustment}
+      />
     </div>
   );
 }

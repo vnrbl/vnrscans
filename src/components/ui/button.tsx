@@ -3,9 +3,14 @@
 import * as React from "react";
 import { Slot } from "@radix-ui/react-slot";
 import { cva, type VariantProps } from "class-variance-authority";
-import { motion } from "framer-motion";
+import dynamic from "next/dynamic";
 import { cn } from "@/lib/utils";
-import { LiquidMetal } from "@/components/ui/liquid-metal";
+
+// Load the WebGL shader only when a liquid button actually renders.
+const LiquidMetal = dynamic(
+  () => import("@/components/ui/liquid-metal").then((m) => m.LiquidMetal),
+  { ssr: false }
+);
 
 const buttonVariants = cva(
   "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 disabled:cursor-not-allowed [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
@@ -23,7 +28,7 @@ const buttonVariants = cva(
         ghost: "hover:bg-accent hover:text-accent-foreground",
         link: "text-primary underline-offset-4 hover:underline",
         liquid:
-          "border-none bg-transparent p-0 text-white rounded-full shadow-[0_10px_30px_-5px_rgba(168,85,247,0.4)] hover:shadow-[0_15px_35px_-4px_rgba(168,85,247,0.6)]",
+          "border-none bg-transparent p-0 text-white rounded-full shadow-[0_10px_30px_-5px_var(--accent-glow)] hover:shadow-[0_15px_35px_-4px_var(--accent-glow)]",
         animated:
           "border border-neutral-700/70 bg-neutral-900/90 text-white shadow-lg hover:border-purple-500/50 hover:bg-neutral-800",
       },
@@ -148,5 +153,3 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
 Button.displayName = "Button";
 
 export { Button, buttonVariants };
-export { LiquidMetalButton } from "@/components/ui/liquid-metal";
-export { AnimatedButton } from "@/components/ui/animated-button";

@@ -1,7 +1,7 @@
 "use client";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useState, useEffect, useRef, type ReactNode } from "react";
+import { useState, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 
 import dynamic from "next/dynamic";
@@ -26,6 +26,8 @@ const Footer = dynamic(
 import { Toaster } from "@/components/ui/sonner";
 import { supabase, isSupabaseConfigured } from "@/integrations/supabase/client";
 import { SmoothScrollProvider } from "@/components/motion/SmoothScrollProvider";
+import { ChristmasThemeOverlay } from "@/components/ChristmasThemeOverlay";
+import { GlobalDiceRollModal } from "@/components/DiceRollOverlay";
 import { isReaderLayoutPath } from "@/lib/layout";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import { ReaderSettingsProvider } from "@/contexts/ReaderSettingsContext";
@@ -85,8 +87,14 @@ function AppShell({ children }: { children: ReactNode }) {
     TEMPLATE_CONFIG.defaultNavbar
   );
 
-  useEffect(() => {
-    const syncNavbar = () => setNavbarVariant(getActiveNavbarVariant());
+  const useIsoLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
+
+  useIsoLayoutEffect(() => {
+    const syncNavbar = () => {
+      const active = getActiveNavbarVariant();
+      setNavbarVariant(active);
+      document.documentElement.setAttribute("data-nav-variant", active);
+    };
     syncNavbar();
     window.addEventListener(SITE_NAVBAR_EVENT, syncNavbar);
     window.addEventListener("storage", syncNavbar);
@@ -128,6 +136,7 @@ function AppShell({ children }: { children: ReactNode }) {
   if (bare) {
     return (
       <SmoothScrollProvider>
+        <ChristmasThemeOverlay />
         <NavigationProgress />
         {children}
         <Toaster />
@@ -166,8 +175,9 @@ function AppShell({ children }: { children: ReactNode }) {
           suppressHydrationWarning
         >
           {ambientBackdrop}
+          <ChristmasThemeOverlay />
           <NavigationProgress />
-          <div className="relative z-40">
+          <div className="relative z-40" data-nav-chrome="sidenav">
             <SimpleSidenav />
           </div>
           <div className="relative z-10 flex min-w-0 flex-1 flex-col">
@@ -176,6 +186,7 @@ function AppShell({ children }: { children: ReactNode }) {
             <main className="flex-1">{children}</main>
             <Footer />
           </div>
+          <GlobalDiceRollModal />
           <Toaster />
           <PwaInstallPrompt />
         </div>
@@ -189,14 +200,18 @@ function AppShell({ children }: { children: ReactNode }) {
         {ambientBackdrop}
         <div className="relative z-10 flex min-h-screen flex-col">
           {maintenanceBanner}
+          <ChristmasThemeOverlay />
           <NavigationProgress />
           <AnnouncementBanner />
-          <Navbar />
+          <div data-nav-chrome="spotlight">
+            <Navbar />
+          </div>
           <main className="flex-1 pb-[calc(3.5rem+env(safe-area-inset-bottom,0px))] sm:pb-0">
             {children}
           </main>
           <Footer />
         </div>
+        <GlobalDiceRollModal />
         <Toaster />
         <PwaInstallPrompt />
       </div>

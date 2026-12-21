@@ -14,8 +14,8 @@ const SERIES = [
     slug: "solo-leveling",
     title: "Solo Leveling",
     genre: "Action • Fantasy • System",
-    cover: "solo-leveling.jpg",
-    banner: "solo-leveling.jpg",
+    cover: "solo-leveling.webp",
+    banner: "solo-leveling.webp",
     accent: "#a855f7",
     accentSoft: "#c084fc",
     bg: "#090612",
@@ -31,8 +31,8 @@ const SERIES = [
     slug: "omniscient-reader",
     title: "Omniscient Reader",
     genre: "Action • Adventure • Fantasy",
-    cover: "omniscient-reader.jpg",
-    banner: "omniscient-reader.jpg",
+    cover: "omniscient-reader.webp",
+    banner: "omniscient-reader.webp",
     accent: "#38bdf8",
     accentSoft: "#7dd3fc",
     bg: "#060b14",
@@ -48,8 +48,8 @@ const SERIES = [
     slug: "tower-of-god",
     title: "Tower of God",
     genre: "Action • Adventure • Mystery",
-    cover: "tower-of-god.jpg",
-    banner: "tower-of-god.jpg",
+    cover: "tower-of-god.webp",
+    banner: "tower-of-god.webp",
     accent: "#f59e0b",
     accentSoft: "#fcd34d",
     bg: "#0a0d16",
@@ -65,8 +65,8 @@ const SERIES = [
     slug: "the-greatest-estate-developer",
     title: "The Greatest Estate Developer",
     genre: "Comedy • Fantasy • Adventure",
-    cover: "the-greatest-estate-developer.png",
-    banner: "the-greatest-estate-developer.jpg",
+    cover: "the-greatest-estate-developer.webp",
+    banner: "the-greatest-estate-developer.webp",
     accent: "#eab308",
     accentSoft: "#fde047",
     bg: "#100c05",
@@ -82,8 +82,8 @@ const SERIES = [
     slug: "return-of-the-blossoming-blade",
     title: "Return of the Blossoming Blade",
     genre: "Action • Martial Arts • Comedy",
-    cover: "return-of-the-blossoming-blade.png",
-    banner: "return-of-the-blossoming-blade.jpg",
+    cover: "return-of-the-blossoming-blade.webp",
+    banner: "return-of-the-blossoming-blade.webp",
     accent: "#ec4899",
     accentSoft: "#f9a8d4",
     bg: "#12060e",
@@ -132,8 +132,8 @@ async function buildPages() {
       .resize(800, 1200, { fit: "cover", position: "attention" })
       .modulate({ brightness: 1.03, saturation: 1.06 })
       .sharpen()
-      .jpeg({ quality: 88, mozjpeg: true })
-      .toFile(path.join(PAGES_DIR, `${s.slug}-panel-1.jpg`));
+      .webp({ quality: 80, effort: 4 })
+      .toFile(path.join(PAGES_DIR, `${s.slug}-panel-1.webp`));
 
     // Page 3: Dual-frame widescreen official banner + dramatic close-up strip
     const topBanner = await sharp(bannerPath)
@@ -166,8 +166,8 @@ async function buildPages() {
         { input: dividerSvg, left: 0, top: 0 },
         { input: bottomDetail, left: 20, top: 522 },
       ])
-      .jpeg({ quality: 86, mozjpeg: true })
-      .toFile(path.join(PAGES_DIR, `${s.slug}-panel-2.jpg`));
+      .webp({ quality: 80, effort: 4 })
+      .toFile(path.join(PAGES_DIR, `${s.slug}-panel-2.webp`));
 
     for (const ch of s.chapters) {
       const chNum = ch.num;
@@ -221,8 +221,8 @@ async function buildPages() {
 
       await sharp(bannerBg)
         .composite([{ input: Buffer.from(bannerOverlaySvg), top: 0, left: 0 }])
-        .jpeg({ quality: 86, mozjpeg: true })
-        .toFile(path.join(PAGES_DIR, `${s.slug}-ch${chNum}-banner.jpg`));
+        .webp({ quality: 80, effort: 4 })
+        .toFile(path.join(PAGES_DIR, `${s.slug}-ch${chNum}-banner.webp`));
 
       const nextLabel =
         chNum < 5
@@ -264,8 +264,8 @@ async function buildPages() {
 </svg>`;
 
       await sharp(Buffer.from(outroSvg))
-        .jpeg({ quality: 86, mozjpeg: true })
-        .toFile(path.join(PAGES_DIR, `${s.slug}-ch${chNum}-outro.jpg`));
+        .webp({ quality: 80, effort: 4 })
+        .toFile(path.join(PAGES_DIR, `${s.slug}-ch${chNum}-outro.webp`));
     }
   }
 

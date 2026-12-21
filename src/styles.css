@@ -81,6 +81,8 @@
   --color-muted-foreground:        var(--muted-foreground);
   --color-accent:                  var(--accent);
   --color-accent-foreground:       var(--accent-foreground);
+  --color-accent-secondary:        var(--accent-secondary);
+  --color-accent-highlight:        var(--accent-highlight);
   --color-destructive:             var(--destructive);
   --color-destructive-foreground:  var(--destructive-foreground);
   --color-border:                  var(--border);
@@ -313,7 +315,8 @@
      * the site identifiable as vnrscans, not a pure SpaceX clone.
      */
     background-image:
-      radial-gradient(ellipse 60% 30% at 50% -5%, oklch(0.68 0.22 305 / 0.06), transparent 50%);
+      radial-gradient(ellipse 68% 40% at 18% -6%, color-mix(in srgb, var(--accent-primary) 11%, transparent), transparent 62%),
+      radial-gradient(ellipse 52% 36% at 88% 4%, color-mix(in srgb, var(--accent-highlight) 6%, transparent), transparent 58%);
 
     /*
      * SpaceX typography:
@@ -1165,18 +1168,20 @@ article.font-novel * {
 
 /* ── Welcome banner (home page) ─────────────────────────────────────────── */
 .welcome-banner {
-  background: linear-gradient(135deg, rgba(20, 12, 40, 0.75), rgba(8, 8, 12, 0.85));
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  animation: welcomeSlideIn 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--surface-2) 92%, var(--accent-primary) 8%),
+    var(--surface-1)
+  );
+  animation: welcomeSlideIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* Slow-shifting aurora wash behind the content */
+/* Slow-shifting 3-color theme-synced aurora wash behind the content */
 .welcome-banner__aurora {
   background:
-    radial-gradient(60% 120% at 15% 20%, rgba(147, 51, 234, 0.28), transparent 60%),
-    radial-gradient(50% 100% at 85% 80%, rgba(217, 70, 239, 0.2), transparent 60%),
-    radial-gradient(40% 90% at 55% 10%, rgba(88, 28, 135, 0.25), transparent 65%);
+    radial-gradient(60% 120% at 15% 20%, color-mix(in srgb, var(--accent-primary) 16%, transparent), transparent 60%),
+    radial-gradient(50% 100% at 85% 80%, color-mix(in srgb, var(--accent-secondary) 12%, transparent), transparent 60%),
+    radial-gradient(40% 90% at 55% 10%, color-mix(in srgb, var(--accent-highlight) 10%, transparent), transparent 65%);
   background-size: 200% 200%;
   animation: welcomeAurora 14s ease-in-out infinite alternate;
 }
@@ -1187,7 +1192,7 @@ article.font-novel * {
 
 /* Twinkling stars */
 .welcome-banner__star {
-  opacity: 0.15;
+  opacity: 0.25;
   animation: welcomeTwinkle 3.2s ease-in-out infinite;
 }
 
@@ -1200,9 +1205,9 @@ article.font-novel * {
 /* Icon badge breathing */
 .welcome-banner__badge { animation: welcomeBreath 3.4s ease-in-out infinite; }
 
-/* Staggered content rise-in */
-.welcome-banner__rise { animation: welcomeRise 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.25s both; }
-.welcome-banner__rise--late { animation-delay: 0.45s; }
+/* Crisp fast content rise-in (zero blank fade window) */
+.welcome-banner__rise { animation: welcomeRise 0.35s cubic-bezier(0.22, 1, 0.36, 1) 0.04s both; }
+.welcome-banner__rise--late { animation-delay: 0.08s; }
 
 @keyframes welcomeSlideIn {
   from { opacity: 0; transform: translateY(-14px) scale(0.985); }
@@ -1309,44 +1314,6 @@ body {
   border-color: var(--accent-hex, rgba(255, 255, 255, 0.18));
 }
 
-/* Light-mode surface harmony for Clean Paper theme */
-html[data-color-theme="clean-paper"] {
-  --foreground: #0f172a;
-  --card-foreground: #0f172a;
-  --popover: #ffffff;
-  --popover-foreground: #0f172a;
-  --muted: #e2e8f0;
-  --muted-foreground: #475569;
-  --secondary: #e2e8f0;
-  --secondary-foreground: #1e293b;
-  --border: rgba(15, 23, 42, 0.12);
-}
-
-html[data-color-theme="clean-paper"] body {
-  background-color: var(--background, #f5f6f8);
-  color: #0f172a;
-}
-
-html[data-color-theme="clean-paper"] .editorial-eyebrow {
-  color: rgba(15, 23, 42, 0.68);
-}
-
-html[data-color-theme="clean-paper"] .text-white {
-  color: #0f172a;
-}
-
-html[data-color-theme="clean-paper"] .text-neutral-300,
-html[data-color-theme="clean-paper"] .text-neutral-400 {
-  color: #475569;
-}
-
-html[data-color-theme="clean-paper"] .bg-\[\#06060a\],
-html[data-color-theme="clean-paper"] .bg-\[\#0a0a0c\],
-html[data-color-theme="clean-paper"] .bg-\[\#0b0b12\],
-html[data-color-theme="clean-paper"] .bg-\[\#08080c\] {
-  background-color: var(--surface-theme, #ffffff);
-}
-
 /* Native CSS scroll-driven progress rail (Modern Web Guidance) */
 .scroll-progress-rail {
   position: fixed;
@@ -1416,6 +1383,657 @@ img {
 :focus-visible {
   outline: 2px solid var(--accent-hex, #a855f7);
   outline-offset: 2px;
+}
+
+/* Footer wordmark reveal (replaces framer-motion whileInView) */
+@keyframes wordmarkReveal {
+  from {
+    transform: translateY(-100%);
+    opacity: 0.4;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.wordmark-reveal {
+  animation: wordmarkReveal 0.72s cubic-bezier(0.165, 0.84, 0.44, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wordmark-reveal {
+    animation: none;
+  }
+}
+
+/* Official Lenis Smooth Scroll Integration */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+.lenis.lenis-smooth [data-lenis-prevent] {
+  overscroll-behavior: contain;
+}
+.lenis.lenis-stopped {
+  overflow: hidden;
+}
+
+/* Luxury Dark-Winter Christmas Theme (christmas-noir) */
+@keyframes christmasTwinkle {
+  0%, 100% {
+    opacity: 0.35;
+    transform: scale(0.88);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.18);
+  }
+}
+
+.christmas-garland-bulb {
+  animation-name: christmasTwinkle;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+html[data-color-theme="christmas-noir"] ::selection {
+  background: rgba(225, 29, 72, 0.45);
+  color: #fef3c7;
+}
+
+html[data-color-theme="christmas-noir"] .bento-surface:hover,
+html[data-color-theme="christmas-noir"] .glass-card:hover {
+  border-color: rgba(251, 191, 36, 0.36);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .christmas-garland-bulb {
+    animation: none;
+    opacity: 0.85;
+  }
+}
+
+/* Pre-hydration navbar variant guard (prevents wrong-nav flash on refresh) */
+html[data-nav-variant="spotlight"] [data-nav-chrome="sidenav"] {
+  display: none !important;
+}
+html[data-nav-variant="sidenav"] [data-nav-chrome="spotlight"] {
+  display: none !important;
+}
+
+/* 3D Dice Cube tumble animation (KaynScans-inspired Random Roll) */
+@keyframes diceCubeTumble {
+  0% {
+    transform: rotateX(0deg) rotateY(0deg) rotateZ(0deg) translateY(0px);
+  }
+  25% {
+    transform: rotateX(180deg) rotateY(90deg) rotateZ(45deg) translateY(-16px);
+  }
+  50% {
+    transform: rotateX(360deg) rotateY(220deg) rotateZ(120deg) translateY(-22px);
+  }
+  75% {
+    transform: rotateX(540deg) rotateY(310deg) rotateZ(240deg) translateY(-10px);
+  }
+  100% {
+    transform: rotateX(720deg) rotateY(360deg) rotateZ(360deg) translateY(0px);
+  }
+}
+
+@keyframes diceShadowPulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  50% {
+    transform: scale(0.72);
+    opacity: 0.28;
+  }
+}
+
+.dice-cube-spinning {
+  animation: diceCubeTumble 0.95s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.dice-shadow-spinning {
+  animation: diceShadowPulse 0.95s ease-in-out infinite;
+}
+
+/* ───────────────────────────────────────────────────────────────────────────
+ *  GLOBAL 3-COLOR THEME SYNC (60 / 30 / 10) + ZERO-ESCAPE PALETTE REMAP
+ *  Dynamically binds ALL decorative Tailwind color families & neutral surface
+ *  ramps to the active theme's 3-color triad + canvas/ink tokens so literally
+ *  every element reacts instantaneously with zero leftover hardcoded colors.
+ * ─────────────────────────────────────────────────────────────────────────── */
+:root {
+  --bg-canvas: #050b09;
+  --accent-primary: #e11d48;
+  --accent-secondary: #10b981;
+  --accent-highlight: #fbbf24;
+  --accent-soft: color-mix(in srgb, var(--accent-primary) 16%, transparent);
+  --accent-border: color-mix(in srgb, var(--accent-primary) 45%, transparent);
+  --accent-glow: color-mix(in srgb, var(--accent-primary) 32%, transparent);
+  --accent-secondary-soft: color-mix(in srgb, var(--accent-secondary) 16%, transparent);
+  --accent-secondary-border: color-mix(in srgb, var(--accent-secondary) 42%, transparent);
+  --accent-secondary-glow: color-mix(in srgb, var(--accent-secondary) 28%, transparent);
+  --accent-highlight-soft: color-mix(in srgb, var(--accent-highlight) 16%, transparent);
+  --accent-highlight-border: color-mix(in srgb, var(--accent-highlight) 42%, transparent);
+  --accent-highlight-glow: color-mix(in srgb, var(--accent-highlight) 28%, transparent);
+  --surface-1: #0c1714;
+  --surface-2: #12211d;
+  --surface-3: #1b2f29;
+  --surface-elevated: #12211d;
+  --border-subtle: rgba(255, 255, 255, 0.07);
+  --border-default: rgba(251, 191, 36, 0.16);
+  --border-strong: color-mix(in srgb, var(--accent-primary) 38%, rgba(255, 255, 255, 0.2));
+  --text-primary: #f8fafc;
+  --text-muted: #9db0a9;
+}
+
+html[data-color-theme] {
+  /* Bind Tailwind v4 semantic surface/ink utilities directly to active theme */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-surface-1: var(--surface-1);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-border: var(--sidebar-border);
+
+  /* Primary accent ramp: purple, violet, fuchsia, pink, rose, red -> --accent-primary */
+  --color-purple-50:  color-mix(in srgb, var(--accent-primary) 14%, #ffffff);
+  --color-purple-100: color-mix(in srgb, var(--accent-primary) 26%, #ffffff);
+  --color-purple-200: color-mix(in srgb, var(--accent-primary) 42%, #ffffff);
+  --color-purple-300: color-mix(in srgb, var(--accent-primary) 64%, #ffffff);
+  --color-purple-400: color-mix(in srgb, var(--accent-primary) 82%, #ffffff);
+  --color-purple-500: var(--accent-primary);
+  --color-purple-600: color-mix(in srgb, var(--accent-primary) 88%, #000000);
+  --color-purple-700: color-mix(in srgb, var(--accent-primary) 72%, #000000);
+  --color-purple-800: color-mix(in srgb, var(--accent-primary) 54%, #000000);
+  --color-purple-900: color-mix(in srgb, var(--accent-primary) 36%, #000000);
+  --color-purple-950: color-mix(in srgb, var(--accent-primary) 22%, #000000);
+
+  --color-violet-50:  color-mix(in srgb, var(--accent-primary) 14%, #ffffff);
+  --color-violet-100: color-mix(in srgb, var(--accent-primary) 26%, #ffffff);
+  --color-violet-200: color-mix(in srgb, var(--accent-primary) 42%, #ffffff);
+  --color-violet-300: color-mix(in srgb, var(--accent-primary) 64%, #ffffff);
+  --color-violet-400: color-mix(in srgb, var(--accent-primary) 82%, #ffffff);
+  --color-violet-500: var(--accent-primary);
+  --color-violet-600: color-mix(in srgb, var(--accent-primary) 88%, #000000);
+  --color-violet-700: color-mix(in srgb, var(--accent-primary) 72%, #000000);
+  --color-violet-800: color-mix(in srgb, var(--accent-primary) 54%, #000000);
+  --color-violet-900: color-mix(in srgb, var(--accent-primary) 36%, #000000);
+  --color-violet-950: color-mix(in srgb, var(--accent-primary) 22%, #000000);
+
+  --color-fuchsia-100: color-mix(in srgb, var(--accent-primary) 26%, #ffffff);
+  --color-fuchsia-200: color-mix(in srgb, var(--accent-primary) 44%, #ffffff);
+  --color-fuchsia-300: color-mix(in srgb, var(--accent-primary) 66%, #ffffff);
+  --color-fuchsia-400: color-mix(in srgb, var(--accent-primary) 84%, #ffffff);
+  --color-fuchsia-500: var(--accent-primary);
+  --color-fuchsia-600: color-mix(in srgb, var(--accent-primary) 86%, #000000);
+  --color-fuchsia-700: color-mix(in srgb, var(--accent-primary) 70%, #000000);
+  --color-fuchsia-900: color-mix(in srgb, var(--accent-primary) 34%, #000000);
+  --color-fuchsia-950: color-mix(in srgb, var(--accent-primary) 20%, #000000);
+
+  --color-pink-100: color-mix(in srgb, var(--accent-primary) 24%, #ffffff);
+  --color-pink-200: color-mix(in srgb, var(--accent-primary) 42%, #ffffff);
+  --color-pink-300: color-mix(in srgb, var(--accent-primary) 64%, #ffffff);
+  --color-pink-400: color-mix(in srgb, var(--accent-primary) 82%, #ffffff);
+  --color-pink-500: var(--accent-primary);
+  --color-pink-600: color-mix(in srgb, var(--accent-primary) 88%, #000000);
+  --color-pink-700: color-mix(in srgb, var(--accent-primary) 72%, #000000);
+  --color-pink-900: color-mix(in srgb, var(--accent-primary) 34%, #000000);
+  --color-pink-950: color-mix(in srgb, var(--accent-primary) 20%, #000000);
+
+  --color-rose-100: color-mix(in srgb, var(--accent-primary) 24%, #ffffff);
+  --color-rose-200: color-mix(in srgb, var(--accent-primary) 42%, #ffffff);
+  --color-rose-300: color-mix(in srgb, var(--accent-primary) 64%, #ffffff);
+  --color-rose-400: color-mix(in srgb, var(--accent-primary) 82%, #ffffff);
+  --color-rose-500: var(--accent-primary);
+  --color-rose-600: color-mix(in srgb, var(--accent-primary) 88%, #000000);
+  --color-rose-700: color-mix(in srgb, var(--accent-primary) 72%, #000000);
+  --color-rose-900: color-mix(in srgb, var(--accent-primary) 36%, #000000);
+  --color-rose-950: color-mix(in srgb, var(--accent-primary) 22%, #000000);
+
+  --color-red-200: color-mix(in srgb, var(--accent-primary) 42%, #ffffff);
+  --color-red-300: color-mix(in srgb, var(--accent-primary) 64%, #ffffff);
+  --color-red-400: color-mix(in srgb, var(--accent-primary) 82%, #ffffff);
+  --color-red-500: var(--accent-primary);
+  --color-red-600: color-mix(in srgb, var(--accent-primary) 88%, #000000);
+  --color-red-700: color-mix(in srgb, var(--accent-primary) 72%, #000000);
+  --color-red-900: color-mix(in srgb, var(--accent-primary) 36%, #000000);
+  --color-red-950: color-mix(in srgb, var(--accent-primary) 22%, #000000);
+
+  /* Secondary accent ramp: emerald, green, teal, cyan, sky, blue, indigo -> --accent-secondary */
+  --color-emerald-200: color-mix(in srgb, var(--accent-secondary) 42%, #ffffff);
+  --color-emerald-300: color-mix(in srgb, var(--accent-secondary) 64%, #ffffff);
+  --color-emerald-400: color-mix(in srgb, var(--accent-secondary) 82%, #ffffff);
+  --color-emerald-500: var(--accent-secondary);
+  --color-emerald-600: color-mix(in srgb, var(--accent-secondary) 88%, #000000);
+  --color-emerald-700: color-mix(in srgb, var(--accent-secondary) 72%, #000000);
+  --color-emerald-800: color-mix(in srgb, var(--accent-secondary) 54%, #000000);
+  --color-emerald-900: color-mix(in srgb, var(--accent-secondary) 36%, #000000);
+  --color-emerald-950: color-mix(in srgb, var(--accent-secondary) 22%, #000000);
+
+  --color-green-200: color-mix(in srgb, var(--accent-secondary) 42%, #ffffff);
+  --color-green-300: color-mix(in srgb, var(--accent-secondary) 64%, #ffffff);
+  --color-green-400: color-mix(in srgb, var(--accent-secondary) 82%, #ffffff);
+  --color-green-500: var(--accent-secondary);
+  --color-green-600: color-mix(in srgb, var(--accent-secondary) 88%, #000000);
+  --color-green-700: color-mix(in srgb, var(--accent-secondary) 72%, #000000);
+  --color-green-900: color-mix(in srgb, var(--accent-secondary) 36%, #000000);
+  --color-green-950: color-mix(in srgb, var(--accent-secondary) 22%, #000000);
+
+  --color-teal-200: color-mix(in srgb, var(--accent-secondary) 42%, #ffffff);
+  --color-teal-300: color-mix(in srgb, var(--accent-secondary) 64%, #ffffff);
+  --color-teal-400: color-mix(in srgb, var(--accent-secondary) 82%, #ffffff);
+  --color-teal-500: var(--accent-secondary);
+  --color-teal-600: color-mix(in srgb, var(--accent-secondary) 88%, #000000);
+  --color-teal-700: color-mix(in srgb, var(--accent-secondary) 72%, #000000);
+  --color-teal-900: color-mix(in srgb, var(--accent-secondary) 36%, #000000);
+  --color-teal-950: color-mix(in srgb, var(--accent-secondary) 22%, #000000);
+
+  --color-cyan-200: color-mix(in srgb, var(--accent-secondary) 42%, #ffffff);
+  --color-cyan-300: color-mix(in srgb, var(--accent-secondary) 64%, #ffffff);
+  --color-cyan-400: color-mix(in srgb, var(--accent-secondary) 82%, #ffffff);
+  --color-cyan-500: var(--accent-secondary);
+  --color-cyan-600: color-mix(in srgb, var(--accent-secondary) 88%, #000000);
+  --color-cyan-700: color-mix(in srgb, var(--accent-secondary) 72%, #000000);
+  --color-cyan-900: color-mix(in srgb, var(--accent-secondary) 36%, #000000);
+  --color-cyan-950: color-mix(in srgb, var(--accent-secondary) 22%, #000000);
+
+  --color-sky-200: color-mix(in srgb, var(--accent-secondary) 42%, #ffffff);
+  --color-sky-300: color-mix(in srgb, var(--accent-secondary) 64%, #ffffff);
+  --color-sky-400: color-mix(in srgb, var(--accent-secondary) 82%, #ffffff);
+  --color-sky-500: var(--accent-secondary);
+  --color-sky-600: color-mix(in srgb, var(--accent-secondary) 88%, #000000);
+  --color-sky-700: color-mix(in srgb, var(--accent-secondary) 72%, #000000);
+  --color-sky-900: color-mix(in srgb, var(--accent-secondary) 36%, #000000);
+  --color-sky-950: color-mix(in srgb, var(--accent-secondary) 22%, #000000);
+
+  --color-blue-200: color-mix(in srgb, var(--accent-secondary) 42%, #ffffff);
+  --color-blue-300: color-mix(in srgb, var(--accent-secondary) 64%, #ffffff);
+  --color-blue-400: color-mix(in srgb, var(--accent-secondary) 82%, #ffffff);
+  --color-blue-500: var(--accent-secondary);
+  --color-blue-600: color-mix(in srgb, var(--accent-secondary) 88%, #000000);
+  --color-blue-700: color-mix(in srgb, var(--accent-secondary) 72%, #000000);
+  --color-blue-900: color-mix(in srgb, var(--accent-secondary) 36%, #000000);
+  --color-blue-950: color-mix(in srgb, var(--accent-secondary) 22%, #000000);
+
+  --color-indigo-200: color-mix(in srgb, var(--accent-secondary) 42%, #ffffff);
+  --color-indigo-300: color-mix(in srgb, var(--accent-secondary) 64%, #ffffff);
+  --color-indigo-400: color-mix(in srgb, var(--accent-secondary) 82%, #ffffff);
+  --color-indigo-500: var(--accent-secondary);
+  --color-indigo-600: color-mix(in srgb, var(--accent-secondary) 88%, #000000);
+  --color-indigo-700: color-mix(in srgb, var(--accent-secondary) 72%, #000000);
+  --color-indigo-900: color-mix(in srgb, var(--accent-secondary) 36%, #000000);
+  --color-indigo-950: color-mix(in srgb, var(--accent-secondary) 22%, #000000);
+
+  /* Highlight accent ramp: amber, yellow, orange -> --accent-highlight */
+  --color-amber-100: color-mix(in srgb, var(--accent-highlight) 28%, #ffffff);
+  --color-amber-200: color-mix(in srgb, var(--accent-highlight) 44%, #ffffff);
+  --color-amber-300: color-mix(in srgb, var(--accent-highlight) 66%, #ffffff);
+  --color-amber-400: color-mix(in srgb, var(--accent-highlight) 84%, #ffffff);
+  --color-amber-500: var(--accent-highlight);
+  --color-amber-600: color-mix(in srgb, var(--accent-highlight) 86%, #000000);
+  --color-amber-700: color-mix(in srgb, var(--accent-highlight) 70%, #000000);
+  --color-amber-900: color-mix(in srgb, var(--accent-highlight) 34%, #000000);
+  --color-amber-950: color-mix(in srgb, var(--accent-highlight) 20%, #000000);
+
+  --color-yellow-100: color-mix(in srgb, var(--accent-highlight) 28%, #ffffff);
+  --color-yellow-200: color-mix(in srgb, var(--accent-highlight) 44%, #ffffff);
+  --color-yellow-300: color-mix(in srgb, var(--accent-highlight) 66%, #ffffff);
+  --color-yellow-400: color-mix(in srgb, var(--accent-highlight) 84%, #ffffff);
+  --color-yellow-500: var(--accent-highlight);
+  --color-yellow-600: color-mix(in srgb, var(--accent-highlight) 86%, #000000);
+  --color-yellow-700: color-mix(in srgb, var(--accent-highlight) 70%, #000000);
+  --color-yellow-900: color-mix(in srgb, var(--accent-highlight) 34%, #000000);
+  --color-yellow-950: color-mix(in srgb, var(--accent-highlight) 20%, #000000);
+
+  --color-orange-200: color-mix(in srgb, var(--accent-highlight) 44%, #ffffff);
+  --color-orange-300: color-mix(in srgb, var(--accent-highlight) 66%, #ffffff);
+  --color-orange-400: color-mix(in srgb, var(--accent-highlight) 84%, #ffffff);
+  --color-orange-500: var(--accent-highlight);
+  --color-orange-600: color-mix(in srgb, var(--accent-highlight) 86%, #000000);
+  --color-orange-700: color-mix(in srgb, var(--accent-highlight) 70%, #000000);
+  --color-orange-900: color-mix(in srgb, var(--accent-highlight) 34%, #000000);
+  --color-orange-950: color-mix(in srgb, var(--accent-highlight) 20%, #000000);
+}
+
+/* Dark theme neutral surface tinting: every neutral/zinc/slate/gray/stone panel
+   and border automatically absorbs the active dark theme's base canvas hue. */
+html[data-color-theme]:not([data-color-theme="clean-paper"]) {
+  --color-neutral-950: color-mix(in srgb, var(--background) 88%, var(--surface-1));
+  --color-neutral-900: var(--surface-1);
+  --color-neutral-800: color-mix(in srgb, var(--surface-2) 86%, var(--foreground));
+  --color-neutral-700: color-mix(in srgb, var(--surface-2) 72%, var(--foreground));
+
+  --color-zinc-950: color-mix(in srgb, var(--background) 88%, var(--surface-1));
+  --color-zinc-900: var(--surface-1);
+  --color-zinc-800: color-mix(in srgb, var(--surface-2) 86%, var(--foreground));
+  --color-zinc-700: color-mix(in srgb, var(--surface-2) 72%, var(--foreground));
+
+  --color-slate-950: color-mix(in srgb, var(--background) 88%, var(--surface-1));
+  --color-slate-900: var(--surface-1);
+  --color-slate-800: color-mix(in srgb, var(--surface-2) 86%, var(--foreground));
+  --color-slate-700: color-mix(in srgb, var(--surface-2) 72%, var(--foreground));
+
+  --color-gray-950: color-mix(in srgb, var(--background) 88%, var(--surface-1));
+  --color-gray-900: var(--surface-1);
+  --color-gray-800: color-mix(in srgb, var(--surface-2) 86%, var(--foreground));
+  --color-gray-700: color-mix(in srgb, var(--surface-2) 72%, var(--foreground));
+
+  --color-stone-950: color-mix(in srgb, var(--background) 88%, var(--surface-1));
+  --color-stone-900: var(--surface-1);
+  --color-stone-800: color-mix(in srgb, var(--surface-2) 86%, var(--foreground));
+  --color-stone-700: color-mix(in srgb, var(--surface-2) 72%, var(--foreground));
+}
+
+/* Global themed selection & slim custom scrollbars */
+::selection {
+  background: color-mix(in srgb, var(--accent-primary) 42%, transparent);
+  color: #ffffff;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--accent-primary) 38%, rgba(255, 255, 255, 0.16)) transparent;
+}
+
+/* Rich editorial non-linear surface craft (inset top specular hairline + warm 3-color lift) */
+.bento-surface,
+.glass-card,
+.editorial-card {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    0 14px 32px rgba(0, 0, 0, 0.36);
+  transition:
+    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.24s ease,
+    box-shadow 0.24s ease;
+}
+
+.bento-surface:hover,
+.glass-card:hover,
+.editorial-card:hover {
+  border-color: var(--accent-border);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--accent-highlight) 28%, rgba(255, 255, 255, 0.12)),
+    0 18px 40px color-mix(in srgb, var(--accent-primary) 16%, rgba(0, 0, 0, 0.5));
+}
+
+.editorial-card:hover {
+  transform: translateY(-2px);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Clean Paper (Light Mode) full-contrast parity — keyed strictly on data-color-theme */
+html[data-color-theme="clean-paper"] {
+  --background: #f4f5f8;
+  --bg-canvas: #f4f5f8;
+  --surface-1: #ffffff;
+  --surface-2: #eceff5;
+  --surface-3: #e2e8f0;
+  --surface-elevated: #eceff5;
+  --surface-theme: #ffffff;
+  --card: #ffffff;
+  --popover: #ffffff;
+  --sidebar: #eaedf3;
+  --foreground: #0f172a;
+  --card-foreground: #0f172a;
+  --popover-foreground: #0f172a;
+  --muted: #e2e8f0;
+  --muted-foreground: #475569;
+  --secondary: #e2e8f0;
+  --secondary-foreground: #1e293b;
+  --border: rgba(15, 23, 42, 0.12);
+
+  --color-surface-1: #ffffff;
+  --color-surface-2: #eceff5;
+  --color-surface-3: #e2e8f0;
+  --color-card: #ffffff;
+  --color-popover: #ffffff;
+  --color-background: #f4f5f8;
+  --color-foreground: #0f172a;
+  --color-muted: #e2e8f0;
+  --color-muted-foreground: #475569;
+  --color-secondary: #e2e8f0;
+  --color-secondary-foreground: #1e293b;
+  --color-border: rgba(15, 23, 42, 0.12);
+
+  --color-neutral-950: #f4f5f8;
+  --color-neutral-900: #ffffff;
+  --color-neutral-800: #e2e8f0;
+  --color-neutral-700: #cbd5e1;
+  --color-neutral-600: #64748b;
+  --color-neutral-500: #475569;
+  --color-neutral-400: #334155;
+  --color-neutral-300: #1e293b;
+  --color-neutral-200: #0f172a;
+  --color-neutral-100: #0f172a;
+
+  --color-zinc-950: #f4f5f8;
+  --color-zinc-900: #ffffff;
+  --color-zinc-800: #e2e8f0;
+  --color-zinc-700: #cbd5e1;
+  --color-zinc-400: #334155;
+  --color-zinc-300: #1e293b;
+
+  --color-slate-950: #f4f5f8;
+  --color-slate-900: #ffffff;
+  --color-slate-800: #e2e8f0;
+  --color-slate-700: #cbd5e1;
+
+  --color-gray-950: #f4f5f8;
+  --color-gray-900: #ffffff;
+  --color-gray-800: #e2e8f0;
+  --color-gray-700: #cbd5e1;
+
+  --color-stone-950: #f4f5f8;
+  --color-stone-900: #ffffff;
+  --color-stone-800: #e2e8f0;
+  --color-stone-700: #cbd5e1;
+}
+
+html[data-color-theme="clean-paper"] body {
+  background-color: var(--background);
+  color: var(--foreground);
+}
+
+html[data-color-theme="clean-paper"] .editorial-eyebrow {
+  color: rgba(15, 23, 42, 0.68);
+}
+
+html[data-color-theme="clean-paper"] ::selection {
+  background: color-mix(in srgb, var(--accent-primary) 28%, transparent);
+  color: #0f172a;
+}
+
+html[data-color-theme="clean-paper"] .glass-panel,
+html[data-color-theme="clean-paper"] .glass-card,
+html[data-color-theme="clean-paper"] .bento-surface,
+html[data-color-theme="clean-paper"] .editorial-card {
+  background: rgba(255, 255, 255, 0.94);
+  border-color: rgba(15, 23, 42, 0.12);
+  color: #0f172a;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 10px 26px rgba(15, 23, 42, 0.08);
+}
+
+html[data-color-theme="clean-paper"] .editorial-card:hover,
+html[data-color-theme="clean-paper"] .glass-card:hover,
+html[data-color-theme="clean-paper"] .bento-surface:hover {
+  border-color: color-mix(in srgb, var(--accent-primary) 42%, transparent);
+  box-shadow: 0 14px 32px color-mix(in srgb, var(--accent-primary) 12%, rgba(15, 23, 42, 0.1));
+}
+
+html[data-color-theme="clean-paper"] aside[class*="border-r"] {
+  background-color: var(--sidebar) !important;
+  border-color: rgba(15, 23, 42, 0.1) !important;
+}
+
+html[data-color-theme="clean-paper"] .bg-black {
+  background-color: var(--background);
+}
+
+html[data-color-theme="clean-paper"] [class*="border-white/"] {
+  border-color: rgba(15, 23, 42, 0.12);
+}
+
+html[data-color-theme="clean-paper"] [class*="bg-white/["] {
+  background-color: rgba(15, 23, 42, 0.04);
+}
+
+html[data-color-theme="clean-paper"] .text-white {
+  color: #0f172a;
+}
+
+html[data-color-theme="clean-paper"] .text-neutral-300,
+html[data-color-theme="clean-paper"] .text-neutral-400 {
+  color: #334155;
+}
+
+html[data-color-theme="clean-paper"] .text-neutral-500 {
+  color: #475569;
+}
+
+/* Keep crisp white text on solid primary/secondary/accent buttons */
+html[data-color-theme="clean-paper"] button.bg-primary,
+html[data-color-theme="clean-paper"] a.bg-primary,
+html[data-color-theme="clean-paper"] .bg-primary,
+html[data-color-theme="clean-paper"] [class*="bg-primary"] .text-white,
+html[data-color-theme="clean-paper"] button.bg-purple-600,
+html[data-color-theme="clean-paper"] a.bg-purple-600,
+html[data-color-theme="clean-paper"] .bg-purple-600 .text-white,
+html[data-color-theme="clean-paper"] button.bg-emerald-600,
+html[data-color-theme="clean-paper"] a.bg-emerald-600,
+html[data-color-theme="clean-paper"] .bg-emerald-600 .text-white {
+  color: #ffffff;
+}
+
+/* Preserve crisp light typography inside intentionally dark-scrim hero overlays */
+html[data-color-theme="clean-paper"] .theme-preserve-white,
+html[data-color-theme="clean-paper"] .theme-preserve-white h1,
+html[data-color-theme="clean-paper"] .theme-preserve-white h2,
+html[data-color-theme="clean-paper"] .theme-preserve-white h3,
+html[data-color-theme="clean-paper"] .theme-preserve-white a.text-white,
+html[data-color-theme="clean-paper"] .theme-preserve-white div.text-white,
+html[data-color-theme="clean-paper"] .theme-preserve-white span.text-white,
+html[data-color-theme="clean-paper"] .theme-preserve-white .text-white,
+html[data-color-theme="clean-paper"] .theme-preserve-white [class*="text-white/"] {
+  color: #f8fafc !important;
+}
+
+html[data-color-theme="clean-paper"] .theme-preserve-white .text-neutral-200,
+html[data-color-theme="clean-paper"] .theme-preserve-white .text-neutral-300,
+html[data-color-theme="clean-paper"] .theme-preserve-white p.text-neutral-300,
+html[data-color-theme="clean-paper"] .theme-preserve-white [class*="text-neutral-200"],
+html[data-color-theme="clean-paper"] .theme-preserve-white [class*="text-neutral-300"] {
+  color: #e2e8f0 !important;
+}
+
+html[data-color-theme="clean-paper"] .theme-preserve-white .text-neutral-400,
+html[data-color-theme="clean-paper"] .theme-preserve-white [class*="text-neutral-400"] {
+  color: #cbd5e1 !important;
+}
+
+html[data-color-theme="clean-paper"] .theme-preserve-white [class*="border-white/"] {
+  border-color: rgba(255, 255, 255, 0.24) !important;
+}
+
+html[data-color-theme="clean-paper"] .theme-preserve-white [class*="bg-white/["],
+html[data-color-theme="clean-paper"] .theme-preserve-white [class*="bg-black/"] {
+  background-color: rgba(6, 6, 10, 0.56) !important;
+}
+
+/* Ensure series cover bottom-scrim overlay titles stay crisp */
+html[data-color-theme="clean-paper"] .aspect-\[2\/3\] .text-white,
+html[data-color-theme="clean-paper"] .aspect-\[3\/4\] .text-white,
+html[data-color-theme="clean-paper"] .group .bg-gradient-to-t .text-white,
+html[data-color-theme="clean-paper"] [class*="from-black"] .text-white {
+  color: #f8fafc !important;
+}
+
+html[data-color-theme="clean-paper"] [class*="text-neutral-300/"] {
+  color: #475569;
+}
+
+html[data-color-theme="clean-paper"] span.rounded.bg-\[var\(--surface-2\)\] {
+  background-color: rgba(15, 23, 42, 0.08) !important;
+  color: #0f172a !important;
+}
+
+/* Keep Light Mode footer crisp and legible */
+html[data-color-theme="clean-paper"] footer {
+  background-color: var(--surface-1);
+  color: #334155;
+}
+html[data-color-theme="clean-paper"] footer [class*="opacity-50"] {
+  opacity: 0.14;
+}
+
+/* ───────────────────────────────────────────────────────────────────────────
+ *  AUTH PAGE: Composite-only tilted drifting cover wall (KaynScans-inspired)
+ * ─────────────────────────────────────────────────────────────────────────── */
+@keyframes authWallDriftLeft {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes authWallDriftRight {
+  0% {
+    transform: translate3d(-50%, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.auth-wall-row-left {
+  animation: authWallDriftLeft 52s linear infinite;
+  will-change: transform;
+}
+
+.auth-wall-row-right {
+  animation: authWallDriftRight 58s linear infinite;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-wall-row-left,
+  .auth-wall-row-right {
+    animation: none;
+  }
 }
 
 

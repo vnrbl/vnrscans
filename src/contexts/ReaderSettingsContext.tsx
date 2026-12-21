@@ -8,6 +8,15 @@ import {
   type SiteColorThemeKey,
 } from "@/config/template";
 
+export type ReaderDeviceType = "mobile" | "tablet" | "desktop";
+export type ReaderSizePreset = "auto" | "compact" | "comfortable" | "wide" | "full" | "custom";
+
+export interface ReaderDeviceWidths {
+  mobile: number; // percentage (75-100)
+  tablet: number; // percentage (60-100)
+  desktop: number; // pixels (480-1440)
+}
+
 export interface ReaderSettings {
   readingDirection: "ltr" | "rtl" | "vertical";
   pageFit: "width" | "height" | "original";
@@ -22,6 +31,8 @@ export interface ReaderSettings {
   accentPreset: AccentPresetKey;
   colorTheme: SiteColorThemeKey;
   customAccentHex: string;
+  customSecondaryHex: string;
+  customHighlightHex: string;
   // atsu.moe Content Preferences & Reader Engine extensions
   enabledMediums: Array<"manhwa" | "manhua" | "manga" | "novel">;
   contentRating: "safe" | "suggestive" | "18+";
@@ -41,6 +52,20 @@ export interface ReaderSettings {
   imageSaturation: number;
   imageContrast: number;
   readerBgColor: string;
+  // atsu.moe In-Reader HUD & Advanced Engine
+  sizingMode: "clamp" | "natural";
+  continuousScroll: boolean;
+  chapterTransition: boolean;
+  pagedZoom: number;
+  previewStripMode: "attached" | "hover" | "off";
+  hideControls: boolean;
+  hideCursorWhileReading: boolean;
+  showPageProgress: boolean;
+  showChapterProgress: boolean;
+  loadingStrategy: "eager" | "lazy";
+  sizePreset: ReaderSizePreset;
+  deviceWidths: ReaderDeviceWidths;
+  snowfallEnabled: boolean;
 }
 
 const defaultSettings: ReaderSettings = {
@@ -57,6 +82,8 @@ const defaultSettings: ReaderSettings = {
   accentPreset: TEMPLATE_CONFIG.defaultAccent,
   colorTheme: TEMPLATE_CONFIG.defaultColorTheme,
   customAccentHex: "",
+  customSecondaryHex: "",
+  customHighlightHex: "",
   enabledMediums: ["manhwa", "manhua", "manga", "novel"],
   contentRating: "safe",
   excludedTags: [],
@@ -81,7 +108,123 @@ const defaultSettings: ReaderSettings = {
   imageSaturation: 100,
   imageContrast: 100,
   readerBgColor: "#000000",
+  sizingMode: "clamp",
+  continuousScroll: true,
+  chapterTransition: true,
+  pagedZoom: 1,
+  previewStripMode: "attached",
+  hideControls: false,
+  hideCursorWhileReading: false,
+  showPageProgress: true,
+  showChapterProgress: true,
+  loadingStrategy: "lazy",
+  sizePreset: "auto",
+  deviceWidths: {
+    mobile: 100,
+    tablet: 84,
+    desktop: 780,
+  },
+  snowfallEnabled: true,
 };
+
+export function detectReaderDevice(viewportWidth: number): ReaderDeviceType {
+  if (viewportWidth < 640) return "mobile";
+  if (viewportWidth < 1024) return "tablet";
+  return "desktop";
+}
+
+export function resolveReaderContainerLayout(
+  settings: Pick<ReaderSettings, "sizingMode" | "sizePreset" | "deviceWidths">,
+  viewportWidth: number
+): {
+  device: ReaderDeviceType;
+  maxWidthCss: string;
+  paddingClass: string;
+  readableLabel: string;
+} {
+  const device = detectReaderDevice(viewportWidth);
+
+  if (settings.sizingMode === "natural") {
+    return {
+      device,
+      maxWidthCss: "none",
+      paddingClass: "px-0",
+      readableLabel: "Natural 1:1",
+    };
+  }
+
+  const preset = settings.sizePreset || "auto";
+  const widths = settings.deviceWidths || defaultSettings.deviceWidths;
+
+  if (device === "mobile") {
+    if (preset === "compact") {
+      return { device, maxWidthCss: "92%", paddingClass: "px-2", readableLabel: "92%" };
+    }
+    if (preset === "custom") {
+      const pct = Math.max(75, Math.min(100, Math.round(widths.mobile || 100)));
+      return {
+        device,
+        maxWidthCss: `${pct}%`,
+        paddingClass: pct >= 98 ? "px-0" : "px-2",
+        readableLabel: `${pct}%`,
+      };
+    }
+    return { device, maxWidthCss: "100%", paddingClass: "px-0", readableLabel: "100% Full" };
+  }
+
+  if (device === "tablet") {
+    if (preset === "compact") {
+      return { device, maxWidthCss: "min(74vw, 640px)", paddingClass: "px-3", readableLabel: "74%" };
+    }
+    if (preset === "wide") {
+      return { device, maxWidthCss: "94%", paddingClass: "px-2", readableLabel: "94%" };
+    }
+    if (preset === "full") {
+      return { device, maxWidthCss: "100%", paddingClass: "px-0", readableLabel: "100% Full" };
+    }
+    if (preset === "custom") {
+      const pct = Math.max(60, Math.min(100, Math.round(widths.tablet || 84)));
+      return {
+        device,
+        maxWidthCss: `${pct}%`,
+        paddingClass: pct >= 98 ? "px-0" : "px-2",
+        readableLabel: `${pct}%`,
+      };
+    }
+    return {
+      device,
+      maxWidthCss: "min(86vw, 760px)",
+      paddingClass: "px-3",
+      readableLabel: "Auto (86%)",
+    };
+  }
+
+  // Desktop / PC / 2K+
+  if (preset === "compact") {
+    return { device, maxWidthCss: "640px", paddingClass: "px-4", readableLabel: "640px" };
+  }
+  if (preset === "comfortable") {
+    return { device, maxWidthCss: "780px", paddingClass: "px-4", readableLabel: "780px" };
+  }
+  if (preset === "wide") {
+    return { device, maxWidthCss: "980px", paddingClass: "px-4", readableLabel: "980px" };
+  }
+  if (preset === "full") {
+    return { device, maxWidthCss: "100%", paddingClass: "px-0", readableLabel: "100% Full" };
+  }
+  if (preset === "custom") {
+    const px = Math.max(480, Math.min(1440, Math.round(widths.desktop || 780)));
+    return { device, maxWidthCss: `${px}px`, paddingClass: "px-4", readableLabel: `${px}px` };
+  }
+
+  const autoPx = viewportWidth >= 1800 ? 840 : 780;
+  return {
+    device,
+    maxWidthCss: `${autoPx}px`,
+    paddingClass: "px-4",
+    readableLabel: `Auto (${autoPx}px)`,
+  };
+}
 
 interface ReaderSettingsContextType {
   settings: ReaderSettings;
@@ -95,28 +238,107 @@ function isValidHex(hex: string): boolean {
   return /^#[0-9a-fA-F]{6}$/.test((hex || "").trim());
 }
 
+function isLightHex(hex: string): boolean {
+  const clean = hex.replace("#", "");
+  if (clean.length !== 6) return false;
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  return (r * 299 + g * 587 + b * 114) / 1000 > 180;
+}
+
 function applyGlobalAppearance(settings: ReaderSettings) {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
   const themeDef =
     SITE_COLOR_THEMES[settings.colorTheme] ||
     SITE_COLOR_THEMES[TEMPLATE_CONFIG.defaultColorTheme] ||
-    SITE_COLOR_THEMES["obsidian-violet"];
+    SITE_COLOR_THEMES["christmas-noir"];
 
-  const activeAccentHex = isValidHex(settings.customAccentHex)
+  const primaryHex = isValidHex(settings.customAccentHex)
     ? settings.customAccentHex.trim()
     : themeDef.accentHex;
+  const secondaryHex = isValidHex(settings.customSecondaryHex)
+    ? settings.customSecondaryHex.trim()
+    : themeDef.secondaryHex;
+  const highlightHex = isValidHex(settings.customHighlightHex)
+    ? settings.customHighlightHex.trim()
+    : themeDef.highlightHex;
+  const primaryFg = isLightHex(primaryHex) ? "#0a0a0d" : "#ffffff";
+  const secondaryFg = isLightHex(secondaryHex) ? "#0a0a0d" : "#ffffff";
+  const isLightMode = themeDef.mode === "light";
 
+  // 60% — Base Canvas, Surface Ladder, Ink & Border Tokens
+  const surface3 = `color-mix(in srgb, ${themeDef.surfaceElevated} 88%, ${themeDef.fg})`;
+  const borderSubtle = isLightMode ? "rgba(15,23,42,0.08)" : "rgba(255,255,255,0.07)";
+  const borderDefault = themeDef.border;
+  const borderStrong = isLightMode ? "rgba(15,23,42,0.22)" : `color-mix(in srgb, ${primaryHex} 38%, rgba(255,255,255,0.2))`;
+
+  root.style.setProperty("--bg-canvas", themeDef.bg);
   root.style.setProperty("--background", themeDef.bg);
   root.style.setProperty("--card", themeDef.surface);
+  root.style.setProperty("--popover", themeDef.surfaceElevated);
   root.style.setProperty("--surface-theme", themeDef.surface);
+  root.style.setProperty("--surface-1", themeDef.surface);
+  root.style.setProperty("--surface-2", themeDef.surfaceElevated);
+  root.style.setProperty("--surface-3", surface3);
+  root.style.setProperty("--surface-elevated", themeDef.surfaceElevated);
+  root.style.setProperty("--secondary", themeDef.surfaceElevated);
+  root.style.setProperty("--muted", themeDef.surfaceElevated);
+  root.style.setProperty("--input", isLightMode ? "#ffffff" : `color-mix(in srgb, ${themeDef.surface} 85%, ${themeDef.fg} 6%)`);
   root.style.setProperty("--sidebar", themeDef.sidebar);
-  root.style.setProperty("--border-theme", themeDef.border);
-  root.style.setProperty("--accent", activeAccentHex);
-  root.style.setProperty("--ring", activeAccentHex);
-  root.style.setProperty("--accent-hex", activeAccentHex);
-  root.style.colorScheme = themeDef.mode;
+  root.style.setProperty("--sidebar-accent", themeDef.surfaceElevated);
+  root.style.setProperty("--sidebar-border", borderDefault);
+  root.style.setProperty("--sidebar-foreground", themeDef.fg);
+  root.style.setProperty("--sidebar-primary", primaryHex);
+  root.style.setProperty("--sidebar-primary-foreground", primaryFg);
+  root.style.setProperty("--sidebar-ring", primaryHex);
+  root.style.setProperty("--border", borderDefault);
+  root.style.setProperty("--border-theme", borderDefault);
+  root.style.setProperty("--border-subtle", borderSubtle);
+  root.style.setProperty("--border-default", borderDefault);
+  root.style.setProperty("--border-strong", borderStrong);
+  root.style.setProperty("--foreground", themeDef.fg);
+  root.style.setProperty("--text-primary", themeDef.fg);
+  root.style.setProperty("--text-secondary", `color-mix(in srgb, ${themeDef.fg} 80%, ${themeDef.fgMuted})`);
+  root.style.setProperty("--card-foreground", themeDef.fg);
+  root.style.setProperty("--popover-foreground", themeDef.fg);
+  root.style.setProperty("--secondary-foreground", themeDef.fg);
+  root.style.setProperty("--muted-foreground", themeDef.fgMuted);
+  root.style.setProperty("--text-muted", themeDef.fgMuted);
 
+  // 30% — Primary Brand Accent + derived soft/border/glow shades
+  root.style.setProperty("--primary", primaryHex);
+  root.style.setProperty("--primary-foreground", primaryFg);
+  root.style.setProperty("--accent", primaryHex);
+  root.style.setProperty("--accent-foreground", primaryFg);
+  root.style.setProperty("--ring", primaryHex);
+  root.style.setProperty("--accent-hex", primaryHex);
+  root.style.setProperty("--accent-primary", primaryHex);
+  root.style.setProperty("--accent-soft", `color-mix(in srgb, ${primaryHex} 16%, transparent)`);
+  root.style.setProperty("--accent-border", `color-mix(in srgb, ${primaryHex} 45%, transparent)`);
+  root.style.setProperty("--accent-glow", `color-mix(in srgb, ${primaryHex} 32%, transparent)`);
+
+  // 10% — Harmonized Secondary & Highlight Companion Pair + derived shades
+  root.style.setProperty("--accent-secondary", secondaryHex);
+  root.style.setProperty("--accent-secondary-foreground", secondaryFg);
+  root.style.setProperty("--accent-secondary-soft", `color-mix(in srgb, ${secondaryHex} 16%, transparent)`);
+  root.style.setProperty("--accent-secondary-border", `color-mix(in srgb, ${secondaryHex} 42%, transparent)`);
+  root.style.setProperty("--accent-secondary-glow", `color-mix(in srgb, ${secondaryHex} 28%, transparent)`);
+
+  root.style.setProperty("--accent-highlight", highlightHex);
+  root.style.setProperty("--accent-highlight-soft", `color-mix(in srgb, ${highlightHex} 16%, transparent)`);
+  root.style.setProperty("--accent-highlight-border", `color-mix(in srgb, ${highlightHex} 42%, transparent)`);
+  root.style.setProperty("--accent-highlight-glow", `color-mix(in srgb, ${highlightHex} 28%, transparent)`);
+
+  // Charts synced to 3-color theme triad
+  root.style.setProperty("--chart-1", primaryHex);
+  root.style.setProperty("--chart-2", secondaryHex);
+  root.style.setProperty("--chart-3", highlightHex);
+  root.style.setProperty("--chart-4", `color-mix(in srgb, ${primaryHex} 60%, ${secondaryHex})`);
+  root.style.setProperty("--chart-5", `color-mix(in srgb, ${primaryHex} 60%, ${highlightHex})`);
+
+  root.style.colorScheme = themeDef.mode;
   root.setAttribute("data-color-theme", themeDef.key);
   root.classList.remove("dark", "light");
   root.classList.add(themeDef.mode);
@@ -138,7 +360,14 @@ export function ReaderSettingsProvider({ children }: { children: React.ReactNode
     if (stored) {
       try {
         const parsed = JSON.parse(stored);
-        const merged: ReaderSettings = { ...defaultSettings, ...parsed };
+        const merged: ReaderSettings = {
+          ...defaultSettings,
+          ...parsed,
+          deviceWidths: {
+            ...defaultSettings.deviceWidths,
+            ...(parsed?.deviceWidths || {}),
+          },
+        };
         setSettings(merged);
         applyGlobalAppearance(merged);
         return;

@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { Star, BookOpen, Trophy, Users, Heart, ChevronDown, ChevronUp, Tag } from "lucide-react";
+import { Star, BookOpen, Trophy, Users, Heart, ChevronDown, ChevronUp, Tag, Clock } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { LiveSeriesEditor } from "@/components/admin/LiveSeriesEditor";
 import { FormattedText } from "@/components/FormattedText";
@@ -265,6 +265,47 @@ export const SeriesHeader = React.memo(function SeriesHeader({
           <span className="font-mono font-bold text-white">{Number(s.view_count || 0).toLocaleString()}</span>
           <span className="text-[11px] text-neutral-500 ml-1">views</span>
         </span>
+        {uniqueChapterCount > 0 && (() => {
+          const totalMin = Math.round(uniqueChapterCount * 3.5);
+          const hrs = Math.floor(totalMin / 60);
+          const mins = totalMin % 60;
+          const label = hrs > 0 ? `~${hrs}h ${mins}m` : `~${totalMin}m`;
+          return (
+            <span className="inline-flex items-center gap-1 text-neutral-400 font-sans">
+              <Clock className="h-3.5 w-3.5 text-purple-400" />
+              <span className="font-mono font-bold text-purple-200">{label}</span>
+              <span className="text-[11px] text-neutral-500">read time</span>
+            </span>
+          );
+        })()}
+      </div>
+
+      {/* atsu.moe 5-Column Metadata Strip */}
+      <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 rounded-2xl border border-white/10 bg-[#111116]/90 p-3.5 text-left">
+        <div className="min-w-0">
+          <div className="text-[9px] font-mono font-bold uppercase tracking-widest text-neutral-500">Type</div>
+          <div className="mt-0.5 text-xs font-semibold text-white capitalize truncate">{s.type || "Manhwa"}</div>
+        </div>
+        <div className="min-w-0">
+          <div className="text-[9px] font-mono font-bold uppercase tracking-widest text-neutral-500">Status</div>
+          <div className="mt-0.5 text-xs font-semibold text-emerald-300 truncate">{statusLabel(s.status || "ongoing")}</div>
+        </div>
+        <div className="min-w-0">
+          <div className="text-[9px] font-mono font-bold uppercase tracking-widest text-neutral-500">Year</div>
+          <div className="mt-0.5 text-xs font-semibold text-white font-mono truncate">{s.release_year || "2024"}</div>
+        </div>
+        <div className="min-w-0">
+          <div className="text-[9px] font-mono font-bold uppercase tracking-widest text-neutral-500">Author</div>
+          <div className="mt-0.5 text-xs font-semibold text-white truncate">
+            {authors.length > 0 ? authors[0] : artists.length > 0 ? artists[0] : "Studio Staff"}
+          </div>
+        </div>
+        <div className="min-w-0 col-span-2 sm:col-span-1">
+          <div className="text-[9px] font-mono font-bold uppercase tracking-widest text-neutral-500">Other Names</div>
+          <div className="mt-0.5 text-xs font-medium text-neutral-300 truncate" title={s.alternative_titles || ""}>
+            {s.alternative_titles || "—"}
+          </div>
+        </div>
       </div>
 
       {/* Series followed by ElasticStack */}
@@ -459,8 +500,8 @@ function LimitedTagPills({
   tags: Array<{ id?: string; name: string; slug: string; color?: string; icon?: string }>;
 }) {
   const [showAll, setShowAll] = React.useState(false);
-  const mobileTags = showAll ? tags : tags.slice(0, 10);
-  const desktopTags = showAll ? tags : tags.slice(0, 20);
+  const mobileTags = showAll ? tags : tags.slice(0, 6);
+  const desktopTags = showAll ? tags : tags.slice(0, 6);
 
   return (
     <>
@@ -482,27 +523,17 @@ function LimitedTagPills({
         ))}
       </span>
 
-      {!showAll && tags.length > 10 && (
+      {!showAll && tags.length > 6 && (
         <button
           type="button"
           onClick={() => setShowAll(true)}
-          className="inline-flex items-center rounded-md border border-purple-500/30 bg-purple-950/30 px-2.5 py-0.5 text-xs font-mono font-medium text-purple-300 transition-colors hover:bg-purple-900/50 hover:text-white md:hidden cursor-pointer"
+          className="inline-flex items-center rounded-md border border-purple-500/35 bg-purple-950/40 px-2.5 py-0.5 text-xs font-mono font-semibold text-purple-300 transition-colors hover:bg-purple-900/50 hover:text-white cursor-pointer"
         >
-          +{tags.length - 10} more
+          All tags ({tags.length}) &gt;
         </button>
       )}
 
-      {!showAll && tags.length > 20 && (
-        <button
-          type="button"
-          onClick={() => setShowAll(true)}
-          className="hidden items-center rounded-md border border-purple-500/30 bg-purple-950/30 px-2.5 py-0.5 text-xs font-mono font-medium text-purple-300 transition-colors hover:bg-purple-900/50 hover:text-white md:inline-flex cursor-pointer"
-        >
-          +{tags.length - 20} more
-        </button>
-      )}
-
-      {showAll && tags.length > 10 && (
+      {showAll && tags.length > 6 && (
         <button
           type="button"
           onClick={() => setShowAll(false)}
@@ -550,7 +581,7 @@ function ExpandableSynopsis({ text }: { text: string }) {
           onClick={() => setExpanded((prev) => !prev)}
           className="mt-1.5 inline-flex items-center text-xs font-mono font-bold uppercase tracking-wider text-purple-400 hover:text-purple-300 cursor-pointer transition-colors"
         >
-          [{expanded ? "less" : "more"}]
+          {expanded ? "Show Less" : "Read More"}
         </button>
       )}
     </div>
