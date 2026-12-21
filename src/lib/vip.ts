@@ -17,6 +17,8 @@ export interface VipPlan {
   perks: string[];
   checkout_url_monthly: string | null;
   checkout_url_yearly: string | null;
+  stripe_price_id_monthly: string | null;
+  stripe_price_id_yearly: string | null;
   is_popular: boolean;
   is_active: boolean;
   position: number;
@@ -30,6 +32,9 @@ export interface VipSubscription {
   status: VipSubscriptionStatus;
   payment_provider: string;
   payment_reference: string | null;
+  stripe_session_id: string | null;
+  stripe_customer_id: string | null;
+  stripe_subscription_id: string | null;
   amount_cents: number;
   starts_at: string | null;
   expires_at: string | null;
@@ -75,6 +80,8 @@ export const DEFAULT_VIP_PLANS: VipPlan[] = [
     ],
     checkout_url_monthly: null,
     checkout_url_yearly: null,
+    stripe_price_id_monthly: null,
+    stripe_price_id_yearly: null,
     is_popular: false,
     is_active: true,
     position: 1,
@@ -99,6 +106,8 @@ export const DEFAULT_VIP_PLANS: VipPlan[] = [
     ],
     checkout_url_monthly: null,
     checkout_url_yearly: null,
+    stripe_price_id_monthly: null,
+    stripe_price_id_yearly: null,
     is_popular: true,
     is_active: true,
     position: 2,
@@ -123,6 +132,8 @@ export const DEFAULT_VIP_PLANS: VipPlan[] = [
     ],
     checkout_url_monthly: null,
     checkout_url_yearly: null,
+    stripe_price_id_monthly: null,
+    stripe_price_id_yearly: null,
     is_popular: false,
     is_active: true,
     position: 3,
@@ -176,6 +187,8 @@ function normalizePlanRow(row: any): VipPlan {
     perks,
     checkout_url_monthly: row.checkout_url_monthly ?? null,
     checkout_url_yearly: row.checkout_url_yearly ?? null,
+    stripe_price_id_monthly: row.stripe_price_id_monthly ?? null,
+    stripe_price_id_yearly: row.stripe_price_id_yearly ?? null,
     is_popular: Boolean(row.is_popular),
     is_active: Boolean(row.is_active),
     position: Number(row.position ?? 1),
@@ -271,6 +284,8 @@ export async function upsertVipPlanAdmin(plan: VipPlan): Promise<void> {
     perks: plan.perks.filter((p) => p.trim().length > 0),
     checkout_url_monthly: plan.checkout_url_monthly?.trim() || null,
     checkout_url_yearly: plan.checkout_url_yearly?.trim() || null,
+    stripe_price_id_monthly: plan.stripe_price_id_monthly?.trim() || null,
+    stripe_price_id_yearly: plan.stripe_price_id_yearly?.trim() || null,
     is_popular: plan.is_popular,
     is_active: plan.is_active,
     position: plan.position,

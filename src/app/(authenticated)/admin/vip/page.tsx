@@ -3,6 +3,8 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
   Check,
+  Copy,
+  CreditCard,
   Crown,
   Save,
   UserPlus,
@@ -49,6 +51,18 @@ export default function AdminVipPage() {
   const [grantPlanId, setGrantPlanId] = useState("empress");
   const [grantCycle, setGrantCycle] = useState<VipBillingCycle>("monthly");
   const [granting, setGranting] = useState(false);
+  const [gateway, setGateway] = useState<{
+    configured: boolean;
+    webhookConfigured: boolean;
+    mode: "live" | "test" | "unconfigured";
+  } | null>(null);
+
+  const loadGatewayStatus = async () => {
+    try {
+      const res = await fetch("/api/vip/gateway-status", { cache: "no-store" });
+      if (res.ok) setGateway(await res.json());
+    } catch {}
+  };
 
   const loadAll = async () => {
     if (!isSupabaseConfigured()) {
@@ -78,6 +92,7 @@ export default function AdminVipPage() {
 
   useEffect(() => {
     void loadAll();
+    void loadGatewayStatus();
   }, []);
 
   const kpis = useMemo(() => {
@@ -155,6 +170,72 @@ export default function AdminVipPage() {
             Approve member VIP requests, manually grant tiers, and edit plan prices &amp; checkout links.
           </p>
         </div>
+      </div>
+
+      {/* Stripe Payment Gateway Status */}
+      <div className="rounded-2xl border border-white/10 bg-[var(--surface-1)]/90 p-5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <CreditCard className="h-4 w-4" style={{ color: "var(--accent-secondary)" }} />
+            <h2 className="text-sm font-bold text-white">Stripe Payment Gateway</h2>
+          </div>
+          <div className="flex items-center gap-2 text-[11px] font-mono">
+            <span
+              className="rounded-full px-2.5 py-0.5 font-bold uppercase"
+              style={{
+                backgroundColor: gateway?.configured
+                  ? "color-mix(in srgb, var(--accent-secondary) 20%, transparent)"
+                  : "color-mix(in srgb, var(--accent-primary) 18%, transparent)",
+                color: gateway?.configured ? "var(--accent-secondary)" : "var(--accent-primary)",
+              }}
+            >
+              {gateway?.configured
+                ? `Checkout ${gateway.mode.toUpperCase()}`
+                : "Needs STRIPE_SECRET_KEY"}
+            </span>
+            <span
+              className="rounded-full px-2.5 py-0.5 font-bold uppercase"
+              style={{
+                backgroundColor: gateway?.webhookConfigured
+                  ? "color-mix(in srgb, var(--accent-secondary) 20%, transparent)"
+                  : "color-mix(in srgb, var(--accent-highlight) 18%, transparent)",
+                color: gateway?.webhookConfigured
+                  ? "var(--accent-secondary)"
+                  : "var(--accent-highlight)",
+              }}
+            >
+              {gateway?.webhookConfigured ? "Webhook Active" : "Needs Webhook Secret"}
+            </span>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-300">
+          <span className="text-neutral-400">Webhook URL:</span>
+          <code className="rounded bg-black/50 border border-white/10 px-2 py-1 font-mono text-[11px] text-white">
+            https://vnrscans.com/api/vip/webhook
+          </code>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="h-7 text-[11px] gap-1"
+            onClick={() => {
+              navigator.clipboard?.writeText("https://vnrscans.com/api/vip/webhook");
+              toast.success("Copied webhook URL");
+            }}
+          >
+            <Copy className="h-3 w-3" />
+            Copy
+          </Button>
+        </div>
+
+        {!gateway?.configured && (
+          <div className="rounded-xl bg-black/40 border border-white/10 p-3 space-y-1.5 font-mono text-[11px] text-neutral-300">
+            <div className="text-neutral-400">Run in terminal to connect live/test Stripe keys:</div>
+            <div className="text-white select-all">npx wrangler secret put STRIPE_SECRET_KEY --config wrangler.jsonc</div>
+            <div className="text-white select-all">npx wrangler secret put STRIPE_WEBHOOK_SECRET --config wrangler.jsonc</div>
+          </div>
+        )}
       </div>
 
       {/* KPIs */}
@@ -459,8 +540,33 @@ export default function AdminVipPage() {
                 />
               </div>
 
+              <div className="grid grid-cols-2 gap-2">
+                <div className="space-y-1">
+                  <Label className="text-[11px]">Stripe Price ID (Monthly)</Label>
+                  <Input
+                    value={plan.stripe_price_id_monthly || ""}
+                    onChange={(e) =>
+                      handlePlanChange(plan.id, { stripe_price_id_monthly: e.target.value })
+                    }
+                    placeholder="price_... (optional)"
+                    className="h-9 bg-black/40 border-white/15 text-xs font-mono"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-[11px]">Stripe Price ID (Yearly)</Label>
+                  <Input
+                    value={plan.stripe_price_id_yearly || ""}
+                    onChange={(e) =>
+                      handlePlanChange(plan.id, { stripe_price_id_yearly: e.target.value })
+                    }
+                    placeholder="price_... (optional)"
+                    className="h-9 bg-black/40 border-white/15 text-xs font-mono"
+                  />
+                </div>
+              </div>
+
               <div className="space-y-1">
-                <Label className="text-[11px]">Monthly Checkout URL (Patreon / Stripe / Ko-fi)</Label>
+                <Label className="text-[11px]">Fallback Monthly Payment Link (optional)</Label>
                 <Input
                   value={plan.checkout_url_monthly || ""}
                   onChange={(e) =>

@@ -254,7 +254,7 @@ export const SeriesHeader = React.memo(function SeriesHeader({
         <span className="inline-flex items-center gap-1 text-[var(--text-secondary)]">
           <Star className="h-3.5 w-3.5 fill-[var(--accent-highlight)] text-[var(--accent-highlight)]" />
           <span className="font-mono font-bold text-[var(--text-primary)] tabular-nums">
-            {Number(s.rating_average || 0).toFixed(1)}
+            {ratingsCount > 0 ? Number(s.rating_average || 0).toFixed(1) : "0"}
           </span>
           <span className="text-[11px] text-[var(--text-muted)] font-sans tabular-nums">({ratingsCount?.toLocaleString() ?? 0})</span>
         </span>

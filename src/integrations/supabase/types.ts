@@ -2275,6 +2275,8 @@ export type Database = {
           position: number
           price_monthly_cents: number
           price_yearly_cents: number
+          stripe_price_id_monthly: string | null
+          stripe_price_id_yearly: string | null
           tagline: string
           updated_at: string
         }
@@ -2295,6 +2297,8 @@ export type Database = {
           position?: number
           price_monthly_cents?: number
           price_yearly_cents?: number
+          stripe_price_id_monthly?: string | null
+          stripe_price_id_yearly?: string | null
           tagline?: string
           updated_at?: string
         }
@@ -2314,6 +2318,8 @@ export type Database = {
           position?: number
           price_monthly_cents?: number
           price_yearly_cents?: number
+          stripe_price_id_monthly?: string | null
+          stripe_price_id_yearly?: string | null
           tagline?: string
           updated_at?: string
         }
@@ -2332,6 +2338,9 @@ export type Database = {
           plan_id: string
           starts_at: string | null
           status: string
+          stripe_customer_id: string | null
+          stripe_session_id: string | null
+          stripe_subscription_id: string | null
           updated_at: string
           user_id: string
         }
@@ -2348,6 +2357,9 @@ export type Database = {
           plan_id: string
           starts_at?: string | null
           status?: string
+          stripe_customer_id?: string | null
+          stripe_session_id?: string | null
+          stripe_subscription_id?: string | null
           updated_at?: string
           user_id: string
         }
@@ -2363,6 +2375,9 @@ export type Database = {
           plan_id?: string
           starts_at?: string | null
           status?: string
+          stripe_customer_id?: string | null
+          stripe_session_id?: string | null
+          stripe_subscription_id?: string | null
           updated_at?: string
           user_id?: string
         }

@@ -327,20 +327,20 @@ export default function TitleDetailPageContent({
   }
 
   const s = seriesQ.data;
-  const liveSeries = React.useMemo(
-    () =>
-      liveStatsQ.data
-        ? {
-            ...s,
-            view_count: Number(liveStatsQ.data.view_count ?? 0),
-            rating_average: Number(liveStatsQ.data.rating_average ?? 0),
-          }
-        : {
-            ...s,
-            view_count: Number(s.view_count ?? 0),
-          },
-    [s, liveStatsQ.data]
-  );
+  const liveSeries = React.useMemo(() => {
+    const hasRatings = typeof ratingsCount.data === "number" ? ratingsCount.data > 0 : undefined;
+    const rawView = liveStatsQ.data
+      ? Number(liveStatsQ.data.view_count ?? 0)
+      : Number(s.view_count ?? 0);
+    const rawAvg = liveStatsQ.data
+      ? Number(liveStatsQ.data.rating_average ?? 0)
+      : Number(s.rating_average ?? 0);
+    return {
+      ...s,
+      view_count: rawView,
+      rating_average: hasRatings === false ? 0 : rawAvg,
+    };
+  }, [s, liveStatsQ.data, ratingsCount.data]);
 
   // --------------- Derived props (stable across renders) ---------------
 
