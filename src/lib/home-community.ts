@@ -1,0 +1,93 @@
+import { supabase, isSupabaseConfigured } from "@/integrations/supabase/client";
+import type { HomeLatestComment, HomeTopMember } from "@/components/home/LatestCommentsSection";
+
+export interface HomeCommunityData {
+  latestComments: HomeLatestComment[];
+  topMembers: HomeTopMember[];
+}
+
+export async function fetchHomeCommunityData(): Promise<HomeCommunityData> {
+  if (!isSupabaseConfigured()) {
+    return { latestComments: [], topMembers: [] };
+  }
+
+  try {
+    // 2-step lookup: comments has FKs to series & chapters, NOT to profiles.
+    const [commentsRes, topMembersRes] = await Promise.all([
+      supabase
+        .from("comments")
+        .select(
+          "id, content, is_spoiler, created_at, user_id, series:series_id(title, slug), chapter:chapter_id(slug, chapter_number, title)"
+        )
+        .eq("is_hidden", false)
+        .order("created_at", { ascending: false })
+        .limit(6),
+      supabase
+        .from("profiles")
+        .select("user_id, username, display_name, avatar_url, user_level")
+        .order("user_level", { ascending: false, nullsFirst: false })
+        .order("reading_streak", { ascending: false, nullsFirst: false })
+        .order("created_at", { ascending: true })
+        .limit(5),
+    ]);
+
+    const rawComments = (commentsRes.data ?? []) as Array<{
+      id: string;
+      content: string;
+      is_spoiler: boolean;
+      created_at: string;
+      user_id: string;
+      series: { title: string; slug: string } | null;
+      chapter: { slug: string; chapter_number: number; title: string | null } | null;
+    }>;
+
+    const uniqueUserIds = Array.from(
+      new Set(rawComments.map((c) => c.user_id).filter(Boolean))
+    );
+
+    const authorMap = new Map<
+      string,
+      { username: string | null; display_name: string | null; avatar_url: string | null }
+    >();
+
+    if (uniqueUserIds.length > 0) {
+      const { data: authorRows } = await supabase
+        .from("profiles")
+        .select("user_id, username, display_name, avatar_url")
+        .in("user_id", uniqueUserIds);
+      for (const p of authorRows ?? []) {
+        authorMap.set(p.user_id, {
+          username: p.username ?? null,
+          display_name: p.display_name ?? null,
+          avatar_url: p.avatar_url ?? null,
+        });
+      }
+    }
+
+    const latestComments: HomeLatestComment[] = rawComments.map((c) => ({
+      id: c.id,
+      content: c.content,
+      is_spoiler: Boolean(c.is_spoiler),
+      created_at: c.created_at,
+      author: authorMap.get(c.user_id) ?? {
+        username: null,
+        display_name: null,
+        avatar_url: null,
+      },
+      series: c.series ?? null,
+      chapter: c.chapter ?? null,
+    }));
+
+    const topMembers: HomeTopMember[] = (topMembersRes.data ?? []).map((m) => ({
+      user_id: m.user_id,
+      username: m.username ?? null,
+      display_name: m.display_name ?? null,
+      avatar_url: m.avatar_url ?? null,
+      user_level: Number(m.user_level ?? 1),
+    }));
+
+    return { latestComments, topMembers };
+  } catch {
+    return { latestComments: [], topMembers: [] };
+  }
+}

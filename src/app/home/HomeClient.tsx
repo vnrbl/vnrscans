@@ -34,6 +34,12 @@ import { OptimizedImage } from "@/components/OptimizedImage";
 import { useReaderSettings } from "@/contexts/ReaderSettingsContext";
 import { BrandLogo } from "@/components/BrandLogo";
 import { HiveEditorialHero, type HiveHeroSlide } from "@/components/home/HiveEditorialHero";
+import {
+  LatestCommentsSection,
+  type HomeLatestComment,
+  type HomeTopMember,
+} from "@/components/home/LatestCommentsSection";
+import { fetchHomeCommunityData } from "@/lib/home-community";
 import { useLiveSiteSettings } from "@/lib/site-settings-store";
 import { CountryFlag, getTypeLabel } from "@/components/CountryFlag";
 import { formatTimeAgo, formatUserDateTime, getUserTimeZone } from "@/lib/date";
@@ -81,6 +87,8 @@ export type HomeInitialData = {
   latestUpdates?: HomeLatestUpdate[];
   popular?: HomeSeriesCard[];
   highScore?: HomeSeriesCard[];
+  latestComments?: HomeLatestComment[];
+  topMembers?: HomeTopMember[];
 };
 
 function HomeContent({ initialData }: { initialData?: HomeInitialData }) {
@@ -508,6 +516,20 @@ function HomeContent({ initialData }: { initialData?: HomeInitialData }) {
     gcTime: 1000 * 60 * 30, // 30 minutes
   });
 
+  const community = useQuery({
+    queryKey: ["home-community"],
+    queryFn: fetchHomeCommunityData,
+    initialData:
+      initialData?.latestComments !== undefined || initialData?.topMembers !== undefined
+        ? {
+            latestComments: initialData?.latestComments ?? [],
+            topMembers: initialData?.topMembers ?? [],
+          }
+        : undefined,
+    staleTime: 30_000,
+    refetchOnWindowFocus: false,
+  });
+
   return (
     <div className="min-h-screen">
       {liveSettings.showHeroBanner && (() => {
@@ -818,6 +840,13 @@ function HomeContent({ initialData }: { initialData?: HomeInitialData }) {
           />
         </div>
       )}
+
+      {/* Latest Comments + Top Members (HiveToon-style community footer band) */}
+      <LatestCommentsSection
+        comments={community.data?.latestComments ?? []}
+        topMembers={community.data?.topMembers ?? []}
+        loading={community.isLoading}
+      />
 
       {/* Show Hidden Sections Button */}
       {hiddenSections.size > 0 && (

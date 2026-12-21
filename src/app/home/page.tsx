@@ -13,6 +13,7 @@ import { supabase, isSupabaseConfigured } from "@/integrations/supabase/client";
 import { TEMPLATE_CONFIG, isDemoFallbackEnabled } from "@/config/template";
 import { getDemoHomeInitialData } from "@/data/demo-catalog";
 import { getLatestUpdates, INITIAL_LATEST_UPDATES_LIMIT } from "@/lib/home-latest";
+import { fetchHomeCommunityData } from "@/lib/home-community";
 
 export const revalidate = 10; // ISR cache for 10s — ultra fast fresh edge delivery
 
@@ -41,7 +42,7 @@ async function fetchHomeInitialData(): Promise<HomeInitialData> {
     // Only the first page of Latest Updates is serialized into the HTML.
     // The full catalog (up to 1000 series) is fetched on demand from
     // /api/home/latest-updates when the reader clicks "Load More".
-    const [carouselRes, latestUpdates, popularRes, highScoreRes] = await Promise.all([
+    const [carouselRes, latestUpdates, popularRes, highScoreRes, communityData] = await Promise.all([
       supabase
         .from("carousel_items")
         .select(`
@@ -78,6 +79,7 @@ async function fetchHomeInitialData(): Promise<HomeInitialData> {
         .select("id,slug,title,cover_url,type,rating_average,status,view_count")
         .order("rating_average", { ascending: false })
         .limit(15),
+      fetchHomeCommunityData(),
     ]);
 
     const carouselItems = (carouselRes.data ?? [])
@@ -119,6 +121,8 @@ async function fetchHomeInitialData(): Promise<HomeInitialData> {
       latestUpdates: latestUpdates as HomeLatestUpdate[],
       popular: (popularRes.data ?? []) as HomeSeriesCard[],
       highScore: (highScoreRes.data ?? []) as HomeSeriesCard[],
+      latestComments: communityData.latestComments,
+      topMembers: communityData.topMembers,
     };
   } catch {
     return isDemoFallbackEnabled()
