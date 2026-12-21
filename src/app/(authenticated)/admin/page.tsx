@@ -7,6 +7,7 @@ import {
   BookOpen,
   CalendarClock,
   ChevronRight,
+  Crown,
   Library,
   Shield,
   SlidersHorizontal,
@@ -270,11 +271,12 @@ export default function AdminDashboardPage() {
       </div>
 
       {/* Quick Studio Launchpad */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         {[
           { href: "/admin/upload", title: "Upload Studio", desc: "ZIP/CBZ, batch & auto-splitter", icon: UploadCloud },
           { href: "/admin/catalog", title: "Catalog", desc: "Series, covers & chapter lists", icon: Library },
           { href: "/admin/team", title: "Team & Roles", desc: "Discord roles, users & mod", icon: Users },
+          { href: "/admin/vip", title: "VIP & Plans", desc: "Subscriptions, grants & pricing", icon: Crown },
           { href: "/admin/settings", title: "Site Settings", desc: "Live brand, layout & policy", icon: SlidersHorizontal },
         ].map((card) => (
           <Link

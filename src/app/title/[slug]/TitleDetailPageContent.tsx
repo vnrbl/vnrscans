@@ -265,28 +265,6 @@ export default function TitleDetailPageContent({
     const tab = new URLSearchParams(window.location.search).get("tab");
     if (tab === "moments") setCommunityTab("moments");
   }, []);
-  const [mobileBookmarked, setMobileBookmarked] = useState(false);
-
-  React.useEffect(() => {
-    try {
-      const bm = localStorage.getItem(`mommyscans_bookmark_${slug}`);
-      setMobileBookmarked(Boolean(bm && bm !== "none"));
-    } catch {}
-  }, [slug]);
-
-  const toggleMobileBookmark = () => {
-    try {
-      if (mobileBookmarked) {
-        localStorage.removeItem(`mommyscans_bookmark_${slug}`);
-        setMobileBookmarked(false);
-        toast.info("Removed from bookmarks");
-      } else {
-        localStorage.setItem(`mommyscans_bookmark_${slug}`, "reading");
-        setMobileBookmarked(true);
-        toast.success("Bookmarked as Reading");
-      }
-    } catch {}
-  };
 
   const dbLastRead = readingHistory.data?.chapters as
     | { slug: string; chapter_number: number }
@@ -521,52 +499,6 @@ export default function TitleDetailPageContent({
         {/* Recommendations Section — always visible cleanly below */}
         <div className="mt-14 pt-10 border-t border-border/40">
           <RecommendationsSection currentSeries={s} />
-        </div>
-      </div>
-
-      {/* atsu.moe Mobile Sticky Bottom Floating Action Dock */}
-      <div className="sm:hidden fixed bottom-0 inset-x-0 z-40 border-t border-white/12 bg-[#0e0e14] px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-10px_30px_rgba(0,0,0,0.65)]">
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={toggleMobileBookmark}
-            aria-label="Toggle bookmark"
-            className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl border cursor-pointer transition-colors ${
-              mobileBookmarked
-                ? "border-purple-500/60 bg-purple-600/25 text-purple-200"
-                : "border-white/12 bg-white/[0.05] text-neutral-300"
-            }`}
-          >
-            <Bookmark className={`h-4 w-4 ${mobileBookmarked ? "fill-purple-400 text-purple-400" : ""}`} />
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setCommunityTab("comments");
-              document.getElementById("community-tabs")?.scrollIntoView({ behavior: "smooth" });
-            }}
-            aria-label="Jump to comments"
-            className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-white/12 bg-white/[0.05] text-neutral-300 cursor-pointer"
-          >
-            <MessageSquare className="h-4 w-4" />
-          </button>
-          {readChapterSlug ? (
-            <Link
-              href={`/title/${slug}/${readChapterSlug}`}
-              className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-sm font-bold text-white shadow-lg shadow-purple-950/60 truncate px-3"
-            >
-              <BookOpen className="h-4 w-4 shrink-0" />
-              <span className="truncate">{readButtonText}</span>
-            </Link>
-          ) : (
-            <button
-              type="button"
-              onClick={() => document.getElementById("chapters-section")?.scrollIntoView({ behavior: "smooth" })}
-              className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-purple-600 text-sm font-bold text-white cursor-pointer"
-            >
-              View Chapters
-            </button>
-          )}
         </div>
       </div>
     </div>

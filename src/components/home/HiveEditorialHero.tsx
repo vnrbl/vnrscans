@@ -817,7 +817,7 @@ export function HiveEditorialHero({
           </a>
 
           <Link
-            href="/about"
+            href="/vip"
             className="editorial-card group relative flex items-center gap-3.5 overflow-hidden rounded-2xl border border-white/[0.08] bg-gradient-to-br from-[var(--surface-2)] to-[var(--surface-1)] p-4 transition-all duration-300 hover:-translate-y-0.5"
           >
             <div

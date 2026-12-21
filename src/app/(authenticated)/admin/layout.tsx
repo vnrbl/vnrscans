@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import {
+  Crown,
   ExternalLink,
   LayoutDashboard,
   Library,
@@ -50,6 +51,7 @@ const NAV_GROUPS: Array<{ title: string; items: NavEntry[] }> = [
   {
     title: "Administration",
     items: [
+      { to: "/admin/vip", label: "VIP & Plans", icon: Crown, roles: ["admin"] },
       { to: "/admin/settings", label: "Site Settings", icon: SlidersHorizontal, roles: ["admin"] },
     ],
   },

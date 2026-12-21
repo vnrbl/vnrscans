@@ -150,6 +150,7 @@ export function Navbar() {
     { label: "Rankings", href: "/rankings" },
     { label: "Novels", href: "/novels" },
     { label: "Leaderboard", href: "/leaderboard" },
+    { label: "VIP", href: "/vip" },
     { label: "Articles", href: "/articles" },
   ];
 

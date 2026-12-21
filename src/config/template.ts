@@ -100,8 +100,8 @@ export interface SiteColorTheme {
 export const SITE_COLOR_THEMES: Record<SiteColorThemeKey, SiteColorTheme> = {
   "atsu-default": {
     key: "atsu-default",
-    label: "Atsu Default",
-    description: "atsu.moe neutral charcoal dark, clean zinc cards & soft indigo accent",
+    label: "Mommy's Default",
+    description: "MommyScans signature charcoal dark, clean zinc cards & soft indigo accent",
     mode: "dark",
     bg: "#0e0e11",
     surface: "#16161a",

@@ -1800,7 +1800,7 @@ html[data-color-theme]:not([data-color-theme="clean-paper"]) {
   font-variant-numeric: tabular-nums;
 }
 
-/* Atsu Default theme: pure neutral charcoal canvas with zero radial glow */
+/* Mommy's Default theme: pure neutral charcoal canvas with zero radial glow */
 html[data-color-theme="atsu-default"] body {
   background-image: none;
 }

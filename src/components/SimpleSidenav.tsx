@@ -8,6 +8,7 @@ import {
   Check,
   ChevronRight,
   Compass,
+  Crown,
   Dice5,
   ExternalLink,
   Home,
@@ -714,6 +715,7 @@ export function SimpleSidenav() {
         </div>
 
         {[
+          { label: "VIP", href: "/vip", icon: Crown },
           { label: "Support", href: "/contact", icon: LifeBuoy },
           { label: "Settings", href: "/settings", icon: Settings },
         ].map((item) => {

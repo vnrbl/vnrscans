@@ -1044,6 +1044,8 @@ export type Database = {
           user_level: number | null
           username: string
           username_changed_at: string | null
+          vip_expires_at: string | null
+          vip_tier: string | null
         }
         ComputedFields: never
         Insert: {
@@ -1089,6 +1091,8 @@ export type Database = {
           user_level?: number | null
           username: string
           username_changed_at?: string | null
+          vip_expires_at?: string | null
+          vip_tier?: string | null
         }
         Update: {
           accent_color?: string | null
@@ -1133,6 +1137,8 @@ export type Database = {
           user_level?: number | null
           username?: string
           username_changed_at?: string | null
+          vip_expires_at?: string | null
+          vip_tier?: string | null
         }
         Relationships: []
       }
@@ -2248,6 +2254,115 @@ export type Database = {
             columns: ["badge_id"]
             isOneToOne: false
             referencedRelation: "profile_badges"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      vip_plans: {
+        Row: {
+          badge_color: string
+          checkout_url_monthly: string | null
+          checkout_url_yearly: string | null
+          currency: string
+          id: string
+          is_active: boolean
+          is_popular: boolean
+          name: string
+          perks: Json
+          position: number
+          price_monthly_cents: number
+          price_yearly_cents: number
+          tagline: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          badge_color?: string
+          checkout_url_monthly?: string | null
+          checkout_url_yearly?: string | null
+          currency?: string
+          id: string
+          is_active?: boolean
+          is_popular?: boolean
+          name: string
+          perks?: Json
+          position?: number
+          price_monthly_cents?: number
+          price_yearly_cents?: number
+          tagline?: string
+          updated_at?: string
+        }
+        Update: {
+          badge_color?: string
+          checkout_url_monthly?: string | null
+          checkout_url_yearly?: string | null
+          currency?: string
+          id?: string
+          is_active?: boolean
+          is_popular?: boolean
+          name?: string
+          perks?: Json
+          position?: number
+          price_monthly_cents?: number
+          price_yearly_cents?: number
+          tagline?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      vip_subscriptions: {
+        Row: {
+          amount_cents: number
+          billing_cycle: string
+          created_at: string
+          expires_at: string | null
+          id: string
+          notes: string | null
+          payment_provider: string
+          payment_reference: string | null
+          plan_id: string
+          starts_at: string | null
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_cents?: number
+          billing_cycle?: string
+          created_at?: string
+          expires_at?: string | null
+          id?: string
+          notes?: string | null
+          payment_provider?: string
+          payment_reference?: string | null
+          plan_id: string
+          starts_at?: string | null
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          amount_cents?: number
+          billing_cycle?: string
+          created_at?: string
+          expires_at?: string | null
+          id?: string
+          notes?: string | null
+          payment_provider?: string
+          payment_reference?: string | null
+          plan_id?: string
+          starts_at?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vip_subscriptions_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "vip_plans"
             referencedColumns: ["id"]
           },
         ]

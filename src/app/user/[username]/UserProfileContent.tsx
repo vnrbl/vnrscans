@@ -81,6 +81,8 @@ interface PublicProfileRow {
   social_website: string | null;
   created_at: string;
   is_banned: boolean | null;
+  is_vip: boolean | null;
+  vip_tier: string | null;
 }
 
 interface RolePill {
@@ -172,7 +174,7 @@ export default function UserProfileContent({ username }: { username: string }) {
     queryFn: async (): Promise<PublicProfileRow | null> => {
       if (!isSupabaseConfigured() || !decodedLookup) return null;
       const cols =
-        "user_id,username,display_name,avatar_url,banner_url,avatar_framing,cover_framing,avatar_shape,bio,pronouns,reader_title,presence,accent_color,favorite_series_ids,equipped_badge_ids,user_level,reading_streak,profile_visibility,show_reading_history,show_achievements,show_statistics,social_discord,social_instagram,social_twitter,social_mal,social_anilist,social_website,created_at,is_banned";
+        "user_id,username,display_name,avatar_url,banner_url,avatar_framing,cover_framing,avatar_shape,bio,pronouns,reader_title,presence,accent_color,favorite_series_ids,equipped_badge_ids,user_level,reading_streak,profile_visibility,show_reading_history,show_achievements,show_statistics,social_discord,social_instagram,social_twitter,social_mal,social_anilist,social_website,created_at,is_banned,is_vip,vip_tier";
 
       const byUsername = await supabase
         .from("profiles")
@@ -553,6 +555,17 @@ export default function UserProfileContent({ username }: { username: string }) {
                   <h1 className="text-xl sm:text-2xl font-black tracking-tight text-foreground truncate">
                     {displayName}
                   </h1>
+                  {profile.is_vip && (
+                    <span
+                      className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-mono font-bold uppercase"
+                      style={{
+                        backgroundColor: "color-mix(in srgb, var(--accent-highlight) 20%, var(--surface-2))",
+                        color: "var(--accent-highlight)",
+                      }}
+                    >
+                      VIP
+                    </span>
+                  )}
                   {profile.is_banned && (
                     <span className="rounded-full bg-rose-500/20 px-2 py-0.5 text-[10px] font-mono font-bold uppercase text-rose-400">
                       Suspended
