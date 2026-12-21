@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useId, useMemo, useState } from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { formatDistanceToNow } from "date-fns";
@@ -51,6 +51,7 @@ const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
 export function useSidenavNotifications() {
   const { user } = useAuth();
   const qc = useQueryClient();
+  const instanceId = useId();
 
   const notificationsQ = useQuery({
     queryKey: ["notifications"],
@@ -82,41 +83,47 @@ export function useSidenavNotifications() {
 
   useEffect(() => {
     if (!user?.id || !isSupabaseConfigured()) return;
-    const channel = supabase
-      .channel(`sidenav-inbox-${user.id}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "user_notifications",
-          filter: `user_id=eq.${user.id}`,
-        },
-        () => {
-          qc.invalidateQueries({ queryKey: ["notifications"] });
-          qc.invalidateQueries({ queryKey: ["vip-unclaimed-gifts", user.id] });
-        }
-      )
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "vip_subscriptions",
-          filter: `user_id=eq.${user.id}`,
-        },
-        () => {
-          qc.invalidateQueries({ queryKey: ["vip-unclaimed-gifts", user.id] });
-          qc.invalidateQueries({ queryKey: ["vip-my-status", user.id] });
-          qc.invalidateQueries({ queryKey: ["my-vip-access", user.id] });
-        }
-      )
-      .subscribe();
+    const safeId = instanceId.replace(/[^a-zA-Z0-9_-]/g, "");
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+    try {
+      channel = supabase
+        .channel(`sidenav-inbox-${user.id}-${safeId}`)
+        .on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "user_notifications",
+            filter: `user_id=eq.${user.id}`,
+          },
+          () => {
+            qc.invalidateQueries({ queryKey: ["notifications"] });
+            qc.invalidateQueries({ queryKey: ["vip-unclaimed-gifts", user.id] });
+          }
+        )
+        .on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "vip_subscriptions",
+            filter: `user_id=eq.${user.id}`,
+          },
+          () => {
+            qc.invalidateQueries({ queryKey: ["vip-unclaimed-gifts", user.id] });
+            qc.invalidateQueries({ queryKey: ["vip-my-status", user.id] });
+            qc.invalidateQueries({ queryKey: ["my-vip-access", user.id] });
+          }
+        )
+        .subscribe();
+    } catch {}
 
     return () => {
-      supabase.removeChannel(channel);
+      try {
+        if (channel) supabase.removeChannel(channel);
+      } catch {}
     };
-  }, [user?.id, qc]);
+  }, [user?.id, qc, instanceId]);
 
   const notifications = notificationsQ.data || [];
   const unclaimedGifts = giftsQ.data || [];
@@ -132,20 +139,33 @@ export function useSidenavNotifications() {
   };
 }
 
+function formatRelativeSafe(value: string | null): string {
+  if (!value) return "";
+  try {
+    const d = new Date(value);
+    if (Number.isNaN(d.getTime())) return "";
+    return formatDistanceToNow(d, { addSuffix: true });
+  } catch {
+    return "";
+  }
+}
+
 export function SidenavNotificationsPanel({
   open,
   onClose,
+  data,
   className,
 }: {
   open: boolean;
   onClose: () => void;
+  data: ReturnType<typeof useSidenavNotifications>;
   className?: string;
 }) {
   const { user } = useAuth();
   const qc = useQueryClient();
   const [tab, setTab] = useState<"all" | "unread" | "vip">("all");
   const [claimingId, setClaimingId] = useState<string | null>(null);
-  const { notifications, unclaimedGifts, unreadNotifs, isLoading } = useSidenavNotifications();
+  const { notifications, unclaimedGifts, unreadNotifs, isLoading } = data;
 
   const unclaimedIds = useMemo(
     () => new Set(unclaimedGifts.map((g) => g.id)),
@@ -501,11 +521,7 @@ export function SidenavNotificationsPanel({
 
                       <div className="flex items-center justify-between pt-0.5">
                         <span className="text-[10px] font-mono text-[var(--text-muted)]">
-                          {n.created_at
-                            ? formatDistanceToNow(new Date(n.created_at), {
-                                addSuffix: true,
-                              })
-                            : ""}
+                          {formatRelativeSafe(n.created_at)}
                         </span>
                         <div className="flex items-center gap-0.5 opacity-80 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
                           {!n.is_read && (

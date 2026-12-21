@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useId } from "react";
 import { Link } from "@/lib/router-compat";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Bell } from "lucide-react";
@@ -16,6 +16,7 @@ import { NotificationList } from "./NotificationList";
 export function NotificationBell() {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
+  const bellChannelId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
 
   // Fetch notifications
   const notifications = useQuery({
@@ -47,23 +48,27 @@ export function NotificationBell() {
     let active = true;
     supabase.auth.getUser().then(({ data: u }) => {
       if (!active || !u.user?.id) return;
-      channel = supabase
-        .channel(`notif-bell-${u.user.id}`)
-        .on(
-          "postgres_changes",
-          { event: "*", schema: "public", table: "user_notifications", filter: `user_id=eq.${u.user.id}` },
-          () => {
-            qc.invalidateQueries({ queryKey: ["notifications"] });
-            qc.invalidateQueries({ queryKey: ["vip-unclaimed-gifts"] });
-          }
-        )
-        .subscribe();
+      try {
+        channel = supabase
+          .channel(`notif-bell-${u.user.id}-${bellChannelId}`)
+          .on(
+            "postgres_changes",
+            { event: "*", schema: "public", table: "user_notifications", filter: `user_id=eq.${u.user.id}` },
+            () => {
+              qc.invalidateQueries({ queryKey: ["notifications"] });
+              qc.invalidateQueries({ queryKey: ["vip-unclaimed-gifts"] });
+            }
+          )
+          .subscribe();
+      } catch {}
     });
     return () => {
       active = false;
-      if (channel) supabase.removeChannel(channel);
+      try {
+        if (channel) supabase.removeChannel(channel);
+      } catch {}
     };
-  }, [qc]);
+  }, [qc, bellChannelId]);
 
   // Mark all as read with optimistic updates
   const markAllRead = useMutation({

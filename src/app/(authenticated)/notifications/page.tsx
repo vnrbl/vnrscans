@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useId } from "react";
 import { formatDistanceToNow, format } from "date-fns";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -64,6 +64,7 @@ export default function NotificationsPage() {
   const qc = useQueryClient();
   const [filter, setFilter] = useState<string>("all");
   const [claimingId, setClaimingId] = useState<string | null>(null);
+  const pageChannelId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
 
   const giftsQ = useQuery({
     queryKey: ["vip-unclaimed-gifts", user?.id],
@@ -75,21 +76,26 @@ export default function NotificationsPage() {
 
   useEffect(() => {
     if (!user?.id) return;
-    const channel = supabase
-      .channel(`notif-page-${user.id}`)
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "user_notifications", filter: `user_id=eq.${user.id}` },
-        () => {
-          qc.invalidateQueries({ queryKey: ["notifications"] });
-          qc.invalidateQueries({ queryKey: ["vip-unclaimed-gifts", user.id] });
-        }
-      )
-      .subscribe();
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+    try {
+      channel = supabase
+        .channel(`notif-page-${user.id}-${pageChannelId}`)
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "user_notifications", filter: `user_id=eq.${user.id}` },
+          () => {
+            qc.invalidateQueries({ queryKey: ["notifications"] });
+            qc.invalidateQueries({ queryKey: ["vip-unclaimed-gifts", user.id] });
+          }
+        )
+        .subscribe();
+    } catch {}
     return () => {
-      supabase.removeChannel(channel);
+      try {
+        if (channel) supabase.removeChannel(channel);
+      } catch {}
     };
-  }, [user?.id, qc]);
+  }, [user?.id, qc, pageChannelId]);
 
   const handleClaimVip = async (subscriptionId: string) => {
     setClaimingId(subscriptionId);

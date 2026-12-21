@@ -202,53 +202,59 @@ export default function TitleDetailPageContent({
   }, [activeSeriesId, qc]);
 
   // Real-time subscription for live views, follows, and ratings
+  const seriesChannelId = React.useId().replace(/[^a-zA-Z0-9_-]/g, "");
   React.useEffect(() => {
     if (!activeSeriesId || !isSupabaseConfigured() || isDemoSeriesId(activeSeriesId)) return;
-    const channel = supabase
-      .channel(`series-live-${activeSeriesId}`)
-      .on(
-        "postgres_changes",
-        { event: "UPDATE", schema: "public", table: "series", filter: `id=eq.${activeSeriesId}` },
-        (payload: any) => {
-          const next = payload?.new;
-          if (!next) return;
-          qc.setQueryData(["series-live-stats", activeSeriesId], {
-            view_count: Number(next.view_count ?? 0),
-            rating_average: Number(next.rating_average ?? 0),
-          });
-          qc.setQueryData(["series", "detail", slug], (old: any) =>
-            old
-              ? {
-                  ...old,
-                  view_count: next.view_count ?? old.view_count,
-                  rating_average: next.rating_average ?? old.rating_average,
-                }
-              : old
-          );
-        }
-      )
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "user_library", filter: `series_id=eq.${activeSeriesId}` },
-        () => {
-          qc.invalidateQueries({ queryKey: ["followers-count", slug] });
-          qc.invalidateQueries({ queryKey: ["series-followers", activeSeriesId] });
-        }
-      )
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "ratings", filter: `series_id=eq.${activeSeriesId}` },
-        () => {
-          qc.invalidateQueries({ queryKey: ["ratings-count", slug] });
-          qc.invalidateQueries({ queryKey: ["series-live-stats", activeSeriesId] });
-        }
-      )
-      .subscribe();
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+    try {
+      channel = supabase
+        .channel(`series-live-${activeSeriesId}-${seriesChannelId}`)
+        .on(
+          "postgres_changes",
+          { event: "UPDATE", schema: "public", table: "series", filter: `id=eq.${activeSeriesId}` },
+          (payload: any) => {
+            const next = payload?.new;
+            if (!next) return;
+            qc.setQueryData(["series-live-stats", activeSeriesId], {
+              view_count: Number(next.view_count ?? 0),
+              rating_average: Number(next.rating_average ?? 0),
+            });
+            qc.setQueryData(["series", "detail", slug], (old: any) =>
+              old
+                ? {
+                    ...old,
+                    view_count: next.view_count ?? old.view_count,
+                    rating_average: next.rating_average ?? old.rating_average,
+                  }
+                : old
+            );
+          }
+        )
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "user_library", filter: `series_id=eq.${activeSeriesId}` },
+          () => {
+            qc.invalidateQueries({ queryKey: ["followers-count", slug] });
+            qc.invalidateQueries({ queryKey: ["series-followers", activeSeriesId] });
+          }
+        )
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "ratings", filter: `series_id=eq.${activeSeriesId}` },
+          () => {
+            qc.invalidateQueries({ queryKey: ["ratings-count", slug] });
+            qc.invalidateQueries({ queryKey: ["series-live-stats", activeSeriesId] });
+          }
+        )
+        .subscribe();
+    } catch {}
 
     return () => {
-      supabase.removeChannel(channel);
+      try {
+        if (channel) supabase.removeChannel(channel);
+      } catch {}
     };
-  }, [activeSeriesId, qc, slug]);
+  }, [activeSeriesId, qc, slug, seriesChannelId]);
 
   const seriesRank = useQuery({
     queryKey: ["series-rank", slug],
@@ -312,47 +318,24 @@ export default function TitleDetailPageContent({
     return uniqueChapters.size;
   }, [initialChaptersData]);
 
-  // --------------- Loading & Error states ---------------
+  // --------------- Hooks kept unconditionally above early returns ---------------
 
-  if (seriesQ.isLoading) {
-    return <div className="container mx-auto px-4 py-12"><div className="h-96 animate-pulse rounded-lg bg-secondary" /></div>;
-  }
-  if (!seriesQ.data) {
-    return (
-      <div className="container mx-auto px-4 py-16 text-center">
-        <h1 className="text-2xl font-bold">Series not found</h1>
-        <Link href="/browse" className="text-primary">Back to browse</Link>
-      </div>
-    );
-  }
-
-  const s = seriesQ.data;
   const liveSeries = React.useMemo(() => {
+    const base = seriesQ.data;
+    if (!base) return null;
     const hasRatings = typeof ratingsCount.data === "number" ? ratingsCount.data > 0 : undefined;
     const rawView = liveStatsQ.data
       ? Number(liveStatsQ.data.view_count ?? 0)
-      : Number(s.view_count ?? 0);
+      : Number(base.view_count ?? 0);
     const rawAvg = liveStatsQ.data
       ? Number(liveStatsQ.data.rating_average ?? 0)
-      : Number(s.rating_average ?? 0);
+      : Number(base.rating_average ?? 0);
     return {
-      ...s,
+      ...base,
       view_count: rawView,
       rating_average: hasRatings === false ? 0 : rawAvg,
     };
-  }, [s, liveStatsQ.data, ratingsCount.data]);
-
-  // --------------- Derived props (stable across renders) ---------------
-
-  const genres = ((s.series_genres as any[]) ?? [])
-    .map((sg) => sg.genre)
-    .filter(Boolean) as Array<{ id: string; name: string; slug: string }>;
-  const tags = ((s.series_tags as any[]) ?? [])
-    .map((st: any) => st.tag)
-    .filter(Boolean) as Array<{ id: string; name: string; slug: string; color: string; icon: string }>;
-  const authors = splitNames(s.author);
-  const artists = splitNames(s.artist);
-  const contentRating = (s as { content_rating?: string }).content_rating;
+  }, [seriesQ.data, liveStatsQ.data, ratingsCount.data]);
 
   const [localLastRead, setLocalLastRead] = React.useState<{ slug: string; chapter_number: number } | null>(null);
 
@@ -383,6 +366,34 @@ export default function TitleDetailPageContent({
     const tab = new URLSearchParams(window.location.search).get("tab");
     if (tab === "moments") setCommunityTab("moments");
   }, []);
+
+  // --------------- Loading & Error states ---------------
+
+  if (seriesQ.isLoading) {
+    return <div className="container mx-auto px-4 py-12"><div className="h-96 animate-pulse rounded-lg bg-secondary" /></div>;
+  }
+  if (!seriesQ.data || !liveSeries) {
+    return (
+      <div className="container mx-auto px-4 py-16 text-center">
+        <h1 className="text-2xl font-bold">Series not found</h1>
+        <Link href="/browse" className="text-primary">Back to browse</Link>
+      </div>
+    );
+  }
+
+  const s = seriesQ.data;
+
+  // --------------- Derived props (stable across renders) ---------------
+
+  const genres = ((s.series_genres as any[]) ?? [])
+    .map((sg) => sg.genre)
+    .filter(Boolean) as Array<{ id: string; name: string; slug: string }>;
+  const tags = ((s.series_tags as any[]) ?? [])
+    .map((st: any) => st.tag)
+    .filter(Boolean) as Array<{ id: string; name: string; slug: string; color: string; icon: string }>;
+  const authors = splitNames(s.author);
+  const artists = splitNames(s.artist);
+  const contentRating = (s as { content_rating?: string }).content_rating;
 
   const dbLastRead = readingHistory.data?.chapters as
     | { slug: string; chapter_number: number }

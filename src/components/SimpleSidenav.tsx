@@ -96,7 +96,8 @@ export function SimpleSidenav() {
   const [avatarShape, setAvatarShape] = useState<AvatarShape>("rounded");
   const themePopoverRef = useRef<HTMLDivElement | null>(null);
   const notifPopoverRef = useRef<HTMLDivElement | null>(null);
-  const { unreadCount } = useSidenavNotifications();
+  const notifState = useSidenavNotifications();
+  const { unreadCount } = notifState;
 
   useEffect(() => {
     try {
@@ -603,11 +604,14 @@ export function SimpleSidenav() {
             )}
           </button>
 
-          <SidenavNotificationsPanel
-            open={notifPopoverOpen}
-            onClose={() => setNotifPopoverOpen(false)}
-            className="absolute bottom-full left-0 mb-2 lg:bottom-0 lg:left-full lg:mb-0 lg:ml-2.5 z-50 w-[min(22rem,calc(100vw-2rem))]"
-          />
+          {notifPopoverOpen && (
+            <SidenavNotificationsPanel
+              open={notifPopoverOpen}
+              onClose={() => setNotifPopoverOpen(false)}
+              data={notifState}
+              className="absolute bottom-full left-0 mb-2 lg:bottom-0 lg:left-full lg:mb-0 lg:ml-2.5 z-50 w-[min(22rem,calc(100vw-2rem))]"
+            />
+          )}
         </div>
 
         <div ref={themePopoverRef} className="relative">
