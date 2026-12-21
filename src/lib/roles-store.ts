@@ -87,7 +87,10 @@ export interface LocalProfilePrefs {
   accentHex: string;
   pinnedSeriesSlugs: string[];
   discordHandle: string;
+  instagramHandle?: string;
   twitterHandle: string;
+  malUsername?: string;
+  anilistUsername?: string;
   websiteUrl: string;
 }
 
@@ -442,7 +445,10 @@ export const DEFAULT_PROFILE_PREFS: LocalProfilePrefs = {
     "return-of-the-blossoming-blade",
   ],
   discordHandle: "grouplead",
+  instagramHandle: "",
   twitterHandle: "",
+  malUsername: "",
+  anilistUsername: "",
   websiteUrl: "",
 };
 
@@ -506,6 +512,12 @@ export function loadLocalProfilePrefs(): LocalProfilePrefs {
       avatarShape: parsed.avatarShape === "circle" ? "circle" : "rounded",
       pronouns: parsed.pronouns ?? "",
       readerTitle: parsed.readerTitle || DEFAULT_PROFILE_PREFS.readerTitle,
+      discordHandle: parsed.discordHandle ?? DEFAULT_PROFILE_PREFS.discordHandle,
+      instagramHandle: parsed.instagramHandle ?? "",
+      twitterHandle: parsed.twitterHandle ?? "",
+      malUsername: parsed.malUsername ?? "",
+      anilistUsername: parsed.anilistUsername ?? "",
+      websiteUrl: parsed.websiteUrl ?? "",
     };
   } catch {
     return DEFAULT_PROFILE_PREFS;

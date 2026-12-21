@@ -9,7 +9,6 @@ import {
   Circle,
   Clock,
   Crown,
-  ExternalLink,
   Eye,
   EyeOff,
   Film,
@@ -33,6 +32,13 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
+import { isSupabaseConfigured, supabase } from "@/integrations/supabase/client";
+import {
+  SocialLinksDisplay,
+  SocialLinksEditor,
+  type SocialLinksData,
+  type SocialPlatformKey,
+} from "@/components/profile/SocialLinks";
 import {
   clearStoredAvatarBlob,
   uploadReaderAvatar,
@@ -340,6 +346,73 @@ export function DiscordAtsuProfile() {
   const [activeBadgeDetail, setActiveBadgeDetail] = useState<BadgeItem | null>(null);
   const [adjustModal, setAdjustModal] = useState<"avatar" | "cover" | null>(null);
   const [editingFavorites, setEditingFavorites] = useState(false);
+  const [savingProfile, setSavingProfile] = useState(false);
+
+  const socialLinks: SocialLinksData = useMemo(
+    () => ({
+      social_discord: prefs.discordHandle || "",
+      social_instagram: prefs.instagramHandle || "",
+      social_twitter: prefs.twitterHandle || "",
+      social_mal: prefs.malUsername || "",
+      social_anilist: prefs.anilistUsername || "",
+      social_website: prefs.websiteUrl || "",
+    }),
+    [prefs]
+  );
+
+  const handleSocialLinkChange = (key: SocialPlatformKey, value: string) => {
+    setPrefs((prev) => {
+      switch (key) {
+        case "social_discord":
+          return { ...prev, discordHandle: value };
+        case "social_instagram":
+          return { ...prev, instagramHandle: value };
+        case "social_twitter":
+          return { ...prev, twitterHandle: value };
+        case "social_mal":
+          return { ...prev, malUsername: value };
+        case "social_anilist":
+          return { ...prev, anilistUsername: value };
+        case "social_website":
+          return { ...prev, websiteUrl: value };
+        default:
+          return prev;
+      }
+    });
+  };
+
+  // Load saved social links from Supabase so the customize form mirrors the
+  // public profile (/user/[username]). Demo/local mode keeps using localStorage.
+  useEffect(() => {
+    if (!user?.id || !isSupabaseConfigured()) return;
+    let cancelled = false;
+    void (async () => {
+      const { data, error } = await supabase
+        .from("profiles")
+        .select(
+          "social_discord, social_instagram, social_twitter, social_mal, social_anilist, social_website"
+        )
+        .eq("user_id", user.id)
+        .maybeSingle();
+      if (cancelled || error || !data) return;
+      setPrefs((prev) => {
+        const next: LocalProfilePrefs = {
+          ...prev,
+          discordHandle: data.social_discord || "",
+          instagramHandle: data.social_instagram || "",
+          twitterHandle: data.social_twitter || "",
+          malUsername: data.social_mal || "",
+          anilistUsername: data.social_anilist || "",
+          websiteUrl: data.social_website || "",
+        };
+        saveLocalProfilePrefs(next);
+        return next;
+      });
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id]);
 
   const avatarFrame: MediaFraming = prefs.avatarFrame || DEFAULT_AVATAR_FRAME;
   const bannerFrame: MediaFraming = prefs.bannerFrame || DEFAULT_BANNER_FRAME;
@@ -546,9 +619,34 @@ export function DiscordAtsuProfile() {
     toast.success(`Created list "${created.title}"`);
   };
 
-  const handleSaveCustomize = () => {
+  const handleSaveCustomize = async () => {
     saveLocalProfilePrefs(prefs);
-    toast.success("Reader profile updated");
+
+    if (!isSupabaseConfigured() || !user?.id) {
+      toast.success("Reader profile updated");
+      return;
+    }
+
+    setSavingProfile(true);
+    try {
+      const { error } = await supabase
+        .from("profiles")
+        .update({
+          social_discord: prefs.discordHandle.trim() || null,
+          social_instagram: (prefs.instagramHandle || "").trim() || null,
+          social_twitter: prefs.twitterHandle.trim() || null,
+          social_mal: (prefs.malUsername || "").trim() || null,
+          social_anilist: (prefs.anilistUsername || "").trim() || null,
+          social_website: prefs.websiteUrl.trim() || null,
+        } as any)
+        .eq("user_id", user.id);
+      if (error) throw error;
+      toast.success("Reader profile updated — social links are live on your public profile");
+    } catch (err: any) {
+      toast.error(err?.message || "Could not save social links");
+    } finally {
+      setSavingProfile(false);
+    }
   };
 
   if (authLoading) {
@@ -762,37 +860,7 @@ export function DiscordAtsuProfile() {
               </div>
 
               {/* Social Links Cluster */}
-              {(prefs.discordHandle || prefs.twitterHandle || prefs.websiteUrl) && (
-                <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                  {prefs.discordHandle && (
-                    <span className="rounded-full border border-[var(--border-theme)] bg-[var(--surface-2)] px-2.5 py-1 font-mono text-foreground">
-                      Discord: {prefs.discordHandle}
-                    </span>
-                  )}
-                  {prefs.twitterHandle && (
-                    <a
-                      href={`https://x.com/${prefs.twitterHandle.replace(/^@/, "")}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 rounded-full border border-[var(--border-theme)] bg-[var(--surface-2)] hover:border-primary/50 px-2.5 py-1 font-mono text-foreground transition-colors"
-                    >
-                      @{prefs.twitterHandle.replace(/^@/, "")}
-                      <ExternalLink className="h-3 w-3 opacity-70" />
-                    </a>
-                  )}
-                  {prefs.websiteUrl && (
-                    <a
-                      href={prefs.websiteUrl.startsWith("http") ? prefs.websiteUrl : `https://${prefs.websiteUrl}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 rounded-full border border-[var(--border-theme)] bg-[var(--surface-2)] hover:border-primary/50 px-2.5 py-1 font-mono text-primary transition-colors"
-                    >
-                      Website
-                      <ExternalLink className="h-3 w-3" />
-                    </a>
-                  )}
-                </div>
-              )}
+              <SocialLinksDisplay values={socialLinks} accentColor={accentHex} />
             </div>
 
             {/* Horizontal atsu.moe Badge Bar */}
@@ -1467,34 +1535,11 @@ export function DiscordAtsuProfile() {
               </div>
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-3">
-              <div className="space-y-1.5">
-                <Label className="text-xs text-muted-foreground">Discord Handle</Label>
-                <Input
-                  value={prefs.discordHandle || ""}
-                  onChange={(e) => setPrefs({ ...prefs, discordHandle: e.target.value })}
-                  placeholder="username"
-                  className="bg-[var(--surface-2)]/60 border-[var(--border-theme)] text-xs font-mono"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-xs text-muted-foreground">X / Twitter Handle</Label>
-                <Input
-                  value={prefs.twitterHandle || ""}
-                  onChange={(e) => setPrefs({ ...prefs, twitterHandle: e.target.value })}
-                  placeholder="@handle"
-                  className="bg-[var(--surface-2)]/60 border-[var(--border-theme)] text-xs font-mono"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-xs text-muted-foreground">Website URL</Label>
-                <Input
-                  value={prefs.websiteUrl || ""}
-                  onChange={(e) => setPrefs({ ...prefs, websiteUrl: e.target.value })}
-                  placeholder="https://yoursite.com"
-                  className="bg-[var(--surface-2)]/60 border-[var(--border-theme)] text-xs font-mono"
-                />
-              </div>
+            <div className="rounded-2xl border border-[var(--border-theme)] bg-[var(--surface-2)]/30 p-4">
+              <SocialLinksEditor
+                values={socialLinks}
+                onChange={handleSocialLinkChange}
+              />
             </div>
 
             <div className="space-y-1.5">
@@ -1602,8 +1647,12 @@ export function DiscordAtsuProfile() {
               </div>
             </div>
 
-            <Button onClick={handleSaveCustomize} className="bg-purple-600 hover:bg-purple-500 text-xs">
-              Save Reader Profile
+            <Button
+              onClick={handleSaveCustomize}
+              disabled={savingProfile}
+              className="bg-purple-600 hover:bg-purple-500 text-xs"
+            >
+              {savingProfile ? "Saving..." : "Save Reader Profile"}
             </Button>
           </div>
         )}
