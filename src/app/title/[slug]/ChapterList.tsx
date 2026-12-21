@@ -25,6 +25,7 @@ import {
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase, isSupabaseConfigured } from "@/integrations/supabase/client";
+import { revalidateCatalog, seriesCacheTags } from "@/lib/catalog-revalidate";
 import { getDemoChaptersForSeries, isDemoSeriesId } from "@/data/demo-catalog";
 import { useAuth, useIsAdmin } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
@@ -118,6 +119,7 @@ export const ChapterList = React.memo(function ChapterList({
       }
 
       toast.success(`Chapter ${chapterNumber} unlocked successfully!`, { id: toastId });
+      void revalidateCatalog(seriesCacheTags(slug));
       qc.invalidateQueries({ queryKey: ["chapters", slug] });
       qc.invalidateQueries({ queryKey: ["series", "detail", slug] });
       qc.invalidateQueries({ queryKey: ["series"] });
@@ -177,6 +179,7 @@ export const ChapterList = React.memo(function ChapterList({
       if (error) throw error;
 
       toast.success(`Chapter ${chapterNumber} deleted successfully!`, { id: toastId });
+      void revalidateCatalog(seriesCacheTags(slug));
       qc.invalidateQueries({ queryKey: ["chapters", slug] });
       qc.invalidateQueries({ queryKey: ["series", "detail", slug] });
       qc.invalidateQueries({ queryKey: ["series"] });

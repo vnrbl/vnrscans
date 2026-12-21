@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
 import { createClient } from "@supabase/supabase-js";
 
 export async function POST() {
@@ -19,6 +20,33 @@ export async function POST() {
     if (error) {
       console.error("auto-unlock error:", error);
       return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    }
+
+    // Purge ISR pages + tagged data cache for every series that got a new
+    // chapter published, so readers see it immediately instead of waiting
+    // for the ISR TTL.
+    if (unlocked && unlocked.length > 0) {
+      try {
+        const seriesIds = Array.from(
+          new Set(unlocked.map((c: any) => c.series_id).filter(Boolean))
+        );
+        if (seriesIds.length > 0) {
+          const { data: seriesRows } = await supabaseAdmin
+            .from("series")
+            .select("slug")
+            .in("id", seriesIds);
+          for (const row of seriesRows ?? []) {
+            const slug = (row as any)?.slug;
+            if (slug) {
+              revalidateTag(`series:${slug}`);
+              revalidateTag(`series-chapters:${slug}`);
+            }
+          }
+        }
+      } catch (revalidateErr) {
+        // Never fail the publish because cache purging had an issue.
+        console.error("auto-unlock revalidate error:", revalidateErr);
+      }
     }
 
     return NextResponse.json({

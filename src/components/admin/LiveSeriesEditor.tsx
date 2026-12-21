@@ -33,6 +33,7 @@ import {
 } from "lucide-react";
 import { PRESET_UNIVERSES, UNIVERSE_ROLES } from "@/lib/universe-constants";
 import { supabase } from "@/integrations/supabase/client";
+import { revalidateCatalog, seriesCacheTags } from "@/lib/catalog-revalidate";
 import { useProcessingTask } from "@/contexts/ProcessingTaskContext";
 import { useAuth, useIsAdmin } from "@/hooks/useAuth";
 import { logAdminAction } from "@/lib/adminLog";
@@ -595,6 +596,7 @@ export function LiveSeriesEditor({ series: initialSeries, slug, trigger }: LiveS
       const { error } = await supabase.from("chapters").delete().eq("id", chapterId);
       if (error) throw error;
       toast.success(`Chapter ${chapterNumber} deleted.`);
+      void revalidateCatalog(seriesCacheTags(slug || initialSeries?.slug));
       qc.invalidateQueries({ queryKey: ["admin", "series-editor-chapters", initialSeries?.id] });
       qc.invalidateQueries({ queryKey: ["chapters", slug] });
       qc.invalidateQueries({ queryKey: ["series", "detail", slug] });
@@ -649,6 +651,7 @@ export function LiveSeriesEditor({ series: initialSeries, slug, trigger }: LiveS
       processing.setStepStatus("db", "done", `${selectedChapterIds.size} chapters deleted`);
       processing.setStepStatus("refresh", "active", "Updating cache...");
       setSelectedChapterIds(new Set());
+      void revalidateCatalog(seriesCacheTags(slug || initialSeries?.slug));
       qc.invalidateQueries({ queryKey: ["admin", "series-editor-chapters", initialSeries?.id] });
       qc.invalidateQueries({ queryKey: ["chapters", slug] });
       qc.invalidateQueries({ queryKey: ["series", "detail", slug] });
@@ -744,6 +747,7 @@ export function LiveSeriesEditor({ series: initialSeries, slug, trigger }: LiveS
     },
     onSuccess: (newRow) => {
       toast.success("New series created successfully!");
+      void revalidateCatalog(seriesCacheTags(newRow?.slug));
       qc.invalidateQueries({ queryKey: ["series"] });
       qc.invalidateQueries({ queryKey: ["browse-manhwa"] });
       setOpen(false);
@@ -810,6 +814,7 @@ export function LiveSeriesEditor({ series: initialSeries, slug, trigger }: LiveS
     },
     onSuccess: () => {
       toast.success("Series updated in real time!");
+      void revalidateCatalog(seriesCacheTags(slug || initialSeries?.slug));
       qc.invalidateQueries({ queryKey: ["series"] });
       qc.invalidateQueries({ queryKey: ["browse-manhwa"] });
       qc.invalidateQueries({ queryKey: ["series", "detail", slug] });

@@ -132,3 +132,126 @@ Note: demo mode only has 5 series, so the 1000 -> 48 `/home` payload cut is not 
 - `/title/[slug]` and the chapter reader remain the heaviest routes. Reviews, shared-universe sections, and admin-only reader modals are candidates for deferred/on-visible loading.
 - No real-browser Lighthouse/Core Web Vitals run was done here. Run Lighthouse or PageSpeed Insights against a deployed instance with real Supabase data to confirm LCP, INP, and CLS.
 - Unrelated concurrent edits appeared in `src/app/title/[slug]/*`, `src/app/title/[slug]/[chapterSlug]/ChapterReaderContent.tsx`, `src/components/profile/DiscordAtsuProfile.tsx`, and `src/contexts/ReaderSettingsContext.tsx` during this task. They were not part of this work; typecheck and build passed with them present.
+
+---
+
+## Scale baseline (Phase 0 — added 2026-12-21)
+
+Method: `npm run build` (Next.js 15.4.11), `npx next start -p 3100`, `curl -I` + timing on each route, source scan of `src/app`. Full plan in `docs/CAPACITY_PLAN.md`.
+
+### Build route types (verified)
+
+- Static / ISR (`○`): `/` (2m), `/home` (10s), `/browse` (1m), `/novels` (2m), `/search`, `/rankings`, `/leaderboard`, `/articles`, `/library`, `/notifications`, `/auth`, `/admin/*`, legal pages.
+- SSG (`●`): `/articles/[slug]` (9 paths).
+- Dynamic (`ƒ`): `/title/[slug]`, `/title/[slug]/[chapterSlug]`, `/title/[slug]/followers`, `/title/[slug]/character/[characterSlug]`, `/tags/[slug]`, `/tags`, `/data-map`, `/user/[username]`, `/followed`, `/reading-history`, `/home/history/[section]`, all 12 API routes, all sitemap routes, `/opengraph-image`.
+- First Load JS now: `/` 163 kB, `/home` 263 kB, `/browse` 252 kB, `/title/[slug]` 337 kB, reader 311 kB, `/novels` 200 kB, `/security` 318 kB (largest). Shared JS 101 kB.
+
+### Measured cache headers
+
+| Route | Cache-Control | x-nextjs-cache |
+|---|---|---|
+| `/` | `s-maxage=120, stale-while-revalidate=31535880` | HIT |
+| `/home` | `s-maxage=10, stale-while-revalidate=31535990` | HIT |
+| `/browse` | `s-maxage=60, stale-while-revalidate=31535940` | HIT |
+| `/novels` | `s-maxage=120, stale-while-revalidate=31535880` | HIT |
+| `/search`, `/rankings` | `s-maxage=31536000` (static shell) | HIT |
+| `/title/solo-leveling` | `private, no-cache, no-store, max-age=0, must-revalidate` | none |
+| `/title/solo-leveling/chapter-1` | `private, no-cache, no-store, max-age=0, must-revalidate` | none |
+| `/tags/action` | `private, no-cache, no-store, max-age=0, must-revalidate` | none |
+| `/tags`, `/data-map` | `private, no-cache, no-store, max-age=0, must-revalidate` | none |
+
+### Finding: reader/title/tag `revalidate` exports are inactive
+
+`export const revalidate = 60/120` in `title/[slug]`, `title/[slug]/[chapterSlug]`, `tags/[slug]`, `followers` does not produce ISR: the build marks them `ƒ` with no Revalidate value, they are missing from `.next/prerender-manifest.json`, and responses are `no-store`. Only `/articles/[slug]` (which has `generateStaticParams`) is in `dynamicRoutes`. Every title/reader page view therefore runs a fresh server render + Supabase queries.
+
+### HTML payload (demo mode, measured)
+
+| Page | Bytes |
+|---|---|
+| `/` | 187,410 |
+| `/home` | 175,648 |
+| `/browse` | 91,342 |
+| `/novels` | 71,742 |
+| `/tags` | 71,505 |
+| `/data-map` | 90,792 |
+| `/search` | 65,806 |
+| `/rankings` | 78,860 |
+| `/title/solo-leveling` | 189,686 |
+| `/title/solo-leveling/chapter-1` | 42,887 |
+
+### Origin work
+
+- No `unstable_cache`, `revalidateTag`, or `revalidatePath` anywhere in `src/` — cached pages can only expire by TTL.
+- Server-rendered Supabase queries per request: `/` 5, `/home` 3, `/browse` 5, `/novels` 2, `/title/[slug]` 2 + slug/chapter fallbacks, reader 6 + fallbacks, `/tags/[slug]` 2, `/title/[slug]/followers` 2, `/tags` 1, `/data-map` 3.
+- Browser-side Supabase queries per visitor: `/recommendations` 12 `.from` + 1 `.rpc`, `/security` 10, `/rankings` 5 + 1 `.rpc`, `/search` 2, `/library` 5, `/notifications` 6, `/admin/upload` 4.
+- Demo-mode `/tags` and `/data-map` block ~7.0 s per request (query the placeholder Supabase host with no `isSupabaseConfigured()` guard or timeout).
+- Sitemap routes declare `revalidate = 3600` **and** `dynamic = "force-dynamic"` — the route config is dynamic, but the handler sets `Cache-Control: public, s-maxage=3600, stale-while-revalidate=86400`, so the CDN should cache them; verify `x-vercel-cache: HIT` in production.
+
+### Media and API exposure
+
+- `/api/proxy/image`: `force-dynamic`, full-image `arrayBuffer()` buffering, no size cap, no rate limit, `Cache-Control` has `max-age` but no `s-maxage`. External chapter images route through it via `toProxiedImageUrl` in `src/lib/chapter-utils.ts`.
+- 12 API routes; only `/api/contact` has a rate limiter (in-memory per instance) and only cron/webhooks check secrets. `/api/gifs/search` makes upstream fetches with a per-instance memory cache.
+- 76 raw `<img>` tags across 44 files vs 10 `next/image` usages.
+- `public/` is 57.6 MB / 125 files. `/auth` references 9 files from `brand/characters-2k` + `brand/manhwa-2k` (~30 MB); 14 files (19.9 MB) in those folders are unreferenced. (Corrects the earlier note that all of both folders were unused.)
+- No `middleware.ts`, no `vercel.json`, no Redis/KV-backed rate limiter in the Next app; the Cloudflare Worker's `RATE_LIMIT` KV is not in front of site traffic.
+
+---
+
+## Phase 2 — Caching fix (2026-12-21)
+
+### Root cause
+
+Next.js 15 only applies ISR to a dynamic-segment route (`[slug]`) when the route exports `generateStaticParams`. Without it the route builds as `ƒ` Dynamic, `revalidate` is ignored, and responses are `private, no-store`. `/articles/[slug]` worked because it had `generateStaticParams`; the title, chapter, tag and followers routes did not.
+
+### Changes
+
+- `src/lib/catalog-params.ts` (new): build-time param sources — `getPopularSeriesSlugs` (top 50 by `view_count`, demo slugs in demo mode), `getPopularTagSlugs` (top 100 by `usage_count`). Failure-safe (8 s abort, returns `[]` on error/missing columns).
+- `generateStaticParams` added to `/title/[slug]` (warm 50), `/tags/[slug]` (warm 100), `/title/[slug]/followers` (warm 20), `/title/[slug]/[chapterSlug]` (returns `[]`; all chapters on-demand ISR).
+- `src/lib/catalog-cache.ts` (new): tagged `unstable_cache` wrappers for `getSeriesBySlugCached`, `getChaptersBySeriesCached`, `getChapterFullDataCached`, `getTagBySlugCached`. Tags: `series:<slug>`, `series-chapters:<slug>`, `chapter:<series>:<chapter>`, `tag:<slug>`.
+- Title page, chapter page, followers page, tag page now read through those cached wrappers (chapter loader moved out of the page file; page keeps `React.cache` for per-request dedup).
+- `src/app/api/revalidate/route.ts` (new): on-demand purge. Accepts `x-revalidate-secret` header (`REVALIDATE_SECRET` or `WEBHOOK_SECRET`) or an admin Supabase bearer token (verified against `user_roles.role = admin`). Tags are allowlisted to catalog prefixes, paths must be site-relative; limits 50 tags / 20 paths.
+- `src/lib/catalog-revalidate.ts` (new): client helper used after admin writes (`revalidateCatalog`, `seriesCacheTags`).
+- Invalidation hooks added to: `LiveChapterModal` (create/update/delete), `ChapterList` (unlock/delete), `LiveSeriesEditor` (create/update/single delete/bulk delete), and `/api/chapters/auto-unlock` (server-side `revalidateTag` for every series whose scheduled chapter was published).
+
+### Verification (production build, `npx next start -p 3100`)
+
+Build route table:
+
+| Route | Before | After |
+|---|---|---|
+| `/title/[slug]` | `ƒ` Dynamic, no revalidate | `●` ISR, `1m`, 50 paths pre-rendered |
+| `/title/[slug]/[chapterSlug]` | `ƒ` Dynamic | `●` ISR, `2m`, on-demand |
+| `/tags/[slug]` | `ƒ` Dynamic | `●` ISR, `2m`, 100 paths pre-rendered |
+| `/title/[slug]/followers` | `ƒ` Dynamic | `●` ISR, `1m`, 20 paths pre-rendered |
+
+Runtime headers (`curl -I`):
+
+| Route | Before | After |
+|---|---|---|
+| `/title/solo-leveling` | `private, no-cache, no-store` | `s-maxage=60, stale-while-revalidate=31535940` · `x-nextjs-cache: HIT` |
+| `/title/solo-leveling/chapter-1` | `private, no-cache, no-store` | first request `MISS`, then `HIT` · `s-maxage=120` |
+| `/tags/dungeon` | `no-store` | `s-maxage=120` · `x-nextjs-cache: HIT` |
+| `/title/solo-leveling/followers` | `no-store` | `s-maxage=60` · `x-nextjs-cache: HIT` |
+
+Invalidation test:
+
+| Request | Result |
+|---|---|
+| `POST /api/revalidate` no auth | `401` |
+| `POST /api/revalidate` wrong secret | `401` |
+| `POST /api/revalidate` secret + `{"tags":["evil:tag"]}` | `400` (rejected by allowlist) |
+| `POST /api/revalidate` secret + `series:solo-leveling`, `series-chapters:solo-leveling` | `200` |
+| Next `/title/solo-leveling` | `MISS`, then `HIT` |
+| Next chapter page | `MISS`, then `HIT` |
+
+### Checks
+
+- `npx tsc --noEmit`: exit 0.
+- `npm run build`: exit 0.
+
+### Notes / follow-ups
+
+- Admin token auth in `/api/revalidate` needs `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (or anon key fallback) and `SUPABASE_SERVICE_ROLE_KEY` set in the deployment env. Without them, admin-token requests return 401; the secret header and normal ISR TTL still work.
+- For webhook/automation use, set `REVALIDATE_SECRET` (or reuse `WEBHOOK_SECRET`) and POST `{ "tags": ["series:<slug>","series-chapters:<slug>"] }` with header `x-revalidate-secret`.
+- Demo mode has no real session token, so admin-triggered purges are no-ops there; ISR TTLs still refresh pages.
+- Still uncached: `/title/[slug]/character/[characterSlug]`, `/tags`, `/data-map`, `/user/[username]`, client-side Supabase pages (`/rankings`, `/recommendations`, `/security`, `/search`), and `/api/proxy/image` (Phase 3).

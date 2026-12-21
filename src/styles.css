@@ -596,11 +596,13 @@
    * Every translucent surface derives from --glass-1 / --glass-2 tokens.
    * Tier 1: cards, panels, navbar · Tier 2: modals, drawers, search console.
    */
+  /* Card/panel surfaces: solid translucent fills only. backdrop-filter on
+     these repeats dozens of times per grid and forces the GPU to re-blur the
+     page on every scroll frame (the main scroll jank source). Blur is kept
+     for floating chrome only (modals, drawers, navbar). */
   .liquid-glass {
     position: relative;
     background-color: var(--glass-1);
-    backdrop-filter: blur(var(--glass-blur)) saturate(190%) contrast(95%);
-    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(190%) contrast(95%);
     border: 1px solid var(--glass-border);
     box-shadow: 0 4px 30px rgba(0, 0, 0, 0.5);
   }
@@ -608,8 +610,6 @@
   .liquid-glass-card {
     position: relative;
     background-color: var(--glass-1);
-    backdrop-filter: blur(var(--glass-blur)) saturate(190%) contrast(95%);
-    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(190%) contrast(95%);
     border: 1px solid var(--glass-border);
     border-radius: 0.75rem;
     box-shadow: 0 4px 30px rgba(0, 0, 0, 0.5);
@@ -710,11 +710,9 @@
     border-bottom: 1px solid var(--hairline);
   }
 
-  /* Glassmorphism Panels — Tier 1 */
+  /* Glassmorphism Panels - Tier 1 */
   .glass-panel {
     background-color: var(--glass-1);
-    backdrop-filter: blur(var(--glass-blur)) saturate(190%) contrast(95%);
-    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(190%) contrast(95%);
     border: 1px solid var(--glass-border);
     transition: border-color 0.25s ease, box-shadow 0.25s ease;
   }
@@ -724,8 +722,6 @@
 
   .glass-card {
     background-color: var(--glass-1);
-    backdrop-filter: blur(var(--glass-blur)) saturate(190%) contrast(95%);
-    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(190%) contrast(95%);
     border: 1px solid var(--glass-border);
     transition: border-color 0.2s ease, box-shadow 0.25s ease, transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
   }
@@ -1420,6 +1416,30 @@ html.lenis body {
 }
 .lenis.lenis-stopped {
   overflow: hidden;
+}
+
+/* Mobile sidenav drawer */
+@keyframes sidenavDrawerIn {
+  from {
+    transform: translate3d(-100%, 0, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+@keyframes sidenavBackdropIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.sidenav-drawer-in {
+  animation: sidenavDrawerIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.sidenav-backdrop-in {
+  animation: sidenavBackdropIn 0.18s ease-out both;
 }
 
 /* Luxury Dark-Winter Christmas Theme (christmas-noir) */

@@ -177,7 +177,10 @@ function AppShell({ children }: { children: ReactNode }) {
           {ambientBackdrop}
           <ChristmasThemeOverlay />
           <NavigationProgress />
-          <div className="relative z-40" data-nav-chrome="sidenav">
+          <div
+            className="sticky top-0 z-40 h-14 lg:static lg:z-auto lg:h-auto lg:shrink-0"
+            data-nav-chrome="sidenav"
+          >
             <SimpleSidenav />
           </div>
           <div className="relative z-10 flex min-w-0 flex-1 flex-col">

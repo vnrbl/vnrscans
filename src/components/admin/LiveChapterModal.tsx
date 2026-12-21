@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
+import { revalidateCatalog, seriesCacheTags } from "@/lib/catalog-revalidate";
 import {
   FileUp,
   Sparkles,
@@ -302,6 +303,9 @@ export function LiveChapterModal({
 
         toast.success(`Chapter ${parsedNum} updated live!`, { id: toastId });
 
+        // Purge ISR pages + tagged data cache for this series.
+        void revalidateCatalog(seriesCacheTags(seriesSlug));
+
         // Invalidate queries across the app
         qc.invalidateQueries({ queryKey: ["chapter"] });
         qc.invalidateQueries({ queryKey: ["chapters"] });
@@ -379,6 +383,9 @@ export function LiveChapterModal({
 
         toast.success(`Chapter ${parsedNum} created live!`, { id: toastId });
 
+        // Purge ISR pages + tagged data cache for this series.
+        void revalidateCatalog(seriesCacheTags(seriesSlug));
+
         // Invalidate queries
         qc.invalidateQueries({ queryKey: ["chapter"] });
         qc.invalidateQueries({ queryKey: ["chapters"] });
@@ -415,6 +422,7 @@ export function LiveChapterModal({
       if (error) throw error;
 
       toast.success(`Chapter ${chapter.chapter_number} deleted`, { id: toastId });
+      void revalidateCatalog(seriesCacheTags(seriesSlug));
       qc.invalidateQueries({ queryKey: ["chapter"] });
       qc.invalidateQueries({ queryKey: ["chapters"] });
       qc.invalidateQueries({ queryKey: ["series"] });

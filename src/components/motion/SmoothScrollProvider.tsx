@@ -8,9 +8,9 @@ import { isReaderLayoutPath } from "@/lib/layout";
 /**
  * SmoothScrollProvider — powered by Lenis (lenis.dev)
  *
- * Mounts immediately with exponential glide physics across Home, Series, Profile,
- * and vertical Chapter Reader pages so scrolling always feels velvety and responsive.
- * Skips only /auth, explicit user disable, or reduced-motion preferences.
+ * Desktop pointer devices get responsive wheel smoothing (snappy lerp, 1:1
+ * wheel step). Touch devices keep native momentum scrolling, and reader/auth
+ * routes stay native so the chapter engine keeps precise scroll control.
  */
 export function SmoothScrollProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -25,35 +25,29 @@ export function SmoothScrollProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    if (isAuthRoute || !settings.smoothScroll || settings.reducedMotion) return;
+    if (isAuthRoute || isReaderRoute || !settings.smoothScroll || settings.reducedMotion) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    // Phones/tablets already have hardware-accelerated native momentum scroll.
+    // Lenis only smooths wheel input (syncTouch is off), so skip it entirely
+    // on coarse pointers to avoid adding another main-thread loop.
+    if (window.matchMedia("(hover: none), (pointer: coarse)").matches) return;
 
     let cancelled = false;
-    let resizeObserver: ResizeObserver | null = null;
-    let resizeTimer: number | null = null;
 
     import("lenis")
       .then(({ default: Lenis }) => {
         if (cancelled) return;
         const instance = new Lenis({
-          lerp: 0.14,
+          // Higher lerp = catches up faster, matching native scroll feel
+          // instead of lagging behind the wheel.
+          lerp: 0.18,
           smoothWheel: true,
-          wheelMultiplier: 1.35,
-          touchMultiplier: 1.5,
+          wheelMultiplier: 1,
+          syncTouch: false,
+          autoResize: true,
           autoRaf: true,
         });
         lenisRef.current = instance;
-
-        // Keep scroll bounds synced as lazy chapter panels & cards load
-        if (typeof ResizeObserver !== "undefined" && document.body) {
-          resizeObserver = new ResizeObserver(() => {
-            if (resizeTimer) window.clearTimeout(resizeTimer);
-            resizeTimer = window.setTimeout(() => {
-              instance.resize();
-            }, 120);
-          });
-          resizeObserver.observe(document.body);
-        }
       })
       .catch(() => {
         // Fallback to native scrolling if dynamic import fails
@@ -61,12 +55,10 @@ export function SmoothScrollProvider({ children }: { children: ReactNode }) {
 
     return () => {
       cancelled = true;
-      if (resizeTimer) window.clearTimeout(resizeTimer);
-      resizeObserver?.disconnect();
       lenisRef.current?.destroy();
       lenisRef.current = null;
     };
-  }, [isAuthRoute, settings.smoothScroll, settings.reducedMotion]);
+  }, [isAuthRoute, isReaderRoute, settings.smoothScroll, settings.reducedMotion]);
 
   // Recalculate & reset cleanly on route navigation (preserving #hash anchor jumps)
   useEffect(() => {

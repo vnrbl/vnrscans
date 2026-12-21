@@ -1527,7 +1527,7 @@ export default function Reader({
           {showChapters && (
             <div
               data-reader-overlay
-              className="fixed right-16 top-16 z-[65] w-72 sm:w-80 max-w-[calc(100vw-4.5rem)] max-h-[70vh] overflow-hidden rounded-2xl border border-white/12 bg-[#141418]/95 backdrop-blur-xl shadow-2xl"
+              className="fixed right-16 top-16 z-[65] w-72 sm:w-80 max-w-[calc(100vw-4.5rem)] max-h-[70vh] overflow-hidden rounded-2xl border border-white/12 bg-[#141418] shadow-2xl"
             >
               <div className="sticky top-0 flex items-center justify-between border-b border-white/10 bg-[#141418]/95 px-4 py-3">
                 <span className="text-sm font-bold text-white">Chapters ({navChapters.length})</span>
@@ -1621,7 +1621,7 @@ export default function Reader({
       {/* Bottom Nav - HiveToons-inspired floating pill dock (Mobile only) */}
       <nav
         data-reader-bottomnav
-        className={`fixed bottom-0 left-0 right-0 z-30 border-t border-white/10 bg-[#0d0d12]/95 backdrop-blur-xl md:hidden transition-transform duration-300 pb-[max(0.5rem,env(safe-area-inset-bottom,0px))] shadow-2xl ${
+        className={`fixed bottom-0 left-0 right-0 z-30 border-t border-white/10 bg-[#0d0d12] md:hidden transition-transform duration-300 pb-[max(0.5rem,env(safe-area-inset-bottom,0px))] shadow-2xl ${
           controlsVisible && (!settings.hideControls || atsuSettingsOpen)
             ? "translate-y-0"
             : "translate-y-full"
@@ -1700,7 +1700,7 @@ export default function Reader({
 
       {/* Auto-scroll Speed Control - Mobile only */}
       {isAutoScrolling && (
-        <div data-reader-overlay className="fixed bottom-[calc(4.25rem+env(safe-area-inset-bottom,0px))] left-1/2 z-40 -translate-x-1/2 rounded-full bg-background/95 px-4 py-2 shadow-lg backdrop-blur md:hidden">
+        <div data-reader-overlay className="fixed bottom-[calc(4.25rem+env(safe-area-inset-bottom,0px))] left-1/2 z-40 -translate-x-1/2 rounded-full bg-background px-4 py-2 shadow-lg md:hidden">
           <div className="flex items-center gap-3">
             <span className="text-xs text-muted-foreground">Speed:</span>
             <div className="flex items-center gap-2">
@@ -1808,7 +1808,7 @@ function ReaderTopBar({
   const showGroupSwitcher = alternateGroups.length > 1;
 
   return (
-    <header className="sticky top-0 z-30 w-full border-b border-border/50 bg-background/95 backdrop-blur-md">
+    <header className="sticky top-0 z-30 w-full border-b border-border/50 bg-background">
       <div className="w-full max-w-7xl mx-auto flex items-center justify-between gap-1 min-[360px]:gap-1.5 sm:gap-2 px-2 min-[360px]:px-3 sm:px-6 py-1.5 min-[360px]:py-2 sm:py-2.5">
         <Link
           to="/title/$slug"
@@ -3914,7 +3914,7 @@ function FloatingControls({
   return (
     <>
       {/* Floating Vertical Sidebar */}
-      <div className="fixed right-2 min-[1280px]:right-4 min-[1536px]:right-6 top-1/2 -translate-y-1/2 z-50 hidden md:flex flex-col gap-1.5 lg:gap-2 bg-card/90 backdrop-blur-lg rounded-full p-1.5 lg:p-2 border border-border/50 shadow-xl">
+      <div className="fixed right-2 min-[1280px]:right-4 min-[1536px]:right-6 top-1/2 -translate-y-1/2 z-50 hidden md:flex flex-col gap-1.5 lg:gap-2 bg-card rounded-full p-1.5 lg:p-2 border border-border/50 shadow-xl">
         {/* Previous Chapter */}
         <button
           onClick={onPrev}
@@ -4010,7 +4010,7 @@ function FloatingControls({
 
       {/* Speed Control Panel */}
       {showSpeedControl && autoScrollEnabled && (
-        <div className="fixed right-14 lg:right-20 top-1/2 -translate-y-1/2 z-40 w-52 sm:w-56 max-w-[calc(100vw-4.5rem)] bg-card/95 backdrop-blur-lg rounded-xl border border-border/50 shadow-2xl p-3.5 sm:p-4 animate-in fade-in zoom-in-95 duration-200">
+        <div className="fixed right-14 lg:right-20 top-1/2 -translate-y-1/2 z-40 w-52 sm:w-56 max-w-[calc(100vw-4.5rem)] bg-card rounded-xl border border-border/50 shadow-2xl p-3.5 sm:p-4 animate-in fade-in zoom-in-95 duration-200">
           <div className="mb-3">
             <div className="flex items-center justify-between mb-2">
               <span className="text-sm font-semibold">Scroll Speed</span>
@@ -4065,8 +4065,8 @@ function FloatingControls({
 
       {/* Chapters Panel */}
       {showChapters && (
-        <div className="fixed right-14 lg:right-20 top-1/2 -translate-y-1/2 z-40 w-72 sm:w-80 max-w-[calc(100vw-4.5rem)] max-h-[70vh] sm:max-h-[500px] overflow-hidden bg-card/95 backdrop-blur-lg rounded-xl border border-border/50 shadow-2xl animate-in fade-in zoom-in-95 duration-200">
-          <div className="sticky top-0 bg-card/95 backdrop-blur-md p-3.5 sm:p-4 border-b border-border/50 flex items-center justify-between">
+        <div className="fixed right-14 lg:right-20 top-1/2 -translate-y-1/2 z-40 w-72 sm:w-80 max-w-[calc(100vw-4.5rem)] max-h-[70vh] sm:max-h-[500px] overflow-hidden bg-card rounded-xl border border-border/50 shadow-2xl animate-in fade-in zoom-in-95 duration-200">
+          <div className="sticky top-0 bg-card p-3.5 sm:p-4 border-b border-border/50 flex items-center justify-between">
             <span className="text-sm sm:text-base font-bold">Chapters</span>
             <button
               onClick={() => setShowChapters(false)}
@@ -4156,8 +4156,8 @@ function FloatingReportPanel({
   });
 
   return (
-    <div className="fixed right-14 lg:right-20 top-1/2 -translate-y-1/2 z-40 w-72 max-w-[calc(100vw-4.5rem)] bg-card/95 backdrop-blur-lg rounded-xl border border-border/50 shadow-2xl animate-in fade-in zoom-in-95 duration-200">
-      <div className="sticky top-0 bg-card/95 backdrop-blur p-3 border-b border-border/50 flex items-center justify-between">
+    <div className="fixed right-14 lg:right-20 top-1/2 -translate-y-1/2 z-40 w-72 max-w-[calc(100vw-4.5rem)] bg-card rounded-xl border border-border/50 shadow-2xl animate-in fade-in zoom-in-95 duration-200">
+      <div className="sticky top-0 bg-card p-3 border-b border-border/50 flex items-center justify-between">
         <span className="text-sm font-semibold">Report Issue</span>
         <button onClick={onClose} className="hover:text-primary p-1 rounded-full hover:bg-primary/10" aria-label="Close report panel">
           <ArrowLeft className="h-4 w-4" />

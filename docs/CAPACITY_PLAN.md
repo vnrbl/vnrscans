@@ -44,25 +44,19 @@ origin RPS        = peak HTTP RPS × (1 − cache hit ratio)
 | `/rankings` | `○` static shell | `s-maxage=31536000` | HIT | Cached (client fetches data) |
 | `/leaderboard` | `○` static shell | (static) | — | Cached (client fetches data) |
 | `/articles/[slug]` | `●` SSG (9 paths) | static | — | Cached |
-| **`/title/[slug]`** | **`ƒ` Dynamic** | **`private, no-cache, no-store, max-age=0, must-revalidate`** | none | **NOT cached** |
-| **`/title/[slug]/[chapterSlug]`** | **`ƒ` Dynamic** | **`private, no-cache, no-store, max-age=0, must-revalidate`** | none | **NOT cached** |
-| **`/tags/[slug]`** | **`ƒ` Dynamic** | **`private, no-cache, no-store, max-age=0, must-revalidate`** | none | **NOT cached** |
-| `/title/[slug]/followers` | `ƒ` Dynamic | no-store | none | NOT cached |
+| `/title/[slug]` | `●` ISR 60 s (fixed Phase 2) | `s-maxage=60, stale-while-revalidate=31535940` | HIT | Cached |
+| `/title/[slug]/[chapterSlug]` | `●` ISR 120 s (fixed Phase 2) | `s-maxage=120, stale-while-revalidate=31535880` | MISS → HIT | Cached on demand |
+| `/tags/[slug]` | `●` ISR 120 s (fixed Phase 2) | `s-maxage=120, stale-while-revalidate=31535880` | HIT | Cached |
+| `/title/[slug]/followers` | `●` ISR 60 s (fixed Phase 2) | `s-maxage=60, stale-while-revalidate=31535940` | HIT | Cached |
 | `/tags` | `ƒ` force-dynamic | no-store | none | NOT cached |
 | `/data-map` | `ƒ` force-dynamic | no-store | none | NOT cached |
 | All `/api/*` | `ƒ` | varies | none | Only `/api/home/latest-updates` sets `s-maxage=30` |
 
-### Key finding: `revalidate` on the reader routes is inactive
+### Key finding (found in Phase 0, fixed in Phase 2): `revalidate` on the reader routes was inactive
 
-`src/app/title/[slug]/page.tsx` (`revalidate = 60`), `src/app/title/[slug]/[chapterSlug]/page.tsx` (`revalidate = 120`), `src/app/tags/[slug]/page.tsx` (`revalidate = 120`) and `followers` (`revalidate = 60`) all declare ISR, but:
+Before Phase 2, `src/app/title/[slug]/page.tsx` (`revalidate = 60`), `src/app/title/[slug]/[chapterSlug]/page.tsx` (`revalidate = 120`), `src/app/tags/[slug]/page.tsx` (`revalidate = 120`) and `followers` (`revalidate = 60`) declared ISR but built as `ƒ` Dynamic with `private, no-store` responses. Root cause: Next.js 15 only applies ISR to a dynamic-segment route when the route exports `generateStaticParams`. Fixed by adding `generateStaticParams` to all four routes (`src/lib/catalog-params.ts`), plus tagged `unstable_cache` data reads (`src/lib/catalog-cache.ts`) and on-demand purge (`/api/revalidate`, `revalidateTag` on admin publish and auto-unlock).
 
-- the build lists them as `ƒ` with **no Revalidate value**,
-- they are absent from `.next/prerender-manifest.json` (only `/articles/[slug]` is in `dynamicRoutes`),
-- live responses are `private, no-store`.
-
-The only dynamic route that is statically generated (`/articles/[slug]`) has `generateStaticParams`. The working ISR routes (`/`, `/home`, `/browse`, `/novels`) are non-parametrized. The likely cause is the missing `generateStaticParams` on the dynamic routes; Phase 2 must confirm and fix (add `generateStaticParams` for top slugs, or move the data reads into `unstable_cache` / static shells).
-
-**Impact:** the two highest-traffic routes on a manga site — title page and chapter reader — run a full server render + Supabase queries on **every single request**.
+**Still dynamic (not yet cached):** `/title/[slug]/character/[characterSlug]`, `/user/[username]`, `/tags`, `/data-map`, `/followed`, `/reading-history`, `/home/history/[section]`, all `/api/*` except `/api/home/latest-updates`, and all client-side Supabase reads listed in section 3.
 
 ---
 
@@ -74,10 +68,10 @@ The only dynamic route that is statically generated (`/articles/[slug]`) has `ge
 | `/home` | ISR 10 s | 3 `.from` + client fetch `/api/home/latest-updates` (`s-maxage=30`) | server + browser | Yes (10 s) |
 | `/browse` | ISR 60 s | 5 `.from` | server | Yes |
 | `/novels` | ISR 120 s | 2 `.from` | server | Yes |
-| `/tags/[slug]` | dynamic | 2 `.from` | server | **No** |
-| `/title/[slug]` | dynamic | 2 `.from` + up to 3 fallback slug queries + chapter list | server | **No** |
-| `/title/[slug]/[chapterSlug]` | dynamic | 6 `.from` + slug/chapter fallback chain (up to ~9 worst case) | server | **No** |
-| `/title/[slug]/followers` | dynamic | 2 `.from` | server | **No** |
+| `/tags/[slug]` | ISR 120 s (Phase 2) | 2 `.from` | server | Yes (tag: `tag:<slug>`) |
+| `/title/[slug]` | ISR 60 s (Phase 2) | 2 `.from` + up to 3 fallback slug queries + chapter list | server | Yes (tags: `series:<slug>`, `series-chapters:<slug>`) |
+| `/title/[slug]/[chapterSlug]` | ISR 120 s (Phase 2) | 6 `.from` + slug/chapter fallback chain (up to ~9 worst case) | server | Yes (tags: `series:<slug>`, `series-chapters:<slug>`, `chapter:<series>:<chapter>`) |
+| `/title/[slug]/followers` | ISR 60 s (Phase 2) | 2 `.from` | server | Yes (tag: `series:<slug>`) |
 | `/tags` | force-dynamic | 1 `.from` (no `isSupabaseConfigured()` guard — demo mode blocks ~7 s on placeholder host) | server | **No** |
 | `/data-map` | force-dynamic | 3 `.from` | server | **No** |
 | `/rankings` | static shell | 5 `.from` + 1 `.rpc` | browser → Supabase | **No** |
@@ -88,16 +82,16 @@ The only dynamic route that is statically generated (`/articles/[slug]`) has `ge
 | `/library`, `/notifications`, `/admin/*` | static shell | 4–6 `.from` per signed-in visitor | browser → Supabase | **No** |
 | Sitemaps | force-dynamic | DB queries on every crawler hit (`revalidate = 3600` is overridden by `force-dynamic`) | server | **No** |
 
-There is **no `revalidateTag` / `revalidatePath` / `unstable_cache` anywhere in `src/`**, so even the cached pages cannot be invalidated on publish — they only expire on their TTL.
+All public catalog reads now go through tagged `unstable_cache` wrappers (`src/lib/catalog-cache.ts`), and `/api/revalidate` + the admin publish flow call `revalidateTag("series:<slug>")` / `revalidateTag("series-chapters:<slug>")` to purge both the data cache and the ISR pages that used it. Verified: after a purge, the next request to the title page and chapter page returns `MISS` then `HIT`.
 
 ---
 
 ## 4. Bottleneck ranking — what breaks first
 
-### 1. Uncached reader + title pages (highest impact)
-- Every page view of `/title/[slug]` and `/title/[slug]/[chapterSlug]` = server render + 2–9 Supabase queries.
-- At 10× peak this is the first thing to exhaust Supabase connections/CPU and Vercel function concurrency.
-- Fix: `generateStaticParams` + working ISR (target 300–600 s for catalog pages, shorter for recently updated series), `revalidateTag("series:<id>")` from admin publish, and cacheable static shells.
+### 1. ~~Uncached reader + title pages~~ — FIXED in Phase 2
+- Before: every page view of `/title/[slug]` and `/title/[slug]/[chapterSlug]` ran a server render + 2–9 Supabase queries because `revalidate` was inactive.
+- Now: both build as ISR, serve `s-maxage=60/120`, and are purged on publish via `revalidateTag`. On-demand chapter pages render once then serve from cache (`MISS → HIT` verified).
+- Next for this area: raise TTL / pre-warm top series + recent chapters if needed once production traffic is known.
 
 ### 2. Chapter image delivery through `/api/proxy/image`
 - `src/app/api/proxy/image/route.ts`: `force-dynamic`, fetches upstream, buffers the whole image with `arrayBuffer()`, no size limit, no rate limit.
@@ -116,9 +110,8 @@ There is **no `revalidateTag` / `revalidatePath` / `unstable_cache` anywhere in 
 - Every request runs Supabase queries. Demo mode blocks **~7.0 s** per request because `/tags` queries the placeholder host without an `isSupabaseConfigured()` guard or timeout (measured on `/tags` and `/data-map`).
 - Fix: make them ISR/static, add the demo guard, and add `AbortSignal.timeout` on all Supabase/network calls.
 
-### 5. Sitemaps forced dynamic
-- `export const revalidate = 3600` is overridden by `export const dynamic = "force-dynamic"` in all sitemap routes. Every crawler hit queries the DB.
-- Manga sitemaps are crawled heavily. Fix: remove `force-dynamic`, keep hourly ISR.
+### 5. Sitemap caching is header-only
+- Sitemap routes declare `revalidate = 3600` **and** `dynamic = "force-dynamic"`, so the route config is dynamic. They do set `Cache-Control: public, s-maxage=3600, stale-while-revalidate=86400` on the response, so the CDN should cache them for an hour — verify `x-vercel-cache: HIT` in production. If it is not cached, remove `force-dynamic` and rely on ISR.
 
 ### 6. No edge protection
 - No `middleware.ts`, no `vercel.json` (no region pinning, memory, or duration config), no Redis/KV-backed rate limiter.
@@ -138,16 +131,16 @@ There is **no `revalidateTag` / `revalidatePath` / `unstable_cache` anywhere in 
 |---|---|---|
 | Browser | `/_next/static` immutable, `/api/proxy/image` 1 y, service worker (`public/sw.js`) | same + immutable media |
 | CDN / edge | Vercel default only; no Cloudflare cache rules, no WAF, no bot rules | Cloudflare in front, cache anonymous HTML + media, request collapsing |
-| Next ISR | `/`, `/home`, `/browse`, `/novels`, 9 articles only | all public catalog routes + reader shell |
-| Next data cache | none (`unstable_cache` unused) | tagged cache for series/chapters/home/rankings |
-| Inv alidation | none (TTL only) | `revalidateTag` on publish + webhook |
+| Next ISR | `/`, `/home`, `/browse`, `/novels`, 9 articles, plus title / chapter / tag / followers (Phase 2) | all public catalog routes + reader shell |
+| Next data cache | `unstable_cache` for series, chapters, chapter full data, tag data (Phase 2) | tagged cache for home/rankings/recommendations too |
+| Invalidation | `revalidateTag` via `/api/revalidate` + admin publish + auto-unlock (Phase 2) | add Supabase DB webhook → `/api/revalidate` |
 | Supabase | no materialized views / counters found in repo | counters + materialized rankings, read replica for public reads |
 
 ---
 
 ## 6. Recommended order (mapped to `OPTIMIZATION_MASTER_PROMPT.md`)
 
-1. **Phase 2 (caching):** fix ISR on title/chapter/tags (the `revalidate` finding), add `generateStaticParams` + `unstable_cache` + `revalidateTag`.
+1. **Phase 2 (caching) — done in this pass:** fixed ISR on title/chapter/tags/followers, added `unstable_cache` wrappers with tags + `revalidateTag` on publish.
 2. **Phase 3 (media):** harden and edge-cache `/api/proxy/image`; cap size; stream; `s-maxage`.
 3. **Phase 2 (data):** move `/rankings`, `/recommendations`, `/security` public reads server-side/cached; fix `/tags` + `/data-map`; fix sitemaps.
 4. **Phase 4 (edge):** Cloudflare in front of Vercel, cache rules, WAF, bots; `vercel.json` region pinning.

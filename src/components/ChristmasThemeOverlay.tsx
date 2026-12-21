@@ -189,7 +189,8 @@ export function ChristmasThemeOverlay() {
     let width = (canvas.width = window.innerWidth);
     let height = (canvas.height = window.innerHeight);
 
-    const flakeCount = isReader ? 12 : width < 640 ? 20 : 34;
+    const isCoarse = window.matchMedia("(pointer: coarse)").matches;
+    const flakeCount = isReader ? 8 : isCoarse ? 14 : width < 640 ? 16 : 24;
     const flakes = Array.from({ length: flakeCount }).map((_, idx) => {
       const depth = Math.random(); // 0 far, 1 near
       const baseSize = isReader
@@ -220,18 +221,28 @@ export function ChristmasThemeOverlay() {
     window.addEventListener("resize", onResize, { passive: true });
 
     let rafId = 0;
-    const draw = () => {
+    let lastFrame = 0;
+    // Snow doesn't need 60/120fps; capping to ~30fps halves main-thread and
+    // compositing work while scrolling so Lenis stays frame-perfect.
+    const FRAME_MS = 33;
+    const draw = (time: number) => {
       if (document.hidden) {
         rafId = window.requestAnimationFrame(draw);
         return;
       }
+      if (time - lastFrame < FRAME_MS) {
+        rafId = window.requestAnimationFrame(draw);
+        return;
+      }
+      const step = lastFrame === 0 ? 1 : Math.min(2.5, (time - lastFrame) / 16.67);
+      lastFrame = time;
       ctx.clearRect(0, 0, width, height);
       for (const f of flakes) {
-        f.y += f.speedY;
-        f.swayPhase += f.swayFreq;
-        f.x += Math.sin(f.swayPhase) * f.swayAmp;
-        f.rotation += f.rotSpeed;
-        f.shimmerPhase += 0.02;
+        f.y += f.speedY * step;
+        f.swayPhase += f.swayFreq * step;
+        f.x += Math.sin(f.swayPhase) * f.swayAmp * step;
+        f.rotation += f.rotSpeed * step;
+        f.shimmerPhase += 0.02 * step;
 
         if (f.y > height + f.size) {
           f.y = -f.size;

@@ -60,9 +60,10 @@ const COLLAPSED_STORAGE_KEY = "template_sidenav_collapsed_v1";
  *
  * Dark obsidian dual-state side navigation:
  * - Collapsed slim icon rail (~68px) with floating right hover tooltips
- * - Expanded panel (~256px) with top profile header (avatar + name + search + menu bar toggle),
+ * - Expanded panel (~256px) with top profile header (avatar + name + menu bar toggle),
  *   primary links, hairline-bracketed expandable groups with tabular count badges,
  *   floating `+` pop-out quick-action menu, and bottom Color Theme, Support, Settings & Sign Out links.
+ * - Below lg, a sticky mobile header + scrollable slide-out drawer is used instead.
  */
 export function SimpleSidenav() {
   const pathname = usePathname();
@@ -144,6 +145,17 @@ export function SimpleSidenav() {
     setQuickMenuOpen(false);
   }, [pathname]);
 
+  // Lock the page behind the mobile drawer so touch/wheel scrolling only
+  // moves the drawer itself.
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [mobileOpen]);
+
   useEffect(() => {
     if (!themePopoverOpen) return;
     const onMouseDown = (e: MouseEvent) => {
@@ -211,7 +223,7 @@ export function SimpleSidenav() {
   };
 
   const renderSidenavBody = (isSlim: boolean) => (
-    <div className="flex h-full flex-col px-2.5 py-3.5 text-neutral-300 select-none">
+    <div className="flex min-h-full flex-col px-2.5 py-3.5 text-neutral-300 select-none">
       {/* ─── Top Official Brand Header (Site Logo ALWAYS above Home) ─── */}
       <div
         className={cn(
@@ -242,23 +254,13 @@ export function SimpleSidenav() {
         </Link>
 
         {!isSlim && (
-          <div className="flex items-center gap-0.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => setSearchOpen(true)}
-              aria-label="Search (Ctrl+K)"
-              title="Search (Ctrl+K)"
-              className="grid h-7 w-7 place-items-center rounded-md text-neutral-400 hover:bg-white/[0.06] hover:text-white transition-colors cursor-pointer"
-            >
-              <Search className="h-4 w-4 stroke-[1.7]" />
-            </button>
-
+          <div className="hidden lg:flex items-center gap-0.5 shrink-0">
             <button
               type="button"
               onClick={toggleCollapsed}
               aria-label="Shrink sidebar"
               title="Shrink sidebar (Ctrl+B)"
-              className="hidden lg:grid h-7 w-7 place-items-center rounded-md text-neutral-400 hover:bg-white/[0.06] hover:text-white transition-colors cursor-pointer"
+              className="grid h-7 w-7 place-items-center rounded-md text-neutral-400 hover:bg-white/[0.06] hover:text-white transition-colors cursor-pointer"
             >
               <Menu className="h-4 w-4 stroke-[1.7]" />
             </button>
@@ -556,7 +558,7 @@ export function SimpleSidenav() {
               data-lenis-prevent-wheel
               data-lenis-prevent-touch
               onWheel={(e) => e.stopPropagation()}
-              className="absolute bottom-full left-0 mb-2 lg:bottom-0 lg:left-full lg:mb-0 lg:ml-2.5 z-50 w-[min(16rem,calc(100vw-2.5rem))] rounded-xl border border-white/15 bg-[var(--surface-1)] p-3 shadow-2xl space-y-2.5"
+              className="absolute bottom-full left-0 mb-2 lg:bottom-0 lg:left-full lg:mb-0 lg:ml-2.5 z-50 w-full max-w-[15rem] lg:w-[min(16rem,calc(100vw-2.5rem))] lg:max-w-none rounded-xl border border-white/15 bg-[var(--surface-1)] p-3 shadow-2xl space-y-2.5"
             >
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-neutral-300">
@@ -853,7 +855,7 @@ export function SimpleSidenav() {
       </aside>
 
       {/* Mobile Compact Header + Slide-Out Sidenav Drawer */}
-      <header className="lg:hidden sticky top-0 z-40 flex h-14 items-center justify-between border-b border-white/[0.08] bg-[var(--sidebar)]/95 px-4 backdrop-blur-md">
+      <header className="lg:hidden sticky top-0 z-40 flex h-14 items-center justify-between border-b border-white/[0.08] bg-[var(--sidebar)] px-4 shadow-sm">
         <div className="flex items-center gap-2.5">
           <button
             type="button"
@@ -891,20 +893,26 @@ export function SimpleSidenav() {
       </header>
 
       {mobileOpen && (
-        <div className="lg:hidden fixed inset-0 z-50 flex">
+        <div
+          className="lg:hidden fixed inset-0 z-50 flex"
+          data-lenis-prevent
+        >
           <div
-            className="fixed inset-0 bg-black/75 backdrop-blur-sm"
+            className="sidenav-backdrop-in fixed inset-0 bg-black/75"
             onClick={() => setMobileOpen(false)}
           />
           <aside
             data-lenis-prevent
-            className="relative z-10 w-[264px] max-w-[82vw] h-full border-r border-white/10 bg-[var(--sidebar)] shadow-2xl"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Navigation menu"
+            className="sidenav-drawer-in relative z-10 flex h-[100dvh] max-h-[100dvh] w-[min(280px,86vw)] max-w-[86vw] flex-col overflow-y-auto overflow-x-hidden overscroll-contain border-r border-white/10 bg-[var(--sidebar)] shadow-2xl no-scrollbar"
           >
             <button
               type="button"
               onClick={() => setMobileOpen(false)}
               aria-label="Close navigation menu"
-              className="absolute right-2.5 top-3.5 grid h-7 w-7 place-items-center rounded-md text-neutral-400 hover:bg-white/10 hover:text-white"
+              className="absolute right-2.5 top-3.5 z-20 grid h-7 w-7 place-items-center rounded-md bg-white/[0.06] text-neutral-300 hover:bg-white/10 hover:text-white"
             >
               <X className="h-4 w-4" />
             </button>

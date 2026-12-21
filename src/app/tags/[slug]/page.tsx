@@ -1,7 +1,7 @@
-import { cache } from "react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { supabase } from "@/integrations/supabase/client";
+import { getPopularTagSlugs } from "@/lib/catalog-params";
+import { getTagBySlugCached } from "@/lib/catalog-cache";
 
 export const revalidate = 120; // Edge ISR caching for 2 minutes
 
@@ -9,49 +9,16 @@ type PageProps = {
   params: Promise<{ slug: string }>;
 };
 
-const getTagData = cache(async (slug: string) => {
-  try {
-    const { data: tag, error: tagError } = await supabase
-      .from("tags")
-      .select("*")
-      .eq("slug", slug)
-      .maybeSingle();
-
-    if (tagError || !tag) {
-      return { tag: null, series: [] };
-    }
-
-    const { data: seriesTags } = await supabase
-      .from("series_tags")
-      .select(`
-        series:series_id (
-          id,
-          slug,
-          title,
-          cover_url,
-          type,
-          status,
-          rating_average,
-          view_count,
-          chapter_count,
-          description
-        )
-      `)
-      .eq("tag_id", tag.id);
-
-    const series = (seriesTags || [])
-      .map((item: any) => item.series)
-      .filter((s: any) => s !== null);
-
-    return { tag, series };
-  } catch {
-    return { tag: null, series: [] };
-  }
-});
+// Required for ISR on a dynamic route. Warms popular tags; any other tag is
+// generated on first request and cached.
+export async function generateStaticParams() {
+  const slugs = await getPopularTagSlugs(100);
+  return slugs.map((slug) => ({ slug }));
+}
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
-  const { tag } = await getTagData(slug);
+  const { tag } = await getTagBySlugCached(slug);
 
   if (!tag) {
     return {

@@ -4,8 +4,9 @@ import { notFound } from "next/navigation";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { Users, ShieldCheck, Heart } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { fetchSeriesBySlug } from "@/lib/series-slug";
 import { formatAppDate } from "@/lib/date";
+import { getPopularSeriesSlugs } from "@/lib/catalog-params";
+import { getSeriesBySlugCached } from "@/lib/catalog-cache";
 
 export const revalidate = 60; // 1 min ISR cache
 
@@ -13,9 +14,15 @@ type PageProps = {
   params: Promise<{ slug: string }>;
 };
 
+// Required for ISR on a dynamic route.
+export async function generateStaticParams() {
+  const slugs = await getPopularSeriesSlugs(20);
+  return slugs.map((slug) => ({ slug }));
+}
+
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
-  const series = await fetchSeriesBySlug(slug, "title");
+  const series = await getSeriesBySlugCached(slug, "title");
   if (!series) return { title: "Followers - vnrscans" };
   return {
     title: `Followers of ${series.title} - vnrscans`,
@@ -25,7 +32,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export default async function SeriesFollowersPage({ params }: PageProps) {
   const { slug } = await params;
-  const series = await fetchSeriesBySlug(slug, "id, slug, title, cover_url, type, view_count");
+  const series = await getSeriesBySlugCached(slug, "id, slug, title, cover_url, type, view_count");
   if (!series) notFound();
 
   // Query all followers for this series

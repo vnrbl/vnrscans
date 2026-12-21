@@ -268,7 +268,7 @@ export function AtsuReaderHud({
       {/* Top-Right Vertical Floating Control Dock (atsu.moe style) */}
       <div
         data-reader-overlay
-        className={`fixed right-2.5 sm:right-3.5 top-16 z-40 hidden md:flex flex-col items-center gap-1 rounded-2xl border border-white/12 bg-[var(--surface-1)]/85 backdrop-blur-xl p-1.5 shadow-2xl transition-opacity duration-200 ${
+        className={`fixed right-2.5 sm:right-3.5 top-16 z-40 hidden md:flex flex-col items-center gap-1 rounded-2xl border border-white/12 bg-[var(--surface-1)] p-1.5 shadow-2xl transition-opacity duration-200 ${
           settings.hideControls && !open ? "opacity-15 hover:opacity-100" : "opacity-100"
         }`}
       >
@@ -365,7 +365,7 @@ export function AtsuReaderHud({
           data-reader-overlay
           onClick={() => onOpenChange(true)}
           title="Open Reader Settings"
-          className={`fixed z-40 inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-black/70 hover:bg-black/85 backdrop-blur-md px-3 py-1 text-[11px] font-mono text-neutral-200 shadow-lg cursor-pointer transition-all ${cornerMeta.className} ${
+          className={`fixed z-40 inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-black/80 hover:bg-black/90 px-3 py-1 text-[11px] font-mono text-neutral-200 shadow-lg cursor-pointer transition-all ${cornerMeta.className} ${
             settings.hideControls && !open ? "opacity-25 hover:opacity-100" : "opacity-90 hover:opacity-100"
           }`}
         >
@@ -393,7 +393,7 @@ export function AtsuReaderHud({
       {!isVertical && settings.previewStripMode !== "off" && pages.length > 1 && (
         <div
           data-reader-overlay
-          className={`fixed bottom-14 md:bottom-3 left-1/2 -translate-x-1/2 z-30 max-w-[92vw] sm:max-w-[720px] rounded-2xl border border-white/12 bg-[var(--surface-1)]/90 backdrop-blur-xl px-2.5 py-2 shadow-2xl transition-opacity duration-200 ${
+          className={`fixed bottom-14 md:bottom-3 left-1/2 -translate-x-1/2 z-30 max-w-[92vw] sm:max-w-[720px] rounded-2xl border border-white/12 bg-[var(--surface-1)] px-2.5 py-2 shadow-2xl transition-opacity duration-200 ${
             settings.previewStripMode === "hover"
               ? "opacity-15 hover:opacity-100 focus-within:opacity-100"
               : "opacity-100"
@@ -437,18 +437,18 @@ export function AtsuReaderHud({
       {open && (
         <div
           data-reader-overlay
-          className="fixed inset-0 z-[70] bg-black/45 backdrop-blur-[2px] flex justify-end"
+          className="fixed inset-0 z-[70] bg-black/45 flex justify-end"
           onClick={() => onOpenChange(false)}
         >
           <aside
             data-lenis-prevent
             onClick={(e) => e.stopPropagation()}
-            className="h-full w-[340px] sm:w-[360px] max-w-[92vw] overflow-y-auto border-l border-white/12 bg-[var(--surface-1)]/97 backdrop-blur-xl text-neutral-100 shadow-2xl flex flex-col"
+            className="h-full w-[340px] sm:w-[360px] max-w-[92vw] overflow-y-auto border-l border-white/12 bg-[var(--surface-1)] text-neutral-100 shadow-2xl flex flex-col"
             role="dialog"
             aria-label="Reader Settings"
           >
             {/* Drawer Header */}
-            <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-white/10 bg-[var(--surface-1)]/95 backdrop-blur-md px-4 py-3.5">
+            <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-white/10 bg-[var(--surface-1)] px-4 py-3.5">
               <div className="min-w-0">
                 <h2 className="text-sm font-bold text-white tracking-tight">Reader Settings</h2>
                 <p className="text-[11px] text-neutral-400 truncate">

@@ -98,7 +98,7 @@ export default function CharacterProfileClient({
   return (
     <div className="min-h-screen bg-[#08080a] text-neutral-200">
       {/* ─── Breadcrumb Navigation Bar ──────────────────────────────────── */}
-      <header className="border-b border-white/10 bg-neutral-950/80 backdrop-blur-md sticky top-0 z-40">
+      <header className="border-b border-white/10 bg-neutral-950 sticky top-0 z-40">
         <div className="container mx-auto px-4 py-3 flex items-center justify-between text-xs text-neutral-400">
         <Breadcrumbs
           items={[

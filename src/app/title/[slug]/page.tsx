@@ -3,12 +3,14 @@ import ReactDOM from "react-dom";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import TitleDetailPageContent from "./TitleDetailPageContent";
-import { supabase, isSupabaseConfigured } from "@/integrations/supabase/client";
 import { TEMPLATE_CONFIG } from "@/config/template";
-import { getDemoChaptersForSeries, isDemoSeriesId } from "@/data/demo-catalog";
 
-import { fetchSeriesBySlug } from "@/lib/series-slug";
 import { getCleanChapterSlug } from "@/lib/chapter-utils";
+import { getPopularSeriesSlugs } from "@/lib/catalog-params";
+import {
+  getSeriesBySlugCached,
+  getChaptersBySeriesCached,
+} from "@/lib/catalog-cache";
 
 export const revalidate = 60; // ISR edge caching for 60s
 export const maxDuration = 300; // Allow server actions up to 5 minutes for chapter imports
@@ -17,37 +19,24 @@ type PageProps = {
   params: Promise<{ slug: string }>;
 };
 
+// Required for ISR on a dynamic route. Warm the most-viewed series at build
+// time; every other slug is generated on first request and cached.
+export async function generateStaticParams() {
+  const slugs = await getPopularSeriesSlugs(50);
+  return slugs.map((slug) => ({ slug }));
+}
+
 /* ------------------------------------------------------------------ */
 /*  Single server-side prefetch wrapped in React.cache to guarantee   */
 /*  deduplication between generateMetadata and Page render.           */
 /* ------------------------------------------------------------------ */
 
 const getSeriesData = cache(async (slug: string) => {
-  return await fetchSeriesBySlug(slug);
+  return await getSeriesBySlugCached(slug);
 });
 
-const getChaptersData = cache(async (seriesId: string) => {
-  if (!isSupabaseConfigured() || isDemoSeriesId(seriesId)) {
-    return getDemoChaptersForSeries(seriesId);
-  }
-  let { data, error } = await supabase
-    .from("chapters")
-    .select("id,slug,chapter_number,title,chapter_type,created_at,status,scheduled_at,uploaded_by,scanlation_group,source_url")
-    .eq("series_id", seriesId)
-    .in("status", ["published", "scheduled"])
-    .order("chapter_number", { ascending: false });
-
-  if (error && (error.code === "42703" || error.message?.includes("source_url"))) {
-    const fallback = await supabase
-      .from("chapters")
-      .select("id,slug,chapter_number,title,chapter_type,created_at,status,scheduled_at,uploaded_by,scanlation_group")
-      .eq("series_id", seriesId)
-      .in("status", ["published", "scheduled"])
-      .order("chapter_number", { ascending: false });
-    data = (fallback.data ?? []).map((c: any) => ({ ...c, source_url: null }));
-  }
-
-  return (data ?? []).filter((c) => c.chapter_number != null);
+const getChaptersData = cache(async (seriesId: string, seriesSlug: string) => {
+  return await getChaptersBySeriesCached(seriesId, seriesSlug);
 });
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
@@ -131,7 +120,7 @@ export default async function Page({ params }: PageProps) {
   // Fetch chapters in parallel only if series exists
   let initialChaptersData: any[] = [];
   if (initialSeriesData) {
-    initialChaptersData = await getChaptersData(initialSeriesData.id);
+    initialChaptersData = await getChaptersData(initialSeriesData.id, slug);
   }
 
   // Generate the Schema.org JSON-LD object for rich search snippets

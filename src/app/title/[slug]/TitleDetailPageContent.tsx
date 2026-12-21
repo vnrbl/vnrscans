@@ -565,7 +565,7 @@ export default function TitleDetailPageContent({
       </div>
 
       {/* atsu.moe Mobile Sticky Bottom Floating Action Dock */}
-      <div className="sm:hidden fixed bottom-0 inset-x-0 z-40 border-t border-white/12 bg-[#0e0e14]/95 backdrop-blur-xl px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-10px_30px_rgba(0,0,0,0.65)]">
+      <div className="sm:hidden fixed bottom-0 inset-x-0 z-40 border-t border-white/12 bg-[#0e0e14] px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-10px_30px_rgba(0,0,0,0.65)]">
         <div className="flex items-center gap-2">
           <button
             type="button"
