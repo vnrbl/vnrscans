@@ -2,6 +2,8 @@ import type { Metadata, Viewport } from "next";
 import {
   Inter,
   Barlow_Condensed,
+  Montserrat,
+  Caveat,
   Lora,
   Roboto,
   JetBrains_Mono,
@@ -23,6 +25,22 @@ const barlowCondensed = Barlow_Condensed({
   weight: ["500", "600", "700"],
   display: "swap",
   variable: "--font-barlow-condensed",
+});
+
+// Geometric heavy display face matching HiveToons hero headline & tagline
+const montserrat = Montserrat({
+  subsets: ["latin"],
+  weight: ["700", "800", "900"],
+  display: "swap",
+  variable: "--font-montserrat",
+});
+
+// Handwritten script accent face for tilted hero studio signature
+const caveat = Caveat({
+  subsets: ["latin"],
+  weight: ["600", "700"],
+  display: "swap",
+  variable: "--font-caveat",
 });
 
 // Novel reader faces (previously render-blocking CSS @imports)
@@ -95,7 +113,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`dark ${inter.variable} ${barlowCondensed.variable} ${lora.variable} ${roboto.variable} ${jetbrainsMono.variable}`}
+      className={`dark ${inter.variable} ${barlowCondensed.variable} ${montserrat.variable} ${caveat.variable} ${lora.variable} ${roboto.variable} ${jetbrainsMono.variable}`}
       suppressHydrationWarning
     >
       <head>
