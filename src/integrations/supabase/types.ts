@@ -1002,6 +1002,7 @@ export type Database = {
           cover_framing: Json | null
           created_at: string
           custom_status: string | null
+          display_name: string | null
           equipped_badge_ids: string[] | null
           experience_points: number | null
           favorite_series_ids: string[] | null
@@ -1030,6 +1031,7 @@ export type Database = {
           user_id: string
           user_level: number | null
           username: string
+          username_changed_at: string | null
         }
         ComputedFields: never
         Insert: {
@@ -1045,6 +1047,7 @@ export type Database = {
           cover_framing?: Json | null
           created_at?: string
           custom_status?: string | null
+          display_name?: string | null
           equipped_badge_ids?: string[] | null
           experience_points?: number | null
           favorite_series_ids?: string[] | null
@@ -1073,6 +1076,7 @@ export type Database = {
           user_id: string
           user_level?: number | null
           username: string
+          username_changed_at?: string | null
         }
         Update: {
           accent_color?: string | null
@@ -1087,6 +1091,7 @@ export type Database = {
           cover_framing?: Json | null
           created_at?: string
           custom_status?: string | null
+          display_name?: string | null
           equipped_badge_ids?: string[] | null
           experience_points?: number | null
           favorite_series_ids?: string[] | null
@@ -1115,6 +1120,7 @@ export type Database = {
           user_id?: string
           user_level?: number | null
           username?: string
+          username_changed_at?: string | null
         }
         Relationships: []
       }

@@ -100,6 +100,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { ProfileMomentsContent } from "@/components/moments/ProfileMomentsContent";
 
@@ -319,13 +320,30 @@ function SeriesTypeDonut() {
   );
 }
 
-export function DiscordAtsuProfile() {
+export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: ProfileTab } = {}) {
   const { user, loading: authLoading } = useAuth();
-  const { settings } = useReaderSettings();
+  const { settings, updateSettings } = useReaderSettings();
 
-  const [activeTab, setActiveTab] = useState<ProfileTab>("overview");
+  const [activeTab, setActiveTab] = useState<ProfileTab>(initialTab);
   const [bmFilter, setBmFilter] = useState<BookmarkStatus>("all");
   const [prefs, setPrefs] = useState<LocalProfilePrefs>(() => loadLocalProfilePrefs());
+  const [dbUsername, setDbUsername] = useState("");
+  const [usernameInput, setUsernameInput] = useState("");
+  const [usernameChangedAt, setUsernameChangedAt] = useState<string | null>(null);
+  const [savingUsername, setSavingUsername] = useState(false);
+  const [profileVisibility, setProfileVisibility] = useState<"public" | "followers" | "private">("public");
+  const [showReadingHistory, setShowReadingHistory] = useState(true);
+  const [showAchievements, setShowAchievements] = useState(true);
+  const [showStatistics, setShowStatistics] = useState(true);
+  const [notifSettings, setNotifSettings] = useState({
+    newChapters: true,
+    commentReplies: true,
+    momentLikes: true,
+    announcements: true,
+  });
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [updatingPassword, setUpdatingPassword] = useState(false);
   const [lists, setLists] = useState<ReaderList[]>(DEFAULT_LISTS);
   const [createOpen, setCreateOpen] = useState(false);
   const [newListTitle, setNewListTitle] = useState("");
@@ -444,7 +462,7 @@ export function DiscordAtsuProfile() {
         supabase
           .from("profiles")
           .select(
-            "bio, avatar_url, banner_url, accent_color, avatar_framing, cover_framing, avatar_shape, pronouns, reader_title, custom_status, presence, favorite_series_ids, equipped_badge_ids, social_discord, social_instagram, social_twitter, social_mal, social_anilist, social_website"
+            "username, display_name, username_changed_at, bio, avatar_url, banner_url, accent_color, avatar_framing, cover_framing, avatar_shape, pronouns, reader_title, presence, profile_visibility, show_reading_history, show_achievements, show_statistics, notification_settings, favorite_series_ids, equipped_badge_ids, social_discord, social_instagram, social_twitter, social_mal, social_anilist, social_website"
           )
           .eq("user_id", user.id)
           .maybeSingle(),
@@ -456,6 +474,31 @@ export function DiscordAtsuProfile() {
       if (cancelled) return;
       if (typeof libCount === "number") setLiveBookmarkCount(libCount);
       if (error || !data) return;
+
+      if (data.username) {
+        setDbUsername(data.username);
+        setUsernameInput(data.username);
+      }
+      setUsernameChangedAt(data.username_changed_at || null);
+      if (
+        data.profile_visibility === "public" ||
+        data.profile_visibility === "followers" ||
+        data.profile_visibility === "private"
+      ) {
+        setProfileVisibility(data.profile_visibility);
+      }
+      if (typeof data.show_reading_history === "boolean") setShowReadingHistory(data.show_reading_history);
+      if (typeof data.show_achievements === "boolean") setShowAchievements(data.show_achievements);
+      if (typeof data.show_statistics === "boolean") setShowStatistics(data.show_statistics);
+      if (data.notification_settings && typeof data.notification_settings === "object") {
+        const ns = data.notification_settings as Record<string, unknown>;
+        setNotifSettings((prev) => ({
+          newChapters: typeof ns.newChapters === "boolean" ? ns.newChapters : prev.newChapters,
+          commentReplies: typeof ns.commentReplies === "boolean" ? ns.commentReplies : prev.commentReplies,
+          momentLikes: typeof ns.momentLikes === "boolean" ? ns.momentLikes : prev.momentLikes,
+          announcements: typeof ns.announcements === "boolean" ? ns.announcements : prev.announcements,
+        }));
+      }
 
       const favIds = Array.isArray(data.favorite_series_ids) ? data.favorite_series_ids : [];
       const favSlugs =
@@ -473,6 +516,7 @@ export function DiscordAtsuProfile() {
       setPrefs((prev) => {
         const next: LocalProfilePrefs = {
           ...prev,
+          displayName: data.display_name || prev.displayName,
           bio: data.bio ?? prev.bio,
           avatarUrl: data.avatar_url ?? prev.avatarUrl,
           bannerUrl: data.banner_url ?? prev.bannerUrl,
@@ -488,7 +532,6 @@ export function DiscordAtsuProfile() {
           avatarShape: data.avatar_shape === "circle" ? "circle" : data.avatar_shape === "rounded" ? "rounded" : prev.avatarShape,
           pronouns: data.pronouns ?? prev.pronouns,
           readerTitle: data.reader_title || prev.readerTitle,
-          customStatus: data.custom_status ?? prev.customStatus,
           presence:
             data.presence === "idle" || data.presence === "dnd" || data.presence === "invisible" || data.presence === "online"
               ? data.presence
@@ -680,8 +723,91 @@ export function DiscordAtsuProfile() {
   }, [settings.customAccentHex]);
 
   const username = useMemo(() => {
-    return String(user?.user_metadata?.username || user?.email?.split("@")[0] || "reader");
-  }, [user]);
+    return dbUsername || String(user?.user_metadata?.username || user?.email?.split("@")[0] || "reader");
+  }, [dbUsername, user]);
+
+  const usernameCooldown = useMemo(() => {
+    if (!usernameChangedAt) return { locked: false, daysLeft: 0, nextDateLabel: "" };
+    const changedMs = new Date(usernameChangedAt).getTime();
+    const cooldownMs = 30 * 24 * 60 * 60 * 1000;
+    const nextMs = changedMs + cooldownMs;
+    const remaining = nextMs - Date.now();
+    if (remaining <= 0) return { locked: false, daysLeft: 0, nextDateLabel: "" };
+    return {
+      locked: true,
+      daysLeft: Math.ceil(remaining / (24 * 60 * 60 * 1000)),
+      nextDateLabel: new Date(nextMs).toLocaleDateString(undefined, {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+      }),
+    };
+  }, [usernameChangedAt]);
+
+  const handleSaveUsername = async () => {
+    const clean = usernameInput.trim();
+    if (!/^[a-zA-Z0-9_.-]{3,24}$/.test(clean)) {
+      toast.error("Username must be 3–24 characters (letters, numbers, _, ., -).");
+      return;
+    }
+    if (clean === dbUsername) {
+      toast.info("Username is unchanged.");
+      return;
+    }
+    if (usernameCooldown.locked) {
+      toast.error(`You can change your username again on ${usernameCooldown.nextDateLabel}.`);
+      return;
+    }
+    if (!isSupabaseConfigured() || !user?.id) {
+      setDbUsername(clean);
+      setUsernameChangedAt(new Date().toISOString());
+      toast.success("Username updated (cooldown: 30 days).");
+      return;
+    }
+    setSavingUsername(true);
+    try {
+      const { error } = await supabase
+        .from("profiles")
+        .update({ username: clean })
+        .eq("user_id", user.id);
+      if (error) throw error;
+      setDbUsername(clean);
+      setUsernameInput(clean);
+      setUsernameChangedAt(new Date().toISOString());
+      toast.success(`Username changed to @${clean}. Next change allowed in 30 days.`);
+    } catch (err: any) {
+      toast.error(err?.message || "Could not update username");
+    } finally {
+      setSavingUsername(false);
+    }
+  };
+
+  const handleChangePassword = async () => {
+    if (newPassword.length < 8) {
+      toast.error("Password must be at least 8 characters.");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      toast.error("Passwords do not match.");
+      return;
+    }
+    if (!isSupabaseConfigured() || !user?.id) {
+      toast.success("Password update requires live Supabase Auth.");
+      return;
+    }
+    setUpdatingPassword(true);
+    try {
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      if (error) throw error;
+      setNewPassword("");
+      setConfirmPassword("");
+      toast.success("Password updated successfully!");
+    } catch (err: any) {
+      toast.error(err?.message || "Could not update password");
+    } finally {
+      setUpdatingPassword(false);
+    }
+  };
 
   const displayName = prefs.displayName || username;
   const initials = displayName.slice(0, 2).toUpperCase();
@@ -754,6 +880,7 @@ export function DiscordAtsuProfile() {
       const { error } = await supabase
         .from("profiles")
         .update({
+          display_name: prefs.displayName.trim() || null,
           bio: prefs.bio.trim() || null,
           avatar_url: prefs.avatarUrl || null,
           banner_url: prefs.bannerUrl || null,
@@ -763,8 +890,12 @@ export function DiscordAtsuProfile() {
           avatar_shape: prefs.avatarShape || "rounded",
           pronouns: prefs.pronouns || "",
           reader_title: prefs.readerTitle || "",
-          custom_status: prefs.customStatus || "",
           presence: prefs.presence || "online",
+          profile_visibility: profileVisibility,
+          show_reading_history: showReadingHistory,
+          show_achievements: showAchievements,
+          show_statistics: showStatistics,
+          notification_settings: notifSettings,
           favorite_series_ids: favIds,
           equipped_badge_ids: equippedBadgeIds,
           social_discord: prefs.discordHandle.trim() || null,
@@ -1038,11 +1169,6 @@ export function DiscordAtsuProfile() {
                     <span>•</span>
                     <span className="text-foreground">42 following</span>
                   </div>
-                  {prefs.customStatus && (
-                    <div className="text-[11px] text-primary font-medium">
-                      {prefs.customStatus}
-                    </div>
-                  )}
                 </div>
               </div>
 
@@ -1157,8 +1283,8 @@ export function DiscordAtsuProfile() {
           ))}
         </div>
 
-        {/* Tab Bar */}
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar rounded-2xl border border-white/10 bg-[var(--surface-1)]/90 p-1.5">
+        {/* Tab Bar — Balanced Full-Width Distribution */}
+        <div className="grid grid-cols-4 sm:flex sm:w-full sm:items-center sm:justify-between gap-2 sm:gap-2.5 rounded-2xl border border-white/10 bg-[var(--surface-1)]/90 p-2">
           {(
             [
               { id: "overview", label: "Overview", icon: LayoutDashboard },
@@ -1169,7 +1295,7 @@ export function DiscordAtsuProfile() {
               { id: "moments", label: "Moments", icon: Sparkles },
               { id: "badges", label: "Badges", count: BADGE_CATALOG.length, icon: Award },
               ...(!publicPreview
-                ? [{ id: "customize" as ProfileTab, label: "Customize", icon: SlidersHorizontal }]
+                ? [{ id: "customize" as ProfileTab, label: "Profile Settings", icon: SlidersHorizontal }]
                 : []),
             ] as Array<{
               id: ProfileTab;
@@ -1188,15 +1314,15 @@ export function DiscordAtsuProfile() {
                 aria-label={ariaLabel}
                 title={ariaLabel}
                 aria-pressed={activeTab === t.id}
-                className={`relative grid h-9 w-9 shrink-0 place-items-center rounded-xl cursor-pointer transition-colors ${
+                className={`relative flex h-10 sm:flex-1 items-center justify-center rounded-xl cursor-pointer transition-colors ${
                   activeTab === t.id
-                    ? "bg-white/12 text-white"
+                    ? "bg-white/12 text-white shadow-sm"
                     : "text-neutral-400 hover:bg-white/[0.06] hover:text-white"
                 }`}
               >
-                <Icon className="h-4 w-4" />
+                <Icon className="h-[18px] w-[18px]" />
                 {t.count != null && (
-                  <span className="absolute -right-1 -top-1 min-w-[15px] rounded-full bg-purple-600 px-1 text-center text-[9px] font-bold leading-[15px] text-white tabular-nums">
+                  <span className="absolute right-1.5 top-1 min-w-[16px] rounded-full bg-primary px-1 text-center text-[9px] font-bold leading-[16px] text-primary-foreground tabular-nums">
                     {t.count}
                   </span>
                 )}
@@ -1712,35 +1838,14 @@ export function DiscordAtsuProfile() {
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label className="text-xs text-neutral-300">Display Name</Label>
+                <Label className="text-xs text-muted-foreground">Display Name (editable anytime)</Label>
                 <Input
                   value={prefs.displayName}
                   onChange={(e) => setPrefs({ ...prefs, displayName: e.target.value })}
+                  placeholder="How your name appears on cards & profile"
                   className="bg-black/50 border-white/15"
                 />
               </div>
-              <div className="space-y-1.5">
-                <Label className="text-xs text-neutral-300">Online Status</Label>
-                <div className="grid grid-cols-4 gap-1.5">
-                  {(["online", "idle", "dnd", "invisible"] as PresenceStatus[]).map((st) => (
-                    <button
-                      key={st}
-                      type="button"
-                      onClick={() => setPrefs({ ...prefs, presence: st })}
-                      className={`rounded-lg border py-2 text-[11px] capitalize cursor-pointer ${
-                        prefs.presence === st
-                          ? "border-purple-500 bg-purple-500/20 text-white"
-                          : "border-white/10 bg-black/40 text-neutral-400"
-                      }`}
-                    >
-                      {st}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label className="text-xs text-muted-foreground">Pronouns</Label>
                 <Input
@@ -1750,14 +1855,71 @@ export function DiscordAtsuProfile() {
                   className="bg-[var(--surface-2)]/60 border-[var(--border-theme)]"
                 />
               </div>
-              <div className="space-y-1.5">
-                <Label className="text-xs text-muted-foreground">Custom Status</Label>
-                <Input
-                  value={prefs.customStatus || ""}
-                  onChange={(e) => setPrefs({ ...prefs, customStatus: e.target.value })}
-                  placeholder="Reading Solo Leveling • Ch. 5"
-                  className="bg-[var(--surface-2)]/60 border-[var(--border-theme)]"
-                />
+            </div>
+
+            {/* Unique Username (@handle) with 30-Day Change Cooldown */}
+            <div className="rounded-2xl border border-[var(--border-theme)] bg-[var(--surface-2)]/40 p-4 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <Label className="text-xs font-bold text-foreground">Username (@handle)</Label>
+                  <p className="text-[11px] text-muted-foreground">
+                    Separate from your Display Name. Used for your profile URL (<span className="font-mono text-foreground">/user/{username}</span>). Can be changed once every <strong>30 days</strong>.
+                  </p>
+                </div>
+                <span
+                  className={`rounded-full border px-2.5 py-0.5 text-[10px] font-mono font-semibold ${
+                    usernameCooldown.locked
+                      ? "border-[var(--accent-highlight-border)] bg-[var(--accent-highlight-soft)] text-[var(--accent-highlight)]"
+                      : "border-primary/40 bg-primary/15 text-primary"
+                  }`}
+                >
+                  {usernameCooldown.locked
+                    ? `Cooldown: ${usernameCooldown.daysLeft}d left (${usernameCooldown.nextDateLabel})`
+                    : "Available to change"}
+                </span>
+              </div>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <div className="relative flex-1">
+                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-mono text-muted-foreground">
+                    @
+                  </span>
+                  <Input
+                    value={usernameInput}
+                    onChange={(e) => setUsernameInput(e.target.value)}
+                    disabled={usernameCooldown.locked || savingUsername}
+                    placeholder="your_handle"
+                    className="pl-7 bg-black/50 border-white/15 font-mono text-xs"
+                  />
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={handleSaveUsername}
+                  disabled={usernameCooldown.locked || savingUsername || usernameInput.trim() === dbUsername}
+                  className="bg-primary text-primary-foreground text-xs shrink-0"
+                >
+                  {savingUsername ? "Updating..." : "Update Username"}
+                </Button>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs text-neutral-300">Online Status</Label>
+              <div className="grid grid-cols-4 gap-1.5">
+                {(["online", "idle", "dnd", "invisible"] as PresenceStatus[]).map((st) => (
+                  <button
+                    key={st}
+                    type="button"
+                    onClick={() => setPrefs({ ...prefs, presence: st })}
+                    className={`rounded-lg border py-2 text-[11px] capitalize cursor-pointer ${
+                      prefs.presence === st
+                        ? "border-primary bg-primary/20 text-foreground"
+                        : "border-white/10 bg-black/40 text-neutral-400"
+                    }`}
+                  >
+                    {st}
+                  </button>
+                ))}
               </div>
             </div>
 
@@ -1922,12 +2084,188 @@ export function DiscordAtsuProfile() {
               </div>
             </div>
 
+            {/* atsu.moe Privacy & Visibility Settings */}
+            <div className="rounded-2xl border border-[var(--border-theme)] bg-[var(--surface-2)]/30 p-4 space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <Label className="text-xs font-bold uppercase tracking-wider text-foreground">
+                    Privacy &amp; Visibility
+                  </Label>
+                  <p className="text-[11px] text-muted-foreground mt-0.5">
+                    Control who can view your profile, reading history, badges, and statistics.
+                  </p>
+                </div>
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                {(["public", "followers", "private"] as const).map((vis) => (
+                  <button
+                    key={vis}
+                    type="button"
+                    onClick={() => setProfileVisibility(vis)}
+                    className={`rounded-xl border py-2 text-xs font-semibold capitalize cursor-pointer transition-colors ${
+                      profileVisibility === vis
+                        ? "border-primary bg-primary/15 text-primary"
+                        : "border-[var(--border-theme)] bg-[var(--surface-1)] text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    {vis}
+                  </button>
+                ))}
+              </div>
+              <div className="space-y-2.5 pt-1">
+                {[
+                  { label: "Show Reading History", desc: "Display recently read chapters on your profile", checked: showReadingHistory, set: setShowReadingHistory },
+                  { label: "Show Badges & Achievements", desc: "Display equipped badges publicly", checked: showAchievements, set: setShowAchievements },
+                  { label: "Show Reading Statistics", desc: "Allow others to see genre & rating stats", checked: showStatistics, set: setShowStatistics },
+                ].map((item) => (
+                  <div key={item.label} className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border-theme)] bg-[var(--surface-1)]/70 px-3.5 py-2.5">
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold text-foreground">{item.label}</div>
+                      <div className="text-[11px] text-muted-foreground">{item.desc}</div>
+                    </div>
+                    <Switch checked={item.checked} onCheckedChange={item.set} />
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* atsu.moe Content Preferences */}
+            <div className="rounded-2xl border border-[var(--border-theme)] bg-[var(--surface-2)]/30 p-4 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <Label className="text-xs font-bold uppercase tracking-wider text-foreground">
+                    Content Preferences
+                  </Label>
+                  <p className="text-[11px] text-muted-foreground mt-0.5">
+                    Synced with your account and catalog browsing filters.
+                  </p>
+                </div>
+                <Link
+                  href="/settings"
+                  className="rounded-full border border-[var(--border-theme)] bg-[var(--surface-1)] px-3 py-1 text-[11px] font-semibold text-primary hover:bg-primary/10 transition-colors"
+                >
+                  Open Full Reader Settings →
+                </Link>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {(["manhwa", "manhua", "manga", "novel"] as const).map((med) => {
+                  const enabled = settings.enabledMediums.includes(med);
+                  return (
+                    <button
+                      key={med}
+                      type="button"
+                      onClick={() => {
+                        const next = enabled
+                          ? settings.enabledMediums.filter((m) => m !== med)
+                          : [...settings.enabledMediums, med];
+                        if (next.length === 0) {
+                          toast.error("Keep at least one content type enabled.");
+                          return;
+                        }
+                        updateSettings({ enabledMediums: next });
+                      }}
+                      className={`rounded-xl border py-2 text-xs font-semibold capitalize cursor-pointer transition-colors ${
+                        enabled
+                          ? "border-primary bg-primary/15 text-primary"
+                          : "border-[var(--border-theme)] bg-[var(--surface-1)] text-muted-foreground"
+                      }`}
+                    >
+                      {enabled ? "✓ " : ""}{med}
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-[11px] text-muted-foreground uppercase tracking-wider font-mono">
+                  Content Rating
+                </Label>
+                <div className="grid grid-cols-3 gap-2">
+                  {(["safe", "suggestive", "18+"] as const).map((rating) => (
+                    <button
+                      key={rating}
+                      type="button"
+                      onClick={() => updateSettings({ contentRating: rating })}
+                      className={`rounded-xl border py-2 text-xs font-semibold capitalize cursor-pointer transition-colors ${
+                        settings.contentRating === rating
+                          ? "border-primary bg-primary/15 text-primary"
+                          : "border-[var(--border-theme)] bg-[var(--surface-1)] text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      {rating}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Notification Preferences */}
+            <div className="rounded-2xl border border-[var(--border-theme)] bg-[var(--surface-2)]/30 p-4 space-y-2.5">
+              <Label className="text-xs font-bold uppercase tracking-wider text-foreground">
+                Notifications
+              </Label>
+              {[
+                { key: "newChapters" as const, label: "New Chapter Alerts", desc: "Notify when followed series update" },
+                { key: "commentReplies" as const, label: "Comment Replies", desc: "Notify when someone replies to your comment" },
+                { key: "momentLikes" as const, label: "Moment Likes", desc: "Notify when readers like your captured panels" },
+                { key: "announcements" as const, label: "Site Announcements", desc: "Important release and group updates" },
+              ].map((n) => (
+                <div key={n.key} className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border-theme)] bg-[var(--surface-1)]/70 px-3.5 py-2.5">
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-foreground">{n.label}</div>
+                    <div className="text-[11px] text-muted-foreground">{n.desc}</div>
+                  </div>
+                  <Switch
+                    checked={notifSettings[n.key]}
+                    onCheckedChange={(v) => setNotifSettings((prev) => ({ ...prev, [n.key]: v }))}
+                  />
+                </div>
+              ))}
+            </div>
+
+            {/* Account & Security */}
+            <div className="rounded-2xl border border-[var(--border-theme)] bg-[var(--surface-2)]/30 p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Label className="text-xs font-bold uppercase tracking-wider text-foreground">
+                  Account &amp; Security
+                </Label>
+                <span className="text-[11px] font-mono text-muted-foreground">
+                  {user?.email || "Demo session"}
+                </span>
+              </div>
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                <Input
+                  type="password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="New password (min 8 chars)"
+                  className="bg-black/50 border-white/15 text-xs"
+                />
+                <Input
+                  type="password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="Confirm new password"
+                  className="bg-black/50 border-white/15 text-xs"
+                />
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={handleChangePassword}
+                disabled={updatingPassword || !newPassword}
+                className="border-[var(--border-theme)] text-xs"
+              >
+                {updatingPassword ? "Updating Password..." : "Change Password"}
+              </Button>
+            </div>
+
             <Button
               onClick={handleSaveCustomize}
               disabled={savingProfile}
-              className="bg-purple-600 hover:bg-purple-500 text-xs"
+              className="bg-primary text-primary-foreground hover:opacity-95 text-xs"
             >
-              {savingProfile ? "Saving..." : "Save Reader Profile"}
+              {savingProfile ? "Saving..." : "Save Profile Settings"}
             </Button>
           </div>
         )}
