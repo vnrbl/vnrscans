@@ -50,7 +50,6 @@ import { useDragScroll, DRAG_SCROLL_CONTAINER_CLASS } from "@/hooks/useDragScrol
 import { TITLE_CARD_WIDTH, TITLE_COVER_CLASS } from "@/components/titleCardStyles";
 import Link from "next/link";
 import { Breadcrumbs, formatTypeLabel } from "@/components/Breadcrumbs";
-import { ReleaseScheduleCard } from "@/components/ReleaseScheduleCard";
 import { formatAppDate } from "@/lib/date";
 import { fetchSeriesBySlug } from "@/lib/series-slug";
 import { getCleanChapterSlug } from "@/lib/chapter-utils";
@@ -71,11 +70,8 @@ function SideWidgets({
       {/* Feature 1: Share Series Feature */}
       <ShareWidget />
 
-      {/* Feature 2: Personal Reading Progress & XP Tracker */}
+      {/* Feature 2: Personal Reading Progress Tracker */}
       <ReadingProgressWidget seriesId={seriesId} totalChapters={totalChapters} chapters={chapters} />
-
-      {/* Feature 3: Series Top Readers & Supporters */}
-      <SeriesLeaderboardWidget seriesId={seriesId} />
     </aside>
   );
 }
@@ -147,29 +143,6 @@ export default function TitleDetailPageContent({
       return count ?? 0;
     },
     enabled: !!seriesQ.data && isSupabaseConfigured() && !isDemoSeriesId(seriesQ.data?.id),
-    staleTime: 1000 * 60 * 2,
-  });
-
-  const totalLikesCount = useQuery({
-    queryKey: ["series-total-likes", seriesQ.data?.id],
-    queryFn: async () => {
-      if (!seriesQ.data?.id) return 0;
-      const { data: chapters, error: chErr } = await supabase
-        .from("chapters")
-        .select("id")
-        .eq("series_id", seriesQ.data.id);
-      if (chErr || !chapters || chapters.length === 0) return 0;
-
-      const chapterIds = chapters.map((c) => c.id);
-      const { count, error } = await supabase
-        .from("chapter_reactions")
-        .select("*", { count: "exact", head: true })
-        .in("chapter_id", chapterIds)
-        .eq("reaction_type", "heart");
-      if (error) throw error;
-      return count ?? 0;
-    },
-    enabled: !!seriesQ.data?.id && isSupabaseConfigured() && !isDemoSeriesId(seriesQ.data?.id),
     staleTime: 1000 * 60 * 2,
   });
 
@@ -286,7 +259,7 @@ export default function TitleDetailPageContent({
   }, [slug]);
 
   // Compute read button props
-  const [communityTab, setCommunityTab] = useState<"comments" | "moments" | "characters" | "uploaders" | "related">("comments");
+  const [communityTab, setCommunityTab] = useState<"comments" | "moments" | "characters" | "related">("comments");
   React.useEffect(() => {
     if (typeof window === "undefined") return;
     const tab = new URLSearchParams(window.location.search).get("tab");
@@ -434,22 +407,13 @@ export default function TitleDetailPageContent({
             ratingsCount={ratingsCount.data ?? 0}
             followersCount={followersCount.data ?? 0}
             uniqueChapterCount={uniqueChapterCount}
-            totalLikesCount={totalLikesCount.data ?? 0}
           />
         </div>
 
         {/* Main layout grid: Chapters on Left, New Side Panel on Right */}
         <div className="mt-8 grid gap-8 xl:grid-cols-[1fr_340px]">
-          {/* Chapter list & Release Schedule */}
+          {/* Chapter list */}
           <div className="space-y-6 min-w-0">
-            <ReleaseScheduleCard
-              chapters={initialChaptersData || []}
-              status={s.status}
-              seriesTitle={s.title}
-              seriesSlug={slug}
-              estimatedNextReleaseAt={(s as any).estimated_next_release_at}
-              releaseCadence={(s as any).release_cadence}
-            />
             <ChapterList
               slug={slug}
               seriesId={s.id}
@@ -478,7 +442,6 @@ export default function TitleDetailPageContent({
                 { id: "comments", label: "Comments & Reviews" },
                 { id: "moments", label: "Moments" },
                 { id: "characters", label: "Characters & Cast" },
-                { id: "uploaders", label: "Uploaders" },
                 { id: "related", label: "Related" },
               ] as const
             ).map((t) => (
@@ -537,25 +500,6 @@ export default function TitleDetailPageContent({
                   </div>
                 </div>
               ))}
-            </div>
-          )}
-
-          {communityTab === "uploaders" && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-              <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#121218] p-4">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-purple-600/25 border border-purple-500/40 text-xs font-black text-white">
-                    MS
-                  </div>
-                  <div className="min-w-0">
-                    <div className="truncate text-sm font-bold text-white">MommyScans Team</div>
-                    <div className="text-xs text-neutral-400">Official Scanlation Group</div>
-                  </div>
-                </div>
-                <span className="shrink-0 rounded-full border border-purple-500/35 bg-purple-500/15 px-2.5 py-1 text-[11px] font-mono font-semibold text-purple-200">
-                  {uniqueChapterCount || initialChaptersData?.length || 0} ch.
-                </span>
-              </div>
             </div>
           )}
 
@@ -649,11 +593,8 @@ const TitleSidePanel = React.memo(function TitleSidePanel({
       {/* Feature 1: Share Series Feature */}
       <ShareWidget />
 
-      {/* Feature 2: Personal Reading Progress & XP Tracker */}
+      {/* Feature 2: Personal Reading Progress Tracker */}
       <ReadingProgressWidget seriesId={seriesId} totalChapters={totalChapters} chapters={chapters} />
-
-      {/* Feature 3: Series Top Readers & Supporters */}
-      <SeriesLeaderboardWidget seriesId={seriesId} />
     </aside>
   );
 });
@@ -751,7 +692,6 @@ function ReadingProgressWidget({
   }, [progressQ.data, chapters]);
 
   const readCount = readChapterNumbers.size;
-  const earnedXp = readCount * 50;
   const progressPercent = totalChapters > 0 ? Math.min(100, Math.round((readCount / totalChapters) * 100)) : 0;
 
   return (
@@ -771,211 +711,15 @@ function ReadingProgressWidget({
 
       <Progress value={progressPercent} className="h-1.5 bg-neutral-900" />
 
-      {user ? (
-        <div className="flex items-center justify-between pt-0.5 text-[10px] font-mono text-neutral-400">
-          <span className="flex items-center gap-1">
-            <Zap className="h-3 w-3 text-amber-400 fill-amber-400" />
-            <span>Spiritual Qi</span>
-          </span>
-          <span className="font-mono font-bold text-white">+{earnedXp} Qi</span>
-        </div>
-      ) : (
+      {!user && (
         <p className="text-[10px] text-neutral-500 text-center font-sans">
-          <Link href="/login" className="text-purple-400 hover:underline font-semibold">Sign in</Link> to track reading & gather Qi
+          <Link href="/login" className="text-purple-400 hover:underline font-semibold">Sign in</Link> to track your reading progress
         </p>
       )}
     </div>
   );
 }
 
-/* ------------------------------------------------------------------ */
-/*  Feature 3: Series Leaderboard Widget (Top Cultivators)            */
-/* ------------------------------------------------------------------ */
-
-function SeriesLeaderboardWidget({ seriesId }: { seriesId: string }) {
-  const leaderboardQ = useQuery({
-    queryKey: ["series-top-cultivators-v2", seriesId],
-    queryFn: async () => {
-      try {
-        // 1. Try dedicated RPC function first for high-performance DB sync
-        const { data: rpcData, error: rpcErr } = await (supabase as any).rpc(
-          "get_series_top_cultivators",
-          { _series_id: seriesId, _limit: 5 }
-        );
-
-        if (!rpcErr && rpcData && rpcData.length > 0) {
-          return rpcData.map((row: any) => ({
-            userId: row.user_id,
-            username: row.username,
-            avatarUrl: row.avatar_url,
-            avatarFrame: row.avatar_frame,
-            accentColor: row.accent_color,
-            userLevel: row.user_level || 1,
-            totalUserQi: Number(row.total_user_qi) || 0,
-            seriesQiCollected: Number(row.series_qi_collected) || 0,
-            chaptersRead: Number(row.chapters_read) || 0,
-          }));
-        }
-
-        // 2. Resilient fallback: calculate directly from reading_history & profiles
-        const { data: historyData, error: historyErr } = await supabase
-          .from("reading_history")
-          .select("user_id, progress, xp_awarded")
-          .eq("series_id", seriesId)
-          .limit(200);
-
-        if (historyErr || !historyData || historyData.length === 0) return [];
-
-        const userCounts = new Map<string, number>();
-        historyData.forEach((row: any) => {
-          if (row.user_id && (row.progress >= 70 || row.xp_awarded)) {
-            userCounts.set(row.user_id, (userCounts.get(row.user_id) || 0) + 1);
-          }
-        });
-
-        const userIds = Array.from(userCounts.keys()).slice(0, 15);
-        if (userIds.length === 0) return [];
-
-        const { data: profiles, error: profErr } = await supabase
-          .from("profiles")
-          .select("user_id, username, avatar_url, avatar_frame, accent_color, user_level, experience_points")
-          .in("user_id", userIds);
-
-        if (profErr || !profiles) return [];
-
-        return profiles
-          .map((p: any) => {
-            const chRead = userCounts.get(p.user_id) || 1;
-            const qiGathered = chRead * 50;
-            return {
-              userId: p.user_id,
-              username: p.username,
-              avatarUrl: p.avatar_url,
-              avatarFrame: p.avatar_frame,
-              accentColor: p.accent_color,
-              userLevel: p.user_level || 1,
-              totalUserQi: Number(p.experience_points) || 0,
-              seriesQiCollected: qiGathered,
-              chaptersRead: chRead,
-            };
-          })
-          .sort((a, b) => b.seriesQiCollected - a.seriesQiCollected || b.chaptersRead - a.chaptersRead)
-          .slice(0, 5);
-      } catch (err) {
-        console.warn("[LeaderboardWidget] Error:", err);
-        return [];
-      }
-    },
-    enabled: !!seriesId,
-    staleTime: 1000 * 60 * 3,
-  });
-
-  const topReaders = leaderboardQ.data || [];
-
-  return (
-    <div className="rounded-xl border border-white/10 bg-neutral-950 p-3.5 shadow-md space-y-3">
-      <div className="flex items-center gap-2">
-        <div className="p-1.5 rounded-lg bg-white/5 border border-white/10 text-amber-400">
-          <Award className="h-3.5 w-3.5" />
-        </div>
-        <div>
-          <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-white">Top Cultivators</h3>
-          <p className="text-[10px] text-neutral-400 font-sans">Ranked by Spiritual Qi gathered from this series</p>
-        </div>
-      </div>
-
-      {leaderboardQ.isLoading ? (
-        <div className="space-y-2 py-1">
-          {Array.from({ length: 3 }).map((_, i) => (
-            <div key={i} className="h-9 rounded-lg bg-neutral-900 animate-pulse" />
-          ))}
-        </div>
-      ) : topReaders.length === 0 ? (
-        <p className="text-[11px] text-neutral-500 text-center py-2 font-sans">No cultivators recorded for this series yet.</p>
-      ) : (
-        <div className="space-y-1.5">
-          {topReaders.map((reader: any, index: number) => {
-            const isTop1 = index === 0;
-            const isTop2 = index === 1;
-            const isTop3 = index === 2;
-            const isDaoAncestor = reader.username?.toLowerCase() === "vnr610" || reader.userLevel >= 100;
-            const totalQi = reader.totalUserQi > 0 ? reader.totalUserQi : reader.seriesQiCollected;
-
-            return (
-              <div
-                key={reader.userId || reader.username}
-                className={`flex items-center justify-between p-2 rounded-lg border transition-colors ${
-                  isTop1
-                    ? "bg-amber-950/20 border-amber-500/30"
-                    : isTop2
-                    ? "bg-slate-900/40 border-slate-700/30"
-                    : isTop3
-                    ? "bg-amber-950/10 border-amber-800/20"
-                    : "bg-black/60 border-white/5"
-                }`}
-              >
-                <div className="flex items-center gap-2 min-w-0">
-                  {/* Rank Position */}
-                  <span
-                    className={`text-[10px] font-mono font-bold w-4 text-center shrink-0 ${
-                      isTop1
-                        ? "text-amber-400"
-                        : isTop2
-                        ? "text-slate-300"
-                        : isTop3
-                        ? "text-amber-600"
-                        : "text-neutral-500"
-                    }`}
-                  >
-                    {isTop1 ? "👑" : `#${index + 1}`}
-                  </span>
-
-                  {/* Cultivator Avatar */}
-                  <Link href={`/user/${reader.username}`} className="shrink-0">
-                    <Avatar className="h-6 w-6 border border-white/10 hover:border-amber-400/60 transition-colors">
-                      <AvatarImage src={reader.avatarUrl} />
-                      <AvatarFallback className="text-[9px] font-mono bg-neutral-900 text-neutral-300">
-                        {reader.username?.slice(0, 2)?.toUpperCase()}
-                      </AvatarFallback>
-                    </Avatar>
-                  </Link>
-
-                  {/* Cultivator Info */}
-                  <div className="min-w-0">
-                    <Link
-                      href={`/user/${reader.username}`}
-                      className="text-xs font-bold text-white hover:text-amber-300 transition-colors block truncate max-w-[120px] sm:max-w-[140px]"
-                    >
-                      {reader.username}
-                    </Link>
-                    <span className="text-[9px] font-mono text-neutral-400 block truncate">
-                      {isDaoAncestor ? "Lv. ∞ Dao Ancestor" : `Lv. ${reader.userLevel}`}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Total Qi & Series Qi Gained */}
-                <div className="text-right shrink-0 pl-2">
-                  <div className="flex items-center justify-end gap-1">
-                    <span className="text-3xs text-amber-400">⚡</span>
-                    <span className="text-xs font-mono font-bold text-amber-300 tabular-nums">
-                      {isDaoAncestor ? "∞ Qi" : `${totalQi.toLocaleString()} Qi`}
-                    </span>
-                  </div>
-                  <span className="text-[9px] font-mono text-neutral-400 block tabular-nums">
-                    +{reader.seriesQiCollected.toLocaleString()} Qi from series
-                  </span>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
-}
-
-/* ------------------------------------------------------------------ */
 /* ------------------------------------------------------------------ */
 /*  RecommendationsSection — 7-per-row grid matching plot, style & genre */
 /* ------------------------------------------------------------------ */

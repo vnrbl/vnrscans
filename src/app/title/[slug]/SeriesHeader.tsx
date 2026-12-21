@@ -248,13 +248,6 @@ export const SeriesHeader = React.memo(function SeriesHeader({
           <span className="text-[11px] text-neutral-500 font-sans">({ratingsCount?.toLocaleString() ?? 0})</span>
         </span>
         <span className="inline-flex items-center gap-1.5 text-neutral-400">
-          <Heart className="h-3.5 w-3.5 fill-pink-500 text-pink-500" />
-          <span className="font-mono font-bold text-pink-400">
-            {(totalLikesCount ?? 0).toLocaleString()}
-          </span>
-          <span className="text-[11px] text-neutral-500 font-sans">likes</span>
-        </span>
-        <span className="inline-flex items-center gap-1.5 text-neutral-400">
           <Users className="h-3.5 w-3.5 text-neutral-400" />
           <span className="font-mono font-bold text-white">
             {followersCount?.toLocaleString() ?? 0}
