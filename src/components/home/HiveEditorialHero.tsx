@@ -48,6 +48,7 @@ export function HiveEditorialHero({
   const liveSettings = useLiveSiteSettings();
   const { settings } = useReaderSettings();
   const isChristmas = settings.colorTheme === "christmas-noir";
+  const isLight = settings.colorTheme === "clean-paper";
 
   const [activeIdx, setActiveIdx] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -108,14 +109,9 @@ export function HiveEditorialHero({
       onFocusCapture={() => setPaused(true)}
       onBlurCapture={() => setPaused(false)}
     >
-      {/* Signature MommyScans Editorial Hero Stage (Refined beyond HiveToons) */}
+      {/* Signature MommyScans Editorial Hero Stage (Borderless, synced to active canvas) */}
       <div
-        className="theme-preserve-white relative overflow-hidden rounded-3xl border bg-[var(--background)] shadow-2xl min-h-[450px] sm:min-h-[500px] lg:min-h-[560px] flex flex-col justify-end lg:justify-center transition-colors duration-500"
-        style={{
-          borderColor: isChristmas
-            ? "rgba(251, 191, 36, 0.24)"
-            : `color-mix(in srgb, ${accent} 24%, rgba(255,255,255,0.1))`,
-        }}
+        className={`${isLight ? "" : "theme-preserve-white "}relative overflow-hidden rounded-2xl bg-[var(--bg-canvas)] min-h-[430px] sm:min-h-[480px] lg:min-h-[540px] flex flex-col justify-end lg:justify-center transition-colors duration-500`}
       >
         {/* Full-bleed crossfading artwork layer */}
         <div className="absolute inset-0 pointer-events-none select-none overflow-hidden">
@@ -134,30 +130,34 @@ export function HiveEditorialHero({
             />
           ))}
 
-          {/* Precision editorial vignette */}
+          {/* Precision edge-feathered vignette synced with active background color */}
           <div
             className="hidden lg:block absolute inset-0"
             style={{
               background:
-                "linear-gradient(90deg, #07080b 0%, rgba(7,8,11,0.94) 33%, rgba(7,8,11,0.58) 56%, rgba(7,8,11,0.14) 84%, rgba(7,8,11,0.45) 100%)",
+                "linear-gradient(90deg, var(--bg-canvas) 0%, color-mix(in srgb, var(--bg-canvas) 96%, transparent) 30%, color-mix(in srgb, var(--bg-canvas) 62%, transparent) 54%, color-mix(in srgb, var(--bg-canvas) 14%, transparent) 80%, var(--bg-canvas) 100%)",
             }}
           />
           <div
             className="lg:hidden absolute inset-0"
             style={{
               background:
-                "linear-gradient(180deg, rgba(7,8,11,0.48) 0%, rgba(7,8,11,0.34) 34%, rgba(7,8,11,0.93) 70%, #07080b 100%)",
+                "linear-gradient(180deg, var(--bg-canvas) 0%, color-mix(in srgb, var(--bg-canvas) 28%, transparent) 22%, color-mix(in srgb, var(--bg-canvas) 35%, transparent) 44%, color-mix(in srgb, var(--bg-canvas) 94%, transparent) 74%, var(--bg-canvas) 100%)",
             }}
           />
           <div
-            className="absolute inset-x-0 bottom-0 h-36"
-            style={{ background: "linear-gradient(0deg, #07080b 0%, transparent 100%)" }}
+            className="absolute inset-x-0 top-0 h-20"
+            style={{ background: "linear-gradient(180deg, var(--bg-canvas) 0%, transparent 100%)" }}
+          />
+          <div
+            className="absolute inset-x-0 bottom-0 h-32"
+            style={{ background: "linear-gradient(0deg, var(--bg-canvas) 0%, transparent 100%)" }}
           />
           {/* Dynamic zero-blur ambient accent aura */}
           <div
             className="absolute inset-0 transition-opacity duration-700"
             style={{
-              background: `radial-gradient(circle 340px at 88% 82%, color-mix(in srgb, ${accent} 34%, transparent), transparent 72%)`,
+              background: `radial-gradient(circle 340px at 88% 82%, color-mix(in srgb, ${accent} ${isLight ? "16%" : "30%"}, transparent), transparent 72%)`,
             }}
           />
         </div>
@@ -167,7 +167,13 @@ export function HiveEditorialHero({
           aria-hidden="true"
           className="hidden xl:block absolute right-8 top-10 z-10 text-right select-none pointer-events-none"
         >
-          <div className="inline-flex items-center gap-2 rounded-full border border-white/12 bg-black/45 backdrop-blur-md px-3 py-1 text-[10px] font-mono uppercase tracking-[0.18em] text-neutral-200">
+          <div
+            className={`inline-flex items-center gap-2 rounded-full backdrop-blur-md px-3 py-1 text-[10px] font-mono uppercase tracking-[0.18em] ${
+              isLight
+                ? "border border-black/10 bg-white/70 text-foreground"
+                : "border border-white/12 bg-black/45 text-neutral-200"
+            }`}
+          >
             {isChristmas ? "❄ Winter Edition • " : ""}
             {studioNote}
           </div>
@@ -178,24 +184,52 @@ export function HiveEditorialHero({
           {/* Top Metadata Status Strip */}
           <div className="flex flex-wrap items-center gap-2">
             {activeSlide.rating != null && activeSlide.rating > 0 && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/35 bg-amber-500/15 backdrop-blur-md px-2.5 py-0.5 text-[11px] font-mono font-bold text-amber-300">
-                <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+              <span
+                className={`inline-flex items-center gap-1 rounded-full backdrop-blur-md px-2.5 py-0.5 text-[11px] font-mono font-bold ${
+                  isLight
+                    ? "border border-amber-600/25 bg-amber-500/15 text-amber-800"
+                    : "border border-amber-400/35 bg-amber-500/15 text-amber-300"
+                }`}
+              >
+                <Star className={`h-3 w-3 ${isLight ? "fill-amber-600 text-amber-600" : "fill-amber-400 text-amber-400"}`} />
                 {Number(activeSlide.rating).toFixed(1)}
               </span>
             )}
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/12 backdrop-blur-md px-2.5 py-0.5 text-[10px] font-mono font-bold uppercase tracking-wider text-emerald-300">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full backdrop-blur-md px-2.5 py-0.5 text-[10px] font-mono font-bold uppercase tracking-wider ${
+                isLight
+                  ? "border border-emerald-700/25 bg-emerald-500/12 text-emerald-800"
+                  : "border border-emerald-400/30 bg-emerald-500/12 text-emerald-300"
+              }`}
+            >
+              <span className={`h-1.5 w-1.5 rounded-full animate-pulse ${isLight ? "bg-emerald-600" : "bg-emerald-400"}`} />
               {activeSlide.status || "Ongoing"}
             </span>
-            <span className="rounded-full border border-white/15 bg-black/45 backdrop-blur-md px-2.5 py-0.5 text-[10px] font-mono font-bold uppercase tracking-wider text-neutral-200">
+            <span
+              className={`rounded-full backdrop-blur-md px-2.5 py-0.5 text-[10px] font-mono font-bold uppercase tracking-wider ${
+                isLight
+                  ? "border border-black/15 bg-black/[0.06] text-foreground"
+                  : "border border-white/15 bg-black/45 text-neutral-200"
+              }`}
+            >
               {activeSlide.type || "Manhwa"}
             </span>
-            <span className="rounded-full border border-white/12 bg-black/45 backdrop-blur-md px-2.5 py-0.5 text-[10px] font-mono text-neutral-300">
+            <span
+              className={`rounded-full backdrop-blur-md px-2.5 py-0.5 text-[10px] font-mono ${
+                isLight
+                  ? "border border-black/10 bg-black/[0.05] text-muted-foreground"
+                  : "border border-white/12 bg-black/45 text-neutral-300"
+              }`}
+            >
               {activeSlide.chapterCount} chapters
             </span>
           </div>
 
-          <h1 className="text-[clamp(2.25rem,6vw,4.9rem)] font-black uppercase leading-[0.94] tracking-[-0.035em] text-white drop-shadow-[0_6px_30px_rgba(0,0,0,0.75)]">
+          <h1
+            className={`text-[clamp(2.25rem,6vw,4.9rem)] font-black uppercase leading-[0.94] tracking-[-0.035em] ${
+              isLight ? "text-foreground" : "text-white drop-shadow-[0_6px_30px_rgba(0,0,0,0.75)]"
+            }`}
+          >
             <span className="block">{activeSlide.headlineTop}</span>
             <span className="block">{activeSlide.headlineBottom}</span>
           </h1>
@@ -208,7 +242,7 @@ export function HiveEditorialHero({
           </div>
 
           {activeSlide.synopsis && (
-            <p className="text-xs sm:text-sm text-neutral-300 max-w-lg leading-relaxed line-clamp-2">
+            <p className={`text-xs sm:text-sm max-w-lg leading-relaxed line-clamp-2 ${isLight ? "text-muted-foreground" : "text-neutral-300"}`}>
               {activeSlide.synopsis}
             </p>
           )}
@@ -217,7 +251,7 @@ export function HiveEditorialHero({
           <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 pt-1.5">
             <Link
               href={readHref}
-              className="inline-flex min-h-[46px] items-center gap-2 rounded-full px-6 sm:px-7 text-xs sm:text-sm font-bold text-white shadow-lg transition-all hover:brightness-110 active:scale-[0.98]"
+              className="theme-preserve-white inline-flex min-h-[46px] items-center gap-2 rounded-full px-6 sm:px-7 text-xs sm:text-sm font-bold text-white shadow-lg transition-all hover:brightness-110 active:scale-[0.98]"
               style={{
                 backgroundColor: accent,
                 boxShadow: `0 10px 30px color-mix(in srgb, ${accent} 42%, transparent)`,
@@ -229,75 +263,93 @@ export function HiveEditorialHero({
             </Link>
             <Link
               href={`/title/${activeSlide.slug}`}
-              className="inline-flex min-h-[46px] items-center rounded-full border border-white/25 bg-white/[0.06] hover:bg-white/[0.14] px-5 sm:px-6 text-xs sm:text-sm font-semibold text-white backdrop-blur-md transition-colors"
+              className={`inline-flex min-h-[46px] items-center rounded-full border px-5 sm:px-6 text-xs sm:text-sm font-semibold backdrop-blur-md transition-colors ${
+                isLight
+                  ? "border-black/15 bg-black/[0.06] hover:bg-black/[0.12] text-foreground"
+                  : "border-white/25 bg-white/[0.06] hover:bg-white/[0.14] text-white"
+              }`}
             >
               Series Details
             </Link>
             <Link
               href="/browse"
-              className="hidden sm:inline-flex min-h-[46px] items-center rounded-full border border-white/12 bg-black/50 hover:bg-white/10 px-5 text-xs sm:text-sm font-medium text-neutral-200 backdrop-blur-md transition-colors"
+              className={`hidden sm:inline-flex min-h-[46px] items-center rounded-full border px-5 text-xs sm:text-sm font-medium backdrop-blur-md transition-colors ${
+                isLight
+                  ? "border-black/12 bg-black/[0.04] hover:bg-black/[0.09] text-foreground"
+                  : "border-white/12 bg-black/50 hover:bg-white/10 text-neutral-200"
+              }`}
             >
               Explore Catalog
             </Link>
           </div>
 
-          {/* Mobile Compact Spotlight Card with Cover */}
+          {/* Mobile Compact Spotlight Card with Cover (Borderless, synced with canvas) */}
           <Link
             href={`/title/${activeSlide.slug}`}
-            className="lg:hidden mt-2 flex items-center gap-3 rounded-2xl border bg-black/65 backdrop-blur-xl p-2.5"
+            className="lg:hidden mt-2 flex items-center gap-3 rounded-2xl border-0 backdrop-blur-xl p-2.5 transition-colors"
             style={{
-              borderColor: `color-mix(in srgb, ${accent} 48%, rgba(255,255,255,0.16))`,
+              backgroundColor: "color-mix(in srgb, var(--bg-canvas) 82%, transparent)",
+              boxShadow: isLight
+                ? "0 12px 28px rgba(15,23,42,0.12)"
+                : "0 18px 40px rgba(0,0,0,0.35)",
             }}
           >
             <img
               src={activeSlide.coverUrl}
               alt={activeSlide.title}
-              className="h-16 w-11 shrink-0 rounded-lg object-cover bg-black"
+              className="h-16 w-11 shrink-0 rounded-lg border-0 object-cover bg-black"
             />
             <div className="min-w-0 flex-1">
-              <div className="text-[9px] font-mono font-bold uppercase tracking-widest text-neutral-400">
+              <div className={`text-[9px] font-mono font-bold uppercase tracking-widest ${isLight ? "text-muted-foreground" : "text-neutral-400"}`}>
                 Featured Spotlight
               </div>
-              <div className="truncate text-sm font-bold text-white">{activeSlide.title}</div>
-              <div className="text-[11px] text-neutral-400 truncate">
+              <div className={`truncate text-sm font-bold ${isLight ? "text-foreground" : "text-white"}`}>{activeSlide.title}</div>
+              <div className={`text-[11px] truncate ${isLight ? "text-muted-foreground" : "text-neutral-400"}`}>
                 {activeSlide.genres.slice(0, 2).join(" • ")} • {activeSlide.chapterCount} ch.
               </div>
             </div>
             <span
-              className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-white"
-              style={{ backgroundColor: `color-mix(in srgb, ${accent} 40%, rgba(255,255,255,0.1))` }}
+              className="theme-preserve-white grid h-8 w-8 shrink-0 place-items-center rounded-full text-white"
+              style={{ backgroundColor: `color-mix(in srgb, ${accent} 70%, transparent)` }}
             >
               <ArrowUpRight className="h-4 w-4" />
             </span>
           </Link>
         </div>
 
-        {/* Upgraded Desktop Floating Spotlight Card WITH Embedded 2:3 Cover */}
+        {/* Upgraded Desktop Floating Spotlight Card WITH Embedded 2:3 Cover (Borderless, synced with canvas) */}
         <Link
           href={`/title/${activeSlide.slug}`}
-          className="hidden lg:flex absolute right-6 xl:right-8 bottom-6 xl:bottom-8 z-20 w-[330px] xl:w-[356px] items-center gap-3.5 rounded-2xl p-3.5 backdrop-blur-2xl transition-all duration-300 hover:-translate-y-1 group"
+          className="hidden lg:flex absolute right-6 xl:right-8 bottom-6 xl:bottom-8 z-20 w-[330px] xl:w-[356px] items-center gap-3.5 rounded-2xl border-0 p-3.5 backdrop-blur-xl transition-all duration-300 hover:-translate-y-1 group"
           style={{
-            background: `linear-gradient(145deg, color-mix(in srgb, ${accent} 24%, rgba(12,12,18,0.78)), rgba(7,8,12,0.82))`,
-            border: `1px solid ${isChristmas ? "rgba(251,191,36,0.35)" : `color-mix(in srgb, ${accent} 52%, rgba(255,255,255,0.22))`}`,
-            boxShadow: `0 20px 44px rgba(0,0,0,0.6), 0 0 32px color-mix(in srgb, ${accent} 18%, transparent)`,
+            backgroundColor: "color-mix(in srgb, var(--bg-canvas) 82%, transparent)",
+            boxShadow: isLight
+              ? "0 12px 28px rgba(15,23,42,0.12)"
+              : "0 18px 40px rgba(0,0,0,0.35)",
           }}
         >
           <img
             src={activeSlide.coverUrl}
             alt={activeSlide.title}
-            className="h-28 w-[76px] shrink-0 rounded-xl object-cover shadow-lg border border-white/15 bg-black transition-transform duration-300 group-hover:scale-105"
+            className="h-28 w-[76px] shrink-0 rounded-xl border-0 object-cover shadow-lg bg-black transition-transform duration-300 group-hover:scale-105"
           />
           <div className="min-w-0 flex-1 space-y-2">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <div className="text-[9px] font-mono font-bold uppercase tracking-[0.16em] text-white/65">
+                <div className={`text-[9px] font-mono font-bold uppercase tracking-[0.16em] ${isLight ? "text-muted-foreground" : "text-white/65"}`}>
                   Featured Spotlight
                 </div>
-                <div className="mt-0.5 text-base font-extrabold leading-snug text-white line-clamp-2">
+                <div className={`mt-0.5 text-base font-extrabold leading-snug line-clamp-2 ${isLight ? "text-foreground" : "text-white"}`}>
                   {activeSlide.title}
                 </div>
               </div>
-              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-white/12 text-white/90 group-hover:bg-white/25 transition-colors">
+              <span
+                className={`grid h-7 w-7 shrink-0 place-items-center rounded-full transition-colors ${
+                  isLight
+                    ? "bg-black/[0.07] text-foreground group-hover:bg-black/[0.14]"
+                    : "bg-white/12 text-white/90 group-hover:bg-white/25"
+                }`}
+              >
                 <ArrowUpRight className="h-3.5 w-3.5" />
               </span>
             </div>
@@ -306,18 +358,22 @@ export function HiveEditorialHero({
               {activeSlide.genres.slice(0, 3).map((g) => (
                 <span
                   key={g}
-                  className="rounded-md border border-white/15 bg-white/10 px-1.5 py-0.5 text-[10px] font-medium text-neutral-100"
+                  className={`rounded-md px-1.5 py-0.5 text-[10px] font-medium ${
+                    isLight
+                      ? "bg-black/[0.06] text-foreground"
+                      : "bg-white/10 text-neutral-100"
+                  }`}
                 >
                   {g}
                 </span>
               ))}
             </div>
 
-            <div className="flex items-center justify-between text-[11px] font-mono text-white/70">
+            <div className={`flex items-center justify-between text-[11px] font-mono ${isLight ? "text-muted-foreground" : "text-white/70"}`}>
               <span>{activeSlide.chapterCount} ch.</span>
               {activeSlide.rating != null && activeSlide.rating > 0 && (
-                <span className="inline-flex items-center gap-1 text-amber-300 font-bold">
-                  <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+                <span className={`inline-flex items-center gap-1 font-bold ${isLight ? "text-amber-700" : "text-amber-300"}`}>
+                  <Star className={`h-3 w-3 ${isLight ? "fill-amber-600 text-amber-600" : "fill-amber-400 text-amber-400"}`} />
                   {Number(activeSlide.rating).toFixed(1)}
                 </span>
               )}
@@ -326,22 +382,20 @@ export function HiveEditorialHero({
         </Link>
       </div>
 
-      {/* 5-Card Interactive Spotlight Deck */}
-      <div className="border-t border-white/10 pt-4 space-y-3">
-        <div className="flex flex-col xl:flex-row xl:items-center gap-3 xl:gap-4">
-          <div className="flex items-center gap-3 shrink-0 xl:w-[140px]">
-            <span className="text-[10px] font-mono font-bold uppercase tracking-[0.16em] text-neutral-400 leading-snug">
+      {/* 5-Card Interactive Portrait Spotlight Deck (Always one single line, borderless) */}
+      <div className="pt-2 space-y-3">
+        <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3 xl:gap-5">
+          <div className="flex items-center gap-3 shrink-0 xl:w-[130px]">
+            <span className="text-[10px] font-mono font-bold uppercase tracking-[0.16em] text-muted-foreground leading-snug">
               Spotlight
               <br className="hidden xl:block" /> Deck
             </span>
-            <span className="hidden xl:block h-px w-6 bg-white/20" />
+            <span className={`hidden xl:block h-px w-6 ${isLight ? "bg-black/15" : "bg-white/20"}`} />
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 flex-1 min-w-0">
+          <div className="grid grid-cols-5 gap-1.5 sm:gap-2.5 md:gap-3 w-full max-w-[640px] mx-auto xl:mx-0">
             {safeSlides.map((slide, idx) => {
               const isActive = idx === activeIdx;
-              const slideAccent =
-                idx % 2 === 0 ? "var(--accent-primary)" : "var(--accent-secondary)";
 
               return (
                 <button
@@ -349,30 +403,31 @@ export function HiveEditorialHero({
                   type="button"
                   aria-pressed={isActive}
                   onClick={() => setActiveIdx(idx)}
-                  className={`group relative overflow-hidden flex items-center gap-2.5 rounded-xl border p-2 text-left cursor-pointer transition-all min-w-0 ${
+                  className={`group relative aspect-[2/3] overflow-hidden rounded-xl border-0 bg-[var(--bg-canvas)] text-left cursor-pointer transition-all duration-300 ${
                     isActive
-                      ? "bg-[var(--surface-2)] shadow-xl -translate-y-0.5"
-                      : "border-white/10 bg-[var(--surface-1)] hover:border-primary/40 hover:bg-[var(--surface-2)]"
+                      ? "opacity-100 -translate-y-1 scale-[1.03] shadow-[0_14px_28px_rgba(0,0,0,0.45)] z-10"
+                      : "opacity-65 hover:opacity-95 hover:-translate-y-0.5"
                   }`}
-                  style={
-                    isActive
-                      ? {
-                          borderColor: isChristmas ? "rgba(251,191,36,0.55)" : slideAccent,
-                          boxShadow: `0 10px 24px rgba(0,0,0,0.45), 0 0 18px color-mix(in srgb, ${slideAccent} 24%, transparent)`,
-                        }
-                      : undefined
-                  }
                 >
                   <img
                     src={slide.coverUrl}
                     alt={slide.title}
-                    className="h-14 w-10 sm:h-16 sm:w-12 shrink-0 rounded-lg object-cover object-top bg-black transition-transform duration-300 group-hover:scale-105"
+                    className="absolute inset-0 h-full w-full object-cover object-top transition-transform duration-300 group-hover:scale-105"
                   />
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <div className="text-[11px] sm:text-xs font-bold text-white line-clamp-2 leading-tight">
+                  {/* Smooth bottom legibility scrim */}
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0"
+                    style={{
+                      background:
+                        "linear-gradient(0deg, rgba(0,0,0,0.88) 0%, rgba(0,0,0,0.34) 48%, transparent 80%)",
+                    }}
+                  />
+                  <div className="theme-preserve-white absolute inset-x-0 bottom-0 p-1.5 sm:p-2 space-y-0.5">
+                    <div className="text-[9px] sm:text-[11px] font-bold text-white line-clamp-2 leading-tight drop-shadow">
                       {slide.title}
                     </div>
-                    <div className="flex items-center gap-1.5 text-[10px] font-mono text-neutral-400">
+                    <div className="hidden sm:flex items-center gap-1 text-[9px] font-mono text-white/80">
                       {slide.rating != null && slide.rating > 0 && (
                         <span className="inline-flex items-center gap-0.5 text-amber-300">
                           <Star className="h-2.5 w-2.5 fill-amber-400 text-amber-400" />
@@ -384,13 +439,13 @@ export function HiveEditorialHero({
                     </div>
                   </div>
 
-                  {/* Active bottom progress sweep bar */}
+                  {/* Active thin bottom accent indicator inside the card edge */}
                   {isActive && (
                     <span
                       aria-hidden="true"
-                      className="absolute inset-x-0 bottom-0 h-[2px]"
+                      className="pointer-events-none absolute inset-x-0 bottom-0 h-[2.5px]"
                       style={{
-                        background: `linear-gradient(90deg, ${slideAccent}, ${isChristmas ? "#fbbf24" : "#ffffff90"})`,
+                        backgroundColor: "var(--accent-primary)",
                       }}
                     />
                   )}
@@ -398,45 +453,49 @@ export function HiveEditorialHero({
               );
             })}
           </div>
+
+          {/* Counter, Progress & Controls */}
+          {count > 1 && (
+            <div className="flex items-center justify-center gap-3 shrink-0 pt-0.5 xl:pt-0">
+              <span className="font-mono text-xs text-muted-foreground tabular-nums">
+                <strong className={isLight ? "text-foreground" : "text-white"}>{formattedIdx}</strong> / {formattedTotal}
+              </span>
+
+              <div className={`hidden sm:block h-[2px] w-24 rounded-full overflow-hidden ${isLight ? "bg-black/12" : "bg-white/12"}`}>
+                <div
+                  className="h-full rounded-full transition-all duration-500"
+                  style={{
+                    width: `${((activeIdx + 1) / count) * 100}%`,
+                    background: "linear-gradient(90deg, var(--accent-primary), var(--accent-highlight))",
+                  }}
+                />
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={goPrev}
+                  aria-label="Previous slide"
+                  className={`grid h-8 w-8 place-items-center rounded-lg border-0 bg-[var(--surface-1)] hover:bg-[var(--surface-2)] cursor-pointer transition-colors ${
+                    isLight ? "text-muted-foreground hover:text-foreground" : "text-neutral-300 hover:text-white"
+                  }`}
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={goNext}
+                  aria-label="Next slide"
+                  className={`grid h-8 w-8 place-items-center rounded-lg border-0 bg-[var(--surface-1)] hover:bg-[var(--surface-2)] cursor-pointer transition-colors ${
+                    isLight ? "text-muted-foreground hover:text-foreground" : "text-neutral-300 hover:text-white"
+                  }`}
+                >
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
         </div>
-
-        {/* Counter, Progress & Controls */}
-        {count > 1 && (
-          <div className="flex items-center justify-center gap-3 pt-0.5">
-            <span className="font-mono text-xs text-neutral-400 tabular-nums">
-              <strong className="text-white">{formattedIdx}</strong> / {formattedTotal}
-            </span>
-
-            <div className="hidden sm:block h-[2px] w-28 rounded-full bg-white/12 overflow-hidden">
-              <div
-                className="h-full rounded-full transition-all duration-500"
-                style={{
-                  width: `${((activeIdx + 1) / count) * 100}%`,
-                  background: "linear-gradient(90deg, var(--accent-primary), var(--accent-highlight))",
-                }}
-              />
-            </div>
-
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={goPrev}
-                aria-label="Previous slide"
-                className="grid h-8 w-8 place-items-center rounded-lg border border-white/12 bg-[var(--surface-1)] text-neutral-300 hover:bg-[var(--surface-2)] hover:text-white cursor-pointer transition-colors"
-              >
-                <ArrowLeft className="h-3.5 w-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={goNext}
-                aria-label="Next slide"
-                className="grid h-8 w-8 place-items-center rounded-lg border border-white/12 bg-[var(--surface-1)] text-neutral-300 hover:bg-[var(--surface-2)] hover:text-white cursor-pointer transition-colors"
-              >
-                <ArrowRight className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          </div>
-        )}
       </div>
 
       {/* Upgraded 3-Card Glowing Community Action Bar — 100% Theme-Synced Triad */}
