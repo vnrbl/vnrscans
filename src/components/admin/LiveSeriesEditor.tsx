@@ -32,7 +32,8 @@ import {
   Globe2,
 } from "lucide-react";
 import { PRESET_UNIVERSES, UNIVERSE_ROLES } from "@/lib/universe-constants";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase, isSupabaseConfigured } from "@/integrations/supabase/client";
+import { uploadMediaFile } from "@/lib/media-upload";
 import { revalidateCatalog, seriesCacheTags } from "@/lib/catalog-revalidate";
 import { useProcessingTask } from "@/contexts/ProcessingTaskContext";
 import { useAuth, useIsAdmin } from "@/hooks/useAuth";
@@ -334,22 +335,43 @@ export function LiveSeriesEditor({ series: initialSeries, slug, trigger }: LiveS
     }
   };
 
-  // Upload Cover Image
+  // Upload Cover Image -> Cloudflare R2 (falls back to Supabase Storage only
+  // when the R2 binding is unavailable, e.g. local dev without wrangler).
   const handleCoverFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !user) return;
     setIsUploadingCover(true);
     const toastId = toast.loading("Uploading cover media...");
     try {
-      const extension = file.name.split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
-      const path = `${user.id}/${crypto.randomUUID()}.${extension}`;
-      const { error: uploadError } = await supabase.storage.from("comment-media").upload(path, file, {
-        contentType: file.type,
-        upsert: false,
-      });
-      if (uploadError) throw uploadError;
-      const { data } = supabase.storage.from("comment-media").getPublicUrl(path);
-      setCoverUrl(data.publicUrl);
+      const session = (await supabase.auth.getSession()).data.session;
+      const coverSeriesSlug = slug || initialSeries?.slug || "series";
+      let publicUrl: string | null = null;
+
+      try {
+        const uploaded = await uploadMediaFile(file, {
+          prefix: `covers/${coverSeriesSlug}`,
+          filename: file.name,
+          accessToken: session?.access_token,
+        });
+        publicUrl = uploaded.url;
+      } catch (uploadErr: any) {
+        const r2Unavailable =
+          uploadErr?.status === 503 && uploadErr?.code !== "DEMO_MODE";
+        if (!r2Unavailable || !isSupabaseConfigured()) throw uploadErr;
+
+        const extension =
+          file.name.split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
+        const path = `${user.id}/${crypto.randomUUID()}.${extension}`;
+        const { error: uploadError } = await supabase.storage
+          .from("comment-media")
+          .upload(path, file, { contentType: file.type, upsert: false });
+        if (uploadError) throw uploadError;
+        const { data } = supabase.storage.from("comment-media").getPublicUrl(path);
+        publicUrl = data.publicUrl;
+      }
+
+      if (!publicUrl) throw new Error("Upload did not return a media URL");
+      setCoverUrl(publicUrl);
       toast.success("Cover uploaded!", { id: toastId });
     } catch (err: any) {
       toast.error(`Upload failed: ${err.message}`, { id: toastId });

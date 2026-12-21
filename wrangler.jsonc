@@ -18,6 +18,12 @@
   "images": {
     "binding": "IMAGES"
   },
+  "r2_buckets": [
+    {
+      "binding": "MEDIA",
+      "bucket_name": "vnrscans-media"
+    }
+  ],
   "routes": [
     { "pattern": "vnrscans.com", "custom_domain": true },
     { "pattern": "www.vnrscans.com", "custom_domain": true }

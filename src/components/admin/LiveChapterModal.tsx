@@ -35,6 +35,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { buildChapterSlug } from "@/lib/chapter-utils";
+import { uploadMediaFile } from "@/lib/media-upload";
 import { parseNovelDocumentFile, autoFormatLineGaps } from "@/lib/document-parser";
 
 export interface LiveChapterData {
@@ -80,6 +81,7 @@ export function LiveChapterModal({
   const qc = useQueryClient();
   const { user } = useAuth();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const pagesInputRef = useRef<HTMLInputElement>(null);
 
   const isNovel = seriesType === "novel" || chapter?.chapter_type === "novel";
 
@@ -94,6 +96,7 @@ export function LiveChapterModal({
   const [saving, setSaving] = useState<boolean>(false);
   const [deleting, setDeleting] = useState<boolean>(false);
   const [importingDoc, setImportingDoc] = useState<boolean>(false);
+  const [uploadingPages, setUploadingPages] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<"content" | "preview">("content");
 
   // Sync form when modal opens or chapter changes
@@ -223,8 +226,55 @@ export function LiveChapterModal({
     toast.success("Applied paragraph line spacing");
   };
 
+  // Upload chapter page images directly to Cloudflare R2 and append their URLs.
+  const handleUploadPages = async (files: File[]) => {
+    const imageFiles = files.filter((f) => /^image\//i.test(f.type));
+    if (imageFiles.length === 0) {
+      toast.error("Please select JPEG, PNG, WebP, AVIF, or GIF images");
+      return;
+    }
+    setUploadingPages(true);
+    const toastId = toast.loading(`Uploading ${imageFiles.length} page(s) to R2...`);
+    try {
+      const parsedNum = Number.parseFloat(chapterNumber);
+      const chapterFolder = Number.isFinite(parsedNum)
+        ? buildChapterSlug(parsedNum, {
+            scanlationGroup: scanlationGroup.trim() || null,
+          })
+        : "chapter";
+      const uploadedUrls: string[] = [];
+      for (let i = 0; i < imageFiles.length; i++) {
+        const file = imageFiles[i];
+        const { url } = await uploadMediaFile(file, {
+          prefix: `chapter-pages/${seriesSlug || seriesId}/${chapterFolder}`,
+          filename: file.name,
+        });
+        uploadedUrls.push(url);
+        toast.loading(`Uploading pages to R2... ${i + 1}/${imageFiles.length}`, {
+          id: toastId,
+        });
+      }
+      setImageUrls((prev) => {
+        const existing = prev.trim();
+        return existing ? `${existing}\n${uploadedUrls.join("\n")}` : uploadedUrls.join("\n");
+      });
+      toast.success(`Uploaded ${uploadedUrls.length} page(s) to Cloudflare R2`, {
+        id: toastId,
+      });
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to upload pages to R2", { id: toastId });
+    } finally {
+      setUploadingPages(false);
+      if (pagesInputRef.current) pagesInputRef.current.value = "";
+    }
+  };
+
   // Save (Create or Update)
   const handleSave = async (openImmediately: boolean = false) => {
+    if (uploadingPages) {
+      toast.error("Please wait for page uploads to finish");
+      return;
+    }
     const parsedNum = parseFloat(chapterNumber.trim());
     if (isNaN(parsedNum)) {
       toast.error("Please enter a valid chapter number");
@@ -643,18 +693,47 @@ export function LiveChapterModal({
             </div>
           ) : (
             <div className="space-y-2">
-              <div className="flex items-center justify-between border-b border-neutral-800 pb-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-800 pb-2">
                 <Label className="text-xs font-semibold text-neutral-300">
                   Chapter Image Pages (URLs) <span className="text-red-400">*</span>
                 </Label>
-                <span className="text-2xs font-mono font-bold px-2 py-0.5 rounded-full bg-neutral-800/80 text-neutral-300 border border-neutral-700/60">
-                  {pageCount} pages detected
-                </span>
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={uploadingPages}
+                    onClick={() => pagesInputRef.current?.click()}
+                    className="h-7 px-2 text-2xs font-medium bg-neutral-900 hover:bg-neutral-800 border-neutral-700 text-neutral-300 hover:text-white"
+                    title="Upload page images to Cloudflare R2"
+                  >
+                    {uploadingPages ? (
+                      <Loader2 className="h-3 w-3 mr-1 animate-spin" />
+                    ) : (
+                      <FileUp className="h-3 w-3 mr-1" />
+                    )}
+                    {uploadingPages ? "Uploading..." : "Upload Pages to R2"}
+                  </Button>
+                  <input
+                    ref={pagesInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/avif,image/gif"
+                    multiple
+                    className="hidden"
+                    onChange={(e) => {
+                      const files = Array.from(e.target.files || []);
+                      if (files.length > 0) void handleUploadPages(files);
+                    }}
+                  />
+                  <span className="text-2xs font-mono font-bold px-2 py-0.5 rounded-full bg-neutral-800/80 text-neutral-300 border border-neutral-700/60">
+                    {pageCount} pages detected
+                  </span>
+                </div>
               </div>
               <Textarea
                 value={imageUrls}
                 onChange={(e) => setImageUrls(e.target.value)}
-                placeholder="Enter image URLs (one per line):&#10;https://example.com/page1.jpg&#10;https://example.com/page2.jpg"
+                placeholder="Upload pages to R2 or enter image URLs (one per line):&#10;https://example.com/page1.jpg&#10;https://example.com/page2.jpg"
                 rows={10}
                 className="font-mono text-xs leading-relaxed p-3 bg-neutral-900/90 border-neutral-800 focus:border-primary text-neutral-100 placeholder:text-neutral-600 resize-y min-h-[220px]"
               />
@@ -701,7 +780,7 @@ export function LiveChapterModal({
                 type="button"
                 variant="secondary"
                 size="sm"
-                disabled={saving || deleting}
+                disabled={saving || deleting || uploadingPages}
                 onClick={() => handleSave(true)}
                 className="h-9 px-3.5 text-xs font-semibold bg-violet-600 hover:bg-violet-500 text-white shadow-md shadow-violet-900/30"
               >
@@ -717,7 +796,7 @@ export function LiveChapterModal({
             <Button
               type="button"
               size="sm"
-              disabled={saving || deleting}
+              disabled={saving || deleting || uploadingPages}
               onClick={() => handleSave(false)}
               className="h-9 px-4 text-xs font-semibold bg-primary hover:bg-primary/90 text-primary-foreground shadow-md shadow-primary/20"
             >
