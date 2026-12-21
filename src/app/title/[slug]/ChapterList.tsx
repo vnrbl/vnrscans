@@ -863,10 +863,10 @@ export const ChapterList = React.memo(function ChapterList({
             <table className="w-full text-left border-collapse">
               <thead className="border-b border-border/40 bg-surface-1/90 text-neutral-400 text-xs font-semibold uppercase tracking-wider">
                 <tr>
-                  <th className="px-4 py-3 text-left">Chapter</th>
-                  <th className="px-4 py-3 text-left whitespace-nowrap">Upload Date</th>
-                  <th className="px-4 py-3 text-right w-28">
-                    <span className="sr-only">Download</span>
+                  <th className="px-4 py-2.5 text-left w-full">Chapter</th>
+                  <th className="px-3 py-2.5 text-right whitespace-nowrap w-px">Upload Date</th>
+                  <th className="pl-2 pr-4 py-2.5 text-right whitespace-nowrap w-px">
+                    <span className="sr-only">Actions</span>
                   </th>
                 </tr>
               </thead>
@@ -882,23 +882,28 @@ export const ChapterList = React.memo(function ChapterList({
 
                   return (
                     <tr key={c.id} className={`transition-colors hover:bg-surface-2/60 group ${isRead ? "bg-purple-950/15" : ""}`}>
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-2 flex-wrap">
+                      <td className="px-4 py-2.5">
+                        <div className="flex items-center gap-2 min-w-0">
                           <TooltipProvider delayDuration={100}>
                             <Tooltip>
                               <TooltipTrigger asChild>
                                 <Link
                                   href={`/title/${slug}/${getCleanChapterSlug(c)}`}
-                                  className="flex items-center gap-1.5"
+                                  className="flex items-center gap-1.5 min-w-0"
                                   title={c.title ? `Chapter ${c.chapter_number}: ${c.title}` : `Chapter ${c.chapter_number}`}
                                 >
                                   <span
-                                    className={`text-sm transition-colors ${
+                                    className={`text-sm whitespace-nowrap transition-colors ${
                                       isRead ? "text-neutral-500 font-medium group-hover:text-neutral-300" : "text-white font-semibold group-hover:text-purple-400"
                                     }`}
                                   >
                                     Chapter {c.chapter_number}
                                   </span>
+                                  {c.title && !/^chapter\s+\d+(?:\.\d+)?$/i.test(c.title.trim()) && (
+                                    <span className="hidden sm:inline truncate text-xs text-muted-foreground max-w-[260px]">
+                                      — {c.title}
+                                    </span>
+                                  )}
                                   {isRead && (
                                     <span
                                       className="inline-flex items-center justify-center h-4.5 w-4.5 rounded-full bg-emerald-500/25 border border-emerald-400/80 text-emerald-300 shrink-0 ml-0.5"
@@ -943,7 +948,7 @@ export const ChapterList = React.memo(function ChapterList({
                           )}
                         </div>
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap">
+                      <td className="px-3 py-2.5 whitespace-nowrap text-right">
                         <div className="text-xs text-muted-foreground" title={new Date(c.created_at).toLocaleString()}>
                           <span className="font-medium text-neutral-300">{formatChapterAge(c.created_at)}</span>
                           <span className="hidden 2xl:inline ml-1.5 text-neutral-500">
@@ -951,7 +956,7 @@ export const ChapterList = React.memo(function ChapterList({
                           </span>
                         </div>
                       </td>
-                      <td className="px-4 py-3 text-right">
+                      <td className="pl-2 pr-4 py-2.5 whitespace-nowrap text-right">
                         <div className="flex items-center justify-end gap-1.5">
                           <button
                             type="button"

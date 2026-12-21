@@ -387,10 +387,14 @@
 
   /* ── Utility classes ──────────────────────────────────────────────────────── */
   .scrollbar-hide {
-    -ms-overflow-style: none;
-    scrollbar-width: none;
+    -ms-overflow-style: none !important;
+    scrollbar-width: none !important;
   }
-  .scrollbar-hide::-webkit-scrollbar { display: none; }
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+  }
 
   /* Hero carousel shine sweep — used by HomeHeroCarousel */
   @keyframes shine {

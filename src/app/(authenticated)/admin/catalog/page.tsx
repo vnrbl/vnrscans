@@ -120,10 +120,20 @@ export default function AdminCatalogPage() {
     }
   };
 
+  const isPinterestPageLink = (rawUrl: string) =>
+    /^https?:\/\/([a-z0-9-]+\.)?(pinterest\.[a-z.]+|pin\.it)\//i.test(rawUrl.trim()) &&
+    !rawUrl.toLowerCase().includes("pinimg.com");
+
   const handleApplyDeckWideBannerUrl = async () => {
     const trimmed = deckBgInput.trim();
     if (!trimmed) {
       toast.error("Enter a background image URL or upload a file");
+      return;
+    }
+    if (isPinterestPageLink(trimmed)) {
+      toast.error(
+        'That is a Pinterest webpage link. Right-click the image → "Copy image address" (i.pinimg.com/...) or click "Upload Image" for the downloaded file.'
+      );
       return;
     }
     setUploadingAllBg(true);
@@ -277,12 +287,19 @@ export default function AdminCatalogPage() {
   };
 
   const handleSaveSlideCopy = async (id: string) => {
+    const trimmedBanner = slideDraft.banner_url.trim();
+    if (trimmedBanner && isPinterestPageLink(trimmedBanner)) {
+      toast.error(
+        'That is a Pinterest webpage link. Right-click the image → "Copy image address" (i.pinimg.com/...) or click "Upload Background" for the downloaded file.'
+      );
+      return;
+    }
     try {
       await updateDbCarouselItem(id, {
         headline_top: slideDraft.headline_top.trim() || null,
         headline_bottom: slideDraft.headline_bottom.trim() || null,
         accent_tagline: slideDraft.accent_tagline.trim() || null,
-        banner_url: slideDraft.banner_url.trim() || null,
+        banner_url: trimmedBanner || null,
       });
       await refreshDeck();
       revalidateHome();
@@ -464,7 +481,7 @@ export default function AdminCatalogPage() {
                   {uploadingAllBg ? "Uploading..." : "Upload Image"}
                   <input
                     type="file"
-                    accept="image/*"
+                    accept="image/*,.jfif,.jpg,.jpeg,.png,.webp,.avif"
                     disabled={uploadingAllBg || !isSupabaseConfigured()}
                     className="hidden"
                     onChange={(e) => {
@@ -515,6 +532,7 @@ export default function AdminCatalogPage() {
                         <img
                           src={item.series?.cover_url || "/brand/mommyscans-hero.jpg?v=manhwa2k"}
                           alt={item.series?.title || "Slide"}
+                          referrerPolicy="no-referrer"
                           className="h-14 w-10 rounded-md object-cover bg-black shrink-0"
                         />
                         <div className="min-w-0 flex-1 space-y-0.5">
@@ -620,6 +638,7 @@ export default function AdminCatalogPage() {
                                   "/brand/mommyscans-hero.jpg?v=manhwa2k"
                                 }
                                 alt="Slide background preview"
+                                referrerPolicy="no-referrer"
                                 className="h-14 w-24 rounded-lg object-cover bg-black shrink-0"
                               />
                               <div className="flex-1 min-w-[200px] space-y-2">
@@ -635,7 +654,7 @@ export default function AdminCatalogPage() {
                                     {uploadingSlideId === item.id ? "Uploading..." : "Upload Background"}
                                     <input
                                       type="file"
-                                      accept="image/*"
+                                      accept="image/*,.jfif,.jpg,.jpeg,.png,.webp,.avif"
                                       disabled={uploadingSlideId === item.id || !isSupabaseConfigured()}
                                       className="hidden"
                                       onChange={(e) => {

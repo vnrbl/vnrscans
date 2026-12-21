@@ -26,6 +26,8 @@ export async function GET(req: NextRequest) {
 
     if (url.includes("wowpic1.store") || url.includes("wowpic") || url.includes("comix.to")) {
       headers["Referer"] = "https://comix.to/";
+    } else if (url.includes("pinimg.com") || url.includes("pinterest.com")) {
+      headers["Referer"] = "https://www.pinterest.com/";
     }
 
     const upstreamRes = await fetch(url, {

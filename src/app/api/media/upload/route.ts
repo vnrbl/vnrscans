@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import {
   MAX_MEDIA_BYTES,
+  detectMediaMime,
   extensionForMime,
   isAllowedMediaMime,
   isStaffOnlyPrefix,
@@ -167,10 +168,11 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const mime = (blob.type || "").split(";")[0].trim().toLowerCase();
+  const buffer = await blob.arrayBuffer();
+  const mime = detectMediaMime(blob.name || "", blob.type || "", new Uint8Array(buffer));
   if (!isAllowedMediaMime(mime, finalPrefix)) {
     return NextResponse.json(
-      { error: "Unsupported media type. Allowed: JPEG, PNG, WebP, AVIF, GIF (and MP4/WebM for profile media)." },
+      { error: "Unsupported media type. Allowed: JPEG, JFIF, PNG, WebP, AVIF, GIF (and MP4/WebM for profile media)." },
       { status: 415 }
     );
   }
@@ -180,13 +182,18 @@ export async function POST(request: NextRequest) {
   }
 
   const key = `${finalPrefix}/${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${ext}`;
-  const buffer = await blob.arrayBuffer();
+  const canonicalMime =
+    mime === "image/jpg" || mime === "image/pjpeg" || mime === "image/jfif"
+      ? "image/jpeg"
+      : mime === "image/x-png"
+        ? "image/png"
+        : mime;
 
   const bucket = await getMediaBucket();
   if (bucket) {
     try {
       await bucket.put(key, buffer, {
-        httpMetadata: { contentType: mime === "image/jpg" ? "image/jpeg" : mime },
+        httpMetadata: { contentType: canonicalMime },
         customMetadata: {
           uploadedBy: auth.userId,
           originalName: (blob.name || "upload").slice(0, 120),
@@ -196,7 +203,7 @@ export async function POST(request: NextRequest) {
       console.error("[media/upload] R2 put failed:", err);
       return NextResponse.json({ error: "Failed to store media in R2" }, { status: 500 });
     }
-  } else if (!(await uploadViaWorker(key, buffer, mime))) {
+  } else if (!(await uploadViaWorker(key, buffer, canonicalMime))) {
     return NextResponse.json(
       {
         error: "Media storage is not configured (missing R2 MEDIA binding)",
@@ -210,7 +217,7 @@ export async function POST(request: NextRequest) {
     success: true,
     key,
     url: mediaPublicUrl(key),
-    contentType: mime === "image/jpg" ? "image/jpeg" : mime,
+    contentType: canonicalMime,
     size: blob.size,
   });
 }

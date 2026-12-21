@@ -25,7 +25,10 @@ export const MAX_MEDIA_BYTES = 25 * 1024 * 1024; // 25 MB per file
 const MIME_EXT: Record<string, string> = {
   "image/jpeg": "jpg",
   "image/jpg": "jpg",
+  "image/pjpeg": "jpg",
+  "image/jfif": "jpg",
   "image/png": "png",
+  "image/x-png": "png",
   "image/webp": "webp",
   "image/avif": "avif",
   "image/gif": "gif",
@@ -36,6 +39,7 @@ const MIME_EXT: Record<string, string> = {
 const EXT_MIME: Record<string, string> = {
   jpg: "image/jpeg",
   jpeg: "image/jpeg",
+  jfif: "image/jpeg",
   png: "image/png",
   webp: "image/webp",
   avif: "image/avif",
@@ -47,7 +51,10 @@ const EXT_MIME: Record<string, string> = {
 const IMAGE_MIME_TYPES = new Set([
   "image/jpeg",
   "image/jpg",
+  "image/pjpeg",
+  "image/jfif",
   "image/png",
+  "image/x-png",
   "image/webp",
   "image/avif",
   "image/gif",
@@ -100,6 +107,71 @@ export function validateMediaKey(key: string): string | null {
     if (!SEGMENT_RE.test(part) || part === "." || part === "..") return null;
   }
   return parts.join("/");
+}
+
+export function detectMediaMime(
+  fileName: string,
+  rawMime: string,
+  bytes?: Uint8Array
+): string {
+  let normalized = (rawMime || "").split(";")[0].trim().toLowerCase();
+  if (normalized === "image/pjpeg" || normalized === "image/jfif" || normalized === "image/jpg") {
+    return "image/jpeg";
+  }
+  if (normalized === "image/x-png") {
+    return "image/png";
+  }
+  if (normalized && normalized !== "application/octet-stream" && MIME_EXT[normalized]) {
+    return normalized;
+  }
+
+  // Magic-byte sniffing for Pinterest .jfif / stripped browser MIME uploads
+  if (bytes && bytes.length >= 12) {
+    if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+      return "image/jpeg";
+    }
+    if (
+      bytes[0] === 0x89 &&
+      bytes[1] === 0x50 &&
+      bytes[2] === 0x4e &&
+      bytes[3] === 0x47
+    ) {
+      return "image/png";
+    }
+    if (
+      bytes[0] === 0x47 &&
+      bytes[1] === 0x49 &&
+      bytes[2] === 0x46 &&
+      bytes[3] === 0x38
+    ) {
+      return "image/gif";
+    }
+    if (
+      bytes[0] === 0x52 &&
+      bytes[1] === 0x49 &&
+      bytes[2] === 0x46 &&
+      bytes[3] === 0x46 &&
+      bytes[8] === 0x57 &&
+      bytes[9] === 0x45 &&
+      bytes[10] === 0x42 &&
+      bytes[11] === 0x50
+    ) {
+      return "image/webp";
+    }
+    if (
+      bytes[4] === 0x66 &&
+      bytes[5] === 0x74 &&
+      bytes[6] === 0x79 &&
+      bytes[7] === 0x70
+    ) {
+      const brand = String.fromCharCode(bytes[8], bytes[9], bytes[10], bytes[11]);
+      if (brand === "avif" || brand === "avis") return "image/avif";
+    }
+  }
+
+  const ext = (fileName || "").split(".").pop()?.toLowerCase() || "";
+  if (ext && EXT_MIME[ext]) return EXT_MIME[ext];
+  return normalized;
 }
 
 export function extensionForMime(mime: string): string | null {

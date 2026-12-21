@@ -106,6 +106,18 @@ const nextConfig: NextConfig = {
         protocol: "https",
         hostname: "images.unsplash.com",
       },
+      {
+        protocol: "https",
+        hostname: "i.pinimg.com",
+      },
+      {
+        protocol: "https",
+        hostname: "*.pinimg.com",
+      },
+      {
+        protocol: "https",
+        hostname: "*.pinterest.com",
+      },
     ],
   },
   env: {

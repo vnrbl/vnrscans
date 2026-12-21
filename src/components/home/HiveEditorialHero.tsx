@@ -56,6 +56,17 @@ export function HiveEditorialHero({
   const [activeIdx, setActiveIdx] = useState(0);
   const [paused, setPaused] = useState(false);
   const [typedTagline, setTypedTagline] = useState("");
+  const [landscapeMap, setLandscapeMap] = useState<Record<string, boolean>>({});
+
+  const handleHeroImgLoad = useCallback(
+    (id: string, e: React.SyntheticEvent<HTMLImageElement>) => {
+      const img = e.currentTarget;
+      if (!img.naturalWidth || !img.naturalHeight) return;
+      const isWide = img.naturalWidth > img.naturalHeight * 1.15;
+      setLandscapeMap((prev) => (prev[id] === isWide ? prev : { ...prev, [id]: isWide }));
+    },
+    []
+  );
 
   const desktopDeckRef = useRef<HTMLDivElement>(null);
   const desktopCardRefs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -227,7 +238,7 @@ export function HiveEditorialHero({
           </div>
         </div>
 
-        {/* Full-bleed edge-to-edge artwork dissolved top & bottom */}
+        {/* Full-bleed edge-to-edge artwork dissolved top & bottom (fits portrait covers without over-zoom) */}
         <div className="relative w-full h-[380px] sm:h-[440px] overflow-hidden">
           <div
             className="absolute inset-0 pointer-events-none select-none overflow-hidden"
@@ -238,18 +249,43 @@ export function HiveEditorialHero({
                 "linear-gradient(to bottom, transparent 0%, black 15%, black 78%, transparent 100%)",
             }}
           >
-            {safeSlides.map((s, idx) => (
-              <img
-                key={s.id}
-                src={s.bannerUrl || s.coverUrl || "/brand/mommyscans-hero.jpg?v=manhwa2k"}
-                alt={idx === activeIdx ? s.title : ""}
-                aria-hidden={idx !== activeIdx}
-                loading={idx === 0 ? "eager" : "lazy"}
-                className={`absolute inset-0 h-full w-full object-cover object-[center_18%] transition-all duration-700 ease-out ${
-                  idx === activeIdx ? "opacity-100 scale-100" : "opacity-0 scale-105"
-                }`}
-              />
-            ))}
+            {safeSlides.map((s, idx) => {
+              const src = s.bannerUrl || s.coverUrl || "/brand/mommyscans-hero.jpg?v=manhwa2k";
+              const isActiveSlide = idx === activeIdx;
+              const isWide = Boolean(landscapeMap[s.id]);
+              return (
+                <div
+                  key={s.id}
+                  aria-hidden={!isActiveSlide}
+                  className={`absolute inset-0 flex items-center justify-center transition-opacity duration-700 ease-out ${
+                    isActiveSlide ? "opacity-100" : "opacity-0"
+                  }`}
+                >
+                  {!isWide && (
+                    <img
+                      src={src}
+                      alt=""
+                      aria-hidden="true"
+                      referrerPolicy="no-referrer"
+                      loading={idx === 0 ? "eager" : "lazy"}
+                      className="absolute inset-0 h-full w-full object-cover object-center opacity-30 blur-xl scale-105"
+                    />
+                  )}
+                  <img
+                    src={src}
+                    alt={isActiveSlide ? s.title : ""}
+                    referrerPolicy="no-referrer"
+                    onLoad={(e) => handleHeroImgLoad(s.id, e)}
+                    loading={idx === 0 ? "eager" : "lazy"}
+                    className={
+                      isWide
+                        ? "relative h-full w-full object-cover object-center"
+                        : "relative h-full w-auto max-w-full mx-auto object-contain object-center"
+                    }
+                  />
+                </div>
+              );
+            })}
           </div>
 
           {/* Lower-left frosted FEATURED SERIES card (no thumbnail) */}
@@ -304,47 +340,74 @@ export function HiveEditorialHero({
       <div
         className={`${isLight ? "" : "theme-preserve-white "}relative hidden lg:flex w-full min-h-[540px] xl:min-h-[600px] items-center overflow-hidden bg-transparent`}
       >
-        {/* Full-bleed dual-axis masked artwork dissolved into page canvas */}
+        {/* Showcase artwork anchored right so portrait covers & wide banners fit cleanly without over-zoom */}
         <div
-          className="absolute inset-0 pointer-events-none select-none overflow-hidden"
+          className="absolute inset-y-0 left-[34%] right-0 xl:left-[38%] pointer-events-none select-none overflow-hidden"
           style={{
             WebkitMaskImage:
-              "linear-gradient(to bottom, transparent 0%, black 10%, black 84%, transparent 100%)",
+              "linear-gradient(to bottom, transparent 0%, black 12%, black 82%, transparent 100%)",
             maskImage:
-              "linear-gradient(to bottom, transparent 0%, black 10%, black 84%, transparent 100%)",
+              "linear-gradient(to bottom, transparent 0%, black 12%, black 82%, transparent 100%)",
           }}
         >
           <div
             className="absolute inset-0"
             style={{
               WebkitMaskImage:
-                "linear-gradient(90deg, transparent 0%, rgba(0,0,0,0.22) 28%, black 52%, black 90%, transparent 100%)",
+                "linear-gradient(90deg, transparent 0%, rgba(0,0,0,0.4) 18%, black 34%, black 88%, transparent 100%)",
               maskImage:
-                "linear-gradient(90deg, transparent 0%, rgba(0,0,0,0.22) 28%, black 52%, black 90%, transparent 100%)",
+                "linear-gradient(90deg, transparent 0%, rgba(0,0,0,0.4) 18%, black 34%, black 88%, transparent 100%)",
             }}
           >
-            {safeSlides.map((s, idx) => (
-              <img
-                key={s.id}
-                src={s.bannerUrl || s.coverUrl || "/brand/mommyscans-hero.jpg?v=manhwa2k"}
-                alt={idx === activeIdx ? s.title : ""}
-                aria-hidden={idx !== activeIdx}
-                loading={idx === 0 ? "eager" : "lazy"}
-                className={`absolute inset-0 h-full w-full object-cover object-[72%_20%] transition-all duration-700 ease-out ${
-                  idx === activeIdx ? "opacity-100 scale-100" : "opacity-0 scale-105"
-                }`}
-              />
-            ))}
+            {safeSlides.map((s, idx) => {
+              const src = s.bannerUrl || s.coverUrl || "/brand/mommyscans-hero.jpg?v=manhwa2k";
+              const isActiveSlide = idx === activeIdx;
+              const isWide = Boolean(landscapeMap[s.id]);
+              return (
+                <div
+                  key={s.id}
+                  aria-hidden={!isActiveSlide}
+                  className={`absolute inset-0 flex items-center justify-center transition-opacity duration-700 ease-out ${
+                    isActiveSlide ? "opacity-100" : "opacity-0"
+                  }`}
+                >
+                  {!isWide && (
+                    <img
+                      src={src}
+                      alt=""
+                      aria-hidden="true"
+                      referrerPolicy="no-referrer"
+                      loading={idx === 0 ? "eager" : "lazy"}
+                      className="absolute inset-0 h-full w-full object-cover object-center opacity-30 blur-xl scale-105"
+                    />
+                  )}
+                  <img
+                    src={src}
+                    alt={isActiveSlide ? s.title : ""}
+                    referrerPolicy="no-referrer"
+                    onLoad={(e) => handleHeroImgLoad(s.id, e)}
+                    loading={idx === 0 ? "eager" : "lazy"}
+                    className={
+                      isWide
+                        ? "relative h-full w-full object-cover object-center"
+                        : "relative h-full w-auto max-w-full mx-auto object-contain object-center"
+                    }
+                  />
+                </div>
+              );
+            })}
           </div>
-
-          <div
-            className="absolute inset-0"
-            style={{
-              background:
-                "linear-gradient(90deg, var(--bg-canvas) 0%, color-mix(in srgb, var(--bg-canvas) 88%, transparent) 24%, color-mix(in srgb, var(--bg-canvas) 38%, transparent) 46%, transparent 72%)",
-            }}
-          />
         </div>
+
+        {/* Left readability fade strictly synced to active page canvas */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background:
+              "linear-gradient(90deg, var(--bg-canvas) 0%, var(--bg-canvas) 28%, color-mix(in srgb, var(--bg-canvas) 70%, transparent) 44%, transparent 64%)",
+          }}
+        />
 
         {/* Tilted Handwritten Studio Signature Note */}
         <div
@@ -529,6 +592,7 @@ export function HiveEditorialHero({
                     <img
                       src={slide.coverUrl}
                       alt={slide.title}
+                      referrerPolicy="no-referrer"
                       loading="lazy"
                       className="w-[62px] h-[82px] shrink-0 object-cover object-top bg-black transition-transform duration-300 group-hover:scale-105"
                     />
@@ -628,6 +692,7 @@ export function HiveEditorialHero({
                   <img
                     src={slide.coverUrl}
                     alt={slide.title}
+                    referrerPolicy="no-referrer"
                     loading="lazy"
                     className="h-full w-full object-cover object-top"
                   />
