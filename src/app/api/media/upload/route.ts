@@ -135,11 +135,12 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  // Users uploading their own profile/comment media are confined to their own
-  // user-scoped folder ("avatars/<userId>", "comments/<userId>").
+  // Users uploading their own profile/comment/moment media are confined to
+  // their own user-scoped folder ("avatars/<userId>", "comments/<userId>",
+  // "moments/<userId>").
   const top = prefix.split("/")[0];
   const finalPrefix =
-    top === "avatars" || top === "comments"
+    top === "avatars" || top === "comments" || top === "moments"
       ? `${top}/${auth.userId}`
       : prefix;
 

@@ -37,6 +37,9 @@ import { parseSafeAttachmentUrls } from "@/lib/safe-url";
 import { OptimizedImage } from "@/components/OptimizedImage";
 import { SectionPagination } from "@/components/SectionPagination";
 import { CommentAttachmentGrid } from "@/components/comments/CommentAttachmentGrid";
+import { MomentChip } from "@/components/moments/MomentsGrid";
+import { PublicProfileMoments } from "@/components/moments/PublicProfileMoments";
+import { fetchMomentsByIds } from "@/lib/moments";
 import { formatAppDate } from "@/lib/date";
 import { getCleanChapterSlug } from "@/lib/chapter-utils";
 import { PageKineticLoader } from "@/components/ui/kinetic-text-loader";
@@ -271,39 +274,8 @@ const keyframeStyles = `
 `;
 
 const getAvatarFrameStyles = (frame: string, accent: string) => {
-  switch (frame) {
-    case "neon":
-      return { boxShadow: "0 0 20px rgba(168, 85, 247, 0.45), inset 0 0 10px rgba(6, 182, 212, 0.35)" };
-    case "gold":
-      return { boxShadow: "0 0 20px rgba(212, 175, 55, 0.5), inset 0 0 8px rgba(255, 255, 255, 0.25)" };
-    case "cyber":
-      return { boxShadow: "0 0 20px rgba(6, 182, 212, 0.45), inset 0 0 10px rgba(192, 132, 252, 0.25)" };
-    case "fire":
-      return { boxShadow: "0 0 20px rgba(239, 68, 68, 0.5), inset 0 0 10px rgba(249, 115, 22, 0.35)" };
-    case "sakura":
-      return { boxShadow: "0 0 20px rgba(244, 114, 182, 0.5), inset 0 0 8px rgba(253, 164, 189, 0.35)" };
-    case "shadow":
-      return { boxShadow: "0 0 20px rgba(99, 102, 241, 0.55), inset 0 0 12px rgba(30, 27, 75, 0.45)" };
-    case "qi":
-      return { boxShadow: "0 0 20px rgba(16, 185, 129, 0.5), inset 0 0 8px rgba(251, 191, 36, 0.25)" };
-    case "asura":
-      return { boxShadow: "0 0 25px rgba(239, 68, 68, 0.65), inset 0 0 12px rgba(0, 0, 0, 0.85)" };
-    case "system":
-      return { boxShadow: "0 0 22px rgba(6, 182, 212, 0.55), inset 0 0 10px rgba(6, 182, 212, 0.35)" };
-    case "abyss":
-      return { boxShadow: "0 0 25px rgba(217, 70, 239, 0.6), inset 0 0 12px rgba(74, 4, 78, 0.5)" };
-    case "glitch":
-      return { boxShadow: "0 0 22px rgba(239, 68, 68, 0.55), inset 0 0 10px rgba(6, 182, 212, 0.35)" };
-    case "divine":
-      return { boxShadow: "0 0 25px rgba(252, 211, 77, 0.6), inset 0 0 10px rgba(255, 255, 255, 0.35)" };
-    case "creator":
-      return { boxShadow: `0 0 25px ${accent}, inset 0 0 12px ${accent}` };
-    case "none":
-    default:
-      return {
-        boxShadow: `0 0 15px ${accent}25`,
-      };
-  }
+  // All glow effects removed per requirements 1.1 and 1.2
+  return {};
 };
 
 const getFrameSmokeColor = (frame: string, accent: string) => {
@@ -797,7 +769,7 @@ export default function UserProfileContent({ username }: { username: string }) {
     queryFn: async () => {
       if (!profile.data?.user_id) return [];
       const { data, error } = await (supabase.from("comments") as any)
-        .select("id,content,created_at,chapter_id,series_id,parent_id,is_spoiler,is_hidden,attachment_type,attachment_url")
+        .select("*")
         .eq("user_id", profile.data.user_id)
         .eq("is_hidden", false)
         .order("created_at", { ascending: false });
@@ -805,7 +777,14 @@ export default function UserProfileContent({ username }: { username: string }) {
         console.error("Error fetching public comment history:", error);
         return [];
       }
-      return data || [];
+      const rows = (data || []) as any[];
+      const momentIds = rows.map((c: any) => c.moment_id).filter(Boolean);
+      if (momentIds.length === 0) return rows;
+      const momentMap = await fetchMomentsByIds(momentIds);
+      return rows.map((c: any) => ({
+        ...c,
+        moment: c.moment_id ? momentMap.get(c.moment_id) || null : null,
+      }));
     },
     enabled: !!profile.data?.user_id && isProfilePublic,
     staleTime: 5 * 1000,
@@ -906,6 +885,23 @@ export default function UserProfileContent({ username }: { username: string }) {
     const start = (libraryPage - 1) * 20;
     return list.slice(start, start + 20);
   }, [publicLibrary.data, libraryPage]);
+
+  const typeBreakdown = useMemo(() => {
+    const list = publicLibrary.data || [];
+    if (list.length === 0) return [];
+    const counts = new Map<string, number>();
+    for (const item of list) {
+      const type = item.series_type || "other";
+      counts.set(type, (counts.get(type) || 0) + 1);
+    }
+    return Array.from(counts.entries())
+      .map(([type, count]) => ({
+        type,
+        count,
+        percent: Math.round((count / list.length) * 100),
+      }))
+      .sort((a, b) => b.count - a.count);
+  }, [publicLibrary.data]);
 
   // Loading state
   if (!mounted || profile.isLoading) {
@@ -1102,9 +1098,7 @@ export default function UserProfileContent({ username }: { username: string }) {
                 </div>
               )}
               {(profile.data.avatar_frame || "none") === "creator" && (
-                <div className="absolute inset-0 rounded-full bg-slate-950 overflow-hidden" style={{
-                  boxShadow: `0 0 30px ${accentColor}, inset 0 0 15px ${accentColor}`,
-                }}>
+                <div className="absolute inset-0 rounded-full bg-slate-950 overflow-hidden">
                   <div className="absolute inset-[-55%] rounded-full" style={{
                     background: `conic-gradient(from 0deg, ${accentColor}, transparent, ${accentColor}80, transparent, ${accentColor})`,
                     animation: 'rotationCW 4s linear infinite',
@@ -1350,15 +1344,15 @@ export default function UserProfileContent({ username }: { username: string }) {
                   <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full" style={{ background: `radial-gradient(circle, #ffffff, transparent)`, animation: 'avatarSmokeOrbit 7s linear infinite 2s' }} />
 
                   {/* Floating Sparks matching accent color */}
-                  <div className="absolute bottom-1 left-2 h-1.5 w-1.5 rounded-full shadow-lg" style={{ backgroundColor: accentColor, animation: 'fireEmbersWavy 3s ease-out infinite', boxShadow: `0 0 6px ${accentColor}` }} />
-                  <div className="absolute bottom-3 right-3 h-2 w-2 rounded-full shadow-lg" style={{ backgroundColor: accentColor, animation: 'fireEmbersWavy 3.5s ease-out infinite 1.5s', boxShadow: `0 0 8px ${accentColor}` }} />
-                  <div className="absolute bottom-5 left-5 h-1 w-1 rounded-full" style={{ backgroundColor: '#ffffff', animation: 'fireEmbersWavy 2.5s ease-out infinite 0.8s', boxShadow: '0 0 4px #ffffff' }} />
+                  <div className="absolute bottom-1 left-2 h-1.5 w-1.5 rounded-full shadow-lg" style={{ backgroundColor: accentColor, animation: 'fireEmbersWavy 3s ease-out infinite' }} />
+                  <div className="absolute bottom-3 right-3 h-2 w-2 rounded-full shadow-lg" style={{ backgroundColor: accentColor, animation: 'fireEmbersWavy 3.5s ease-out infinite 1.5s' }} />
+                  <div className="absolute bottom-5 left-5 h-1 w-1 rounded-full" style={{ backgroundColor: '#ffffff', animation: 'fireEmbersWavy 2.5s ease-out infinite 0.8s' }} />
 
                   {/* Glowing S-RANK S-tier labels */}
-                  <div className="absolute -top-1.5 -right-2.5 z-30 bg-slate-950 border-2 font-black px-1.5 py-0.5 rounded text-[8px] tracking-wider" style={{ borderColor: accentColor, color: accentColor, boxShadow: `0 0 8px ${accentColor}` }}>
+                  <div className="absolute -top-1.5 -right-2.5 z-30 bg-slate-950 border-2 font-black px-1.5 py-0.5 rounded text-[8px] tracking-wider" style={{ borderColor: accentColor, color: accentColor }}>
                     CREATOR
                   </div>
-                  <div className="absolute -bottom-2 -left-2.5 z-30 bg-slate-950 border font-black px-1.5 py-0.5 rounded text-[7px] text-white" style={{ borderColor: `${accentColor}80`, boxShadow: `0 0 5px ${accentColor}50` }}>
+                  <div className="absolute -bottom-2 -left-2.5 z-30 bg-slate-950 border font-black px-1.5 py-0.5 rounded text-[7px] text-white" style={{ borderColor: `${accentColor}80` }}>
                     ⭐ ADMIN
                   </div>
                 </div>
@@ -1598,6 +1592,10 @@ export default function UserProfileContent({ username }: { username: string }) {
                   </span>
                 )}
               </TabsTrigger>
+              <TabsTrigger value="moments" className="h-9 shrink-0 gap-1.5 px-3 sm:px-4 text-xs sm:text-sm font-medium">
+                <Sparkles className="h-4 w-4 shrink-0" />
+                <span>Moments</span>
+              </TabsTrigger>
               {showLibraries && (
                 <TabsTrigger value="library" className="h-9 shrink-0 gap-1.5 px-3 sm:px-4 text-xs sm:text-sm font-medium">
                   <BookOpen className="h-4 w-4 shrink-0" />
@@ -1763,6 +1761,35 @@ export default function UserProfileContent({ username }: { username: string }) {
                 )}
               </div>
 
+              {showStatistics && showLibraries && typeBreakdown.length > 0 && (
+                <div className="mb-5 rounded-xl border border-border/30 bg-card/30 p-3.5">
+                  <div className="mb-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                    Series Types
+                  </div>
+                  <div className="space-y-2">
+                    {typeBreakdown.map((row) => (
+                      <div key={row.type}>
+                        <div className="mb-1 flex items-center justify-between text-xs">
+                          <span className="font-semibold capitalize text-foreground">{row.type}</span>
+                          <span className="font-mono text-muted-foreground">
+                            {row.percent}% · {row.count}
+                          </span>
+                        </div>
+                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-secondary/50">
+                          <div
+                            className="h-full rounded-full"
+                            style={{
+                              width: `${Math.max(4, row.percent)}%`,
+                              backgroundColor: accentColor,
+                            }}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {!showStatistics ? (
                 <div className="rounded-lg border border-dashed border-border/40 p-8 text-center">
                   <Lock className="mx-auto h-12 w-12 text-muted-foreground/40" />
@@ -1822,7 +1849,6 @@ export default function UserProfileContent({ username }: { username: string }) {
                               width: `${barPercent}%`,
                               background: `linear-gradient(90deg, ${accentColor}, ${accentColor}cc)`,
                               opacity: 1 - idx * 0.06,
-                              boxShadow: `0 0 8px ${accentColor}40`,
                             }}
                           />
                         </div>
@@ -1974,6 +2000,12 @@ export default function UserProfileContent({ username }: { username: string }) {
                               </div>
                             )}
 
+                            {comment.moment && (
+                              <div className="mt-2.5">
+                                <MomentChip moment={comment.moment} seriesSlug={seriesInfo?.slug} />
+                              </div>
+                            )}
+
                             {/* Meta row */}
                             <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                               <span className="flex items-center gap-1 text-left">
@@ -2042,6 +2074,14 @@ export default function UserProfileContent({ username }: { username: string }) {
                 </Card>
               )}
             </Card>
+          </TabsContent>
+
+          {/* ─── Moments Tab ─── */}
+          <TabsContent value="moments" className="mt-6">
+            <PublicProfileMoments
+              userId={profile.data.user_id}
+              username={profile.data.username}
+            />
           </TabsContent>
 
           {/* ─── Library Tab ─── */}

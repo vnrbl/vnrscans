@@ -30,6 +30,8 @@ import { useAuth, useIsAdmin } from "@/hooks/useAuth";
 import { safeUrlOrNull, serializeAttachmentUrls, MAX_COMMENT_ATTACHMENTS } from "@/lib/safe-url";
 import { LiveWebGifPicker } from "@/components/comments/LiveWebGifPicker";
 import { CommentAttachmentGrid } from "@/components/comments/CommentAttachmentGrid";
+import { MomentChip } from "@/components/moments/MomentsGrid";
+import { fetchMomentsByIds } from "@/lib/moments";
 import { formatAppDate } from "@/lib/date";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -187,9 +189,7 @@ export function SeriesReviewsSection({
     queryFn: async () => {
       try {
         const { data, error } = await (supabase.from("comments") as any)
-          .select(
-            "id,user_id,series_id,chapter_id,parent_id,content,attachment_type,attachment_url,attachment_alt,is_hidden,is_spoiler,is_pinned,created_at,updated_at"
-          )
+          .select("*")
           .eq("series_id", seriesId)
           .is("chapter_id", null)
           .order("is_pinned", { ascending: false })
@@ -199,7 +199,16 @@ export function SeriesReviewsSection({
           console.warn("[SeriesReviews] Fetch error:", error);
           return [];
         }
-        return ((data || []) as any[]).filter((c) => !c.content?.startsWith("[RECOMMENDATION:"));
+        const rows = ((data || []) as any[]).filter(
+          (c) => !c.content?.startsWith("[RECOMMENDATION:")
+        );
+        const momentIds = rows.map((c) => c.moment_id).filter(Boolean);
+        if (momentIds.length === 0) return rows;
+        const momentMap = await fetchMomentsByIds(momentIds);
+        return rows.map((c) => ({
+          ...c,
+          moment: c.moment_id ? momentMap.get(c.moment_id) || null : null,
+        }));
       } catch (err) {
         console.warn("[SeriesReviews] Query catch:", err);
         return [];
@@ -876,6 +885,12 @@ export function SeriesReviewsSection({
                   </div>
                 )}
 
+                {review.moment && (
+                  <div className="pt-1">
+                    <MomentChip moment={review.moment} seriesSlug={slug} />
+                  </div>
+                )}
+
                 {/* Reactions & Actions Bar */}
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border/20">
                   <div className="flex items-center gap-1.5 flex-wrap">
@@ -1038,6 +1053,9 @@ export function SeriesReviewsSection({
                           <p className="text-foreground/90 whitespace-pre-wrap leading-relaxed">
                             {reply.content}
                           </p>
+                          {reply.moment && (
+                            <MomentChip moment={reply.moment} seriesSlug={slug} />
+                          )}
                         </div>
                       );
                     })}

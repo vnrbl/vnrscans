@@ -242,8 +242,7 @@ export function SimpleSidenav() {
           <img
             src={liveSettings.logoUrl || "/brand/logo-crest.png?v=crimson1"}
             alt={liveSettings.siteName}
-            className="h-8 w-8 shrink-0 rounded-full object-cover ring-1 ring-primary/40 transition-transform duration-200 group-hover:scale-105"
-            style={{ filter: "drop-shadow(0 0 12px var(--accent-glow))" }}
+            className="h-8 w-8 shrink-0 rounded-full object-cover ring-1 ring-white/15 transition-transform duration-200 group-hover:scale-105"
           />
           {!isSlim && (
             <span className="truncate text-sm font-black tracking-tight text-white">

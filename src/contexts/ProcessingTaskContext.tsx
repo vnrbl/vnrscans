@@ -166,11 +166,11 @@ function SiteProcessingCenterModal({
         {/* ── CENTER RADAR / ORB ANIMATION ────────────────────────────── */}
         <div className="relative mx-auto mb-4 flex h-20 w-20 items-center justify-center">
           {isDone ? (
-            <div className="relative flex h-16 w-16 items-center justify-center rounded-full bg-emerald-500/10 border border-emerald-500/50 text-emerald-400 shadow-[0_0_20px_var(--accent-secondary-glow)] animate-in zoom-in-75 duration-300">
+            <div className="relative flex h-16 w-16 items-center justify-center rounded-full bg-emerald-500/10 border border-emerald-500/50 text-emerald-400 animate-in zoom-in-75 duration-300">
               <Check className="h-8 w-8 stroke-[3] animate-bounce" />
             </div>
           ) : task.error ? (
-            <div className="relative flex h-16 w-16 items-center justify-center rounded-full bg-red-500/10 border border-red-500/40 text-red-400 shadow-[0_0_20px_var(--accent-glow)] animate-in zoom-in-75 duration-200">
+            <div className="relative flex h-16 w-16 items-center justify-center rounded-full bg-red-500/10 border border-red-500/40 text-red-400 animate-in zoom-in-75 duration-200">
               <AlertCircle className="h-8 w-8 stroke-[2.5]" />
             </div>
           ) : (

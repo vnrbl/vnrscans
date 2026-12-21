@@ -190,10 +190,9 @@
     oklch(0.04 0.002 270 / 0.98) 100%
   );
 
-  /* Minimal glows — SpaceX never uses decorative glows.
-     We keep them extremely faint for interactive elements only. */
-  --glow-primary: 0 0 24px oklch(0.97 0.002 270 / 0.12);
-  --glow-accent:  0 0 16px oklch(0.68 0.22 305 / 0.25);
+  /* No decorative glows */
+  --glow-primary: none;
+  --glow-accent:  none;
 
   /* SpaceX ghost pill button border */
   --btn-ghost-border: 1px solid oklch(0.97 0.002 270 / 0.70);
@@ -477,9 +476,9 @@
     will-change: transform;
   }
 
-  /* Glow utilities — used sparingly */
-  .glow-primary { box-shadow: var(--glow-primary); }
-  .glow-accent  { box-shadow: var(--glow-accent); }
+  /* Glow utilities disabled (no neon/glow box shadows) */
+  .glow-primary { box-shadow: none; }
+  .glow-accent  { box-shadow: none; }
 
   /*
    * SpaceX text-gradient: white-to-grey only.
@@ -538,10 +537,9 @@
     animation: beamShineSweep 1.2s ease-in-out;
   }
   .btn-ghost-pill:hover {
-    border-color: rgba(192, 132, 252, 0.6);
+    border-color: rgba(255, 255, 255, 0.35);
     background: rgba(20, 20, 25, 0.85);
     transform: scale(1.02);
-    box-shadow: 0 0 20px rgba(168, 85, 247, 0.25);
   }
   .btn-ghost-pill:active {
     transform: scale(0.97);
@@ -618,7 +616,7 @@
 
   .liquid-glass-card:hover {
     border-color: var(--glass-border-hover);
-    box-shadow: 0 8px 36px rgba(0, 0, 0, 0.7), 0 0 20px -4px rgba(168, 85, 247, 0.15);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.55);
   }
 
   /* Mini window / Modal / Dialog floating liquid glass — Tier 2 */
@@ -691,8 +689,7 @@
     border: 1px solid var(--glass-border) !important;
     box-shadow: 
       0 25px 60px -10px rgba(0, 0, 0, 0.85), 
-      0 0 35px -5px rgba(168, 85, 247, 0.2),
-      inset 0 1px 1.5px 0 rgba(255, 255, 255, 0.25) !important;
+      inset 0 1px 1.5px 0 rgba(255, 255, 255, 0.2) !important;
   }
 
   /* Frosted Glass Sidebar Drawer — Tier 2 */
@@ -727,7 +724,7 @@
   }
   .glass-card:hover {
     border-color: var(--glass-border-hover);
-    box-shadow: 0 8px 30px -10px rgba(0, 0, 0, 0.8), 0 0 15px -3px rgba(168, 85, 247, 0.15);
+    box-shadow: 0 8px 28px -10px rgba(0, 0, 0, 0.65);
   }
 
   /* GPU-Accelerated Micro Interactions — only promote layer on active hover to eliminate VRAM exhaustion */
@@ -754,16 +751,16 @@
     max-width: 100%;
   }
 
-  /* Sleek purple glows */
+  /* Glow classes neutralized (no neon/glow box shadows) */
   .glow-purple-sm {
-    box-shadow: 0 0 12px -2px oklch(0.68 0.22 305 / 0.3);
+    box-shadow: none;
   }
   .glow-purple {
-    box-shadow: 0 0 24px -4px oklch(0.68 0.22 305 / 0.35);
+    box-shadow: none;
   }
   .glow-purple-border {
-    border-color: oklch(0.68 0.22 305 / 0.6) !important;
-    box-shadow: 0 0 14px -3px oklch(0.68 0.22 305 / 0.35);
+    border-color: var(--glass-border-hover) !important;
+    box-shadow: none;
   }
 
   .badge-glass {
@@ -1235,8 +1232,8 @@ article.font-novel * {
 }
 
 @keyframes welcomeBreath {
-  0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(168, 85, 247, 0.35); }
-  50% { transform: scale(1.06); box-shadow: 0 0 24px 4px rgba(168, 85, 247, 0.35); }
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.06); }
 }
 
 @keyframes welcomeRise {
@@ -1782,26 +1779,21 @@ html[data-color-theme]:not([data-color-theme="clean-paper"]) {
   scrollbar-color: color-mix(in srgb, var(--accent-primary) 38%, rgba(255, 255, 255, 0.16)) transparent;
 }
 
-/* Rich editorial non-linear surface craft (inset top specular hairline + warm 3-color lift) */
+/* Clean flat-surface craft (no colored neon/glow box shadows) */
 .bento-surface,
 .glass-card,
 .editorial-card {
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.07),
-    0 14px 32px rgba(0, 0, 0, 0.36);
+  box-shadow: none;
   transition:
     transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 0.24s ease,
-    box-shadow 0.24s ease;
+    border-color 0.24s ease;
 }
 
 .bento-surface:hover,
 .glass-card:hover,
 .editorial-card:hover {
-  border-color: var(--accent-border);
-  box-shadow:
-    inset 0 1px 0 color-mix(in srgb, var(--accent-highlight) 28%, rgba(255, 255, 255, 0.12)),
-    0 18px 40px color-mix(in srgb, var(--accent-primary) 16%, rgba(0, 0, 0, 0.5));
+  border-color: var(--glass-border-hover);
+  box-shadow: none;
 }
 
 .editorial-card:hover {
@@ -1810,6 +1802,18 @@ html[data-color-theme]:not([data-color-theme="clean-paper"]) {
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+/* Atsu Default theme: pure neutral charcoal canvas with zero radial glow */
+html[data-color-theme="atsu-default"] body {
+  background-image: none;
+}
+
+/* Mobile bottom floating nav scroll-padding so focused controls stay visible */
+@media (max-width: 1023px) {
+  html {
+    scroll-padding-bottom: calc(5.25rem + env(safe-area-inset-bottom, 0px));
+  }
 }
 
 /* Clean Paper (Light Mode) full-contrast parity — keyed strictly on data-color-theme */
@@ -1909,8 +1913,8 @@ html[data-color-theme="clean-paper"] .editorial-card {
 html[data-color-theme="clean-paper"] .editorial-card:hover,
 html[data-color-theme="clean-paper"] .glass-card:hover,
 html[data-color-theme="clean-paper"] .bento-surface:hover {
-  border-color: color-mix(in srgb, var(--accent-primary) 42%, transparent);
-  box-shadow: 0 14px 32px color-mix(in srgb, var(--accent-primary) 12%, rgba(15, 23, 42, 0.1));
+  border-color: rgba(15, 23, 42, 0.24);
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
 }
 
 html[data-color-theme="clean-paper"] aside[class*="border-r"] {

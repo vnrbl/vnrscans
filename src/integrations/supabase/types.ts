@@ -134,32 +134,154 @@ export type Database = {
           },
         ]
       }
+      moment_likes: {
+        Row: {
+          created_at: string
+          id: string
+          moment_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          moment_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          moment_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "moment_likes_moment_id_fkey"
+            columns: ["moment_id"]
+            isOneToOne: false
+            referencedRelation: "moments"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      moments: {
+        Row: {
+          caption: string | null
+          chapter_id: string | null
+          created_at: string
+          height: number
+          id: string
+          like_count: number
+          media_key: string
+          media_url: string
+          page_number: number
+          page_offset: number
+          series_id: string
+          updated_at: string
+          user_id: string
+          visibility: string
+          width: number
+        }
+        Insert: {
+          caption?: string | null
+          chapter_id?: string | null
+          created_at?: string
+          height?: number
+          id?: string
+          like_count?: number
+          media_key: string
+          media_url: string
+          page_number: number
+          page_offset?: number
+          series_id: string
+          updated_at?: string
+          user_id: string
+          visibility?: string
+          width?: number
+        }
+        Update: {
+          caption?: string | null
+          chapter_id?: string | null
+          created_at?: string
+          height?: number
+          id?: string
+          like_count?: number
+          media_key?: string
+          media_url?: string
+          page_number?: number
+          page_offset?: number
+          series_id?: string
+          updated_at?: string
+          user_id?: string
+          visibility?: string
+          width?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "moments_chapter_id_fkey"
+            columns: ["chapter_id"]
+            isOneToOne: false
+            referencedRelation: "chapters"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "moments_series_id_fkey"
+            columns: ["series_id"]
+            isOneToOne: false
+            referencedRelation: "series"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       comments: {
         Row: {
+          attachment_alt: string | null
+          attachment_type: string | null
+          attachment_url: string | null
           chapter_id: string | null
           content: string
           created_at: string
           id: string
           is_hidden: boolean
+          is_pinned: boolean
+          is_spoiler: boolean
+          moment_id: string | null
+          parent_id: string | null
           series_id: string | null
+          updated_at: string
           user_id: string
         }
         Insert: {
+          attachment_alt?: string | null
+          attachment_type?: string | null
+          attachment_url?: string | null
           chapter_id?: string | null
           content: string
           created_at?: string
           id?: string
           is_hidden?: boolean
+          is_pinned?: boolean
+          is_spoiler?: boolean
+          moment_id?: string | null
+          parent_id?: string | null
           series_id?: string | null
+          updated_at?: string
           user_id: string
         }
         Update: {
+          attachment_alt?: string | null
+          attachment_type?: string | null
+          attachment_url?: string | null
           chapter_id?: string | null
           content?: string
           created_at?: string
           id?: string
           is_hidden?: boolean
+          is_pinned?: boolean
+          is_spoiler?: boolean
+          moment_id?: string | null
+          parent_id?: string | null
           series_id?: string | null
+          updated_at?: string
           user_id?: string
         }
         Relationships: [
@@ -175,6 +297,13 @@ export type Database = {
             columns: ["series_id"]
             isOneToOne: false
             referencedRelation: "series"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "comments_moment_id_fkey"
+            columns: ["moment_id"]
+            isOneToOne: false
+            referencedRelation: "moments"
             referencedColumns: ["id"]
           },
         ]
@@ -1654,6 +1783,38 @@ export type Database = {
           }
         ]
       }
+      profile_integrations: {
+        Row: {
+          id: string
+          user_id: string
+          state: Record<string, unknown>
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          state?: Record<string, unknown>
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          state?: Record<string, unknown>
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "profile_integrations_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       xp_transactions: {
         Row: {
           id: string
@@ -1692,6 +1853,34 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      get_series_moments_stats: {
+        Args: { _series_id: string }
+        Returns: {
+          moment_count: number
+          reader_count: number
+          chapter_count: number
+        }[]
+      }
+      get_my_profile_statistics: {
+        Args: Record<string, never>
+        Returns: {
+          series_read: number
+          chapters_read: number
+          chapters_logged: number
+          books_read: number
+          comments_posted: number
+          replies_received: number
+          moments_captured: number
+          library_total: number
+          library_reading: number
+          library_completed: number
+          library_plan_to_read: number
+          library_dropped: number
+          ratings_given: number
+          average_rating: number | null
+          days_active: number
+        }[]
+      }
       get_most_followed_series: {
         Args: {
           limit_count?: number

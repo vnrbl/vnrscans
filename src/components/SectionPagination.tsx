@@ -96,7 +96,6 @@ export function SectionPagination({
                       backgroundColor: accentColor,
                       color: "#FFFFFF",
                       borderColor: accentColor,
-                      boxShadow: `0 0 10px ${accentColor}50`,
                     }
                   : {
                       backgroundColor: "transparent",

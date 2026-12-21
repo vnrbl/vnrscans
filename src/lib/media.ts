@@ -12,6 +12,7 @@ export const MEDIA_PREFIXES = [
   "avatars",
   "comments",
   "banners",
+  "moments",
 ] as const;
 
 export type MediaPrefix = (typeof MEDIA_PREFIXES)[number];

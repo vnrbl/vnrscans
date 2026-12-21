@@ -17,7 +17,7 @@ export class MediaUploadError extends Error {
 /**
  * Uploads an image/video file to Cloudflare R2 through /api/media/upload.
  * Staff-only prefixes: covers, chapter-pages, banners.
- * User media: avatars, comments (automatically scoped to the signed-in user).
+ * User media: avatars, comments, moments (automatically scoped to the signed-in user).
  */
 export async function uploadMediaFile(
   file: File | Blob,

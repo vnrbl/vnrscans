@@ -3,7 +3,7 @@
 import NextLink from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
-import { useEffect, useState, useRef, useMemo, useCallback, memo, type ReactNode } from "react";
+import { useEffect, useState, useRef, useMemo, useCallback, memo, type ReactNode, type PointerEvent as ReactPointerEvent, type MouseEvent as ReactMouseEvent } from "react";
 import {
   ChevronLeft,
   ChevronRight,
@@ -55,6 +55,7 @@ import {
   RefreshCw,
   Pencil,
   Plus,
+  Camera,
 } from "lucide-react";
 import { supabase, isSupabaseConfigured } from "@/integrations/supabase/client";
 import { getDemoChapterFullData, isDemoSeriesId, isDemoSeriesSlug } from "@/data/demo-catalog";
@@ -104,6 +105,14 @@ import {
 } from "@/lib/cookie-settings";
 import { fetchSeriesBySlug } from "@/lib/series-slug";
 import { LiveChapterModal } from "@/components/admin/LiveChapterModal";
+import { MomentCaptureDialog } from "@/components/moments/MomentCaptureDialog";
+import { MomentChip } from "@/components/moments/MomentsGrid";
+import {
+  fetchMomentById,
+  fetchMomentsByIds,
+  parseMomentAnchor,
+  type MomentRecord,
+} from "@/lib/moments";
 
 const isVideoUrl = (url: string) => {
   if (!url) return false;
@@ -2220,6 +2229,7 @@ interface ChapterPageItemProps {
   seriesTitle?: string;
   chapterNumber?: number;
   isPriority: boolean;
+  highlightOffset?: number | null;
 }
 
 const ChapterPageItem = memo(function ChapterPageItem({
@@ -2228,6 +2238,7 @@ const ChapterPageItem = memo(function ChapterPageItem({
   seriesTitle,
   chapterNumber,
   isPriority,
+  highlightOffset,
 }: ChapterPageItemProps) {
   const [isLoading, setIsLoading] = useState(true);
   const [hasError, setHasError] = useState(false);
@@ -2366,12 +2377,14 @@ const ChapterPageItem = memo(function ChapterPageItem({
           ) : (
             <img
               data-page-id={page.id}
+              data-moment-page-number={page.page_number}
               src={imgSrc}
               alt={`${seriesTitle || "Manga"} Chapter ${chapterNumber} Page ${page.page_number} - vnrscans`}
               loading={isPriority ? "eager" : "lazy"}
               decoding="async"
               fetchPriority={isPriority ? "high" : "auto"}
-              className="mx-auto block w-full max-w-full h-auto object-contain transition-opacity duration-200"
+              draggable={false}
+              className="mx-auto block w-full max-w-full h-auto object-contain transition-opacity duration-200 select-none"
               referrerPolicy="no-referrer"
               style={{
                 opacity: isLoading ? 0.2 : 1,
@@ -2379,6 +2392,15 @@ const ChapterPageItem = memo(function ChapterPageItem({
               onLoad={onLoad}
               onError={onError}
             />
+          )}
+          {highlightOffset != null && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute left-1/2 z-20 -translate-x-1/2 -translate-y-1/2"
+              style={{ top: `${Math.max(2, Math.min(98, highlightOffset * 100))}%` }}
+            >
+              <span className="block h-16 w-16 rounded-full border-2 border-purple-300/90 bg-purple-500/25 shadow-[0_0_32px_rgba(168,85,247,0.9)] animate-pulse sm:h-24 sm:w-24" />
+            </div>
           )}
         </>
       )}
@@ -2443,6 +2465,198 @@ function ImageView({
   const isPagedMode = settings.readingMode === "page";
   const isRtlPaged = isPagedMode && settings.readingDirection === "rtl";
   const spreadStep = settings.pageLayout === "spread" ? 2 : 1;
+
+  // ---------------------------------------------------------------
+  // Moments: hold-any-panel capture + deep-link highlighting
+  // ---------------------------------------------------------------
+  type CaptureTarget = {
+    imageUrl: string;
+    offsetRatio: number;
+    pageNumber: number;
+    pageIndex: number;
+  };
+  const [captureTarget, setCaptureTarget] = useState<CaptureTarget | null>(null);
+  const [highlightTarget, setHighlightTarget] = useState<{ index: number; offset: number } | null>(null);
+  const [linkedMoment, setLinkedMoment] = useState<MomentRecord | null>(null);
+  const holdTimerRef = useRef<number | null>(null);
+  const holdOriginRef = useRef<{ x: number; y: number } | null>(null);
+  const deepLinkDoneRef = useRef(false);
+  const captureRootRef = useRef<HTMLDivElement>(null);
+
+  const clearHold = useCallback(() => {
+    if (holdTimerRef.current != null) {
+      window.clearTimeout(holdTimerRef.current);
+      holdTimerRef.current = null;
+    }
+    holdOriginRef.current = null;
+  }, []);
+
+  useEffect(() => {
+    return () => clearHold();
+  }, [clearHold]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      if (sessionStorage.getItem("vnr-moment-hold-tip")) return;
+      sessionStorage.setItem("vnr-moment-hold-tip", "1");
+      const timer = window.setTimeout(() => {
+        toast.info("Hold any panel in the reader to capture a Moment.", {
+          id: "vnr-moment-hold-tip",
+          duration: 2800,
+        });
+      }, 1400);
+      return () => window.clearTimeout(timer);
+    } catch {
+      return;
+    }
+  }, []);
+
+  // Resolve ?momentId=<id> and/or #rs=p:<page>;o:<offset> anchors once pages are ready.
+  useEffect(() => {
+    if (!pages || pages.length === 0 || deepLinkDoneRef.current) return;
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const momentId = params.get("momentId");
+    const initialAnchor = parseMomentAnchor(window.location.hash, window.location.search);
+    if (!initialAnchor && !momentId) return;
+    deepLinkDoneRef.current = true;
+    let cancelled = false;
+
+    const applyAnchor = async () => {
+      let targetAnchor = initialAnchor;
+      let moment: MomentRecord | null = null;
+      if (momentId) {
+        try {
+          moment = await fetchMomentById(momentId, user?.id ?? null);
+        } catch {
+          moment = null;
+        }
+        if (cancelled) return;
+        if (moment) {
+          setLinkedMoment(moment);
+          targetAnchor = targetAnchor || {
+            page: moment.page_number,
+            offset: moment.page_offset,
+          };
+        }
+      }
+      if (!targetAnchor) return;
+      const byNumber = pages.findIndex(
+        (p: any) => Number(p.page_number) === Number(targetAnchor!.page)
+      );
+      const idx =
+        byNumber >= 0
+          ? byNumber
+          : Math.max(0, Math.min(pages.length - 1, targetAnchor.page - 1));
+      const offset = Math.max(0, Math.min(1, targetAnchor.offset));
+      setHighlightTarget({ index: idx, offset });
+
+      if (isPagedMode) {
+        onActivePageChange?.(idx);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
+
+      const scrollToAnchor = () => {
+        const el = document.getElementById(`chapter-page-${idx}`);
+        if (!el) return false;
+        const rect = el.getBoundingClientRect();
+        const scrollTop = window.pageYOffset || document.documentElement.scrollTop || 0;
+        const top =
+          rect.top + scrollTop + rect.height * offset - window.innerHeight * 0.35;
+        window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+        return true;
+      };
+      let attempts = 0;
+      const attempt = () => {
+        if (cancelled) return;
+        if (!scrollToAnchor() && attempts++ < 20) {
+          window.setTimeout(attempt, 120);
+        }
+      };
+      window.setTimeout(attempt, 200);
+    };
+
+    void applyAnchor();
+    return () => {
+      cancelled = true;
+    };
+  }, [pages, isPagedMode, onActivePageChange, user?.id]);
+
+  useEffect(() => {
+    if (!highlightTarget || linkedMoment) return;
+    const timer = window.setTimeout(() => setHighlightTarget(null), 10000);
+    return () => window.clearTimeout(timer);
+  }, [highlightTarget, linkedMoment]);
+
+  const handleCapturePointerDown = useCallback(
+    (e: ReactPointerEvent<HTMLDivElement>) => {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      const target = e.target as HTMLElement | null;
+      const img = target?.closest?.(
+        "img[data-page-id], img[data-moment-paged='true']"
+      ) as HTMLImageElement | null;
+      if (!img || !pages || pages.length === 0) return;
+
+      let idx = NaN;
+      const directIndex = img.getAttribute("data-moment-index");
+      if (directIndex != null) {
+        idx = Number(directIndex);
+      } else {
+        const container = img.closest("[data-page-index]") as HTMLElement | null;
+        const attr = container?.getAttribute("data-page-index");
+        if (attr != null) idx = Number(attr);
+      }
+      if (!Number.isFinite(idx) || idx < 0 || idx >= pages.length) {
+        const pageNumber = Number(img.getAttribute("data-moment-page-number"));
+        idx = pages.findIndex((p: any) => Number(p.page_number) === pageNumber);
+      }
+      if (!Number.isFinite(idx) || idx < 0 || idx >= pages.length) return;
+
+      const rect = img.getBoundingClientRect();
+      if (rect.height <= 0) return;
+      const offsetRatio = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+
+      clearHold();
+      holdOriginRef.current = { x: e.clientX, y: e.clientY };
+      holdTimerRef.current = window.setTimeout(() => {
+        holdTimerRef.current = null;
+        holdOriginRef.current = null;
+        const page = pages[idx];
+        const imageUrl = img.currentSrc || img.src || page?.image_url || "";
+        if (!imageUrl) return;
+        setCaptureTarget({
+          imageUrl,
+          offsetRatio,
+          pageNumber: Number(page?.page_number ?? idx + 1),
+          pageIndex: idx,
+        });
+      }, 550);
+    },
+    [clearHold, pages]
+  );
+
+  const handleCapturePointerMove = useCallback(
+    (e: ReactPointerEvent<HTMLDivElement>) => {
+      const origin = holdOriginRef.current;
+      if (!origin) return;
+      if (Math.abs(e.clientX - origin.x) > 12 || Math.abs(e.clientY - origin.y) > 12) {
+        clearHold();
+      }
+    },
+    [clearHold]
+  );
+
+  const handleCaptureContextMenu = useCallback(
+    (e: ReactMouseEvent<HTMLDivElement>) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest?.("img[data-page-id], img[data-moment-paged='true']")) {
+        e.preventDefault();
+      }
+    },
+    []
+  );
 
   // Reset active page when switching chapters
   useEffect(() => {
@@ -2873,6 +3087,16 @@ function ImageView({
       )}
 
       {/* Pages — Vertical/Webtoon or Paged (RTL/LTR, Single/Spread, Live Filters) */}
+      <div
+        ref={captureRootRef}
+        className="w-full"
+        onPointerDown={handleCapturePointerDown}
+        onPointerMove={handleCapturePointerMove}
+        onPointerUp={clearHold}
+        onPointerCancel={clearHold}
+        onPointerLeave={clearHold}
+        onContextMenu={handleCaptureContextMenu}
+      >
       {isPagedMode ? (
         <div className="mx-auto w-full px-2 sm:px-4 py-4 pb-24 flex flex-col items-center">
           {(() => {
@@ -2921,15 +3145,41 @@ function ImageView({
                     transformOrigin: "top center",
                   }}
                 >
-                  {orderedPages.map((p, i) => (
-                    <img
-                      key={p.id || `${safeIdx}-${i}`}
-                      src={p.image_url}
-                      alt={`${seriesTitle} Chapter ${chapterNumber} Page ${safeIdx + i + 1}`}
-                      loading="eager"
-                      className={`block select-none rounded-sm shadow-2xl ${fitClass}`}
-                    />
-                  ))}
+                  {orderedPages.map((p, i) => {
+                    const originalIndex = pages.findIndex(
+                      (pg) => (pg.id && p.id ? pg.id === p.id : pg === p)
+                    );
+                    const pageIndex = originalIndex >= 0 ? originalIndex : safeIdx + i;
+                    const isHighlighted = highlightTarget?.index === pageIndex;
+                    return (
+                      <div
+                        key={p.id || `${safeIdx}-${i}`}
+                        className="relative flex min-w-0 max-w-full shrink items-center justify-center"
+                      >
+                        <img
+                          data-moment-paged="true"
+                          data-moment-index={pageIndex}
+                          data-moment-page-number={p.page_number}
+                          src={p.image_url}
+                          alt={`${seriesTitle} Chapter ${chapterNumber} Page ${safeIdx + i + 1}`}
+                          loading="eager"
+                          draggable={false}
+                          className={`block select-none rounded-sm shadow-2xl ${fitClass}`}
+                        />
+                        {isHighlighted && highlightTarget && (
+                          <div
+                            aria-hidden="true"
+                            className="pointer-events-none absolute left-1/2 z-20 -translate-x-1/2 -translate-y-1/2"
+                            style={{
+                              top: `${Math.max(2, Math.min(98, highlightTarget.offset * 100))}%`,
+                            }}
+                          >
+                            <span className="block h-16 w-16 rounded-full border-2 border-purple-300/90 bg-purple-500/25 shadow-[0_0_32px_rgba(168,85,247,0.9)] animate-pulse sm:h-24 sm:w-24" />
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
 
                   {/* Tap Left / Right Invisible Navigation Zones */}
                   <button
@@ -3012,6 +3262,9 @@ function ImageView({
                   (continuePrompt?.targetPage != null &&
                     Math.abs(idx - continuePrompt.targetPage) <= 2)
                 }
+                highlightOffset={
+                  highlightTarget?.index === idx ? highlightTarget.offset : null
+                }
               />
             ))}
           </div>
@@ -3031,6 +3284,78 @@ function ImageView({
           {/* Like & Memes Section */}
           <ChapterLikeAndMemes chapterId={chapterId} seriesId={seriesId} />
         </div>
+      )}
+      </div>
+
+      {linkedMoment && (
+        <div className="fixed bottom-20 left-3 z-[70] w-[min(340px,calc(100vw-1.5rem))] rounded-2xl border border-purple-400/35 bg-[#111116]/95 p-2.5 shadow-2xl backdrop-blur-md sm:bottom-5 sm:left-5">
+          <div className="flex gap-3">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={linkedMoment.media_url}
+              alt={linkedMoment.caption || "Linked Moment"}
+              className="h-24 w-20 shrink-0 rounded-xl bg-black/50 object-cover"
+            />
+            <div className="min-w-0 flex-1 space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1 rounded-full border border-purple-400/35 bg-purple-500/15 px-2 py-0.5 text-[10px] font-mono font-bold uppercase tracking-wider text-purple-200">
+                  <Sparkles className="h-3 w-3" />
+                  Moment
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLinkedMoment(null);
+                    setHighlightTarget(null);
+                  }}
+                  aria-label="Dismiss linked Moment"
+                  className="grid h-6 w-6 place-items-center rounded-lg text-neutral-400 transition-colors hover:bg-white/10 hover:text-white cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+              <p className="line-clamp-2 text-xs text-neutral-100">
+                {linkedMoment.caption ||
+                  `Captured from Chapter ${linkedMoment.chapter_number ?? chapterNumber} Page ${linkedMoment.page_number}.`}
+              </p>
+              <div className="truncate text-[10px] font-mono text-neutral-400">
+                @{linkedMoment.username || "Reader"} · Ch.{" "}
+                {linkedMoment.chapter_number ?? chapterNumber} · Page {linkedMoment.page_number}
+              </div>
+              <NextLink
+                href={`/title/${encodeURIComponent(linkedMoment.series_slug || seriesSlug)}?tab=moments`}
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-purple-300 transition-colors hover:text-purple-200"
+              >
+                View series Moments
+                <ExternalLink className="h-3 w-3" />
+              </NextLink>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {captureTarget && (
+        <MomentCaptureDialog
+          imageUrl={captureTarget.imageUrl}
+          offsetRatio={captureTarget.offsetRatio}
+          seriesId={seriesId}
+          seriesSlug={seriesSlug}
+          seriesTitle={seriesTitle}
+          chapterId={chapterId}
+          chapterNumber={chapterNumber}
+          chapterSlug={
+            chapterSlug || getCleanChapterSlug(chapterNumber.toString())
+          }
+          pageNumber={captureTarget.pageNumber}
+          onClose={() => setCaptureTarget(null)}
+          onSaved={(moment) => {
+            setLinkedMoment(moment);
+            setHighlightTarget({
+              index: captureTarget.pageIndex,
+              offset: captureTarget.offsetRatio,
+            });
+          }}
+        />
       )}
     </>
   );
@@ -4665,6 +4990,8 @@ type ChapterComment = {
   is_pinned: boolean;
   created_at: string;
   updated_at: string;
+  moment_id?: string | null;
+  moment?: MomentRecord | null;
 };
 
 type CommentProfile = {
@@ -4960,14 +5287,17 @@ function ChapterComments({
     queryKey: ["chapter-comments", chapterId],
     queryFn: async () => {
       const { data, error } = await (supabase.from("comments") as any)
-        .select(
-          "id,user_id,series_id,chapter_id,parent_id,content,attachment_type,attachment_url,attachment_alt,is_hidden,is_spoiler,is_pinned,created_at,updated_at",
-        )
+        .select("*")
         .eq("chapter_id", chapterId)
         .order("is_pinned", { ascending: false })
         .order("created_at", { ascending: false });
       if (error) throw error;
-      return (data ?? []) as ChapterComment[];
+      const rows = (data ?? []) as ChapterComment[];
+      const momentMap = await fetchMomentsByIds(rows.map((r) => r.moment_id));
+      return rows.map((r) => ({
+        ...r,
+        moment: r.moment_id ? momentMap.get(r.moment_id) || null : null,
+      }));
     },
     staleTime: 1000 * 30,
   });
@@ -5685,6 +6015,12 @@ function ChapterComments({
               alt={comment.attachment_alt}
               type={comment.attachment_type}
             />
+          )}
+
+          {comment.moment && (
+            <div className="mt-2.5">
+              <MomentChip moment={comment.moment} />
+            </div>
           )}
 
           {spoilerHidden && (

@@ -69,6 +69,7 @@ export const ACCENT_PRESETS: Record<AccentPresetKey, AccentPreset> = {
 };
 
 export type SiteColorThemeKey =
+  | "atsu-default"
   | "christmas-noir"
   | "obsidian-violet"
   | "pure-oled"
@@ -97,6 +98,22 @@ export interface SiteColorTheme {
 }
 
 export const SITE_COLOR_THEMES: Record<SiteColorThemeKey, SiteColorTheme> = {
+  "atsu-default": {
+    key: "atsu-default",
+    label: "Atsu Default",
+    description: "atsu.moe neutral charcoal dark, clean zinc cards & soft indigo accent",
+    mode: "dark",
+    bg: "#0e0e11",
+    surface: "#16161a",
+    surfaceElevated: "#1f1f24",
+    sidebar: "#121216",
+    border: "rgba(255,255,255,0.08)",
+    fg: "#f4f4f5",
+    fgMuted: "#a1a1aa",
+    accentHex: "#818cf8",
+    secondaryHex: "#38bdf8",
+    highlightHex: "#f4f4f5",
+  },
   "christmas-noir": {
     key: "christmas-noir",
     label: "Christmas Noir",
@@ -253,6 +270,7 @@ const VALID_ACCENTS = new Set<AccentPresetKey>([
 ]);
 
 const VALID_COLOR_THEMES = new Set<SiteColorThemeKey>([
+  "atsu-default",
   "christmas-noir",
   "obsidian-violet",
   "pure-oled",

@@ -290,7 +290,7 @@ export function StatusDashboard({ site }: StatusDashboardProps) {
         <div className="flex items-center gap-3.5 mb-8">
           {site === "asura" ? (
             /* Hooded Figure Logo SVG (Asura Scans) */
-            <div className="relative flex items-center justify-center h-12 w-12 rounded-full border border-purple-500/20 bg-[var(--surface-1)] shadow-[0_0_15px_var(--accent-glow)] overflow-hidden shrink-0">
+            <div className="relative flex items-center justify-center h-12 w-12 rounded-full border border-white/15 bg-[var(--surface-1)] overflow-hidden shrink-0">
               <svg
                 width="44"
                 height="44"
@@ -450,7 +450,7 @@ export function StatusDashboard({ site }: StatusDashboardProps) {
                             });
                           }}
                           onMouseLeave={() => setHoveredBar(null)}
-                          className={`h-7 w-[5px] sm:w-[6px] md:w-[7px] rounded-sm cursor-pointer transition-all duration-150 hover:h-8 ${barColor} opacity-90 hover:opacity-100 hover:shadow-[0_0_8px_currentColor]`}
+                          className={`h-7 w-[5px] sm:w-[6px] md:w-[7px] rounded-sm cursor-pointer transition-all duration-150 hover:h-8 ${barColor} opacity-90 hover:opacity-100`}
                           style={{
                             color:
                               bar.status === "operational"

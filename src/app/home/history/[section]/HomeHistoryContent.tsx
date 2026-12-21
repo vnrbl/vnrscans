@@ -265,7 +265,6 @@ export default function HomeHistoryContent({
               className="h-2.5 w-2.5 rounded-full animate-pulse"
               style={{
                 backgroundColor: meta.accentColor,
-                boxShadow: `0 0 10px ${meta.accentColor}`,
               }}
             />
             <h1 className="text-2xl sm:text-3xl font-bold">{meta.title}</h1>
@@ -870,7 +869,6 @@ function GroupedSeriesCard({
                         className="shrink-0 rounded-[3px] px-1.5 py-0.5 text-[9px] font-bold text-white uppercase tracking-wide"
                         style={{
                           backgroundColor: accentColor,
-                          boxShadow: `0 0 8px ${accentColor}80`,
                         }}
                       >
                         NEW

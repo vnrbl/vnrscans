@@ -1,5 +1,6 @@
 import type { CSSProperties, ComponentType } from "react";
-import { Globe, ExternalLink } from "lucide-react";
+import { Globe, ExternalLink, Copy } from "lucide-react";
+import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { safeUrlOrNull } from "@/lib/safe-url";
@@ -305,6 +306,28 @@ type DisplayProps = {
   accentColor?: string;
 };
 
+async function copyHandleToClipboard(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    try {
+      const el = document.createElement("textarea");
+      el.value = text;
+      el.setAttribute("readonly", "");
+      el.style.position = "fixed";
+      el.style.opacity = "0";
+      document.body.appendChild(el);
+      el.select();
+      const ok = document.execCommand("copy");
+      document.body.removeChild(el);
+      return ok;
+    } catch {
+      return false;
+    }
+  }
+}
+
 /** Read-only display of social links as clickable logo + handle pills. */
 export function SocialLinksDisplay({ values, accentColor = "#8B5CF6" }: DisplayProps) {
   const activeLinks = SOCIAL_PLATFORMS.flatMap((platform) => {
@@ -320,6 +343,7 @@ export function SocialLinksDisplay({ values, accentColor = "#8B5CF6" }: DisplayP
       {activeLinks.map(({ platform, raw, href, display }) => {
         const Icon = platform.icon;
         const iconColor = platform.color || accentColor;
+        const isCopyableDiscord = platform.key === "social_discord" && !href;
         const inner = (
           <>
             <span
@@ -329,9 +353,11 @@ export function SocialLinksDisplay({ values, accentColor = "#8B5CF6" }: DisplayP
               <Icon className="h-3.5 w-3.5" style={{ color: iconColor }} />
             </span>
             <span className="max-w-[11rem] truncate text-xs font-medium">{display}</span>
-            {href && (
+            {href ? (
               <ExternalLink className="h-3 w-3 shrink-0 opacity-60 transition-opacity group-hover:opacity-100" />
-            )}
+            ) : isCopyableDiscord ? (
+              <Copy className="h-3 w-3 shrink-0 opacity-60 transition-opacity group-hover:opacity-100" />
+            ) : null}
           </>
         );
 
@@ -351,6 +377,26 @@ export function SocialLinksDisplay({ values, accentColor = "#8B5CF6" }: DisplayP
             >
               {inner}
             </a>
+          );
+        }
+
+        if (isCopyableDiscord) {
+          return (
+            <button
+              key={platform.key}
+              type="button"
+              onClick={() => {
+                void copyHandleToClipboard(display).then((ok) => {
+                  if (ok) toast.success(`Discord username copied: ${display}`);
+                  else toast.error("Could not copy the Discord username");
+                });
+              }}
+              className={`${baseClass} cursor-pointer hover:-translate-y-0.5 hover:border-primary/60 hover:bg-secondary/70`}
+              title={`Copy Discord username: ${raw}`}
+              aria-label={`Copy Discord username ${display}`}
+            >
+              {inner}
+            </button>
           );
         }
 

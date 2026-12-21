@@ -531,93 +531,7 @@ export function Navbar() {
         </div>
       </aside>
 
-      {/* Mobile Bottom Navigation Bar */}
-      <nav className="fixed bottom-0 left-0 right-0 z-50 flex sm:hidden h-[calc(3.5rem+env(safe-area-inset-bottom,0px))] pb-[env(safe-area-inset-bottom,0px)] items-center justify-around navbar-ios-glass border-t border-white/10 px-1 shadow-2xl">
-        <Link
-          to="/home"
-          className="focus-ring flex flex-col items-center justify-center gap-0.5 text-2xs font-bold uppercase tracking-wider text-muted-foreground hover:text-primary transition-colors py-1 flex-1"
-          activeProps={{ className: "text-primary font-black" }}
-        >
-          <Home className="h-5 w-5 stroke-[1.8]" />
-          <span>Home</span>
-        </Link>
-
-        <Link
-          to="/browse"
-          className="focus-ring flex flex-col items-center justify-center gap-0.5 text-2xs font-bold uppercase tracking-wider text-muted-foreground hover:text-primary transition-colors py-1 flex-1"
-          activeProps={{ className: "text-primary font-black" }}
-        >
-          <BookOpen className="h-5 w-5 stroke-[1.8]" />
-          <span>Browse</span>
-        </Link>
-
-        {showPanel ? (
-          <>
-            {/* Center Floating Action Button for Add Series (Admin Only) */}
-            <div className="relative flex items-center justify-center shrink-0 -mt-8 z-20 px-1">
-              <AddNewSeriesDialog
-                trigger={
-                  <button
-                    type="button"
-                    title="Add New Series (Admin Only)"
-                    aria-label="Add New Series"
-                    className="group relative flex h-[50px] w-[50px] items-center justify-center rounded-full bg-white text-black ring-[5px] ring-background hover:bg-neutral-200 active:scale-95 transition-all duration-150 cursor-pointer select-none shadow-md shadow-black/60"
-                  >
-                    <Plus className="h-6 w-6 stroke-[2.8] text-black transition-transform duration-200 group-hover:rotate-90" />
-                  </button>
-                }
-              />
-            </div>
-
-            <Link
-              to="/library"
-              className="focus-ring flex flex-col items-center justify-center gap-0.5 text-2xs font-bold uppercase tracking-wider text-muted-foreground hover:text-primary transition-colors py-1 flex-1"
-              activeProps={{ className: "text-primary font-black" }}
-            >
-              <Library className="h-5 w-5 stroke-[1.8]" />
-              <span>Library</span>
-            </Link>
-
-            <Link
-              to={mounted && user ? "/profile" : "/auth"}
-              className="focus-ring flex flex-col items-center justify-center gap-0.5 text-2xs font-bold uppercase tracking-wider text-muted-foreground hover:text-primary transition-colors py-1 flex-1"
-              activeProps={{ className: "text-primary font-black" }}
-            >
-              <UserIcon className="h-5 w-5 stroke-[1.8]" />
-              <span>{mounted && user ? "Profile" : "Sign In"}</span>
-            </Link>
-          </>
-        ) : (
-          <>
-            <Link
-              to="/library"
-              className="focus-ring flex flex-col items-center justify-center gap-0.5 text-2xs font-bold uppercase tracking-wider text-muted-foreground hover:text-primary transition-colors py-1 flex-1"
-              activeProps={{ className: "text-primary font-black" }}
-            >
-              <Library className="h-5 w-5 stroke-[1.8]" />
-              <span>Library</span>
-            </Link>
-
-            <Link
-              to="/novels"
-              className="focus-ring flex flex-col items-center justify-center gap-0.5 text-2xs font-bold uppercase tracking-wider text-muted-foreground hover:text-primary transition-colors py-1 flex-1"
-              activeProps={{ className: "text-primary font-black" }}
-            >
-              <BookOpen className="h-5 w-5 stroke-[1.8]" />
-              <span>Novels</span>
-            </Link>
-
-            <Link
-              to={mounted && user ? "/profile" : "/auth"}
-              className="focus-ring flex flex-col items-center justify-center gap-0.5 text-2xs font-bold uppercase tracking-wider text-muted-foreground hover:text-primary transition-colors py-1 flex-1"
-              activeProps={{ className: "text-primary font-black" }}
-            >
-              <UserIcon className="h-5 w-5 stroke-[1.8]" />
-              <span>{mounted && user ? "Profile" : "Sign In"}</span>
-            </Link>
-          </>
-        )}
-      </nav>
+      {/* Mobile bottom navigation is handled globally by MobileBottomNav */}
 
       {/* Search Dialog (lazy-loaded, rendered top-level outside header) */}
       {searchOpen && (
@@ -683,22 +597,8 @@ function NavbarAvatarFrame({
   };
 
   const getFrameGlow = () => {
-    switch (avatarFrame) {
-      case "neon": return "0 0 8px rgba(168,85,247,0.5), 0 0 16px rgba(6,182,212,0.3)";
-      case "gold": return "0 0 8px rgba(255,215,0,0.5), 0 0 14px rgba(255,215,0,0.25)";
-      case "cyber": return "0 0 8px rgba(6,182,212,0.5), 0 0 14px rgba(192,132,252,0.25)";
-      case "fire": return "0 0 10px rgba(239,68,68,0.6), 0 0 16px rgba(249,115,22,0.3)";
-      case "sakura": return "0 0 8px rgba(244,114,182,0.5), 0 0 14px rgba(233,121,249,0.25)";
-      case "shadow": return "0 0 10px rgba(99,102,241,0.6), 0 0 16px rgba(6,182,212,0.2)";
-      case "qi": return "0 0 8px rgba(16,185,129,0.5), 0 0 14px rgba(251,191,36,0.25)";
-      case "asura": return "0 0 10px rgba(239,68,68,0.7), 0 0 18px rgba(127,29,29,0.4)";
-      case "system": return "0 0 8px rgba(6,182,212,0.6), 0 0 14px rgba(6,182,212,0.3)";
-      case "abyss": return "0 0 10px rgba(217,70,239,0.6), 0 0 16px rgba(139,92,246,0.3)";
-      case "glitch": return "0 0 8px rgba(239,68,68,0.5), 0 0 14px rgba(6,182,212,0.3)";
-      case "divine": return "0 0 10px rgba(252,211,77,0.6), 0 0 16px rgba(255,255,255,0.3)";
-      case "creator": return `0 0 10px ${accentColor}, 0 0 16px ${accentColor}50`;
-      default: return `0 0 6px ${accentColor}40`;
-    }
+    // All glow effects removed per requirements 1.1 and 1.2
+    return undefined;
   };
 
   const isAnimated = avatarFrame !== "none";
@@ -770,10 +670,10 @@ function NavbarAvatarFrame({
       {/* Cyber brackets overlay */}
       {avatarFrame === "cyber" && (
         <div className="absolute inset-[-1px] pointer-events-none z-20" style={{ animation: 'navGlitch 6s infinite' }}>
-          <div className="absolute top-0 left-0 h-1.5 w-1.5 border-t border-l border-cyan-400 rounded-tl-sm" style={{ boxShadow: '0 0 3px cyan' }} />
-          <div className="absolute top-0 right-0 h-1.5 w-1.5 border-t border-r border-cyan-400 rounded-tr-sm" style={{ boxShadow: '0 0 3px cyan' }} />
-          <div className="absolute bottom-0 left-0 h-1.5 w-1.5 border-b border-l border-cyan-400 rounded-bl-sm" style={{ boxShadow: '0 0 3px cyan' }} />
-          <div className="absolute bottom-0 right-0 h-1.5 w-1.5 border-b border-r border-cyan-400 rounded-br-sm" style={{ boxShadow: '0 0 3px cyan' }} />
+          <div className="absolute top-0 left-0 h-1.5 w-1.5 border-t border-l border-cyan-400 rounded-tl-sm" />
+          <div className="absolute top-0 right-0 h-1.5 w-1.5 border-t border-r border-cyan-400 rounded-tr-sm" />
+          <div className="absolute bottom-0 left-0 h-1.5 w-1.5 border-b border-l border-cyan-400 rounded-bl-sm" />
+          <div className="absolute bottom-0 right-0 h-1.5 w-1.5 border-b border-r border-cyan-400 rounded-br-sm" />
         </div>
       )}
 
@@ -794,14 +694,14 @@ function NavbarAvatarFrame({
 
       {/* System S-RANK mini badge */}
       {avatarFrame === "system" && (
-        <div className="absolute -top-1 -right-1 z-30 bg-slate-950 border border-cyan-400 text-cyan-400 text-[5px] font-black px-0.5 rounded leading-tight" style={{ boxShadow: '0 0 4px rgba(6,182,212,0.7)' }}>
+        <div className="absolute -top-1 -right-1 z-30 bg-slate-950 border border-cyan-400 text-cyan-400 text-[5px] font-black px-0.5 rounded leading-tight">
           S
         </div>
       )}
 
       {/* Fire ember dot */}
       {avatarFrame === "fire" && (
-        <div className="absolute -top-0.5 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-orange-500 z-20 animate-pulse" style={{ boxShadow: '0 0 4px #ef4444' }} />
+        <div className="absolute -top-0.5 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-orange-500 z-20 animate-pulse" />
       )}
 
       {/* Gold crown tiny */}

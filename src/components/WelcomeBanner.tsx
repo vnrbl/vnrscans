@@ -111,7 +111,6 @@ export default function WelcomeBanner() {
             className="welcome-banner__badge flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-[var(--primary-foreground)] shadow-lg"
             style={{
               background: "linear-gradient(135deg, var(--accent-primary), var(--accent-secondary))",
-              boxShadow: "0 10px 24px var(--accent-glow)",
             }}
           >
             <Sparkles className="h-6 w-6" aria-hidden="true" />
@@ -158,7 +157,6 @@ export default function WelcomeBanner() {
             type="button"
             onClick={share}
             className="focus-ring inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-bold text-primary-foreground shadow-md transition-all hover:scale-[1.03] hover:opacity-95 active:scale-95 sm:flex-none cursor-pointer"
-            style={{ boxShadow: "0 8px 22px var(--accent-glow)" }}
           >
             <Share2 className="h-4 w-4" aria-hidden="true" />
             Share {siteName}

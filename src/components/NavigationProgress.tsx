@@ -78,7 +78,6 @@ export function NavigationProgress() {
           height: "100%",
           width: `${progress}%`,
           background: `linear-gradient(90deg, oklch(0.68 0.22 305), oklch(0.78 0.16 200))`,
-          boxShadow: `0 0 10px oklch(0.68 0.22 305 / 0.7)`,
           transition: progress === 100 ? "width 0.2s ease-out, opacity 0.35s ease" : "width 1.2s cubic-bezier(0.1, 0.5, 0.1, 1)",
           opacity: visible ? 1 : 0,
           borderRadius: "0 2px 2px 0",

@@ -3,8 +3,14 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
+  Activity,
+  Award,
+  Bookmark,
   BookOpen,
   Camera,
+  History,
+  LayoutDashboard,
+  List,
   Check,
   Circle,
   Clock,
@@ -28,7 +34,12 @@ import {
   Trash2,
   Trophy,
   Upload,
+  UserCheck,
+  UserPlus,
   X,
+  BarChart3,
+  MessageSquare,
+  Plug,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
@@ -88,8 +99,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { ProfileMomentsContent } from "@/components/moments/ProfileMomentsContent";
 
-type ProfileTab = "overview" | "bookmarks" | "history" | "activity" | "lists" | "badges" | "customize";
+type ProfileTab = "overview" | "bookmarks" | "history" | "activity" | "lists" | "badges" | "moments" | "customize";
 type BookmarkStatus = "all" | "reading" | "completed" | "plan_to_read" | "paused" | "dropped";
 
 interface ReaderList {
@@ -347,6 +359,21 @@ export function DiscordAtsuProfile() {
   const [adjustModal, setAdjustModal] = useState<"avatar" | "cover" | null>(null);
   const [editingFavorites, setEditingFavorites] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
+  const [publicPreview, setPublicPreview] = useState(false);
+  const [previewFollowed, setPreviewFollowed] = useState(false);
+
+  const togglePublicPreview = () => {
+    setPublicPreview((prev) => {
+      const next = !prev;
+      if (next && activeTab === "customize") {
+        setActiveTab("overview");
+      }
+      if (next) {
+        setEditingFavorites(false);
+      }
+      return next;
+    });
+  };
 
   const socialLinks: SocialLinksData = useMemo(
     () => ({
@@ -662,9 +689,58 @@ export function DiscordAtsuProfile() {
   return (
     <div className="min-h-screen pb-24">
       <div className="container mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+        {/* Hidden cover file input — triggered from Customize section */}
+        <input
+          ref={bannerInputRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm"
+          className="hidden"
+          onChange={(e) => {
+            handleBannerSelected(e.target.files?.[0]);
+            e.target.value = "";
+          }}
+        />
+
+        {/* atsu.moe-Style Public Preview Banner */}
+        {publicPreview && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/15 bg-[var(--surface-2)] px-4 py-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-white/10 text-foreground">
+                <Eye className="h-4 w-4" />
+              </span>
+              <div className="min-w-0">
+                <div className="text-xs sm:text-sm font-bold text-foreground">
+                  Public Preview Mode
+                </div>
+                <p className="text-[11px] text-muted-foreground">
+                  Viewing your profile as other readers see it. Owner edit controls are hidden.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={handleShareProfile}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.06] hover:bg-white/[0.12] px-3 py-1.5 text-xs font-semibold text-foreground transition-colors cursor-pointer"
+              >
+                <Share2 className="h-3.5 w-3.5" />
+                <span>Copy Link</span>
+              </button>
+              <button
+                type="button"
+                onClick={togglePublicPreview}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground hover:opacity-90 transition-opacity cursor-pointer"
+              >
+                <EyeOff className="h-3.5 w-3.5" />
+                <span>Exit Preview</span>
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* atsu.moe-Style Public Reader Profile Hero */}
-        <div className="editorial-card overflow-hidden rounded-3xl border border-white/10 bg-[var(--surface-1)]/95 shadow-2xl">
-          <div className="group/banner relative h-44 sm:h-60 w-full overflow-hidden bg-black">
+        <div className="editorial-card overflow-hidden rounded-3xl border border-white/10 bg-[var(--surface-1)]/95">
+          <div className="group/banner relative h-40 sm:h-60 w-full overflow-hidden bg-black">
             {bannerIsGradient ? (
               <div className="h-full w-full" style={{ backgroundImage: prefs.bannerUrl }} />
             ) : resolvedBanner.isVideo && resolvedBanner.src ? (
@@ -693,50 +769,48 @@ export function DiscordAtsuProfile() {
             />
             <div className="absolute inset-0 bg-gradient-to-t from-[var(--surface-1)] via-[var(--surface-1)]/35 to-transparent" />
 
-            {/* Top-left quick cover upload & adjust controls */}
-            <div className="absolute top-3.5 left-3.5 flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => bannerInputRef.current?.click()}
-                disabled={bannerUploading}
-                className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-black/65 hover:bg-black/85 backdrop-blur-md px-3 py-1 text-[11px] font-semibold text-white cursor-pointer transition-all"
-                title="Upload image, animated GIF, or mini video (.mp4 / .webm)"
-              >
-                <Film className="h-3.5 w-3.5 text-primary" />
-                <span>{bannerUploading ? "Uploading..." : "Change Cover"}</span>
-              </button>
-              {!bannerIsGradient && (
-                <button
-                  type="button"
-                  onClick={() => setAdjustModal("cover")}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-black/65 hover:bg-black/85 backdrop-blur-md px-3 py-1 text-[11px] font-semibold text-white cursor-pointer transition-all"
-                  title="Drag to reposition, zoom, and adjust cover darkness"
-                >
-                  <SlidersHorizontal className="h-3.5 w-3.5 text-[var(--accent-highlight)]" />
-                  <span>Adjust Cover</span>
-                </button>
-              )}
-              <input
-                ref={bannerInputRef}
-                type="file"
-                accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm"
-                className="hidden"
-                onChange={(e) => {
-                  handleBannerSelected(e.target.files?.[0]);
-                  e.target.value = "";
-                }}
-              />
-              {(resolvedBanner.isVideo || resolvedBanner.isGif) && (
-                <span className="rounded-full border border-[var(--accent-secondary-border)] bg-black/70 backdrop-blur-md px-2 py-0.5 text-[10px] font-mono font-bold uppercase text-[var(--accent-secondary)]">
-                  {resolvedBanner.isVideo ? "LIVE VIDEO" : "GIF"}
-                </span>
-              )}
-            </div>
-
-            <div className="absolute top-3.5 right-3.5 flex items-center gap-2">
+            {/* Top-right profile actions (clean, no overlapping cover edit buttons or live video tag) */}
+            <div className="absolute top-3 right-3 sm:top-3.5 sm:right-3.5 flex items-center gap-1.5 sm:gap-2">
               <span className="hidden sm:inline-flex items-center gap-1 rounded-full border border-white/15 bg-black/60 backdrop-blur-md px-2.5 py-1 text-[11px] font-mono text-neutral-200">
                 <Eye className="h-3 w-3" /> 14.2K views
               </span>
+              {publicPreview ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPreviewFollowed((v) => !v);
+                    toast.info(previewFollowed ? "Unfollowed (preview)" : "Followed (preview)");
+                  }}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold backdrop-blur-md transition-colors cursor-pointer ${
+                    previewFollowed
+                      ? "border-white/25 bg-white/15 text-white"
+                      : "border-primary/60 bg-primary text-primary-foreground hover:opacity-90"
+                  }`}
+                >
+                  {previewFollowed ? (
+                    <>
+                      <UserCheck className="h-3.5 w-3.5" />
+                      <span>Following</span>
+                    </>
+                  ) : (
+                    <>
+                      <UserPlus className="h-3.5 w-3.5" />
+                      <span>Follow</span>
+                    </>
+                  )}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={togglePublicPreview}
+                  aria-label="Preview public profile"
+                  title="Preview how your profile looks to public visitors"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-black/65 hover:bg-white/15 backdrop-blur-md px-2.5 sm:px-3 py-1 text-xs font-medium text-white transition-colors cursor-pointer"
+                >
+                  <Eye className="h-3.5 w-3.5" />
+                  <span>Preview</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={handleShareProfile}
@@ -746,23 +820,26 @@ export function DiscordAtsuProfile() {
                 <Share2 className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">Share</span>
               </button>
-              <Link
-                href="/settings"
-                className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-black/65 hover:bg-white/15 backdrop-blur-md px-3 py-1 text-xs font-medium text-white transition-colors"
-              >
-                <Settings className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Settings</span>
-              </Link>
+              {!publicPreview && (
+                <Link
+                  href="/settings"
+                  aria-label="Profile settings"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-black/65 hover:bg-white/15 backdrop-blur-md px-2.5 sm:px-3 py-1 text-xs font-medium text-white transition-colors"
+                >
+                  <Settings className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">Settings</span>
+                </Link>
+              )}
             </div>
           </div>
 
-          <div className="relative px-5 sm:px-8 pb-6 -mt-12 space-y-4">
-            <div className="flex flex-wrap items-end justify-between gap-4">
-              <div className="flex items-end gap-4">
+          <div className="relative px-4 sm:px-8 pb-6 -mt-10 sm:-mt-12 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-end justify-between gap-4">
+              <div className="flex flex-col sm:flex-row sm:items-end gap-3 sm:gap-4">
                 {/* Overlapping Avatar with Upload + Adjust Controls */}
-                <div className="relative group">
+                <div className="relative group w-fit">
                   <div
-                    className={`grid h-20 w-20 sm:h-28 sm:w-28 place-items-center overflow-hidden border-4 border-[var(--surface-1)] text-2xl sm:text-3xl font-black text-white shadow-xl ${
+                    className={`grid h-20 w-20 sm:h-28 sm:w-28 place-items-center overflow-hidden border-4 border-[var(--surface-1)] text-2xl sm:text-3xl font-black text-white ${
                       avatarShape === "circle" ? "rounded-full" : "rounded-2xl"
                     }`}
                     style={{
@@ -781,33 +858,35 @@ export function DiscordAtsuProfile() {
                       initials
                     )}
                   </div>
-                  <div
-                    className={`absolute inset-1 flex items-center justify-center gap-1.5 bg-black/60 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity ${
-                      avatarShape === "circle" ? "rounded-full" : "rounded-xl"
-                    }`}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => avatarInputRef.current?.click()}
-                      disabled={avatarUploading}
-                      aria-label="Upload profile picture"
-                      title="Upload image, GIF, or short video"
-                      className="grid h-8 w-8 sm:h-9 sm:w-9 place-items-center rounded-full bg-white/15 hover:bg-primary text-white transition-colors cursor-pointer"
+                  {!publicPreview && (
+                    <div
+                      className={`absolute inset-1 flex items-center justify-center gap-1.5 bg-black/60 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity ${
+                        avatarShape === "circle" ? "rounded-full" : "rounded-xl"
+                      }`}
                     >
-                      <Camera className="h-4 w-4" />
-                    </button>
-                    {prefs.avatarUrl && (
                       <button
                         type="button"
-                        onClick={() => setAdjustModal("avatar")}
-                        aria-label="Adjust profile picture framing"
-                        title="Adjust crop, zoom & shape"
+                        onClick={() => avatarInputRef.current?.click()}
+                        disabled={avatarUploading}
+                        aria-label="Upload profile picture"
+                        title="Upload image, GIF, or short video"
                         className="grid h-8 w-8 sm:h-9 sm:w-9 place-items-center rounded-full bg-white/15 hover:bg-primary text-white transition-colors cursor-pointer"
                       >
-                        <Move className="h-4 w-4" />
+                        <Camera className="h-4 w-4" />
                       </button>
-                    )}
-                  </div>
+                      {prefs.avatarUrl && (
+                        <button
+                          type="button"
+                          onClick={() => setAdjustModal("avatar")}
+                          aria-label="Adjust profile picture framing"
+                          title="Adjust crop, zoom & shape"
+                          className="grid h-8 w-8 sm:h-9 sm:w-9 place-items-center rounded-full bg-white/15 hover:bg-primary text-white transition-colors cursor-pointer"
+                        >
+                          <Move className="h-4 w-4" />
+                        </button>
+                      )}
+                    </div>
+                  )}
                   <input
                     ref={avatarInputRef}
                     type="file"
@@ -923,32 +1002,99 @@ export function DiscordAtsuProfile() {
           ))}
         </div>
 
+        {/* Profile feature quick links: moments, statistics, my comments, integrations */}
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+          {[
+            {
+              href: "/profile/statistics",
+              label: "Statistics",
+              hint: "Ratings & reading patterns",
+              icon: BarChart3,
+              tint: "text-sky-300",
+            },
+            {
+              href: "/profile/moments",
+              label: "Moments",
+              hint: "Captured panels",
+              icon: Sparkles,
+              tint: "text-purple-300",
+            },
+            {
+              href: "/profile/comments",
+              label: "My Comments",
+              hint: "Replies & reactions",
+              icon: MessageSquare,
+              tint: "text-emerald-300",
+            },
+            {
+              href: "/profile/integrations",
+              label: "Integrations",
+              hint: "Discord, AniList & more",
+              icon: Plug,
+              tint: "text-amber-300",
+            },
+          ].map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              aria-label={item.label}
+              title={`${item.label} — ${item.hint}`}
+              className="group flex items-center justify-center rounded-2xl border border-white/10 bg-[var(--surface-1)]/90 px-3.5 py-3.5 transition-colors hover:border-purple-500/40 hover:bg-white/[0.05]"
+            >
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-white/10 bg-white/[0.05] transition-colors group-hover:border-purple-400/40 group-hover:bg-purple-500/10">
+                <item.icon className={`h-5 w-5 ${item.tint}`} />
+              </span>
+              <span className="sr-only">{item.label}</span>
+            </Link>
+          ))}
+        </div>
+
         {/* Tab Bar */}
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar rounded-2xl border border-white/10 bg-[var(--surface-1)]/90 p-1.5">
           {(
             [
-              { id: "overview", label: "Overview" },
-              { id: "bookmarks", label: "Bookmarks" },
-              { id: "history", label: "History" },
-              { id: "activity", label: "Activity" },
-              { id: "lists", label: `My Lists (${lists.length})` },
-              { id: "badges", label: `Badges (${BADGE_CATALOG.length})` },
-              { id: "customize", label: "Customize" },
-            ] as Array<{ id: ProfileTab; label: string }>
-          ).map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setActiveTab(t.id)}
-              className={`rounded-xl px-4 py-2 text-xs sm:text-sm font-medium cursor-pointer transition-colors ${
-                activeTab === t.id
-                  ? "bg-white/12 text-white"
-                  : "text-neutral-400 hover:text-white"
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
+              { id: "overview", label: "Overview", icon: LayoutDashboard },
+              { id: "bookmarks", label: "Bookmarks", icon: Bookmark },
+              { id: "history", label: "History", icon: History },
+              { id: "activity", label: "Activity", icon: Activity },
+              { id: "lists", label: "My Lists", count: lists.length, icon: List },
+              { id: "moments", label: "Moments", icon: Sparkles },
+              { id: "badges", label: "Badges", count: BADGE_CATALOG.length, icon: Award },
+              ...(!publicPreview
+                ? [{ id: "customize" as ProfileTab, label: "Customize", icon: SlidersHorizontal }]
+                : []),
+            ] as Array<{
+              id: ProfileTab;
+              label: string;
+              count?: number;
+              icon: React.ComponentType<{ className?: string }>;
+            }>
+          ).map((t) => {
+            const Icon = t.icon;
+            const ariaLabel = t.count != null ? `${t.label} (${t.count})` : t.label;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setActiveTab(t.id)}
+                aria-label={ariaLabel}
+                title={ariaLabel}
+                aria-pressed={activeTab === t.id}
+                className={`relative grid h-9 w-9 shrink-0 place-items-center rounded-xl cursor-pointer transition-colors ${
+                  activeTab === t.id
+                    ? "bg-white/12 text-white"
+                    : "text-neutral-400 hover:bg-white/[0.06] hover:text-white"
+                }`}
+              >
+                <Icon className="h-4 w-4" />
+                {t.count != null && (
+                  <span className="absolute -right-1 -top-1 min-w-[15px] rounded-full bg-purple-600 px-1 text-center text-[9px] font-bold leading-[15px] text-white tabular-nums">
+                    {t.count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
 
         {/* TAB 1: OVERVIEW (atsu.moe × KaynScans Hybrid Showcase) */}
@@ -1039,16 +1185,18 @@ export function DiscordAtsuProfile() {
                     Pinned up to 5 showcase titles on your public profile.
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setEditingFavorites((v) => !v)}
-                  className="rounded-full border border-[var(--border-theme)] bg-[var(--surface-2)] hover:border-primary/50 px-3 py-1 text-xs font-semibold text-foreground hover:text-primary transition-colors cursor-pointer"
-                >
-                  {editingFavorites ? "Done Editing" : "Edit Favorites"}
-                </button>
+                {!publicPreview && (
+                  <button
+                    type="button"
+                    onClick={() => setEditingFavorites((v) => !v)}
+                    className="rounded-full border border-[var(--border-theme)] bg-[var(--surface-2)] hover:border-primary/50 px-3 py-1 text-xs font-semibold text-foreground hover:text-primary transition-colors cursor-pointer"
+                  >
+                    {editingFavorites ? "Done Editing" : "Edit Favorites"}
+                  </button>
+                )}
               </div>
 
-              {editingFavorites && (
+              {!publicPreview && editingFavorites && (
                 <div className="flex flex-wrap gap-1.5 rounded-xl border border-[var(--border-theme)] bg-[var(--surface-2)]/60 p-3">
                   {DEMO_SERIES.map((s) => {
                     const active = (prefs.pinnedSeriesSlugs || []).includes(s.slug);
@@ -1235,7 +1383,7 @@ export function DiscordAtsuProfile() {
                 <Clock className="h-4 w-4 text-purple-400" />
                 Recent Reading History
               </h2>
-              {historyItems.length > 0 && (
+              {!publicPreview && historyItems.length > 0 && (
                 <Button
                   size="sm"
                   variant="outline"
@@ -1322,14 +1470,16 @@ export function DiscordAtsuProfile() {
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="text-base font-bold text-white">Custom User Lists</h2>
-              <Button
-                size="sm"
-                onClick={() => setCreateOpen(true)}
-                className="bg-purple-600 hover:bg-purple-500 text-xs"
-              >
-                <Plus className="mr-1.5 h-3.5 w-3.5" />
-                Create List
-              </Button>
+              {!publicPreview && (
+                <Button
+                  size="sm"
+                  onClick={() => setCreateOpen(true)}
+                  className="bg-purple-600 hover:bg-purple-500 text-xs"
+                >
+                  <Plus className="mr-1.5 h-3.5 w-3.5" />
+                  Create List
+                </Button>
+              )}
             </div>
             <div className="grid gap-4 md:grid-cols-2">
               {lists.map((l) => (
@@ -1337,13 +1487,24 @@ export function DiscordAtsuProfile() {
                   key={l.id}
                   list={l}
                   authorName={displayName}
-                  onDelete={() => {
-                    persistLists(lists.filter((x) => x.id !== l.id));
-                    toast.success("List deleted");
-                  }}
+                  onDelete={
+                    publicPreview
+                      ? undefined
+                      : () => {
+                          persistLists(lists.filter((x) => x.id !== l.id));
+                          toast.success("List deleted");
+                        }
+                  }
                 />
               ))}
             </div>
+          </div>
+        )}
+
+        {/* TAB 4.4: MOMENTS (atsu.moe reader captures) */}
+        {activeTab === "moments" && (
+          <div className="editorial-card rounded-2xl border border-white/10 bg-[var(--surface-1)]/90 p-4 sm:p-6">
+            <ProfileMomentsContent embedded />
           </div>
         )}
 

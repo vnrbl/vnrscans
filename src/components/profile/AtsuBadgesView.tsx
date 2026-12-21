@@ -157,7 +157,6 @@ export function AtsuBadgePill({
         backgroundColor: `color-mix(in srgb, ${badge.color} 18%, transparent)`,
         border: `1px solid color-mix(in srgb, ${badge.color} 45%, transparent)`,
         color: "#f8fafc",
-        boxShadow: `0 0 18px color-mix(in srgb, ${badge.color} 14%, transparent)`,
       }}
     >
       <span style={{ color: badge.color }} className="shrink-0">
@@ -245,7 +244,6 @@ export function BadgeDetailModal({
               style={{
                 backgroundColor: `color-mix(in srgb, ${badge.color} 20%, #0b0b10)`,
                 color: badge.color,
-                boxShadow: `0 0 28px color-mix(in srgb, ${badge.color} 30%, transparent)`,
               }}
             >
               <BadgeGlyph iconKey={badge.iconKey} className="h-7 w-7" />

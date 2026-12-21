@@ -221,43 +221,8 @@ function formatCultivationLevel(username: string, level: number): string {
 // ─── Professional Avatar Component with Profile-Identical Animated Frames ───
 
 const getAvatarFrameStyles = (frame: string, accent: string) => {
-  switch (frame) {
-    case "neon":
-      return { boxShadow: "0 0 16px rgba(168, 85, 247, 0.5), inset 0 0 8px rgba(6, 182, 212, 0.4)" };
-    case "gold":
-      return { boxShadow: "0 0 16px rgba(212, 175, 55, 0.55), inset 0 0 8px rgba(255, 255, 255, 0.3)" };
-    case "cyber":
-      return { boxShadow: "0 0 16px rgba(6, 182, 212, 0.5), inset 0 0 8px rgba(192, 132, 252, 0.3)" };
-    case "fire":
-      return { boxShadow: "0 0 16px rgba(239, 68, 68, 0.55), inset 0 0 8px rgba(249, 115, 22, 0.4)" };
-    case "sakura":
-      return { boxShadow: "0 0 16px rgba(244, 114, 182, 0.55), inset 0 0 8px rgba(253, 164, 189, 0.4)" };
-    case "shadow":
-      return { boxShadow: "0 0 16px rgba(99, 102, 241, 0.55), inset 0 0 10px rgba(30, 27, 75, 0.45)" };
-    case "qi":
-      return { boxShadow: "0 0 16px rgba(16, 185, 129, 0.55), inset 0 0 8px rgba(251, 191, 36, 0.3)" };
-    case "asura":
-      return { boxShadow: "0 0 20px rgba(239, 68, 68, 0.7), inset 0 0 10px rgba(0, 0, 0, 0.85)" };
-    case "system":
-      return { boxShadow: "0 0 18px rgba(6, 182, 212, 0.6), inset 0 0 8px rgba(6, 182, 212, 0.4)" };
-    case "abyss":
-      return { boxShadow: "0 0 20px rgba(217, 70, 239, 0.65), inset 0 0 10px rgba(74, 4, 78, 0.55)" };
-    case "glitch":
-      return { boxShadow: "0 0 18px rgba(239, 68, 68, 0.6), inset 0 0 8px rgba(6, 182, 212, 0.4)" };
-    case "divine":
-      return { boxShadow: "0 0 20px rgba(252, 211, 77, 0.65), inset 0 0 8px rgba(255, 255, 255, 0.4)" };
-    case "creator":
-      return { boxShadow: `0 0 20px ${accent}, inset 0 0 10px ${accent}` };
-    case "silver":
-      return { boxShadow: "0 0 14px rgba(203, 213, 225, 0.55), inset 0 0 8px rgba(255, 255, 255, 0.3)" };
-    case "bronze":
-      return { boxShadow: "0 0 14px rgba(217, 119, 6, 0.55), inset 0 0 8px rgba(253, 230, 138, 0.25)" };
-    case "sovereign":
-      return { boxShadow: "0 0 16px rgba(139, 92, 246, 0.55), inset 0 0 8px rgba(192, 132, 252, 0.3)" };
-    case "none":
-    default:
-      return { boxShadow: `0 0 10px ${accent}25` };
-  }
+  // All glow effects removed per requirements 1.1 and 1.2
+  return {};
 };
 
 const getFrameSmokeColor = (frame: string, accent: string) => {
@@ -455,9 +420,7 @@ export function LeaderboardAvatar({
       )}
 
       {effectiveFrame === "creator" && (
-        <div className="absolute inset-0 rounded-full bg-slate-950 overflow-hidden" style={{
-          boxShadow: `0 0 20px ${accentColor}, inset 0 0 10px ${accentColor}`,
-        }}>
+        <div className="absolute inset-0 rounded-full bg-slate-950 overflow-hidden">
           <div className="absolute inset-[-55%] rounded-full" style={{
             background: `conic-gradient(from 0deg, ${accentColor}, transparent, ${accentColor}80, transparent, ${accentColor})`,
             animation: "rotationCW 4s linear infinite",
@@ -510,10 +473,10 @@ export function LeaderboardAvatar({
 
       {effectiveFrame === "cyber" && (
         <div className="absolute inset-[-1px] pointer-events-none z-20" style={{ animation: "glitchFlicker 6s infinite" }}>
-          <div className="absolute top-0 left-0 h-1.5 w-1.5 border-t border-l border-cyan-400 rounded-tl-sm" style={{ boxShadow: "0 0 3px cyan" }} />
-          <div className="absolute top-0 right-0 h-1.5 w-1.5 border-t border-r border-cyan-400 rounded-tr-sm" style={{ boxShadow: "0 0 3px cyan" }} />
-          <div className="absolute bottom-0 left-0 h-1.5 w-1.5 border-b border-l border-cyan-400 rounded-bl-sm" style={{ boxShadow: "0 0 3px cyan" }} />
-          <div className="absolute bottom-0 right-0 h-1.5 w-1.5 border-b border-r border-cyan-400 rounded-br-sm" style={{ boxShadow: "0 0 3px cyan" }} />
+          <div className="absolute top-0 left-0 h-1.5 w-1.5 border-t border-l border-cyan-400 rounded-tl-sm" />
+          <div className="absolute top-0 right-0 h-1.5 w-1.5 border-t border-r border-cyan-400 rounded-tr-sm" />
+          <div className="absolute bottom-0 left-0 h-1.5 w-1.5 border-b border-l border-cyan-400 rounded-bl-sm" />
+          <div className="absolute bottom-0 right-0 h-1.5 w-1.5 border-b border-r border-cyan-400 rounded-br-sm" />
         </div>
       )}
 
@@ -526,7 +489,6 @@ export function LeaderboardAvatar({
       {effectiveFrame === "system" && (
         <div
           className="absolute -top-1 -right-1 z-30 bg-slate-950 border border-cyan-400 text-cyan-400 text-[6px] font-black px-0.5 rounded leading-tight pointer-events-none select-none"
-          style={{ boxShadow: "0 0 4px rgba(6,182,212,0.7)" }}
         >
           S
         </div>

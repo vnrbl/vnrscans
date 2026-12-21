@@ -85,6 +85,7 @@ import { SeriesActions } from "./SeriesActions";
 import { ChapterList } from "./ChapterList";
 import { SeriesReviewsSection } from "./SeriesReviewsSection";
 import { SharedUniverseSection } from "./SharedUniverseSection";
+import { SeriesMomentsPanel } from "@/components/moments/SeriesMomentsPanel";
 
 /* ------------------------------------------------------------------ */
 /*  TitleDetailPageContent — thin shell that:                         */
@@ -285,7 +286,12 @@ export default function TitleDetailPageContent({
   }, [slug]);
 
   // Compute read button props
-  const [communityTab, setCommunityTab] = useState<"comments" | "characters" | "uploaders" | "related">("comments");
+  const [communityTab, setCommunityTab] = useState<"comments" | "moments" | "characters" | "uploaders" | "related">("comments");
+  React.useEffect(() => {
+    if (typeof window === "undefined") return;
+    const tab = new URLSearchParams(window.location.search).get("tab");
+    if (tab === "moments") setCommunityTab("moments");
+  }, []);
   const [mobileBookmarked, setMobileBookmarked] = useState(false);
 
   React.useEffect(() => {
@@ -470,6 +476,7 @@ export default function TitleDetailPageContent({
             {(
               [
                 { id: "comments", label: "Comments & Reviews" },
+                { id: "moments", label: "Moments" },
                 { id: "characters", label: "Characters & Cast" },
                 { id: "uploaders", label: "Uploaders" },
                 { id: "related", label: "Related" },
@@ -496,6 +503,15 @@ export default function TitleDetailPageContent({
               seriesTitle={s.title}
               slug={slug}
               currentRating={s.rating_average}
+            />
+          )}
+
+          {communityTab === "moments" && (
+            <SeriesMomentsPanel
+              seriesId={s.id}
+              seriesSlug={slug}
+              seriesTitle={s.title}
+              chapters={initialChaptersData || []}
             />
           )}
 

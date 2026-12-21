@@ -7,6 +7,7 @@ import { usePathname, useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import { Navbar } from "@/components/Navbar";
 import { SimpleSidenav } from "@/components/SimpleSidenav";
+import { MobileBottomNav } from "@/components/MobileBottomNav";
 import { TEMPLATE_CONFIG, type SiteNavbarVariant } from "@/config/template";
 import {
   SITE_NAVBAR_EVENT,
@@ -183,12 +184,13 @@ function AppShell({ children }: { children: ReactNode }) {
           >
             <SimpleSidenav />
           </div>
-          <div className="relative z-10 flex min-w-0 flex-1 flex-col">
+          <div className="relative z-10 flex min-w-0 flex-1 flex-col pb-[calc(5.25rem+env(safe-area-inset-bottom,0px))] lg:pb-0">
             {maintenanceBanner}
             <AnnouncementBanner />
             <main className="flex-1">{children}</main>
             <Footer />
           </div>
+          <MobileBottomNav />
           <GlobalDiceRollModal />
           <Toaster />
           <PwaInstallPrompt />
@@ -209,11 +211,12 @@ function AppShell({ children }: { children: ReactNode }) {
           <div data-nav-chrome="spotlight">
             <Navbar />
           </div>
-          <main className="flex-1 pb-[calc(3.5rem+env(safe-area-inset-bottom,0px))] sm:pb-0">
+          <main className="flex-1 pb-[calc(5.25rem+env(safe-area-inset-bottom,0px))] lg:pb-0">
             {children}
           </main>
           <Footer />
         </div>
+        <MobileBottomNav />
         <GlobalDiceRollModal />
         <Toaster />
         <PwaInstallPrompt />

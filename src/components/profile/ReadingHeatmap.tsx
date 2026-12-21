@@ -272,8 +272,10 @@ export function ReadingHeatmap() {
 
           {/* Calendar Grid */}
           <div
-            data-lenis-prevent
-            className="w-full overflow-x-auto pb-2 [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,0.22)_transparent]"
+            role="region"
+            aria-label="Reading activity calendar"
+            tabIndex={0}
+            className="w-full overflow-x-auto overflow-y-hidden overscroll-x-contain pb-2 [touch-action:pan-x_pan-y] [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,0.22)_transparent]"
           >
             <div className="inline-block min-w-max">
               <div className="flex flex-col gap-1">
