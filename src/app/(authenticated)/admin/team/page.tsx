@@ -4,7 +4,6 @@ import React, { useEffect, useState } from "react";
 import {
   CheckCircle2,
   Gavel,
-  Megaphone,
   Plus,
   Search,
   Shield,
@@ -25,9 +24,7 @@ import {
   type RolePermissions,
 } from "@/lib/roles-store";
 import {
-  deleteAnnouncement,
   resolveModItem,
-  upsertAnnouncement,
   useStudioState,
 } from "@/lib/studio-store";
 import { appendAdminActivity } from "@/lib/admin-profile-store";
@@ -44,7 +41,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 
-type TeamTab = "roles" | "members" | "moderation" | "announcements";
+type TeamTab = "roles" | "members" | "moderation";
 
 const EMPTY_ROLE_PERMISSIONS: RolePermissions = {
   manageSeries: false,
@@ -75,8 +72,6 @@ export default function AdminTeamPage() {
   const [selectedRoleId, setSelectedRoleId] = useState<string>("");
   const [members, setMembers] = useState<LocalMemberRecord[]>([]);
   const [memberSearch, setMemberSearch] = useState("");
-  const [annTitle, setAnnTitle] = useState("");
-  const [annMessage, setAnnMessage] = useState("");
 
   useEffect(() => {
     const r = sortRolesByHierarchy(loadLocalRoles());
@@ -174,25 +169,6 @@ export default function AdminTeamPage() {
     m.username.toLowerCase().includes(memberSearch.trim().toLowerCase())
   );
 
-  const handlePostAnnouncement = () => {
-    if (!annTitle.trim() || !annMessage.trim()) {
-      toast.error("Enter both title and message");
-      return;
-    }
-    upsertAnnouncement({
-      id: `ann-${Date.now()}`,
-      title: annTitle.trim(),
-      message: annMessage.trim(),
-      type: "info",
-      active: true,
-      createdAt: new Date().toISOString(),
-    });
-    appendAdminActivity(`Posted announcement: ${annTitle.trim()}`);
-    setAnnTitle("");
-    setAnnMessage("");
-    toast.success("Announcement published");
-  };
-
   return (
     <div className="space-y-6">
       <div className="rounded-2xl border border-white/10 bg-[var(--surface-1)]/90 p-5 flex flex-wrap items-center justify-between gap-4">
@@ -202,7 +178,7 @@ export default function AdminTeamPage() {
             Team, Roles &amp; Moderation
           </h1>
           <p className="text-xs text-neutral-400 mt-0.5">
-            Discord-style role hierarchy, staff roster, comment reports, and announcements in one hub.
+            Discord-style role hierarchy, staff roster, and comment reports in one hub.
           </p>
         </div>
 
@@ -211,7 +187,6 @@ export default function AdminTeamPage() {
             { id: "roles" as const, label: "Discord Roles", icon: Shield },
             { id: "members" as const, label: "Members", icon: Users },
             { id: "moderation" as const, label: `Mod Queue (${studio.modQueue.filter((m) => m.status === "open").length})`, icon: Gavel },
-            { id: "announcements" as const, label: "Announcements", icon: Megaphone },
           ].map((t) => (
             <button
               key={t.id}
@@ -456,52 +431,6 @@ export default function AdminTeamPage() {
               )}
             </div>
           ))}
-        </div>
-      )}
-
-      {/* TAB 4: ANNOUNCEMENTS */}
-      {tab === "announcements" && (
-        <div className="space-y-5">
-          <div className="rounded-2xl border border-white/10 bg-[var(--surface-1)]/90 p-5 space-y-3">
-            <h3 className="text-sm font-bold text-white">Create Sitewide Announcement</h3>
-            <Input
-              value={annTitle}
-              onChange={(e) => setAnnTitle(e.target.value)}
-              placeholder="Announcement title"
-              className="bg-black/50 border-white/15"
-            />
-            <Input
-              value={annMessage}
-              onChange={(e) => setAnnMessage(e.target.value)}
-              placeholder="Short banner message shown to readers..."
-              className="bg-black/50 border-white/15"
-            />
-            <Button onClick={handlePostAnnouncement} size="sm" className="bg-purple-600 hover:bg-purple-500 text-xs">
-              Publish Announcement
-            </Button>
-          </div>
-
-          <div className="space-y-2">
-            {studio.announcements.map((a) => (
-              <div
-                key={a.id}
-                className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-[var(--surface-1)]/90 px-4 py-3"
-              >
-                <div>
-                  <div className="text-sm font-semibold text-white">{a.title}</div>
-                  <div className="text-xs text-neutral-400">{a.message}</div>
-                </div>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => deleteAnnouncement(a.id)}
-                  className="border-rose-500/30 text-rose-300"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </Button>
-              </div>
-            ))}
-          </div>
         </div>
       )}
     </div>

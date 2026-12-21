@@ -16,7 +16,8 @@ import { useAuth } from "@/hooks/useAuth";
 import { supabase, isSupabaseConfigured } from "@/integrations/supabase/client";
 import { isDemoAdminSession } from "@/lib/demo-auth";
 import { useLiveSiteSettings } from "@/lib/site-settings-store";
-import { useAdminProfile } from "@/lib/admin-profile-store";
+import { saveAdminProfile, useAdminProfile } from "@/lib/admin-profile-store";
+import { PROFILE_SYNC_EVENT, loadLocalProfilePrefs } from "@/lib/roles-store";
 import { BrandLogo } from "@/components/BrandLogo";
 
 type NavEntry = {
@@ -64,6 +65,40 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const adminProfile = useAdminProfile();
   const [userRoles, setUserRoles] = useState<string[]>([]);
   const [rolesLoading, setRolesLoading] = useState(true);
+
+  useEffect(() => {
+    const syncLocal = () => {
+      const lp = loadLocalProfilePrefs();
+      if (lp.displayName || lp.avatarUrl) {
+        saveAdminProfile({
+          ...(lp.displayName ? { staffAlias: lp.displayName } : {}),
+          ...(lp.avatarUrl !== undefined ? { avatarUrl: lp.avatarUrl || "" } : {}),
+          ...(lp.accentHex ? { accentColor: lp.accentHex } : {}),
+        });
+      }
+    };
+    window.addEventListener(PROFILE_SYNC_EVENT, syncLocal);
+    if (isSupabaseConfigured() && user?.id) {
+      void supabase
+        .from("profiles")
+        .select("display_name, username, avatar_url, accent_color, staff_profile")
+        .eq("user_id", user.id)
+        .maybeSingle()
+        .then(({ data }) => {
+          if (!data) return;
+          const sp = (data.staff_profile && typeof data.staff_profile === "object"
+            ? data.staff_profile
+            : {}) as Record<string, any>;
+          saveAdminProfile({
+            staffAlias: data.display_name || sp.staffAlias || data.username || "Group Lead",
+            avatarUrl: data.avatar_url || "",
+            accentColor: data.accent_color || sp.accentColor || "#a855f7",
+            ...(sp.staffTitle ? { staffTitle: sp.staffTitle } : {}),
+          });
+        });
+    }
+    return () => window.removeEventListener(PROFILE_SYNC_EVENT, syncLocal);
+  }, [user?.id]);
 
   const isDemoMode = !isSupabaseConfigured();
 

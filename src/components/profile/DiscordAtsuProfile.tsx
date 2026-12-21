@@ -102,6 +102,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { saveAdminProfile } from "@/lib/admin-profile-store";
 import { ProfileMomentsContent } from "@/components/moments/ProfileMomentsContent";
 
 type ProfileTab = "overview" | "bookmarks" | "history" | "activity" | "lists" | "badges" | "moments" | "customize";
@@ -547,6 +548,14 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
         saveLocalProfilePrefs(next);
         return next;
       });
+      // Mirror live Reader Profile into Admin Staff Profile cache
+      saveAdminProfile({
+        staffAlias: data.display_name || data.username || "Group Lead",
+        avatarUrl: data.avatar_url || "",
+        staffBio: data.bio || "",
+        discordHandle: data.social_discord || "",
+        accentColor: data.accent_color || "#a855f7",
+      });
     })();
     return () => {
       cancelled = true;
@@ -682,6 +691,8 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
       const next = { ...prefs, avatarUrl: url };
       setPrefs(next);
       saveLocalProfilePrefs(next);
+      saveAdminProfile({ avatarUrl: url });
+      void persistProfilePatch({ avatar_url: url });
       toast.success("Profile picture updated!");
     } catch (err: any) {
       toast.error(err?.message || "Failed to upload profile picture");
@@ -695,6 +706,8 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
     const next = { ...prefs, avatarUrl: "" };
     setPrefs(next);
     saveLocalProfilePrefs(next);
+    saveAdminProfile({ avatarUrl: "" });
+    void persistProfilePatch({ avatar_url: null });
     toast.success("Profile picture removed");
   };
   useEffect(() => {
@@ -907,7 +920,14 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
         } as any)
         .eq("user_id", user.id);
       if (error) throw error;
-      toast.success("Profile saved and synced to your account!");
+      saveAdminProfile({
+        staffAlias: prefs.displayName.trim() || username,
+        avatarUrl: prefs.avatarUrl || "",
+        staffBio: prefs.bio.trim(),
+        discordHandle: prefs.discordHandle.trim(),
+        accentColor: prefs.accentHex || "#a855f7",
+      });
+      toast.success("Profile saved and synced to your account & admin profile!");
     } catch (err: any) {
       toast.error(err?.message || "Could not save profile changes");
     } finally {
@@ -2207,7 +2227,6 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
                 { key: "newChapters" as const, label: "New Chapter Alerts", desc: "Notify when followed series update" },
                 { key: "commentReplies" as const, label: "Comment Replies", desc: "Notify when someone replies to your comment" },
                 { key: "momentLikes" as const, label: "Moment Likes", desc: "Notify when readers like your captured panels" },
-                { key: "announcements" as const, label: "Site Announcements", desc: "Important release and group updates" },
               ].map((n) => (
                 <div key={n.key} className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border-theme)] bg-[var(--surface-1)]/70 px-3.5 py-2.5">
                   <div className="min-w-0">

@@ -15,11 +15,6 @@ import {
 } from "@/lib/site-layout-store";
 import { useLiveSiteSettings } from "@/lib/site-settings-store";
 
-const AnnouncementBanner = dynamic(
-  () => import("@/components/AnnouncementBanner").then((m) => m.AnnouncementBanner),
-  { ssr: false }
-);
-
 const Footer = dynamic(
   () => import("@/components/Footer").then((m) => m.Footer),
   { ssr: true }
@@ -162,12 +157,6 @@ function AppShell({ children }: { children: ReactNode }) {
       </div>
     ) : null;
 
-  const maintenanceBanner = liveSettings.maintenanceMode ? (
-    <div className="relative z-50 border-b border-amber-500/35 bg-amber-950/85 px-4 py-2 text-center text-xs font-medium text-amber-100 backdrop-blur-md">
-      {liveSettings.maintenanceMessage}
-    </div>
-  ) : null;
-
   if (navbarVariant === "sidenav") {
     return (
       <SmoothScrollProvider>
@@ -185,8 +174,6 @@ function AppShell({ children }: { children: ReactNode }) {
             <SimpleSidenav />
           </div>
           <div className="relative z-10 flex min-w-0 flex-1 flex-col pb-[calc(5.25rem+env(safe-area-inset-bottom,0px))] lg:pb-0">
-            {maintenanceBanner}
-            <AnnouncementBanner />
             <main className="flex-1">{children}</main>
             <Footer />
           </div>
@@ -204,10 +191,8 @@ function AppShell({ children }: { children: ReactNode }) {
       <div className="relative flex min-h-screen flex-col bg-background" suppressHydrationWarning>
         {ambientBackdrop}
         <div className="relative z-10 flex min-h-screen flex-col">
-          {maintenanceBanner}
           <ChristmasThemeOverlay />
           <NavigationProgress />
-          <AnnouncementBanner />
           <div data-nav-chrome="spotlight">
             <Navbar />
           </div>
