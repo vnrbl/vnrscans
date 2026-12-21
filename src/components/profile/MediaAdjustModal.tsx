@@ -279,7 +279,7 @@ export function MediaAdjustModal({
                 key={p.label}
                 type="button"
                 onClick={() => setFrame((prev) => ({ ...prev, x: p.x, y: p.y }))}
-                className="rounded-full border border-[var(--border-theme)] bg-[var(--surface-2)] px-3 py-1 text-[11px] font-medium text-foreground hover:border-primary/50 hover:text-primary transition-colors cursor-pointer"
+                className="rounded-full border border-[var(--border-theme)] bg-[var(--surface-2)] px-3 py-1 text-[11px] font-medium text-foreground hover:text-primary transition-colors cursor-pointer"
               >
                 {p.label}
               </button>
@@ -320,7 +320,7 @@ export function MediaAdjustModal({
                   }))
                 }
                 aria-label="Zoom out"
-                className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-[var(--border-theme)] bg-[var(--surface-2)] text-foreground hover:border-primary/50 cursor-pointer"
+                className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-[var(--border-theme)] bg-[var(--surface-2)] text-foreground cursor-pointer"
               >
                 <ZoomOut className="h-3.5 w-3.5" />
               </button>
@@ -342,7 +342,7 @@ export function MediaAdjustModal({
                   }))
                 }
                 aria-label="Zoom in"
-                className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-[var(--border-theme)] bg-[var(--surface-2)] text-foreground hover:border-primary/50 cursor-pointer"
+                className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-[var(--border-theme)] bg-[var(--surface-2)] text-foreground cursor-pointer"
               >
                 <ZoomIn className="h-3.5 w-3.5" />
               </button>

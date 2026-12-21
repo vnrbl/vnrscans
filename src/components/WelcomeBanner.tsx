@@ -165,7 +165,7 @@ export default function WelcomeBanner() {
             type="button"
             onClick={dismiss}
             aria-label="Dismiss welcome message"
-            className="focus-ring flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border-theme)] bg-[var(--surface-2)]/60 text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground cursor-pointer"
+            className="focus-ring flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border-theme)] bg-[var(--surface-2)]/60 text-muted-foreground transition-colors hover:text-foreground cursor-pointer"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>

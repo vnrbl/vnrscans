@@ -220,7 +220,7 @@ export default function AdminDashboardPage() {
               return (
                 <div
                   key={ch.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-black/35 px-4 py-3 hover:border-white/20 transition-colors"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-black/35 px-4 py-3 transition-colors"
                 >
                   <div className="min-w-0 flex-1 space-y-0.5">
                     <div className="flex flex-wrap items-center gap-2">
@@ -280,7 +280,7 @@ export default function AdminDashboardPage() {
           <Link
             key={card.href}
             href={card.href}
-            className="group rounded-2xl border border-white/10 bg-[var(--surface-1)]/90 hover:border-purple-500/45 p-4 space-y-2 transition-all"
+            className="group rounded-2xl border border-white/10 bg-[var(--surface-1)]/90 p-4 space-y-2 transition-all"
           >
             <div className="flex items-center justify-between">
               <card.icon className="h-5 w-5 text-purple-400" />

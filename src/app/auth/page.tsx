@@ -395,7 +395,7 @@ export default function AuthPage() {
           </Link>
           <Link
             href="/home"
-            className="inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-black/45 px-3.5 py-1.5 text-xs font-medium text-neutral-300 backdrop-blur-md transition-colors hover:border-primary/40 hover:text-white"
+            className="inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-black/45 px-3.5 py-1.5 text-xs font-medium text-neutral-300 backdrop-blur-md transition-colors hover:text-white"
           >
             <Compass className="h-3.5 w-3.5 text-primary" />
             Back to Home
@@ -683,7 +683,7 @@ export default function AuthPage() {
                     type="button"
                     disabled={loading}
                     onClick={() => onOAuthSignIn("google")}
-                    className="flex h-11 items-center justify-center gap-2 rounded-xl border border-white/12 bg-white/[0.03] px-3 text-sm font-medium text-neutral-200 transition-all hover:border-white/25 hover:bg-white/[0.07] hover:text-white cursor-pointer disabled:opacity-60"
+                    className="flex h-11 items-center justify-center gap-2 rounded-xl border border-white/12 bg-white/[0.03] px-3 text-sm font-medium text-neutral-200 transition-all hover:bg-white/[0.07] hover:text-white cursor-pointer disabled:opacity-60"
                   >
                     <GoogleGlyph />
                     Google
@@ -692,7 +692,7 @@ export default function AuthPage() {
                     type="button"
                     disabled={loading}
                     onClick={() => onOAuthSignIn("discord")}
-                    className="flex h-11 items-center justify-center gap-2 rounded-xl border border-white/12 bg-white/[0.03] px-3 text-sm font-medium text-neutral-200 transition-all hover:border-white/25 hover:bg-white/[0.07] hover:text-white cursor-pointer disabled:opacity-60"
+                    className="flex h-11 items-center justify-center gap-2 rounded-xl border border-white/12 bg-white/[0.03] px-3 text-sm font-medium text-neutral-200 transition-all hover:bg-white/[0.07] hover:text-white cursor-pointer disabled:opacity-60"
                   >
                     <DiscordGlyph />
                     Discord

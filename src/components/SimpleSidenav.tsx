@@ -768,8 +768,8 @@ export function SimpleSidenav() {
               className={cn(
                 "group relative flex items-center transition-all duration-200",
                 isSlim
-                  ? "mx-auto h-10 w-10 justify-center rounded-xl border border-white/12 bg-white/[0.05] hover:border-white/25 hover:bg-white/[0.1]"
-                  : "gap-2.5 rounded-2xl border border-white/[0.09] bg-gradient-to-br from-white/[0.06] to-white/[0.02] hover:from-white/[0.1] hover:border-white/20 p-2 shadow-sm"
+                  ? "mx-auto h-10 w-10 justify-center rounded-xl border border-white/12 bg-white/[0.05] hover:bg-white/[0.1]"
+                  : "gap-2.5 rounded-2xl border border-white/[0.09] bg-gradient-to-br from-white/[0.06] to-white/[0.02] hover:from-white/[0.1] p-2 shadow-sm"
               )}
             >
               <div className="relative h-9 w-9 shrink-0">

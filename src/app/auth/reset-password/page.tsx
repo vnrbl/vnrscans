@@ -76,7 +76,7 @@ function ResetPasswordForm() {
   const isReady = user && !exchanging && !exchangeError;
 
   return (
-    <div className="relative z-10 w-full max-w-[440px] card-spacex bg-surface-1 p-8 hover:border-hairline-strong transition-all duration-300">
+    <div className="relative z-10 w-full max-w-[440px] card-spacex bg-surface-1 p-8 transition-all duration-300">
       {/* Brand logo */}
       <div className="mb-8 flex flex-col items-center">
         <div className="mb-4 grid h-14 w-14 place-items-center rounded border border-neutral-850 bg-neutral-950">

@@ -619,7 +619,7 @@ function UploadStudioInner() {
               className={`rounded-2xl border-2 border-dashed p-8 text-center transition-all ${
                 dropActive
                   ? "border-purple-400 bg-purple-500/15"
-                  : "border-white/15 bg-[var(--surface-1)]/70 hover:border-purple-500/45"
+                  : "border-white/15 bg-[var(--surface-1)]/70"
               }`}
             >
               {processing ? (

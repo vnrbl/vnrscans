@@ -110,7 +110,7 @@ export default function CharacterProfileClient({
 
           <Link
             href={`/title/${series.slug}`}
-            className="flex items-center gap-2 text-xs font-bold px-3 py-1.5 rounded-xl border border-neutral-800 hover:border-purple-500/50 hover:text-white bg-neutral-900/80 transition-colors shrink-0 ml-3"
+            className="flex items-center gap-2 text-xs font-bold px-3 py-1.5 rounded-xl border border-neutral-800 hover:text-white bg-neutral-900/80 transition-colors shrink-0 ml-3"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>Back to Series</span>
@@ -179,7 +179,7 @@ export default function CharacterProfileClient({
                   href={character.sourceUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-full max-w-[280px] md:max-w-none flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl border border-neutral-800 hover:border-purple-500/50 bg-neutral-900/60 hover:bg-neutral-800/80 text-xs font-bold text-neutral-300 hover:text-white transition-all shadow-md"
+                  className="w-full max-w-[280px] md:max-w-none flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl border border-neutral-800 bg-neutral-900/60 hover:bg-neutral-800/80 text-xs font-bold text-neutral-300 hover:text-white transition-all shadow-md"
                 >
                   <span>Read on Fandom Wiki</span>
                   <ExternalLink className="h-3.5 w-3.5 text-purple-400" />
@@ -582,7 +582,7 @@ export default function CharacterProfileClient({
                     <div
                       className={`p-4 rounded-2xl border transition-all duration-300 space-y-2 h-full flex flex-col justify-between ${
                         targetCharacter
-                          ? "border-white/10 bg-neutral-950/80 hover:border-purple-500/50 hover:shadow-xl hover:shadow-purple-950/30"
+                          ? "border-white/10 bg-neutral-950/80 hover:shadow-xl hover:shadow-purple-950/30"
                           : "border-neutral-800 bg-neutral-950/50"
                       }`}
                     >
@@ -718,7 +718,7 @@ export default function CharacterProfileClient({
                 <Link
                   key={c.id}
                   href={`/title/${series.slug}/character/${c.slug}`}
-                  className="flex-shrink-0 w-36 sm:w-44 rounded-2xl overflow-hidden border border-white/10 bg-neutral-950/90 hover:border-purple-500/50 hover:shadow-xl hover:shadow-purple-950/40 transition-all duration-300 group"
+                  className="flex-shrink-0 w-36 sm:w-44 rounded-2xl overflow-hidden border border-white/10 bg-neutral-950/90 hover:shadow-xl hover:shadow-purple-950/40 transition-all duration-300 group"
                 >
                   <div className="aspect-[4/5] w-full bg-neutral-950 overflow-hidden relative">
                     {c.imageUrl ? (

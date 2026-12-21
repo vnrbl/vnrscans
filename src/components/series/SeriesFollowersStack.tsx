@@ -238,7 +238,7 @@ export function SeriesFollowersStack({
                       <img
                         src={follower.avatarUrl}
                         alt={follower.username}
-                        className="h-9 w-9 rounded-full object-cover border border-neutral-800 group-hover:border-neutral-600 transition-colors shrink-0"
+                        className="h-9 w-9 rounded-full object-cover border border-neutral-800 transition-colors shrink-0"
                       />
                     ) : (
                       <div className="h-9 w-9 rounded-full bg-neutral-900 border border-neutral-800 flex items-center justify-center font-bold text-xs text-neutral-400 shrink-0">

@@ -320,7 +320,7 @@ function SeriesCard({ series }: { series: any }) {
     <Link
       to="/title/$slug"
       params={{ slug: series.slug }}
-      className="group overflow-hidden rounded-xl border border-border/30 bg-card/35 p-1.5 transition-all duration-300 hover:border-primary/50 hover:bg-card/65 hover:shadow-lg hover:shadow-primary/5"
+      className="group overflow-hidden rounded-xl border border-border/30 bg-card/35 p-1.5 transition-all duration-300 hover:bg-card/65 hover:shadow-lg hover:shadow-primary/5"
     >
       <div className="aspect-[2/3] overflow-hidden rounded-lg bg-secondary relative shadow-sm border border-border/10">
         <OptimizedImage

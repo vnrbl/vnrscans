@@ -4812,7 +4812,7 @@ function ChapterLikeAndMemes({
             className={`group relative flex items-center gap-3 px-9 py-4 rounded-full font-bold text-base transition-all duration-300 transform active:scale-95 cursor-pointer shadow-xl select-none ${
               isLiked
                 ? "text-white shadow-lg ring-2 ring-white/30 scale-105"
-                : "bg-secondary/80 hover:bg-pink-500/10 text-foreground border border-border hover:border-pink-500/40 hover:text-pink-400"
+                : "bg-secondary/80 hover:bg-pink-500/10 text-foreground border border-border hover:text-pink-400"
             }`}
           >
             <Heart
@@ -6056,7 +6056,7 @@ function ChapterComments({
                   className={`flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-all duration-200 hover:scale-105 active:scale-95 cursor-pointer select-none ${
                     active
                       ? "border-primary/60 bg-primary/10 text-primary shadow-[0_0_10px_rgba(139,92,246,0.15)]"
-                      : "border-border/50 bg-background/30 hover:border-border hover:bg-muted/40 hover:text-foreground text-muted-foreground"
+                      : "border-border/50 bg-background/30 hover:bg-muted/40 hover:text-foreground text-muted-foreground"
                   }`}
                   title={reaction.label}
                 >

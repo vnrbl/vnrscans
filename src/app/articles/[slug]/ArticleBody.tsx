@@ -166,7 +166,7 @@ export default function ArticleBody({ article }: { article: Article }) {
                 {section.seriesList.map((series, idx) => (
                   <div
                     key={series.slug}
-                    className="group rounded-2xl border border-border/70 bg-surface-1/40 hover:border-purple-500/40 hover:bg-surface-1/70 transition-all p-4 sm:p-6 shadow-lg"
+                    className="group rounded-2xl border border-border/70 bg-surface-1/40 hover:bg-surface-1/70 transition-all p-4 sm:p-6 shadow-lg"
                   >
                     <div className="flex flex-col sm:flex-row gap-5 items-start">
                       {/* Series Cover Image */}
@@ -270,7 +270,7 @@ export default function ArticleBody({ article }: { article: Article }) {
             {article.faq.map((item) => (
               <details
                 key={item.question}
-                className="group rounded-xl border border-border/60 bg-surface-1/40 transition-colors hover:border-purple-500/30"
+                className="group rounded-xl border border-border/60 bg-surface-1/40 transition-colors"
               >
                 <summary className="cursor-pointer list-none px-5 py-4 text-sm sm:text-base font-semibold text-white flex items-center justify-between">
                   <span>{item.question}</span>
@@ -319,7 +319,7 @@ export default function ArticleBody({ article }: { article: Article }) {
             <Link
               key={a.slug}
               href={`/articles/${a.slug}`}
-              className="group rounded-xl border border-border/60 bg-surface-1/40 p-4 transition-all hover:border-purple-500/50 hover:bg-surface-1/70"
+              className="group rounded-xl border border-border/60 bg-surface-1/40 p-4 transition-all hover:bg-surface-1/70"
             >
               <span className="text-3xs font-semibold uppercase tracking-wider text-purple-300 block mb-1">
                 {a.category}

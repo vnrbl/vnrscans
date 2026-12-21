@@ -156,7 +156,7 @@ export function LiveWebGifPicker({
               className={`shrink-0 px-2.5 py-1 rounded-full text-[10px] sm:text-[11px] font-semibold transition-all cursor-pointer select-none ${
                 isSelected
                   ? "bg-primary text-primary-foreground shadow-sm shadow-primary/20 scale-105"
-                  : "bg-secondary/70 text-muted-foreground hover:bg-secondary hover:text-foreground hover:border-border/60"
+                  : "bg-secondary/70 text-muted-foreground hover:bg-secondary hover:text-foreground"
               }`}
             >
               {topic.label}
@@ -204,7 +204,7 @@ export function LiveWebGifPicker({
                 key={gif.id}
                 type="button"
                 onClick={() => onSelectGif({ url: gif.url, title: gif.title })}
-                className="group relative aspect-video sm:aspect-square w-full rounded-xl overflow-hidden border border-border/40 bg-secondary/30 hover:border-primary/60 hover:shadow-md hover:shadow-primary/10 transition-all duration-200 transform active:scale-95 cursor-pointer text-left focus:outline-none focus:ring-2 focus:ring-primary"
+                className="group relative aspect-video sm:aspect-square w-full rounded-xl overflow-hidden border border-border/40 bg-secondary/30 hover:shadow-md hover:shadow-primary/10 transition-all duration-200 transform active:scale-95 cursor-pointer text-left focus:outline-none focus:ring-2 focus:ring-primary"
                 title={gif.title}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}

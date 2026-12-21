@@ -3,11 +3,14 @@
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
+  ArrowDown,
+  ArrowUp,
   ChevronDown,
   ChevronUp,
   Edit3,
   Plus,
   Search,
+  Sparkles,
   Star,
   Trash2,
   UploadCloud,
@@ -24,7 +27,19 @@ import {
   type StudioSeries,
 } from "@/lib/studio-store";
 import { appendAdminActivity } from "@/lib/admin-profile-store";
-import { deleteDbSeries, fetchAdminDashboardKpis, upsertDbSeries } from "@/lib/admin-db";
+import {
+  MAX_SPOTLIGHT_SLIDES,
+  addDbCarouselItem,
+  deleteDbCarouselItem,
+  deleteDbSeries,
+  fetchAdminCarouselItems,
+  fetchAdminDashboardKpis,
+  fillAllSeriesToCarousel,
+  reorderDbCarouselItems,
+  updateDbCarouselItem,
+  upsertDbSeries,
+  type AdminCarouselItem,
+} from "@/lib/admin-db";
 import { isSupabaseConfigured } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -42,6 +57,34 @@ export default function AdminCatalogPage() {
   const [expandedSlug, setExpandedSlug] = useState<string | null>(null);
   const [editing, setEditing] = useState<StudioSeries | null>(null);
   const [liveSeries, setLiveSeries] = useState<StudioSeries[] | null>(null);
+  const [deckItems, setDeckItems] = useState<AdminCarouselItem[]>([]);
+  const [deckLoading, setDeckLoading] = useState(false);
+  const [deckOpen, setDeckOpen] = useState(true);
+  const [selectedAddSeriesId, setSelectedAddSeriesId] = useState("");
+  const [editingSlideId, setEditingSlideId] = useState<string | null>(null);
+  const [slideDraft, setSlideDraft] = useState<{
+    headline_top: string;
+    headline_bottom: string;
+    accent_tagline: string;
+    banner_url: string;
+  }>({ headline_top: "", headline_bottom: "", accent_tagline: "", banner_url: "" });
+
+  const revalidateHome = () => {
+    void fetch("/api/revalidate", { method: "POST" }).catch(() => {});
+  };
+
+  const refreshDeck = async () => {
+    if (!isSupabaseConfigured()) return;
+    setDeckLoading(true);
+    try {
+      const items = await fetchAdminCarouselItems();
+      setDeckItems(items);
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to load Spotlight Deck");
+    } finally {
+      setDeckLoading(false);
+    }
+  };
 
   useEffect(() => {
     if (!isSupabaseConfigured()) return;
@@ -49,12 +92,134 @@ export default function AdminCatalogPage() {
     void fetchAdminDashboardKpis().then((res) => {
       if (!cancelled && res && res.series.length > 0) setLiveSeries(res.series);
     });
+    void fetchAdminCarouselItems()
+      .then((items) => {
+        if (!cancelled) setDeckItems(items);
+      })
+      .catch(() => {});
     return () => {
       cancelled = true;
     };
   }, []);
 
   const catalogSeries = liveSeries ?? studio.series;
+
+  const availableForDeck = useMemo(() => {
+    const usedIds = new Set(deckItems.map((d) => d.series_id));
+    return catalogSeries.filter((s) => s.id && !usedIds.has(s.id));
+  }, [catalogSeries, deckItems]);
+
+  const handleAddSlide = async () => {
+    if (!selectedAddSeriesId) {
+      toast.error("Select a series to add");
+      return;
+    }
+    const target = catalogSeries.find((s) => s.id === selectedAddSeriesId);
+    const words = (target?.title || "").trim().split(/\s+/);
+    const mid = Math.ceil(words.length / 2);
+    try {
+      await addDbCarouselItem(selectedAddSeriesId, {
+        headline_top: words.slice(0, mid).join(" ").toUpperCase(),
+        headline_bottom: (words.slice(mid).join(" ") || "READ NOW").toUpperCase(),
+        accent_tagline: "PREMIUM SCANLATION EDITION",
+      });
+      setSelectedAddSeriesId("");
+      await refreshDeck();
+      revalidateHome();
+      toast.success(`Added ${target?.title || "series"} to Spotlight Deck`);
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to add slide");
+    }
+  };
+
+  const handleFillDeck = async () => {
+    try {
+      const added = await fillAllSeriesToCarousel(
+        catalogSeries.map((s) => ({ id: s.id, slug: s.slug, title: s.title }))
+      );
+      await refreshDeck();
+      revalidateHome();
+      toast.success(
+        added > 0
+          ? `Added ${added} series to Spotlight Deck`
+          : "Spotlight Deck already has all available series"
+      );
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to fill Spotlight Deck");
+    }
+  };
+
+  const handleMoveSlide = async (idx: number, direction: -1 | 1) => {
+    const targetIdx = idx + direction;
+    if (targetIdx < 0 || targetIdx >= deckItems.length) return;
+    const next = [...deckItems];
+    const [moved] = next.splice(idx, 1);
+    next.splice(targetIdx, 0, moved);
+    setDeckItems(next.map((item, i) => ({ ...item, position: i + 1 })));
+    try {
+      await reorderDbCarouselItems(next.map((item) => item.id));
+      revalidateHome();
+      toast.success("Reordered Spotlight Deck");
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to reorder slides");
+      await refreshDeck();
+    }
+  };
+
+  const handleToggleSlideActive = async (item: AdminCarouselItem, active: boolean) => {
+    setDeckItems((prev) => prev.map((d) => (d.id === item.id ? { ...d, is_active: active } : d)));
+    try {
+      await updateDbCarouselItem(item.id, { is_active: active });
+      revalidateHome();
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to update slide visibility");
+      await refreshDeck();
+    }
+  };
+
+  const openSlideCopyEditor = (item: AdminCarouselItem) => {
+    if (editingSlideId === item.id) {
+      setEditingSlideId(null);
+      return;
+    }
+    setEditingSlideId(item.id);
+    setSlideDraft({
+      headline_top: item.headline_top || "",
+      headline_bottom: item.headline_bottom || "",
+      accent_tagline: item.accent_tagline || "",
+      banner_url: item.banner_url || "",
+    });
+  };
+
+  const handleSaveSlideCopy = async (id: string) => {
+    try {
+      await updateDbCarouselItem(id, {
+        headline_top: slideDraft.headline_top.trim() || null,
+        headline_bottom: slideDraft.headline_bottom.trim() || null,
+        accent_tagline: slideDraft.accent_tagline.trim() || null,
+        banner_url: slideDraft.banner_url.trim() || null,
+      });
+      await refreshDeck();
+      revalidateHome();
+      setEditingSlideId(null);
+      toast.success("Saved Spotlight slide copy");
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to save slide copy");
+    }
+  };
+
+  const handleDeleteSlide = async (item: AdminCarouselItem) => {
+    try {
+      await deleteDbCarouselItem(item.id);
+      const remaining = deckItems.filter((d) => d.id !== item.id);
+      await reorderDbCarouselItems(remaining.map((r) => r.id));
+      await refreshDeck();
+      revalidateHome();
+      toast.success(`Removed ${item.series?.title || "slide"} from deck`);
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to remove slide");
+    }
+  };
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -124,6 +289,229 @@ export default function AdminCatalogPage() {
           <Plus className="mr-1.5 h-3.5 w-3.5" />
           Add Series
         </Button>
+      </div>
+
+      {/* Big Card Deck / Hero Spotlight Manager (Up to 20 Slides) */}
+      <div className="rounded-2xl border border-white/10 bg-[var(--surface-1)]/90 overflow-hidden">
+        <div className="p-5 flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-0.5">
+            <div className="flex items-center gap-2">
+              <Sparkles className="h-4 w-4 text-primary" />
+              <h2 className="text-base font-bold text-white">
+                Big Card Deck / Hero Spotlight Manager
+              </h2>
+              <Badge variant="outline" className="font-mono text-[10px] border-white/15">
+                {deckItems.length} / {MAX_SPOTLIGHT_SLIDES} slides
+              </Badge>
+            </div>
+            <p className="text-xs text-neutral-400">
+              Control order, visibility, headlines, typing tagline, and banner image for up to 20 homepage hero cards.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={handleFillDeck}
+              disabled={deckLoading || !isSupabaseConfigured() || deckItems.length >= MAX_SPOTLIGHT_SLIDES}
+              className="h-8 text-xs border-white/15"
+            >
+              Fill Up to 20
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setDeckOpen((v) => !v)}
+              className="h-8 text-xs border-white/15"
+            >
+              {deckOpen ? "Collapse" : "Expand"}
+              {deckOpen ? <ChevronUp className="ml-1 h-3.5 w-3.5" /> : <ChevronDown className="ml-1 h-3.5 w-3.5" />}
+            </Button>
+          </div>
+        </div>
+
+        {deckOpen && (
+          <div className="border-t border-white/[0.08] p-4 sm:p-5 space-y-4">
+            {/* Add series control */}
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                value={selectedAddSeriesId}
+                onChange={(e) => setSelectedAddSeriesId(e.target.value)}
+                disabled={deckItems.length >= MAX_SPOTLIGHT_SLIDES || availableForDeck.length === 0}
+                className="h-9 flex-1 min-w-[220px] rounded-lg border border-white/15 bg-black/40 px-3 text-xs text-white"
+              >
+                <option value="" className="bg-[var(--surface-2)]">
+                  {availableForDeck.length === 0
+                    ? "All catalog series are already in the deck"
+                    : "Select a series to add to Spotlight Deck..."}
+                </option>
+                {availableForDeck.map((s) => (
+                  <option key={s.id} value={s.id} className="bg-[var(--surface-2)]">
+                    {s.title} ({s.type})
+                  </option>
+                ))}
+              </select>
+              <Button
+                size="sm"
+                onClick={handleAddSlide}
+                disabled={!selectedAddSeriesId || deckItems.length >= MAX_SPOTLIGHT_SLIDES}
+                className="h-9 text-xs bg-primary text-primary-foreground"
+              >
+                <Plus className="mr-1 h-3.5 w-3.5" />
+                Add Slide
+              </Button>
+            </div>
+
+            {deckItems.length === 0 ? (
+              <div className="rounded-xl bg-black/25 px-4 py-6 text-center text-xs text-neutral-400">
+                No slides in the Spotlight Deck yet. Select a series above or click &ldquo;Fill Up to 20&rdquo;.
+              </div>
+            ) : (
+              <div className="space-y-2 max-h-[520px] overflow-y-auto pr-1" data-lenis-prevent>
+                {deckItems.map((item, idx) => {
+                  const isEditing = editingSlideId === item.id;
+                  return (
+                    <div
+                      key={item.id}
+                      className="rounded-xl border border-white/[0.08] bg-black/30 p-3 space-y-3"
+                    >
+                      <div className="flex flex-wrap items-center gap-3">
+                        <span className="font-mono text-xs font-bold text-neutral-400 w-7 shrink-0">
+                          #{String(idx + 1).padStart(2, "0")}
+                        </span>
+                        <img
+                          src={item.series?.cover_url || "/brand/mommyscans-hero.jpg?v=manhwa2k"}
+                          alt={item.series?.title || "Slide"}
+                          className="h-14 w-10 rounded-md object-cover bg-black shrink-0"
+                        />
+                        <div className="min-w-0 flex-1 space-y-0.5">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-sm font-semibold text-white truncate">
+                              {item.series?.title || "Unknown Series"}
+                            </span>
+                            {!item.is_active && (
+                              <Badge variant="outline" className="text-[10px] border-white/15 text-neutral-400">
+                                Hidden
+                              </Badge>
+                            )}
+                          </div>
+                          <div className="text-[11px] font-mono text-neutral-400 truncate">
+                            {item.headline_top || "—"} / {item.headline_bottom || "—"} •{" "}
+                            <span className="text-primary">{item.accent_tagline || "No custom tagline"}</span>
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <div className="flex items-center gap-1.5 pr-1 text-[11px] text-neutral-400">
+                            <Switch
+                              checked={item.is_active}
+                              onCheckedChange={(v) => void handleToggleSlideActive(item, v)}
+                            />
+                          </div>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => void handleMoveSlide(idx, -1)}
+                            disabled={idx === 0}
+                            className="h-8 w-8 p-0 border-white/15"
+                            aria-label="Move slide up"
+                          >
+                            <ArrowUp className="h-3.5 w-3.5" />
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => void handleMoveSlide(idx, 1)}
+                            disabled={idx === deckItems.length - 1}
+                            className="h-8 w-8 p-0 border-white/15"
+                            aria-label="Move slide down"
+                          >
+                            <ArrowDown className="h-3.5 w-3.5" />
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => openSlideCopyEditor(item)}
+                            className="h-8 text-xs border-white/15"
+                          >
+                            <Edit3 className="h-3 w-3 mr-1" />
+                            Copy
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => void handleDeleteSlide(item)}
+                            className="h-8 w-8 p-0 border-rose-500/25 text-rose-300"
+                            aria-label="Remove slide"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+                      </div>
+
+                      {isEditing && (
+                        <div className="grid gap-3 sm:grid-cols-2 pt-2 border-t border-white/[0.08]">
+                          <div className="space-y-1">
+                            <Label className="text-[11px]">Headline Top</Label>
+                            <Input
+                              value={slideDraft.headline_top}
+                              onChange={(e) => setSlideDraft((p) => ({ ...p, headline_top: e.target.value }))}
+                              placeholder="MOUNT HUA"
+                              className="h-9 bg-black/50 border-white/15 text-xs"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <Label className="text-[11px]">Headline Bottom</Label>
+                            <Input
+                              value={slideDraft.headline_bottom}
+                              onChange={(e) => setSlideDraft((p) => ({ ...p, headline_bottom: e.target.value }))}
+                              placeholder="REBORN"
+                              className="h-9 bg-black/50 border-white/15 text-xs"
+                            />
+                          </div>
+                          <div className="space-y-1 sm:col-span-2">
+                            <Label className="text-[11px]">Typing Tagline (Animated Accent Line)</Label>
+                            <Input
+                              value={slideDraft.accent_tagline}
+                              onChange={(e) => setSlideDraft((p) => ({ ...p, accent_tagline: e.target.value }))}
+                              placeholder="PETALS STRIKE LIKE STEEL"
+                              className="h-9 bg-black/50 border-white/15 text-xs"
+                            />
+                          </div>
+                          <div className="space-y-1 sm:col-span-2">
+                            <Label className="text-[11px]">Custom Banner URL (optional — defaults to cover)</Label>
+                            <Input
+                              value={slideDraft.banner_url}
+                              onChange={(e) => setSlideDraft((p) => ({ ...p, banner_url: e.target.value }))}
+                              placeholder="https://..."
+                              className="h-9 bg-black/50 border-white/15 text-xs font-mono"
+                            />
+                          </div>
+                          <div className="sm:col-span-2 flex justify-end gap-2">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => setEditingSlideId(null)}
+                              className="h-8 text-xs border-white/15"
+                            >
+                              Cancel
+                            </Button>
+                            <Button
+                              size="sm"
+                              onClick={() => void handleSaveSlideCopy(item.id)}
+                              className="h-8 text-xs bg-primary text-primary-foreground"
+                            >
+                              Save Slide Copy
+                            </Button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Filters */}

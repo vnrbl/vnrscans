@@ -409,7 +409,7 @@ export default function HomeHistoryContent({
                     variant="outline"
                     size="sm"
                     onClick={() => setInfiniteCount((prev) => Math.min(prev + PAGE_SIZE, totalItems))}
-                    className="h-8 text-xs cursor-pointer border-purple-500/30 hover:border-purple-500/60"
+                    className="h-8 text-xs cursor-pointer border-purple-500/30"
                   >
                     Load More
                   </Button>
@@ -782,7 +782,7 @@ function GroupedSeriesCard({
   );
 
   return (
-    <article className="group overflow-hidden rounded-xl border border-border/40 bg-card/70 backdrop-blur-sm p-4 transition-all hover:border-primary/50 hover:shadow-lg hover:shadow-primary/10">
+    <article className="group overflow-hidden rounded-xl border border-border/40 bg-card/70 backdrop-blur-sm p-4 transition-all hover:shadow-lg hover:shadow-primary/10">
       <div className="flex gap-4 items-stretch">
         {/* Cover Image touching the bottom without cutting any part */}
         <Link
@@ -918,7 +918,7 @@ function HistoryChapterCard({
     : 0;
 
   return (
-    <article className="group glass-card flex flex-col h-full rounded-lg overflow-hidden hover-lift transition-all border border-border/40 hover:border-purple-500/50">
+    <article className="group glass-card flex flex-col h-full rounded-lg overflow-hidden hover-lift transition-all border border-border/40">
       <Link
         to="/title/$titleSlug/$chapterSlug"
         params={{ titleSlug: seriesSlug, chapterSlug: chapter.slug }}

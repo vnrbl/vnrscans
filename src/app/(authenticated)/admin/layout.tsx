@@ -237,7 +237,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           {/* Compact Synced Identity Card (links to unified /profile) */}
           <Link
             href="/profile"
-            className="hidden md:flex mt-auto items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.03] hover:border-purple-500/40 p-2.5 transition-colors"
+            className="hidden md:flex mt-auto items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.03] p-2.5 transition-colors"
           >
             <div
               className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-lg border border-white/15 text-xs font-bold text-white"
@@ -289,7 +289,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               </Link>
               <Link
                 href="/home"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-black/40 hover:border-white/30 px-3 py-1.5 text-xs font-medium text-neutral-300 hover:text-white transition-colors"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-black/40 px-3 py-1.5 text-xs font-medium text-neutral-300 hover:text-white transition-colors"
               >
                 Live Site
                 <ExternalLink className="h-3 w-3" />

@@ -940,7 +940,7 @@ export default function StandaloneSecuritySOC() {
                     className={`px-3.5 py-1.5 rounded-xl text-xs font-bold uppercase transition-all duration-200 cursor-pointer ${
                       isActive
                         ? "bg-primary text-primary-foreground shadow-sm"
-                        : "bg-background text-muted-foreground border border-border/50 hover:text-foreground hover:border-border"
+                        : "bg-background text-muted-foreground border border-border/50 hover:text-foreground"
                     }`}
                   >
                     {f === "all" ? "All Logs" : f}

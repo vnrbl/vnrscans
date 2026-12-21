@@ -537,7 +537,6 @@
     animation: beamShineSweep 1.2s ease-in-out;
   }
   .btn-ghost-pill:hover {
-    border-color: rgba(255, 255, 255, 0.35);
     background: rgba(20, 20, 25, 0.85);
     transform: scale(1.02);
   }
@@ -615,7 +614,6 @@
   }
 
   .liquid-glass-card:hover {
-    border-color: var(--glass-border-hover);
     box-shadow: 0 8px 32px rgba(0, 0, 0, 0.55);
   }
 
@@ -651,7 +649,6 @@
     transition: border-color 0.2s ease;
   }
   .card-spacex:hover {
-    border-color: var(--hairline-strong);
   }
 
   /*
@@ -714,7 +711,6 @@
     transition: border-color 0.25s ease, box-shadow 0.25s ease;
   }
   .glass-panel:hover {
-    border-color: var(--glass-border-hover);
   }
 
   .glass-card {
@@ -723,7 +719,6 @@
     transition: border-color 0.2s ease, box-shadow 0.25s ease, transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
   }
   .glass-card:hover {
-    border-color: var(--glass-border-hover);
     box-shadow: 0 8px 28px -10px rgba(0, 0, 0, 0.65);
   }
 
@@ -1304,7 +1299,6 @@ body {
 }
 
 .bento-surface:hover {
-  border-color: var(--accent-hex, rgba(255, 255, 255, 0.18));
 }
 
 /* Native CSS scroll-driven progress rail (Modern Web Guidance) */
@@ -1464,7 +1458,6 @@ html[data-color-theme="christmas-noir"] ::selection {
 
 html[data-color-theme="christmas-noir"] .bento-surface:hover,
 html[data-color-theme="christmas-noir"] .glass-card:hover {
-  border-color: rgba(251, 191, 36, 0.36);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1792,7 +1785,6 @@ html[data-color-theme]:not([data-color-theme="clean-paper"]) {
 .bento-surface:hover,
 .glass-card:hover,
 .editorial-card:hover {
-  border-color: var(--glass-border-hover);
   box-shadow: none;
 }
 
@@ -1913,7 +1905,6 @@ html[data-color-theme="clean-paper"] .editorial-card {
 html[data-color-theme="clean-paper"] .editorial-card:hover,
 html[data-color-theme="clean-paper"] .glass-card:hover,
 html[data-color-theme="clean-paper"] .bento-surface:hover {
-  border-color: rgba(15, 23, 42, 0.24);
   box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
 }
 

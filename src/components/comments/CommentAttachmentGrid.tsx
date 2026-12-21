@@ -83,7 +83,7 @@ export function CommentAttachmentGrid({
         <div className={`mt-2 inline-block max-w-full sm:max-w-md ${className}`}>
           <div
             onClick={() => openLightbox(0)}
-            className="group relative block overflow-hidden rounded-xl border border-border/50 bg-black/40 hover:border-primary/50 transition-all duration-200 shadow-sm cursor-pointer select-none max-w-full"
+            className="group relative block overflow-hidden rounded-xl border border-border/50 bg-black/40 transition-all duration-200 shadow-sm cursor-pointer select-none max-w-full"
           >
             {hasError ? (
               <div className="flex items-center gap-2.5 p-3 bg-secondary/30 rounded-xl border border-border/40">
@@ -184,7 +184,7 @@ export function CommentAttachmentGrid({
       <div
         key={idx}
         onClick={() => openLightbox(idx)}
-        className={`group relative overflow-hidden rounded-xl border border-border/60 bg-black/40 hover:border-primary/60 transition-all duration-200 cursor-pointer select-none shadow-sm ${heightClass}`}
+        className={`group relative overflow-hidden rounded-xl border border-border/60 bg-black/40 transition-all duration-200 cursor-pointer select-none shadow-sm ${heightClass}`}
       >
         {!isLoaded && !hasError && (
           <div className="h-full w-full animate-pulse bg-secondary/80 flex items-center justify-center text-muted-foreground text-xs">

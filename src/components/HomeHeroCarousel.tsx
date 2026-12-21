@@ -9,6 +9,11 @@ import { OptimizedImage } from "@/components/OptimizedImage";
 
 export type CarouselItem = {
   id: string;
+  position?: number;
+  headline_top?: string | null;
+  headline_bottom?: string | null;
+  accent_tagline?: string | null;
+  banner_url?: string | null;
   series: {
     id: string;
     title: string;
@@ -16,6 +21,10 @@ export type CarouselItem = {
     cover_url: string | null;
     description: string | null;
     type: string;
+    status?: string | null;
+    rating_average?: number | null;
+    chapter_count?: number | null;
+    genres?: string[];
   };
 };
 
@@ -338,7 +347,7 @@ export function HomeHeroCarousel({ initialItems }: { initialItems?: CarouselItem
               variant="secondary"
               size="icon"
               aria-label="Scroll carousel left"
-              className="focus-ring absolute left-1 top-1/2 z-20 -translate-y-1/2 h-11 w-11 rounded-full bg-black/75 backdrop-blur-md border border-white/15 text-white opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:border-purple-500/60 hover:text-purple-300 hover:scale-105 transition-[opacity,border-color,color,transform] shadow-xl shadow-black/80"
+              className="focus-ring absolute left-1 top-1/2 z-20 -translate-y-1/2 h-11 w-11 rounded-full bg-black/75 backdrop-blur-md border border-white/15 text-white opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:text-purple-300 hover:scale-105 transition-[opacity,border-color,color,transform] shadow-xl shadow-black/80"
               onClick={() => scroll('left')}
             >
               <ChevronLeft className="h-5 w-5 stroke-[1.8]" />
@@ -414,7 +423,7 @@ export function HomeHeroCarousel({ initialItems }: { initialItems?: CarouselItem
               variant="secondary"
               size="icon"
               aria-label="Scroll carousel right"
-              className="focus-ring absolute right-1 top-1/2 z-20 -translate-y-1/2 h-11 w-11 rounded-full bg-black/75 backdrop-blur-md border border-white/15 text-white opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:border-purple-500/60 hover:text-purple-300 hover:scale-105 transition-[opacity,border-color,color,transform] shadow-xl shadow-black/80"
+              className="focus-ring absolute right-1 top-1/2 z-20 -translate-y-1/2 h-11 w-11 rounded-full bg-black/75 backdrop-blur-md border border-white/15 text-white opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:text-purple-300 hover:scale-105 transition-[opacity,border-color,color,transform] shadow-xl shadow-black/80"
               onClick={() => scroll('right')}
             >
               <ChevronRight className="h-5 w-5 stroke-[1.8]" />

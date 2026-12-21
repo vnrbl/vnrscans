@@ -1231,7 +1231,7 @@ function BrowsePageContent({ initialData }: { initialData?: BrowseInitialData })
                     variant="outline"
                     size="sm"
                     onClick={() => setInfiniteCount((prev) => Math.min(prev + pageSize, totalItems))}
-                    className="h-8 text-xs cursor-pointer border-purple-500/30 hover:border-purple-500/60 hover:bg-purple-950/30"
+                    className="h-8 text-xs cursor-pointer border-purple-500/30 hover:bg-purple-950/30"
                   >
                     Load More Manga
                   </Button>

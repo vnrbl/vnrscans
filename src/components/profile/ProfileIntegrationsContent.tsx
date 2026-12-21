@@ -701,7 +701,7 @@ export function ProfileIntegrationsContent() {
                       className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-semibold transition-colors cursor-pointer ${
                         isConfirming
                           ? "border-rose-400/50 bg-rose-600 text-white"
-                          : "border-white/12 bg-white/[0.04] text-neutral-300 hover:border-rose-400/30 hover:bg-rose-500/10 hover:text-rose-200"
+                          : "border-white/12 bg-white/[0.04] text-neutral-300 hover:bg-rose-500/10 hover:text-rose-200"
                       }`}
                     >
                       {isConfirming ? (

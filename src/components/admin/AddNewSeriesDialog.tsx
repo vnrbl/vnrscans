@@ -887,7 +887,7 @@ export function AddNewSeriesDialog({ trigger }: AddNewSeriesDialogProps) {
                           className={`flex items-center gap-3 p-2.5 rounded-xl border cursor-pointer transition-all ${
                             isSelected
                               ? "bg-purple-600/20 border-purple-500 ring-1 ring-purple-500 shadow-sm"
-                              : "bg-card/40 border-border/40 hover:border-purple-500/40"
+                              : "bg-card/40 border-border/40"
                           }`}
                         >
                           <img
@@ -1037,7 +1037,7 @@ export function AddNewSeriesDialog({ trigger }: AddNewSeriesDialogProps) {
                         className={`flex flex-col items-start p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
                           isSelected
                             ? "bg-purple-600/20 border-purple-500 ring-1 ring-purple-500 shadow-sm"
-                            : "bg-neutral-900/60 border-neutral-800 hover:bg-neutral-900 hover:border-neutral-700"
+                            : "bg-neutral-900/60 border-neutral-800 hover:bg-neutral-900"
                         }`}
                       >
                         <div className="flex items-center justify-between w-full mb-1">

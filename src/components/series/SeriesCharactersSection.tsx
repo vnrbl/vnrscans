@@ -220,7 +220,7 @@ export function SeriesCharactersSection({
                   <div
                     key={char.id}
                     onClick={() => setSelectedCharacter(char)}
-                    className="group relative flex items-center gap-2.5 p-2 rounded-xl bg-[var(--surface-1)] border border-white/10 hover:border-purple-500/40 hover:bg-neutral-900/60 transition-all cursor-pointer shadow-sm"
+                    className="group relative flex items-center gap-2.5 p-2 rounded-xl bg-[var(--surface-1)] border border-white/10 hover:bg-neutral-900/60 transition-all cursor-pointer shadow-sm"
                   >
                     {/* Character Photo Thumbnail */}
                     <div className="relative h-11 w-11 sm:h-12 sm:w-12 rounded-lg overflow-hidden bg-neutral-900 border border-white/10 shrink-0 group-hover:scale-105 transition-transform duration-300">

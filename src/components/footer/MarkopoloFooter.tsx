@@ -188,7 +188,7 @@ export function MarkopoloFooter() {
               type="button"
               onClick={scrollToTop}
               aria-label="Back to top"
-              className="inline-flex items-center gap-1 rounded border border-white/15 bg-white/[0.04] hover:border-white/35 hover:text-white px-2 py-1 text-[11px] font-mono transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1 rounded border border-white/15 bg-white/[0.04] hover:text-white px-2 py-1 text-[11px] font-mono transition-colors cursor-pointer"
             >
               <ArrowUp className="h-3 w-3" />
               Top

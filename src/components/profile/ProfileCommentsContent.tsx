@@ -578,7 +578,7 @@ export function ProfileCommentsContent() {
                   return (
                     <article
                       key={item.id}
-                      className="rounded-2xl border border-white/10 bg-[#121218] p-4 transition-colors hover:border-white/20"
+                      className="rounded-2xl border border-white/10 bg-[#121218] p-4 transition-colors"
                     >
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span

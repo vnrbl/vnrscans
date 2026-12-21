@@ -540,7 +540,7 @@ export default function LibraryPage() {
                 {selectedOfflineSeries.chapters.map((ch) => (
                   <div
                     key={ch.id}
-                    className="flex items-center justify-between gap-3 p-3 rounded-xl border border-border/50 bg-card/40 hover:bg-card/80 hover:border-emerald-500/30 transition-all group"
+                    className="flex items-center justify-between gap-3 p-3 rounded-xl border border-border/50 bg-card/40 hover:bg-card/80 transition-all group"
                   >
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">

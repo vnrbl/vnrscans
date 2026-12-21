@@ -46,17 +46,27 @@ async function fetchHomeInitialData(): Promise<HomeInitialData> {
         .from("carousel_items")
         .select(`
           id,
+          position,
+          headline_top,
+          headline_bottom,
+          accent_tagline,
+          banner_url,
           series:series_id(
             id,
             title,
             slug,
             cover_url,
             description,
-            type
+            type,
+            status,
+            rating_average,
+            chapter_count,
+            series_genres(genres(name))
           )
         `)
         .eq("is_active", true)
-        .order("position", { ascending: true }),
+        .order("position", { ascending: true })
+        .limit(20),
       getLatestUpdates(INITIAL_LATEST_UPDATES_LIMIT),
       supabase
         .from("series")
@@ -72,10 +82,33 @@ async function fetchHomeInitialData(): Promise<HomeInitialData> {
 
     const carouselItems = (carouselRes.data ?? [])
       .filter((item: any) => item.series)
-      .map((item: any) => ({
-        id: item.id,
-        series: item.series,
-      }));
+      .map((item: any) => {
+        const rawGenres = Array.isArray(item.series?.series_genres)
+          ? item.series.series_genres
+              .map((sg: any) => sg?.genres?.name)
+              .filter((name: unknown): name is string => typeof name === "string" && name.length > 0)
+          : [];
+        return {
+          id: item.id,
+          position: item.position,
+          headline_top: item.headline_top ?? null,
+          headline_bottom: item.headline_bottom ?? null,
+          accent_tagline: item.accent_tagline ?? null,
+          banner_url: item.banner_url ?? null,
+          series: {
+            id: item.series.id,
+            title: item.series.title,
+            slug: item.series.slug,
+            cover_url: item.series.cover_url,
+            description: item.series.description,
+            type: item.series.type,
+            status: item.series.status ?? "ongoing",
+            rating_average: item.series.rating_average ?? null,
+            chapter_count: item.series.chapter_count ?? null,
+            genres: rawGenres,
+          },
+        };
+      });
 
     if (latestUpdates.length === 0 && isDemoFallbackEnabled()) {
       return { ...(getDemoHomeInitialData() as HomeInitialData), carouselItems };

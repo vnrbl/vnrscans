@@ -899,7 +899,7 @@ const RecommendationsSection = React.memo(function RecommendationsSection({
               <Link
                 key={title.id}
                 href={`/title/${title.slug}`}
-                className="group flex flex-col overflow-hidden rounded-xl border border-border/40 bg-card transition-all duration-300 hover:border-primary/50 hover:shadow-xl hover:-translate-y-1"
+                className="group flex flex-col overflow-hidden rounded-xl border border-border/40 bg-card transition-all duration-300 hover:shadow-xl hover:-translate-y-1"
               >
                 <div className="relative aspect-[2/3] w-full overflow-hidden bg-secondary">
                   {title.cover_url ? (
@@ -1109,7 +1109,7 @@ function CommunityRecommendationsSection({
             return (
               <div
                 key={rec.id}
-                className="group relative flex gap-3 p-3 rounded-xl border border-border/50 bg-card/60 hover:border-purple-500/40 hover:bg-card transition-all duration-200"
+                className="group relative flex gap-3 p-3 rounded-xl border border-border/50 bg-card/60 hover:bg-card transition-all duration-200"
               >
                 {/* Series Cover Link */}
                 <Link
@@ -1374,7 +1374,7 @@ function AddRecommendationDialog({
                         key={item.id}
                         type="button"
                         onClick={() => setSelectedSeries(item)}
-                        className="w-full flex items-center gap-2.5 p-2 rounded-lg hover:bg-purple-950/30 hover:border-purple-500/20 text-left transition-colors cursor-pointer group"
+                        className="w-full flex items-center gap-2.5 p-2 rounded-lg hover:bg-purple-950/30 text-left transition-colors cursor-pointer group"
                       >
                         <div className="relative aspect-[2/3] w-9 rounded overflow-hidden bg-secondary shrink-0">
                           {item.cover_url ? (

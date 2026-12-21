@@ -542,17 +542,119 @@ function HomeContent({ initialData }: { initialData?: HomeInitialData }) {
             tag: "CHAOS, COINS & BLUEPRINTS",
             accent: "#10b981",
           },
+          "the-beginning-after-the-end": {
+            top: "A KING",
+            bottom: "REBORN",
+            tag: "NEW WORLD, SAME IRON WILL",
+            accent: "#f59e0b",
+          },
+          "nano-machine": {
+            top: "FUTURE TECH",
+            bottom: "DEMONIC BLADE",
+            tag: "NANO PROTOCOL AWAKENS",
+            accent: "#38bdf8",
+          },
+          "eleceed": {
+            top: "LIGHTNING",
+            bottom: "AWAKENED",
+            tag: "SPEED SHATTERS EVERY LIMIT",
+            accent: "#38bdf8",
+          },
+          "pick-me-up": {
+            top: "ONE-STAR",
+            bottom: "SURVIVOR",
+            tag: "CLEAR THE TOWER OR PERISH",
+            accent: "#e11d48",
+          },
+          "sss-class-revival-hunter": {
+            top: "DIE ONCE,",
+            bottom: "RISE STRONGER",
+            tag: "EVERY DEATH STEALS A SKILL",
+            accent: "#a855f7",
+          },
+          "magic-emperor": {
+            top: "DEMONIC",
+            bottom: "SOVEREIGN",
+            tag: "SCHEMES SHARPER THAN SWORDS",
+            accent: "#e11d48",
+          },
+          "i-am-the-fated-villain": {
+            top: "CROWN THE",
+            bottom: "VILLAIN",
+            tag: "DESTINY BENDS TO MY WILL",
+            accent: "#a855f7",
+          },
+          "martial-peak": {
+            top: "ASCEND THE",
+            bottom: "MARTIAL PEAK",
+            tag: "THREE THOUSAND WORLDS AWAIT",
+            accent: "#f59e0b",
+          },
+          "top-tier-providence": {
+            top: "CULTIVATE",
+            bottom: "IN SILENCE",
+            tag: "STRIKE ONLY WHEN INVINCIBLE",
+            accent: "#10b981",
+          },
+          "tales-of-demons-and-gods": {
+            top: "REWIND",
+            bottom: "THE ERA",
+            tag: "REWRITE FATE FROM ASHES",
+            accent: "#38bdf8",
+          },
+          "chainsaw-man": {
+            top: "REV THE",
+            bottom: "ENGINE",
+            tag: "DEVILS FEAR THE CHAINSAW",
+            accent: "#e11d48",
+          },
+          "sakamoto-days": {
+            top: "RETIRED",
+            bottom: "LEGEND",
+            tag: "NEVER MESS WITH HIS STORE",
+            accent: "#10b981",
+          },
+          "kagurabachi": {
+            top: "FORGE",
+            bottom: "WITH HATE",
+            tag: "SEVEN ENCHANTED BLADES RISE",
+            accent: "#e11d48",
+          },
+          "dandadan": {
+            top: "ALIENS",
+            bottom: "& SPIRITS",
+            tag: "TOTAL SUPERNATURAL CHAOS",
+            accent: "#a855f7",
+          },
+          "frieren-beyond-journeys-end": {
+            top: "BEYOND",
+            bottom: "THE JOURNEY",
+            tag: "MEMORIES OUTLIVE AN ERA",
+            accent: "#38bdf8",
+          },
         };
 
-        // Unwrap nested CarouselItem `{ id, series: { ... } }` properly!
+        // Unwrap nested CarouselItem `{ id, headline_top, ..., series: { ... } }` properly
         const liveCarouselList =
           Array.isArray(initialData?.carouselItems) && initialData.carouselItems.length > 0
-            ? initialData.carouselItems.map((ci: any) => ci?.series || ci).filter(Boolean)
+            ? initialData.carouselItems
+                .map((ci: any) =>
+                  ci?.series
+                    ? {
+                        ...ci.series,
+                        headline_top: ci.headline_top ?? null,
+                        headline_bottom: ci.headline_bottom ?? null,
+                        accent_tagline: ci.accent_tagline ?? null,
+                        banner_url: ci.banner_url || ci.series.banner_url || null,
+                      }
+                    : ci
+                )
+                .filter(Boolean)
             : [];
         const hasLiveCatalog = isSupabaseConfigured() && liveCarouselList.length > 0;
         const sourcePool = hasLiveCatalog ? liveCarouselList : [...liveCarouselList, ...DEMO_SERIES];
 
-        // Deduplicate by slug and ensure up to 5 rich distinct featured series
+        // Deduplicate by slug and support up to 20 distinct featured series
         const seen = new Set<string>();
         const mergedSeries: any[] = [];
         for (const s of sourcePool) {
@@ -575,7 +677,7 @@ function HomeContent({ initialData }: { initialData?: HomeInitialData }) {
             genreSlugs: demoMatch?.genreSlugs || ["action", "fantasy"],
             accentHex: demoMatch?.accentHex || "#a855f7",
           });
-          if (mergedSeries.length >= 5) break;
+          if (mergedSeries.length >= 20) break;
         }
 
         const heroSlides: HiveHeroSlide[] = mergedSeries.map((item: any) => {
@@ -597,9 +699,9 @@ function HomeContent({ initialData }: { initialData?: HomeInitialData }) {
             id: String(item.id || slug),
             slug,
             title: String(item.title),
-            headlineTop: copy?.top || words.slice(0, mid).join(" "),
-            headlineBottom: copy?.bottom || words.slice(mid).join(" ") || "READ NOW",
-            accentTagline: copy?.tag || "PREMIUM SCANLATION EDITION",
+            headlineTop: item.headline_top || copy?.top || words.slice(0, mid).join(" "),
+            headlineBottom: item.headline_bottom || copy?.bottom || words.slice(mid).join(" ") || "READ NOW",
+            accentTagline: item.accent_tagline || copy?.tag || "PREMIUM SCANLATION EDITION",
             bannerUrl:
               item.banner_url ||
               item.cover_url ||
@@ -842,7 +944,7 @@ function ChapterCarouselSection({
                 variant="outline"
                 size="icon"
                 onClick={() => scrollBy("left")}
-                className="h-8 w-8 rounded-lg border-border/60 bg-surface-1/80 hover:border-purple-500/50 hover:text-purple-300 transition-colors"
+                className="h-8 w-8 rounded-lg border-border/60 bg-surface-1/80 hover:text-purple-300 transition-colors"
               >
                 <ChevronLeft className="h-4 w-4" />
               </Button>
@@ -850,7 +952,7 @@ function ChapterCarouselSection({
                 variant="outline"
                 size="icon"
                 onClick={() => scrollBy("right")}
-                className="h-8 w-8 rounded-lg border-border/60 bg-surface-1/80 hover:border-purple-500/50 hover:text-purple-300 transition-colors"
+                className="h-8 w-8 rounded-lg border-border/60 bg-surface-1/80 hover:text-purple-300 transition-colors"
               >
                 <ChevronRight className="h-4 w-4" />
               </Button>
@@ -964,7 +1066,7 @@ function FollowedUpdatesCarouselSection({
                 variant="outline"
                 size="icon"
                 onClick={() => scrollBy("left")}
-                className="h-8 w-8 rounded-lg border-border/60 bg-surface-1/80 hover:border-purple-500/50 hover:text-purple-300 transition-colors"
+                className="h-8 w-8 rounded-lg border-border/60 bg-surface-1/80 hover:text-purple-300 transition-colors"
               >
                 <ChevronLeft className="h-4 w-4" />
               </Button>
@@ -972,7 +1074,7 @@ function FollowedUpdatesCarouselSection({
                 variant="outline"
                 size="icon"
                 onClick={() => scrollBy("right")}
-                className="h-8 w-8 rounded-lg border-border/60 bg-surface-1/100 bg-surface-1/80 hover:border-purple-500/50 hover:text-purple-300 transition-colors"
+                className="h-8 w-8 rounded-lg border-border/60 bg-surface-1/100 bg-surface-1/80 hover:text-purple-300 transition-colors"
               >
                 <ChevronRight className="h-4 w-4" />
               </Button>
@@ -1087,7 +1189,7 @@ function SeriesCarouselSection({
                 variant="outline"
                 size="icon"
                 onClick={() => scrollBy("left")}
-                className="h-8 w-8 rounded-lg border-border/60 bg-surface-1/80 hover:border-purple-500/50 hover:text-purple-300 transition-colors"
+                className="h-8 w-8 rounded-lg border-border/60 bg-surface-1/80 hover:text-purple-300 transition-colors"
               >
                 <ChevronLeft className="h-4 w-4" />
               </Button>
@@ -1095,7 +1197,7 @@ function SeriesCarouselSection({
                 variant="outline"
                 size="icon"
                 onClick={() => scrollBy("right")}
-                className="h-8 w-8 rounded-lg border-border/60 bg-surface-1/80 hover:border-purple-500/50 hover:text-purple-300 transition-colors"
+                className="h-8 w-8 rounded-lg border-border/60 bg-surface-1/80 hover:text-purple-300 transition-colors"
               >
                 <ChevronRight className="h-4 w-4" />
               </Button>
@@ -1461,10 +1563,10 @@ function LatestUpdatesSection({
                               }
                               className={`flex items-center justify-between text-xs px-2 py-1.5 rounded border transition-colors ${
                                 isScheduledLock
-                                  ? 'border-amber-500/40 bg-amber-950/25 hover:bg-amber-900/35 hover:border-amber-500/60 text-amber-200 shadow-sm'
+                                  ? 'border-amber-500/40 bg-amber-950/25 hover:bg-amber-900/35 text-amber-200 shadow-sm'
                                   : isRead
-                                  ? 'border-white/10 bg-surface-1/60 hover:bg-surface-2 hover:border-purple-500/40 text-neutral-500 opacity-75'
-                                  : 'border-white/10 bg-surface-1/60 hover:bg-surface-2 hover:border-purple-500/40 text-neutral-200 hover:text-white'
+                                  ? 'border-white/10 bg-surface-1/60 hover:bg-surface-2 text-neutral-500 opacity-75'
+                                  : 'border-white/10 bg-surface-1/60 hover:bg-surface-2 text-neutral-200 hover:text-white'
                               }`}
                             >
                               <div className="flex items-center gap-1.5 shrink-0 min-w-0">
@@ -1505,7 +1607,7 @@ function LatestUpdatesSection({
             <Button
               variant="outline"
               disabled={visibleCount <= LATEST_UPDATES_BATCH_SIZE}
-              className="min-w-36 gap-2 border-white/10 bg-surface-1/80 hover:bg-surface-2 hover:border-purple-500/40 text-neutral-300 hover:text-white transition-all disabled:opacity-40 disabled:hover:border-white/10 disabled:cursor-not-allowed"
+              className="min-w-36 gap-2 border-white/10 bg-surface-1/80 hover:bg-surface-2 text-neutral-300 hover:text-white transition-all disabled:opacity-40 disabled:disabled:cursor-not-allowed"
               onClick={() => setVisibleCount((count) => Math.max(LATEST_UPDATES_BATCH_SIZE, count - LATEST_UPDATES_BATCH_SIZE))}
             >
               <ChevronUp className="h-4 w-4 text-neutral-400" />
@@ -1515,7 +1617,7 @@ function LatestUpdatesSection({
               <Button
                 variant="outline"
                 disabled={loadingMore}
-                className="min-w-40 gap-2 border-white/10 bg-surface-1/80 hover:bg-surface-2 hover:border-purple-500/40 text-white transition-all cursor-pointer disabled:opacity-60 disabled:cursor-wait"
+                className="min-w-40 gap-2 border-white/10 bg-surface-1/80 hover:bg-surface-2 text-white transition-all cursor-pointer disabled:opacity-60 disabled:cursor-wait"
                 onClick={handleLoadMore}
               >
                 {loadingMore ? "Loading..." : "Load More"}

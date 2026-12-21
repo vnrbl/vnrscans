@@ -371,7 +371,7 @@ export function SocialLinksDisplay({ values, accentColor = "#8B5CF6" }: DisplayP
               href={href}
               target="_blank"
               rel="noopener noreferrer"
-              className={`${baseClass} hover:-translate-y-0.5 hover:border-primary/60 hover:bg-secondary/70`}
+              className={`${baseClass} hover:-translate-y-0.5 hover:bg-secondary/70`}
               title={`${platform.label}: ${raw}`}
               aria-label={`${platform.label}: ${display} (opens in a new tab)`}
             >
@@ -391,7 +391,7 @@ export function SocialLinksDisplay({ values, accentColor = "#8B5CF6" }: DisplayP
                   else toast.error("Could not copy the Discord username");
                 });
               }}
-              className={`${baseClass} cursor-pointer hover:-translate-y-0.5 hover:border-primary/60 hover:bg-secondary/70`}
+              className={`${baseClass} cursor-pointer hover:-translate-y-0.5 hover:bg-secondary/70`}
               title={`Copy Discord username: ${raw}`}
               aria-label={`Copy Discord username ${display}`}
             >

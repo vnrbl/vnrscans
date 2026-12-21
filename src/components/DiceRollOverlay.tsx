@@ -273,7 +273,7 @@ function RollResultCard({
           onNavigate(item.slug);
         }
       }}
-      className="group relative aspect-[3/4] overflow-hidden rounded-2xl border border-white/12 bg-[var(--surface-1)] cursor-pointer transition-all duration-300 hover:border-emerald-400/55 hover:-translate-y-1 hover:shadow-[0_14px_30px_var(--accent-secondary-glow)] animate-in fade-in slide-in-from-bottom-4 fill-mode-both"
+      className="group relative aspect-[3/4] overflow-hidden rounded-2xl border border-white/12 bg-[var(--surface-1)] cursor-pointer transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_14px_30px_var(--accent-secondary-glow)] animate-in fade-in slide-in-from-bottom-4 fill-mode-both"
     >
       <img
         src={item.cover_url || "/brand/mommyscans-hero.jpg?v=manhwa2k"}
@@ -294,7 +294,7 @@ function RollResultCard({
           className={`grid h-7 w-7 place-items-center rounded-lg backdrop-blur-md border cursor-pointer transition-colors ${
             saved
               ? "bg-emerald-500/85 border-emerald-300/60 text-white"
-              : "bg-black/60 border-white/15 text-neutral-200 hover:text-emerald-300 hover:border-emerald-400/50"
+              : "bg-black/60 border-white/15 text-neutral-200 hover:text-emerald-300"
           }`}
         >
           {saved ? <Check className="h-3.5 w-3.5" /> : <Bookmark className="h-3.5 w-3.5" />}

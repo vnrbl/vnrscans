@@ -340,7 +340,7 @@ export function SharedUniverseSection({ currentSeries }: SharedUniverseSectionPr
               >
                 <Link
                   href={`/title/${item.slug}`}
-                  className="group/card block rounded-xl overflow-hidden bg-card/60 border border-border/50 hover:border-primary/50 hover:shadow-lg transition-all duration-200"
+                  className="group/card block rounded-xl overflow-hidden bg-card/60 border border-border/50 hover:shadow-lg transition-all duration-200"
                 >
                   {/* Poster cover with exact 2:3 ratio */}
                   <div className={TITLE_COVER_CLASS}>

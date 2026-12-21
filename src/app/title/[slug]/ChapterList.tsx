@@ -546,7 +546,7 @@ export const ChapterList = React.memo(function ChapterList({
               onClick={() => setDownloadModalOpen(true)}
               title="Download Chapters"
               aria-label="Download Chapters"
-              className="h-9 w-9 rounded-lg border-[var(--border-theme)] bg-[var(--surface-2)] text-foreground hover:border-primary/60 hover:bg-primary/15 hover:text-primary transition-colors cursor-pointer"
+              className="h-9 w-9 rounded-lg border-[var(--border-theme)] bg-[var(--surface-2)] text-foreground hover:bg-primary/15 hover:text-primary transition-colors cursor-pointer"
             >
               <DownloadSvgIcon className="h-4 w-4" />
             </Button>
@@ -557,7 +557,7 @@ export const ChapterList = React.memo(function ChapterList({
                 size="sm"
                 onClick={() => setLiveCreateOpen(true)}
                 title="Add New Chapter Live (Admin)"
-                className="gap-2 border-purple-500/50 bg-purple-950/20 text-purple-400 hover:bg-purple-950/40 hover:border-purple-500/70 transition-all cursor-pointer font-bold shadow-sm"
+                className="gap-2 border-purple-500/50 bg-purple-950/20 text-purple-400 hover:bg-purple-950/40 transition-all cursor-pointer font-bold shadow-sm"
               >
                 <Plus className="h-4 w-4 text-purple-400" />
                 <span className="text-xs">Add Chapter</span>
@@ -680,7 +680,7 @@ export const ChapterList = React.memo(function ChapterList({
                           className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-xs transition-colors ${
                             read
                               ? "border-purple-500/40 bg-purple-950/25 text-purple-200"
-                              : "border-white/[0.08] bg-black/35 text-white hover:border-purple-500/45"
+                              : "border-white/[0.08] bg-black/35 text-white"
                           }`}
                         >
                           <span className="font-semibold truncate">
@@ -788,7 +788,7 @@ export const ChapterList = React.memo(function ChapterList({
                         className={`min-h-[36px] min-w-[36px] flex items-center justify-center p-1.5 rounded-lg border text-xs transition-colors cursor-pointer shrink-0 ${
                           savedOfflineIds.has(c.id)
                             ? "border-primary/50 bg-primary/15 text-primary"
-                            : "border-border/40 bg-secondary/50 hover:bg-primary/15 hover:border-primary/50 text-muted-foreground hover:text-primary"
+                            : "border-border/40 bg-secondary/50 hover:bg-primary/15 text-muted-foreground hover:text-primary"
                         }`}
                       >
                         {downloadingChapterId === c.id ? (
@@ -961,7 +961,7 @@ export const ChapterList = React.memo(function ChapterList({
                             className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border transition-colors cursor-pointer ${
                               savedOfflineIds.has(c.id)
                                 ? "border-primary/50 bg-primary/15 text-primary hover:bg-primary/25"
-                                : "border-border/40 bg-secondary/50 hover:bg-primary/15 hover:border-primary/50 text-muted-foreground hover:text-primary"
+                                : "border-border/40 bg-secondary/50 hover:bg-primary/15 text-muted-foreground hover:text-primary"
                             }`}
                           >
                             {downloadingChapterId === c.id ? (

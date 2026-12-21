@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -52,9 +52,18 @@ export function HiveEditorialHero({
 
   const [activeIdx, setActiveIdx] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [typedTagline, setTypedTagline] = useState("");
+  const deckTrackRef = useRef<HTMLDivElement>(null);
+  const cardRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
-  const safeSlides = slides.slice(0, 5);
+  const safeSlides = slides.slice(0, 20);
   const count = safeSlides.length;
+
+  useEffect(() => {
+    if (activeIdx >= count && count > 0) {
+      setActiveIdx(0);
+    }
+  }, [activeIdx, count]);
 
   const goNext = useCallback(() => {
     if (count <= 1) return;
@@ -93,6 +102,46 @@ export function HiveEditorialHero({
   if (count === 0) return null;
 
   const activeSlide = safeSlides[activeIdx] || safeSlides[0];
+  const fullTagline = activeSlide.accentTagline || "";
+
+  // Smooth typewriter motion on the accent tagline (respects prefers-reduced-motion)
+  useEffect(() => {
+    if (typeof window === "undefined") {
+      setTypedTagline(fullTagline);
+      return;
+    }
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduced || !fullTagline) {
+      setTypedTagline(fullTagline);
+      return;
+    }
+    setTypedTagline("");
+    let i = 0;
+    let intervalId: number | undefined;
+    const startTimeout = window.setTimeout(() => {
+      intervalId = window.setInterval(() => {
+        i += 1;
+        setTypedTagline(fullTagline.slice(0, i));
+        if (i >= fullTagline.length && intervalId !== undefined) {
+          window.clearInterval(intervalId);
+        }
+      }, 34);
+    }, 110);
+    return () => {
+      window.clearTimeout(startTimeout);
+      if (intervalId !== undefined) window.clearInterval(intervalId);
+    };
+  }, [activeSlide.id, fullTagline]);
+
+  // Center active portrait card HORIZONTALLY inside deck track only (never hijack vertical scroll)
+  useEffect(() => {
+    const track = deckTrackRef.current;
+    const btn = cardRefs.current[activeIdx];
+    if (!track || !btn) return;
+    const targetLeft = Math.max(0, btn.offsetLeft - (track.clientWidth - btn.clientWidth) / 2);
+    track.scrollTo({ left: targetLeft, behavior: "smooth" });
+  }, [activeIdx]);
+
   // Strictly synced to active 3-color theme (never overridden by per-series accentHex)
   const accent = activeIdx % 2 === 0 ? "var(--accent-primary)" : "var(--accent-secondary)";
   const formattedIdx = String(activeIdx + 1).padStart(2, "0");
@@ -235,10 +284,16 @@ export function HiveEditorialHero({
           </h1>
 
           <div
-            className="text-[clamp(1rem,2.1vw,1.75rem)] font-black uppercase tracking-tight transition-colors duration-500"
+            aria-label={fullTagline}
+            className="text-[clamp(1rem,2.1vw,1.75rem)] font-black uppercase tracking-tight transition-colors duration-500 min-h-[1.35em]"
             style={{ color: accent }}
           >
-            {activeSlide.accentTagline}
+            <span>{typedTagline}</span>
+            <span
+              aria-hidden="true"
+              className="inline-block w-[0.12em] h-[0.92em] ml-1 align-[-0.08em] animate-pulse"
+              style={{ backgroundColor: accent }}
+            />
           </div>
 
           {activeSlide.synopsis && (
@@ -382,10 +437,10 @@ export function HiveEditorialHero({
         </Link>
       </div>
 
-      {/* 5-Card Interactive Portrait Spotlight Deck (Always one single line, borderless) */}
+      {/* Interactive Portrait Spotlight Deck (Up to 20 cards in one scrollable line, borderless) */}
       <div className="pt-2 space-y-3">
-        <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3 xl:gap-5">
-          <div className="flex items-center gap-3 shrink-0 xl:w-[130px]">
+        <div className="flex flex-col xl:flex-row xl:items-center gap-3 xl:gap-5">
+          <div className="flex items-center gap-3 shrink-0 xl:w-[120px]">
             <span className="text-[10px] font-mono font-bold uppercase tracking-[0.16em] text-muted-foreground leading-snug">
               Spotlight
               <br className="hidden xl:block" /> Deck
@@ -393,17 +448,23 @@ export function HiveEditorialHero({
             <span className={`hidden xl:block h-px w-6 ${isLight ? "bg-black/15" : "bg-white/20"}`} />
           </div>
 
-          <div className="grid grid-cols-5 gap-1.5 sm:gap-2.5 md:gap-3 w-full max-w-[640px] mx-auto xl:mx-0">
+          <div
+            ref={deckTrackRef}
+            className="flex flex-nowrap items-center gap-2 sm:gap-2.5 overflow-x-auto scrollbar-hide py-2 px-1 flex-1 min-w-0 snap-x snap-mandatory"
+          >
             {safeSlides.map((slide, idx) => {
               const isActive = idx === activeIdx;
 
               return (
                 <button
                   key={slide.id}
+                  ref={(el) => {
+                    cardRefs.current[idx] = el;
+                  }}
                   type="button"
                   aria-pressed={isActive}
                   onClick={() => setActiveIdx(idx)}
-                  className={`group relative aspect-[2/3] overflow-hidden rounded-xl border-0 bg-[var(--bg-canvas)] text-left cursor-pointer transition-all duration-300 ${
+                  className={`group relative w-[68px] sm:w-[82px] md:w-[92px] shrink-0 aspect-[2/3] snap-start overflow-hidden rounded-xl border-0 bg-[var(--bg-canvas)] text-left cursor-pointer transition-all duration-300 ${
                     isActive
                       ? "opacity-100 -translate-y-1 scale-[1.03] shadow-[0_14px_28px_rgba(0,0,0,0.45)] z-10"
                       : "opacity-65 hover:opacity-95 hover:-translate-y-0.5"
@@ -503,7 +564,7 @@ export function HiveEditorialHero({
         <button
           type="button"
           onClick={handleShare}
-          className="editorial-card group relative flex items-center gap-3.5 overflow-hidden rounded-2xl border border-white/[0.08] bg-gradient-to-br from-[var(--surface-2)] to-[var(--surface-1)] p-4 text-left cursor-pointer transition-all duration-300 hover:-translate-y-0.5 hover:border-[var(--accent-secondary-border)]"
+          className="editorial-card group relative flex items-center gap-3.5 overflow-hidden rounded-2xl border border-white/[0.08] bg-gradient-to-br from-[var(--surface-2)] to-[var(--surface-1)] p-4 text-left cursor-pointer transition-all duration-300 hover:-translate-y-0.5"
         >
           <div
             aria-hidden="true"
@@ -540,7 +601,7 @@ export function HiveEditorialHero({
           href={liveSettings.discordUrl || "/profile"}
           target={liveSettings.discordUrl ? "_blank" : undefined}
           rel={liveSettings.discordUrl ? "noopener noreferrer" : undefined}
-          className="editorial-card group relative flex items-center gap-3.5 overflow-hidden rounded-2xl border border-white/[0.08] bg-gradient-to-br from-[var(--surface-2)] to-[var(--surface-1)] p-4 transition-all duration-300 hover:-translate-y-0.5 hover:border-[var(--accent-highlight-border)]"
+          className="editorial-card group relative flex items-center gap-3.5 overflow-hidden rounded-2xl border border-white/[0.08] bg-gradient-to-br from-[var(--surface-2)] to-[var(--surface-1)] p-4 transition-all duration-300 hover:-translate-y-0.5"
         >
           <div
             aria-hidden="true"
@@ -575,7 +636,7 @@ export function HiveEditorialHero({
 
         <Link
           href="/about"
-          className="editorial-card group relative flex items-center gap-3.5 overflow-hidden rounded-2xl border border-white/[0.08] bg-gradient-to-br from-[var(--surface-2)] to-[var(--surface-1)] p-4 transition-all duration-300 hover:-translate-y-0.5 hover:border-[var(--accent-border)]"
+          className="editorial-card group relative flex items-center gap-3.5 overflow-hidden rounded-2xl border border-white/[0.08] bg-gradient-to-br from-[var(--surface-2)] to-[var(--surface-1)] p-4 transition-all duration-300 hover:-translate-y-0.5"
         >
           <div
             aria-hidden="true"

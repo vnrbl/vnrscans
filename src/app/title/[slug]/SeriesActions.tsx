@@ -448,7 +448,7 @@ export const SeriesActions = React.memo(function SeriesActions({
             setIsGalleryOpen(true);
           }
         }}
-        className="overflow-hidden rounded-xl border border-border/40 bg-secondary shadow-2xl transition-all duration-300 hover:border-primary/30 relative group cursor-pointer"
+        className="overflow-hidden rounded-xl border border-border/40 bg-secondary shadow-2xl transition-all duration-300 relative group cursor-pointer"
       >
         {allCovers.length > 0 ? (
           <div className="relative aspect-[2/3] w-full bg-black/60 overflow-hidden flex items-center justify-center">
@@ -598,7 +598,7 @@ export const SeriesActions = React.memo(function SeriesActions({
           value={user && isFollowing.data ? (libraryStatus.data ?? "reading") : localBookmarkStatus}
           onValueChange={handleLocalBookmarkChange}
         >
-          <SelectTrigger className="h-10 w-full rounded-xl border-white/12 bg-[#141419] hover:border-purple-500/40 text-xs font-semibold text-neutral-100">
+          <SelectTrigger className="h-10 w-full rounded-xl border-white/12 bg-[#141419] text-xs font-semibold text-neutral-100">
             <div className="flex items-center gap-2">
               <Bookmark className="h-3.5 w-3.5 text-purple-400" />
               <SelectValue placeholder="Bookmark Status" />
@@ -682,7 +682,7 @@ export const SeriesActions = React.memo(function SeriesActions({
           className={`h-10 w-full font-semibold transition-all duration-200 gap-2 cursor-pointer ${
             isFavorited.data
               ? "border-rose-500/50 bg-rose-950/30 text-rose-400 hover:bg-rose-950/50 hover:text-rose-300 shadow-[0_0_12px_rgba(244,63,94,0.18)]"
-              : "border-border/60 hover:border-rose-500/40 hover:text-rose-400 hover:bg-rose-950/10"
+              : "border-border/60 hover:text-rose-400 hover:bg-rose-950/10"
           }`}
         >
           <Heart
@@ -697,7 +697,7 @@ export const SeriesActions = React.memo(function SeriesActions({
           <button
             type="button"
             onClick={handleClearHistory}
-            className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.02] hover:bg-rose-950/25 hover:border-rose-500/35 py-2 text-[11px] font-medium text-neutral-400 hover:text-rose-300 cursor-pointer transition-colors"
+            className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.02] hover:bg-rose-950/25 py-2 text-[11px] font-medium text-neutral-400 hover:text-rose-300 cursor-pointer transition-colors"
           >
             <RotateCcw className="h-3 w-3" />
             Clear history
@@ -717,7 +717,7 @@ export const SeriesActions = React.memo(function SeriesActions({
               href={tr.href}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center justify-center gap-1 rounded-lg border border-white/10 bg-[#141419] hover:border-purple-500/40 hover:text-white px-2.5 py-1.5 text-[11px] font-medium text-neutral-300 transition-colors"
+              className="inline-flex items-center justify-center gap-1 rounded-lg border border-white/10 bg-[#141419] hover:text-white px-2.5 py-1.5 text-[11px] font-medium text-neutral-300 transition-colors"
             >
               <span>{tr.label}</span>
               <ExternalLink className="h-2.5 w-2.5 opacity-60" />
@@ -777,7 +777,7 @@ export const SeriesActions = React.memo(function SeriesActions({
                       setGalleryIdx(idx);
                       setActiveView("lightbox");
                     }}
-                    className="relative w-full h-0 pb-[150%] rounded-lg overflow-hidden border border-border/20 cursor-pointer transition-all duration-300 hover:border-primary/50 hover:scale-102 hover:shadow-xl hover:shadow-primary/5 group bg-secondary/35"
+                    className="relative w-full h-0 pb-[150%] rounded-lg overflow-hidden border border-border/20 cursor-pointer transition-all duration-300 hover:scale-102 hover:shadow-xl hover:shadow-primary/5 group bg-secondary/35"
                   >
                     {isVideoUrl(url) ? (
                       <video
@@ -871,7 +871,7 @@ export const SeriesActions = React.memo(function SeriesActions({
                           }
                         }
                       }}
-                      className="absolute top-4 right-4 p-2.5 rounded-full bg-black/60 border border-white/10 text-white hover:bg-red-600 hover:border-red-500 transition-all hover:scale-105 z-20 shadow-md"
+                      className="absolute top-4 right-4 p-2.5 rounded-full bg-black/60 border border-white/10 text-white hover:bg-red-600 transition-all hover:scale-105 z-20 shadow-md"
                       title="Delete cover picture"
                     >
                       <Trash2 className="h-4 w-4" />

@@ -351,7 +351,7 @@ function SettingsConsoleInner() {
                           className={`rounded-full border px-3 py-1 text-xs cursor-pointer transition-colors ${
                             excluded
                               ? "border-rose-500/60 bg-rose-950/40 text-rose-200 line-through"
-                              : "border-white/10 bg-black/35 text-neutral-300 hover:border-white/30"
+                              : "border-white/10 bg-black/35 text-neutral-300"
                           }`}
                         >
                           {tag}
@@ -736,7 +736,7 @@ function SettingsConsoleInner() {
                   <button
                     type="button"
                     onClick={handleExport}
-                    className="flex flex-col gap-1.5 rounded-xl border border-white/10 bg-black/40 hover:border-purple-500/40 p-4 text-left cursor-pointer"
+                    className="flex flex-col gap-1.5 rounded-xl border border-white/10 bg-black/40 p-4 text-left cursor-pointer"
                   >
                     <Download className="h-5 w-5 text-purple-400" />
                     <div className="text-sm font-semibold text-white">Export JSON</div>
@@ -746,7 +746,7 @@ function SettingsConsoleInner() {
                   <button
                     type="button"
                     onClick={() => importRef.current?.click()}
-                    className="flex flex-col gap-1.5 rounded-xl border border-white/10 bg-black/40 hover:border-purple-500/40 p-4 text-left cursor-pointer"
+                    className="flex flex-col gap-1.5 rounded-xl border border-white/10 bg-black/40 p-4 text-left cursor-pointer"
                   >
                     <Upload className="h-5 w-5 text-sky-400" />
                     <div className="text-sm font-semibold text-white">Import Library</div>

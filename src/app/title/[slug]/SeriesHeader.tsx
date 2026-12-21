@@ -172,7 +172,7 @@ export const SeriesHeader = React.memo(function SeriesHeader({
             className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-sans font-semibold border transition-all duration-200 cursor-pointer shadow-sm ${
               isFavorited.data
                 ? "border-rose-500/50 bg-rose-950/30 text-rose-300 hover:bg-rose-950/50 shadow-[0_0_10px_rgba(244,63,94,0.2)]"
-                : "border-white/10 bg-neutral-900/70 text-neutral-400 hover:text-rose-400 hover:border-rose-500/30"
+                : "border-white/10 bg-neutral-900/70 text-neutral-400 hover:text-rose-400"
             }`}
             title={isFavorited.data ? "Favorited" : "Mark as Favorite"}
           >
@@ -412,7 +412,7 @@ function MetaPill({
   search?: Record<string, string>;
   className?: string;
 }) {
-  const pillClass = `inline-flex items-center rounded-md border border-white/[0.08] bg-neutral-900/80 px-2.5 py-0.5 text-xs font-medium text-neutral-300 font-sans transition-colors hover:border-purple-500/40 hover:text-white ${className}`;
+  const pillClass = `inline-flex items-center rounded-md border border-white/[0.08] bg-neutral-900/80 px-2.5 py-0.5 text-xs font-medium text-neutral-300 font-sans transition-colors hover:text-white ${className}`;
 
   if (href) {
     const searchStr = search ? new URLSearchParams(search).toString() : "";

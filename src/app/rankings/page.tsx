@@ -231,7 +231,7 @@ function RankingList({
           key={series.id}
           to="/title/$slug"
           params={{ slug: series.slug }}
-          className="group flex items-center gap-4 rounded-xl border border-border/30 bg-card/35 p-4 transition-all duration-300 hover:border-primary/50 hover:bg-card/65 hover:shadow-lg hover:shadow-primary/5 hover:translate-x-1"
+          className="group flex items-center gap-4 rounded-xl border border-border/30 bg-card/35 p-4 transition-all duration-300 hover:bg-card/65 hover:shadow-lg hover:shadow-primary/5 hover:translate-x-1"
         >
           {/* Rank */}
           <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-extrabold ${index < 3 ? rankBadges[index] : 'bg-secondary/40 text-muted-foreground border border-border/40'}`}>

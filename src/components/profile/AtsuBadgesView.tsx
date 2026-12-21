@@ -537,7 +537,7 @@ export function AtsuBadgesView({ compact = false }: { compact?: boolean }) {
                     setSelectedBadge(badge);
                   }
                 }}
-                className="editorial-card group rounded-2xl border border-white/10 bg-[var(--surface-1)] hover:border-primary/40 hover:bg-[var(--surface-2)] transition-all p-4 cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/40"
+                className="editorial-card group rounded-2xl border border-white/10 bg-[var(--surface-1)] hover:bg-[var(--surface-2)] transition-all p-4 cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/40"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2.5">
                   <div className="flex items-center gap-2.5 min-w-0">
@@ -561,7 +561,7 @@ export function AtsuBadgesView({ compact = false }: { compact?: boolean }) {
                       className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold cursor-pointer transition-colors ${
                         isEquipped
                           ? "border-purple-500/45 bg-purple-500/20 text-purple-200 hover:bg-purple-500/30"
-                          : "border-white/10 bg-white/[0.04] text-neutral-400 hover:text-white hover:border-white/25"
+                          : "border-white/10 bg-white/[0.04] text-neutral-400 hover:text-white"
                       }`}
                     >
                       {isEquipped ? (

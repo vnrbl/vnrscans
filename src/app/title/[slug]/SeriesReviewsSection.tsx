@@ -796,7 +796,7 @@ export function SeriesReviewsSection({
                 className={`rounded-2xl border transition-all duration-200 p-4 sm:p-5 space-y-3 ${
                   review.is_pinned
                     ? "border-purple-500/40 bg-purple-950/15 shadow-sm"
-                    : "border-border/40 bg-card/30 hover:border-border/60"
+                    : "border-border/40 bg-card/30"
                 }`}
               >
                 {/* Author Info & Rating Bar */}

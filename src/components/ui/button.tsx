@@ -30,7 +30,7 @@ const buttonVariants = cva(
         liquid:
           "border-none bg-transparent p-0 text-white rounded-full shadow-[0_10px_30px_-5px_var(--accent-glow)] hover:shadow-[0_15px_35px_-4px_var(--accent-glow)]",
         animated:
-          "border border-neutral-700/70 bg-neutral-900/90 text-white shadow-lg hover:border-purple-500/50 hover:bg-neutral-800",
+          "border border-neutral-700/70 bg-neutral-900/90 text-white shadow-lg hover:bg-neutral-800",
       },
       size: {
         default: "h-9 px-4 py-2",

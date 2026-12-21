@@ -1907,7 +1907,7 @@ export default function UserProfileContent({ username }: { username: string }) {
                     return (
                       <div
                         key={comment.id}
-                        className="group rounded-lg border border-border/40 bg-card p-4 transition-all duration-200 hover:border-border hover:shadow-sm cursor-pointer"
+                        className="group rounded-lg border border-border/40 bg-card p-4 transition-all duration-200 hover:shadow-sm cursor-pointer"
                         style={{
                           background: `linear-gradient(135deg, ${accentColor}03, transparent)`,
                         }}

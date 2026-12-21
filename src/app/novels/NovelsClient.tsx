@@ -185,7 +185,7 @@ export default function NovelsClient({ initialNovels }: NovelsClientProps) {
             {/* Featured Novel (Hero Section) */}
             {featuredNovel && !searchQuery.trim() && (
               <div className="mb-14">
-                <Card className="overflow-hidden border-border/60 bg-card/60 backdrop-blur-md transition-all duration-500 hover:border-primary/50 hover:shadow-2xl group hover:-translate-y-1">
+                <Card className="overflow-hidden border-border/60 bg-card/60 backdrop-blur-md transition-all duration-500 hover:shadow-2xl group hover:-translate-y-1">
                   <div className="grid md:grid-cols-12 gap-0 items-center">
                     <div className="md:col-span-7 relative h-64 sm:h-80 md:h-[420px] overflow-hidden">
                       <OptimizedImage
@@ -295,7 +295,7 @@ export default function NovelsClient({ initialNovels }: NovelsClientProps) {
                 {(searchQuery.trim() ? filteredNovels : remainingNovels).map((novel) => (
                   <Card
                     key={novel.id}
-                    className="flex flex-col justify-between overflow-hidden border-border/60 bg-card/60 backdrop-blur-sm transition-all duration-300 hover:border-primary/50 hover:shadow-xl w-full group hover:-translate-y-1.5 hover:bg-card"
+                    className="flex flex-col justify-between overflow-hidden border-border/60 bg-card/60 backdrop-blur-sm transition-all duration-300 hover:shadow-xl w-full group hover:-translate-y-1.5 hover:bg-card"
                   >
                     <div>
                       {/* Cover & General Badges */}

@@ -144,7 +144,7 @@ export function MomentCard({
           className={`pointer-events-auto inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-1 text-[11px] font-bold backdrop-blur-md transition-colors cursor-pointer ${
             liked
               ? "border-rose-400/60 bg-rose-500/30 text-rose-100"
-              : "border-white/15 bg-black/60 text-white/85 hover:border-white/30 hover:bg-black/80"
+              : "border-white/15 bg-black/60 text-white/85 hover:bg-black/80"
           }`}
         >
           <Heart className={`h-3 w-3 ${liked ? "fill-current" : ""}`} />
@@ -155,7 +155,7 @@ export function MomentCard({
   );
 
   return (
-    <article className="mb-3 break-inside-avoid overflow-hidden rounded-2xl border border-white/10 bg-[#121218] p-2 shadow-lg shadow-black/20 transition-colors hover:border-purple-500/40">
+    <article className="mb-3 break-inside-avoid overflow-hidden rounded-2xl border border-white/10 bg-[#121218] p-2 shadow-lg shadow-black/20 transition-colors">
       {href ? (
         <Link href={href} className="group block" scroll={false}>
           {image}
@@ -269,7 +269,7 @@ export function MomentChip({
   return (
     <Link
       href={href}
-      className={`inline-flex max-w-full items-center gap-1.5 rounded-lg border border-purple-500/25 bg-purple-500/10 px-2 py-1 text-[10px] font-semibold text-purple-200 transition-colors hover:border-purple-400/50 hover:bg-purple-500/20 sm:text-[11px] ${className}`}
+      className={`inline-flex max-w-full items-center gap-1.5 rounded-lg border border-purple-500/25 bg-purple-500/10 px-2 py-1 text-[10px] font-semibold text-purple-200 transition-colors hover:bg-purple-500/20 sm:text-[11px] ${className}`}
     >
       <Sparkles className="h-3 w-3 shrink-0" />
       <span className="shrink-0 font-mono uppercase tracking-wide text-purple-300/80">

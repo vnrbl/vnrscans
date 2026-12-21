@@ -111,7 +111,7 @@ export default function ArticlesDirectory({ articles }: ArticlesDirectoryProps) 
             className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all ${
               selectedCategory === "All"
                 ? "bg-purple-600 text-white shadow-md shadow-purple-900/30"
-                : "border border-border/70 bg-surface-1/50 text-muted-foreground hover:border-purple-500/40 hover:text-white"
+                : "border border-border/70 bg-surface-1/50 text-muted-foreground hover:text-white"
             }`}
           >
             All Guides ({categoryCounts["All"] || 0})
@@ -123,7 +123,7 @@ export default function ArticlesDirectory({ articles }: ArticlesDirectoryProps) 
               className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all ${
                 selectedCategory === cat
                   ? "bg-purple-600 text-white shadow-md shadow-purple-900/30"
-                  : "border border-border/70 bg-surface-1/50 text-muted-foreground hover:border-purple-500/40 hover:text-white"
+                  : "border border-border/70 bg-surface-1/50 text-muted-foreground hover:text-white"
               }`}
             >
               {cat} ({categoryCounts[cat] || 0})
@@ -173,7 +173,7 @@ export default function ArticlesDirectory({ articles }: ArticlesDirectoryProps) 
               <Link
                 key={article.slug}
                 href={`/articles/${article.slug}`}
-                className="group block rounded-2xl border border-border/60 bg-surface-1/40 p-5 sm:p-6 transition-all hover:border-purple-500/50 hover:bg-surface-1/70 shadow-sm hover:shadow-lg hover:shadow-purple-950/20"
+                className="group block rounded-2xl border border-border/60 bg-surface-1/40 p-5 sm:p-6 transition-all hover:bg-surface-1/70 shadow-sm hover:shadow-lg hover:shadow-purple-950/20"
               >
                 {/* Header Pills */}
                 <div className="flex flex-wrap items-center gap-2 mb-2.5">
@@ -231,7 +231,7 @@ export default function ArticlesDirectory({ articles }: ArticlesDirectoryProps) 
           <button
             onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
             disabled={activePage === 1}
-            className="inline-flex items-center gap-1 rounded-lg border border-border/70 bg-surface-1 px-3 py-2 text-xs font-medium text-muted-foreground hover:border-purple-500/40 hover:text-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+            className="inline-flex items-center gap-1 rounded-lg border border-border/70 bg-surface-1 px-3 py-2 text-xs font-medium text-muted-foreground hover:text-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
           >
             <ChevronLeft className="h-4 w-4" /> Previous
           </button>
@@ -244,7 +244,7 @@ export default function ArticlesDirectory({ articles }: ArticlesDirectoryProps) 
                 className={`h-8 w-8 rounded-lg text-xs font-bold transition-all ${
                   activePage === pageNum
                     ? "bg-purple-600 text-white shadow-md shadow-purple-900/30"
-                    : "border border-border/70 bg-surface-1 text-muted-foreground hover:border-purple-500/40 hover:text-white"
+                    : "border border-border/70 bg-surface-1 text-muted-foreground hover:text-white"
                 }`}
               >
                 {pageNum}
@@ -255,7 +255,7 @@ export default function ArticlesDirectory({ articles }: ArticlesDirectoryProps) 
           <button
             onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
             disabled={activePage === totalPages}
-            className="inline-flex items-center gap-1 rounded-lg border border-border/70 bg-surface-1 px-3 py-2 text-xs font-medium text-muted-foreground hover:border-purple-500/40 hover:text-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+            className="inline-flex items-center gap-1 rounded-lg border border-border/70 bg-surface-1 px-3 py-2 text-xs font-medium text-muted-foreground hover:text-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
           >
             Next <ChevronRight className="h-4 w-4" />
           </button>

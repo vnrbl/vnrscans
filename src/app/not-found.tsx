@@ -45,7 +45,7 @@ export default function NotFound() {
           </Link>
           <Link
             href="/browse"
-            className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-1.5 rounded-full border border-border bg-card px-6 text-sm font-semibold text-foreground transition-colors hover:border-primary"
+            className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-1.5 rounded-full border border-border bg-card px-6 text-sm font-semibold text-foreground transition-colors"
           >
             <Search className="h-4 w-4" />
             Browse Library

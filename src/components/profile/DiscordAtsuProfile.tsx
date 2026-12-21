@@ -199,7 +199,7 @@ function CollageListCard({
   const displayCovers = (covers.length > 0 ? covers : DEMO_SERIES.map((s) => s.cover_url)).slice(0, 5);
 
   return (
-    <div className="editorial-card group relative overflow-hidden rounded-2xl border border-white/10 bg-[var(--surface-1)] hover:border-primary/40 transition-all">
+    <div className="editorial-card group relative overflow-hidden rounded-2xl border border-white/10 bg-[var(--surface-1)] transition-all">
       <div className="relative h-40 w-full overflow-hidden bg-black flex">
         {displayCovers.map((url, idx) => (
           <div
@@ -1293,9 +1293,9 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
               href={item.href}
               aria-label={item.label}
               title={`${item.label} — ${item.hint}`}
-              className="group flex items-center justify-center rounded-2xl border border-white/10 bg-[var(--surface-1)]/90 px-3.5 py-3.5 transition-colors hover:border-purple-500/40 hover:bg-white/[0.05]"
+              className="group flex items-center justify-center rounded-2xl border border-white/10 bg-[var(--surface-1)]/90 px-3.5 py-3.5 transition-colors hover:bg-white/[0.05]"
             >
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-white/10 bg-white/[0.05] transition-colors group-hover:border-purple-400/40 group-hover:bg-purple-500/10">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-white/10 bg-white/[0.05] transition-colors group-hover:bg-purple-500/10">
                 <item.icon className={`h-5 w-5 ${item.tint}`} />
               </span>
               <span className="sr-only">{item.label}</span>
@@ -1443,7 +1443,7 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
                   <button
                     type="button"
                     onClick={() => setEditingFavorites((v) => !v)}
-                    className="rounded-full border border-[var(--border-theme)] bg-[var(--surface-2)] hover:border-primary/50 px-3 py-1 text-xs font-semibold text-foreground hover:text-primary transition-colors cursor-pointer"
+                    className="rounded-full border border-[var(--border-theme)] bg-[var(--surface-2)] px-3 py-1 text-xs font-semibold text-foreground hover:text-primary transition-colors cursor-pointer"
                   >
                     {editingFavorites ? "Done Editing" : "Edit Favorites"}
                   </button>
@@ -1668,7 +1668,7 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
                   <Link
                     key={h.slug}
                     href={`/title/${h.slug}`}
-                    className="flex items-center gap-3.5 rounded-xl border border-white/[0.08] bg-black/35 hover:border-purple-500/40 p-2.5 transition-colors"
+                    className="flex items-center gap-3.5 rounded-xl border border-white/[0.08] bg-black/35 p-2.5 transition-colors"
                   >
                     <img
                       src={h.cover_url}
@@ -1707,7 +1707,7 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
                 <Link
                   key={act.id}
                   href={act.href}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-theme)] bg-[var(--surface-2)]/60 hover:border-primary/45 px-4 py-3 transition-colors"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-theme)] bg-[var(--surface-2)]/60 px-4 py-3 transition-colors"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <span className="rounded-md border border-primary/30 bg-primary/15 px-2 py-0.5 text-[10px] font-mono font-bold uppercase text-primary shrink-0">

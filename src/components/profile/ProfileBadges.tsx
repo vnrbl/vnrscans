@@ -299,7 +299,7 @@ export function ProfileBadges({ accentColor }: { accentColor?: string }) {
                 <Tooltip key={userBadge.id}>
                   <TooltipTrigger asChild>
                     <Card
-                      className="p-4 cursor-pointer transition-all hover:border-violet-500/50 hover:shadow-lg relative overflow-hidden"
+                      className="p-4 cursor-pointer transition-all hover:shadow-lg relative overflow-hidden"
                       onClick={() => setSelectedBadge(userBadge)}
                     >
                       <div className="flex items-center gap-3">
@@ -356,7 +356,7 @@ export function ProfileBadges({ accentColor }: { accentColor?: string }) {
               {lockedRealms.map((badge) => (
                 <Tooltip key={badge.id}>
                   <TooltipTrigger asChild>
-                    <Card className="p-3 opacity-60 hover:opacity-100 transition-all hover:border-dashed hover:border-violet-500/50 cursor-pointer">
+                    <Card className="p-3 opacity-60 hover:opacity-100 transition-all cursor-pointer">
                       <div className="flex flex-col items-center text-center gap-2">
                         <div className="relative flex h-12 w-12 items-center justify-center rounded-lg bg-gray-500/10 text-gray-500/40 p-2.5">
                           <BadgeIcon icon={badge.icon || "Award"} className="h-6 w-6 opacity-30" />

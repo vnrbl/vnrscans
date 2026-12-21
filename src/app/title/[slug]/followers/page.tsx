@@ -123,7 +123,7 @@ export default async function SeriesFollowersPage({ params }: PageProps) {
               <Link
                 key={follower.userId}
                 href={`/user/${follower.username}`}
-                className="flex items-center justify-between p-3.5 rounded-xl border border-neutral-800/80 bg-neutral-950/50 hover:bg-neutral-900/70 hover:border-neutral-700 transition-all group"
+                className="flex items-center justify-between p-3.5 rounded-xl border border-neutral-800/80 bg-neutral-950/50 hover:bg-neutral-900/70 transition-all group"
               >
                 <div className="flex items-center gap-3.5 min-w-0">
                   {follower.avatarUrl ? (
@@ -131,7 +131,7 @@ export default async function SeriesFollowersPage({ params }: PageProps) {
                     <img
                       src={follower.avatarUrl}
                       alt={follower.username}
-                      className="h-10 w-10 rounded-full object-cover border border-white/10 group-hover:border-white/30 transition-colors shrink-0"
+                      className="h-10 w-10 rounded-full object-cover border border-white/10 transition-colors shrink-0"
                     />
                   ) : (
                     <div className="h-10 w-10 rounded-full bg-neutral-900 border border-neutral-800 flex items-center justify-center font-bold text-sm text-neutral-400 shrink-0">

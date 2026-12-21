@@ -341,7 +341,7 @@ export default async function Home() {
               </p>
             </div>
             <Link href="/browse" className="mt-6 md:mt-0">
-              <span className="btn-ghost-pill cursor-pointer hover:border-purple-400 transition-all">
+              <span className="btn-ghost-pill cursor-pointer transition-all">
                 Browse Catalog <ArrowRight className="ml-1 h-3.5 w-3.5" />
               </span>
             </Link>
@@ -532,7 +532,7 @@ export default async function Home() {
                   const ItemIcon = item.icon;
                   return (
                     <div key={idx} className="flex gap-4 group">
-                      <div className="grid h-10 w-10 shrink-0 place-items-center rounded bg-surface-1 border border-border/40 text-neutral-400 group-hover:border-purple-500/50 group-hover:text-purple-300 transition-colors">
+                      <div className="grid h-10 w-10 shrink-0 place-items-center rounded bg-surface-1 border border-border/40 text-neutral-400 group-hover:text-purple-300 transition-colors">
                         <ItemIcon className="h-5 w-5 stroke-[1.5]" />
                       </div>
                       <div>
@@ -558,7 +558,7 @@ export default async function Home() {
                 </p>
                 <div className="mt-8 flex flex-wrap gap-4">
                   <Link href="/about">
-                    <span className="btn-ghost-pill cursor-pointer py-2 px-4 text-xs hover:border-purple-400 transition-all">
+                    <span className="btn-ghost-pill cursor-pointer py-2 px-4 text-xs transition-all">
                       Policy Details
                     </span>
                   </Link>

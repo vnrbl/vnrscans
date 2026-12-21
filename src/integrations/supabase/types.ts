@@ -1,4 +1,4 @@
-﻿export type Json =
+export type Json =
   | string
   | number
   | boolean
@@ -262,7 +262,11 @@ export type Database = {
       }
       carousel_items: {
         Row: {
+          accent_tagline: string | null
+          banner_url: string | null
           created_at: string
+          headline_bottom: string | null
+          headline_top: string | null
           id: string
           is_active: boolean
           position: number
@@ -271,7 +275,11 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          accent_tagline?: string | null
+          banner_url?: string | null
           created_at?: string
+          headline_bottom?: string | null
+          headline_top?: string | null
           id?: string
           is_active?: boolean
           position?: number
@@ -279,7 +287,11 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          accent_tagline?: string | null
+          banner_url?: string | null
           created_at?: string
+          headline_bottom?: string | null
+          headline_top?: string | null
           id?: string
           is_active?: boolean
           position?: number

@@ -243,7 +243,7 @@ export function Navbar() {
                       type="button"
                       title="Add New Series"
                       aria-label="Add New Series"
-                      className="grid h-7 w-7 place-items-center rounded-lg border border-white/20 bg-white/10 text-white hover:bg-white hover:text-black hover:border-white transition-all duration-200 hover:scale-110 shadow-sm cursor-pointer shrink-0"
+                      className="grid h-7 w-7 place-items-center rounded-lg border border-white/20 bg-white/10 text-white hover:bg-white hover:text-black transition-all duration-200 hover:scale-110 shadow-sm cursor-pointer shrink-0"
                     >
                       <Plus className="h-4 w-4 stroke-[2.5]" />
                     </button>

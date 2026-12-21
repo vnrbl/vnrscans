@@ -349,3 +349,149 @@ export async function setDbMemberBan(userId: string, banned: boolean, reason?: s
     .eq("user_id", userId);
   if (error) throw error;
 }
+
+export interface AdminCarouselItem {
+  id: string;
+  series_id: string;
+  position: number;
+  is_active: boolean;
+  headline_top: string | null;
+  headline_bottom: string | null;
+  accent_tagline: string | null;
+  banner_url: string | null;
+  series: {
+    id: string;
+    slug: string;
+    title: string;
+    cover_url: string | null;
+    type: string;
+    chapter_count: number | null;
+  } | null;
+}
+
+export const MAX_SPOTLIGHT_SLIDES = 20;
+
+export async function fetchAdminCarouselItems(): Promise<AdminCarouselItem[]> {
+  if (!isSupabaseConfigured()) return [];
+  const { data, error } = await supabase
+    .from("carousel_items")
+    .select(
+      "id, series_id, position, is_active, headline_top, headline_bottom, accent_tagline, banner_url, series:series_id(id, slug, title, cover_url, type, chapter_count)"
+    )
+    .order("position", { ascending: true })
+    .limit(MAX_SPOTLIGHT_SLIDES);
+  if (error) throw error;
+  return (data || []).map((row: any) => ({
+    id: row.id,
+    series_id: row.series_id,
+    position: Number(row.position ?? 0),
+    is_active: Boolean(row.is_active),
+    headline_top: row.headline_top ?? null,
+    headline_bottom: row.headline_bottom ?? null,
+    accent_tagline: row.accent_tagline ?? null,
+    banner_url: row.banner_url ?? null,
+    series: row.series ?? null,
+  }));
+}
+
+export async function addDbCarouselItem(
+  seriesId: string,
+  defaults?: {
+    headline_top?: string | null;
+    headline_bottom?: string | null;
+    accent_tagline?: string | null;
+    banner_url?: string | null;
+  }
+): Promise<void> {
+  if (!isSupabaseConfigured()) return;
+  const { count } = await supabase
+    .from("carousel_items")
+    .select("id", { count: "exact", head: true });
+  if ((count ?? 0) >= MAX_SPOTLIGHT_SLIDES) {
+    throw new Error(`Spotlight Deck is limited to ${MAX_SPOTLIGHT_SLIDES} slides.`);
+  }
+  const nextPosition = (count ?? 0) + 1;
+  const { error } = await supabase.from("carousel_items").upsert(
+    {
+      series_id: seriesId,
+      position: nextPosition,
+      is_active: true,
+      headline_top: defaults?.headline_top ?? null,
+      headline_bottom: defaults?.headline_bottom ?? null,
+      accent_tagline: defaults?.accent_tagline ?? null,
+      banner_url: defaults?.banner_url ?? null,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "series_id" }
+  );
+  if (error) throw error;
+}
+
+export async function updateDbCarouselItem(
+  id: string,
+  patch: {
+    position?: number;
+    is_active?: boolean;
+    headline_top?: string | null;
+    headline_bottom?: string | null;
+    accent_tagline?: string | null;
+    banner_url?: string | null;
+  }
+): Promise<void> {
+  if (!isSupabaseConfigured()) return;
+  const { error } = await supabase
+    .from("carousel_items")
+    .update({ ...patch, updated_at: new Date().toISOString() })
+    .eq("id", id);
+  if (error) throw error;
+}
+
+export async function deleteDbCarouselItem(id: string): Promise<void> {
+  if (!isSupabaseConfigured()) return;
+  const { error } = await supabase.from("carousel_items").delete().eq("id", id);
+  if (error) throw error;
+}
+
+export async function reorderDbCarouselItems(orderedIds: string[]): Promise<void> {
+  if (!isSupabaseConfigured()) return;
+  await Promise.all(
+    orderedIds.map((id, idx) =>
+      supabase
+        .from("carousel_items")
+        .update({ position: idx + 1, updated_at: new Date().toISOString() })
+        .eq("id", id)
+    )
+  );
+}
+
+export async function fillAllSeriesToCarousel(
+  seriesList: Array<{ id: string; slug: string; title: string }>
+): Promise<number> {
+  if (!isSupabaseConfigured()) return 0;
+  const existing = await fetchAdminCarouselItems();
+  const existingSeriesIds = new Set(existing.map((e) => e.series_id));
+  const remainingSlots = Math.max(0, MAX_SPOTLIGHT_SLIDES - existing.length);
+  if (remainingSlots === 0) return 0;
+  const toInsert = seriesList
+    .filter((s) => s.id && !existingSeriesIds.has(s.id))
+    .slice(0, remainingSlots)
+    .map((s, idx) => {
+      const words = s.title.trim().split(/\s+/);
+      const mid = Math.ceil(words.length / 2);
+      return {
+        series_id: s.id,
+        position: existing.length + idx + 1,
+        is_active: true,
+        headline_top: words.slice(0, mid).join(" ").toUpperCase(),
+        headline_bottom: (words.slice(mid).join(" ") || "READ NOW").toUpperCase(),
+        accent_tagline: "PREMIUM SCANLATION EDITION",
+        updated_at: new Date().toISOString(),
+      };
+    });
+  if (toInsert.length === 0) return 0;
+  const { error } = await supabase
+    .from("carousel_items")
+    .upsert(toInsert, { onConflict: "series_id" });
+  if (error) throw error;
+  return toInsert.length;
+}

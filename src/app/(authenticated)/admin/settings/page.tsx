@@ -189,7 +189,7 @@ export default function AdminSettingsPage() {
               className={`rounded-xl border p-3 text-left transition-all cursor-pointer ${
                 active
                   ? "border-purple-500/60 bg-purple-500/15 text-white shadow-sm"
-                  : "border-white/10 bg-[var(--surface-1)]/80 text-neutral-400 hover:border-white/25 hover:text-white"
+                  : "border-white/10 bg-[var(--surface-1)]/80 text-neutral-400 hover:text-white"
               }`}
             >
               <div className="flex items-center gap-2 text-xs font-semibold">
@@ -414,7 +414,7 @@ export default function AdminSettingsPage() {
                     className={`rounded-xl border p-4 text-left transition-all cursor-pointer space-y-1 ${
                       active
                         ? "border-purple-500/70 bg-purple-500/10 text-white"
-                        : "border-white/10 bg-black/30 text-neutral-300 hover:border-white/25"
+                        : "border-white/10 bg-black/30 text-neutral-300"
                     }`}
                   >
                     <div className="flex items-center justify-between">
@@ -456,7 +456,7 @@ export default function AdminSettingsPage() {
                     className={`rounded-xl border p-4 text-left transition-all cursor-pointer space-y-1 ${
                       active
                         ? "border-purple-500/70 bg-purple-500/10 text-white"
-                        : "border-white/10 bg-black/30 text-neutral-300 hover:border-white/25"
+                        : "border-white/10 bg-black/30 text-neutral-300"
                     }`}
                   >
                     <div className="flex items-center justify-between">
@@ -494,7 +494,7 @@ export default function AdminSettingsPage() {
                     className={`flex items-center justify-between rounded-xl border px-3 py-2.5 text-left text-xs transition-all cursor-pointer ${
                       active
                         ? "border-purple-500/70 bg-purple-500/10 text-white"
-                        : "border-white/10 bg-black/30 text-neutral-300 hover:border-white/25"
+                        : "border-white/10 bg-black/30 text-neutral-300"
                     }`}
                   >
                     <span className="flex items-center gap-2 min-w-0">

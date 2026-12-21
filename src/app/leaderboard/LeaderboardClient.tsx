@@ -142,7 +142,7 @@ export function LeaderboardClient() {
 
           {/* Feature Teasers */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-4 text-left">
-            <div className="rounded-xl border border-white/5 bg-black/50 p-4 space-y-2 hover:border-purple-500/30 transition-colors">
+            <div className="rounded-xl border border-white/5 bg-black/50 p-4 space-y-2 transition-colors">
               <div className="flex items-center gap-2">
                 <div className="h-7 w-7 rounded-lg bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-400">
                   <Zap className="h-4 w-4" />
@@ -156,7 +156,7 @@ export function LeaderboardClient() {
               </p>
             </div>
 
-            <div className="rounded-xl border border-white/5 bg-black/50 p-4 space-y-2 hover:border-amber-500/30 transition-colors">
+            <div className="rounded-xl border border-white/5 bg-black/50 p-4 space-y-2 transition-colors">
               <div className="flex items-center gap-2">
                 <div className="h-7 w-7 rounded-lg bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">
                   <Flame className="h-4 w-4" />
@@ -170,7 +170,7 @@ export function LeaderboardClient() {
               </p>
             </div>
 
-            <div className="rounded-xl border border-white/5 bg-black/50 p-4 space-y-2 hover:border-cyan-500/30 transition-colors">
+            <div className="rounded-xl border border-white/5 bg-black/50 p-4 space-y-2 transition-colors">
               <div className="flex items-center gap-2">
                 <div className="h-7 w-7 rounded-lg bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center text-cyan-400">
                   <Crown className="h-4 w-4" />

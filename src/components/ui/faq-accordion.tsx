@@ -46,7 +46,7 @@ export function FaqAccordion({
                 "w-full relative transition-all duration-200 rounded-[4px] overflow-hidden border backdrop-blur-md",
                 isActive 
                   ? "border-white/25 bg-neutral-900/80 shadow-md shadow-black/40" 
-                  : "border-white/10 bg-neutral-950/60 hover:border-white/20 hover:bg-neutral-900/40"
+                  : "border-white/10 bg-neutral-950/60 hover:bg-neutral-900/40"
               )}
             >
               <button
@@ -56,7 +56,7 @@ export function FaqAccordion({
                   "border-l-[4px] sm:border-l-[5px] transition-all duration-200 text-left outline-none text-sm sm:text-base font-bold",
                   isActive 
                     ? "border-l-white text-white" 
-                    : "border-l-transparent text-neutral-300 hover:text-white hover:border-l-neutral-600"
+                    : "border-l-transparent text-neutral-300 hover:text-white"
                 )}
                 onClick={() => toggleItem(index)}
                 aria-expanded={isActive}
