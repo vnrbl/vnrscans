@@ -23,6 +23,7 @@ import {
   fetchActiveVipPlans,
   fetchMyVipStatus,
   formatUsdCents,
+  getPlanOffer,
   submitVipRequest,
   type VipBillingCycle,
   type VipPlan,
@@ -133,18 +134,40 @@ export default function VipPage() {
           profile flair &amp; animated media perks.
         </p>
 
+        {/* Always-on discount offer banner */}
+        <div
+          className="inline-flex flex-wrap items-center justify-center gap-2 rounded-full border px-4 py-1.5 text-xs font-semibold"
+          style={{
+            borderColor: "color-mix(in srgb, var(--accent-secondary) 45%, var(--border-subtle))",
+            backgroundColor: "color-mix(in srgb, var(--accent-secondary) 14%, var(--surface-1))",
+            color: "var(--accent-secondary)",
+          }}
+        >
+          <Sparkles className="h-3.5 w-3.5 shrink-0" />
+          <span>Special Offer Active — Plans from $1/mo • Save up to 63%</span>
+        </div>
+
         {/* Billing Toggle */}
         <div className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-1)] p-1 mt-2">
           <button
             type="button"
             onClick={() => setBilling("monthly")}
-            className={`rounded-full px-4 py-1.5 text-xs font-semibold cursor-pointer transition-colors ${
+            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold cursor-pointer transition-colors ${
               billing === "monthly"
                 ? "bg-[var(--primary)] text-[var(--primary-foreground)]"
                 : "text-muted-foreground hover:text-foreground"
             }`}
           >
             Monthly
+            <span
+              className="rounded-full px-1.5 py-0.5 text-[10px] font-mono font-bold"
+              style={{
+                backgroundColor: "color-mix(in srgb, var(--accent-highlight) 22%, transparent)",
+                color: billing === "monthly" ? "var(--primary-foreground)" : "var(--accent-highlight)",
+              }}
+            >
+              -50%
+            </span>
           </button>
           <button
             type="button"
@@ -163,7 +186,7 @@ export default function VipPage() {
                 color: billing === "yearly" ? "var(--primary-foreground)" : "var(--accent-secondary)",
               }}
             >
-              -20%
+              Up to -63%
             </span>
           </button>
         </div>
@@ -214,10 +237,10 @@ export default function VipPage() {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-5 items-stretch">
         {plans.map((plan) => {
           const isCurrent = Boolean(myStatus?.isVip && myStatus.vipTier === plan.id);
-          const displayPrice =
-            billing === "yearly" ? plan.price_yearly_cents : plan.price_monthly_cents;
+          const offer = getPlanOffer(plan, billing);
+          const displayPrice = offer.priceCents;
           const monthlyEq =
-            billing === "yearly" ? Math.round(plan.price_yearly_cents / 12) : plan.price_monthly_cents;
+            billing === "yearly" ? Math.round(offer.priceCents / 12) : offer.priceCents;
           const externalUrl =
             billing === "yearly"
               ? plan.checkout_url_yearly || plan.checkout_url_monthly
@@ -246,16 +269,30 @@ export default function VipPage() {
                 </span>
               )}
 
-              <div className="space-y-1.5 pt-1">
+              {/* Always-on discount offer badge */}
+              <span
+                className="absolute top-5 right-5 rounded-full px-2.5 py-1 text-[10px] font-mono font-black uppercase tracking-wider"
+                style={{
+                  backgroundColor: "color-mix(in srgb, var(--accent-secondary) 18%, transparent)",
+                  color: "var(--accent-secondary)",
+                }}
+              >
+                {offer.badgeText}
+              </span>
+
+              <div className="space-y-1.5 pt-1 pr-20">
                 <div className="flex items-center gap-2">
-                  <Crown className="h-5 w-5" style={{ color: plan.badge_color }} />
+                  <Crown className="h-5 w-5 shrink-0" style={{ color: plan.badge_color }} />
                   <h2 className="text-lg font-extrabold text-foreground">{plan.name}</h2>
                 </div>
                 <p className="text-xs text-muted-foreground leading-relaxed">{plan.tagline}</p>
               </div>
 
               <div className="space-y-1">
-                <div className="flex items-baseline gap-1.5">
+                <div className="flex items-baseline gap-2 flex-wrap">
+                  <span className="text-lg font-bold text-muted-foreground line-through tabular-nums">
+                    {formatUsdCents(offer.originalCents, plan.currency)}
+                  </span>
                   <span className="text-4xl font-black text-foreground tabular-nums">
                     {formatUsdCents(displayPrice, plan.currency)}
                   </span>
@@ -263,11 +300,11 @@ export default function VipPage() {
                     /{billing === "yearly" ? "year" : "month"}
                   </span>
                 </div>
-                {billing === "yearly" && (
-                  <p className="text-[11px] font-mono text-muted-foreground">
-                    Just {formatUsdCents(monthlyEq, plan.currency)}/mo billed annually
-                  </p>
-                )}
+                <p className="text-[11px] font-mono font-semibold" style={{ color: "var(--accent-secondary)" }}>
+                  {billing === "yearly"
+                    ? `Just ${formatUsdCents(monthlyEq, plan.currency)}/mo • Save ${formatUsdCents(offer.savingsCents, plan.currency)}/yr`
+                    : `Save ${formatUsdCents(offer.savingsCents, plan.currency)}/mo — Special offer applied`}
+                </p>
               </div>
 
               <ul className="flex-1 space-y-2.5 text-xs text-foreground/90">

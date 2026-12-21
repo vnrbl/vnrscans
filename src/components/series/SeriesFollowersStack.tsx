@@ -89,6 +89,8 @@ export function useSeriesTopFollowers(seriesId: string, limit = 24) {
     enabled: !!seriesId && isSupabaseConfigured() && !isDemoSeriesId(seriesId),
     staleTime: 0,
     refetchOnMount: "always",
+    refetchOnWindowFocus: true,
+    refetchInterval: 15_000,
   });
 }
 
@@ -117,7 +119,7 @@ export function SeriesFollowersStack({
 
   const followersQ = useSeriesTopFollowers(seriesId, 50);
   const allFollowers = followersQ.data || [];
-  const effectiveTotal = typeof followersCount === "number" ? Math.max(followersCount, allFollowers.length) : allFollowers.length;
+  const effectiveTotal = typeof followersCount === "number" ? followersCount : allFollowers.length;
 
   const MAX_VISIBLE = 4;
   const visibleFollowers = useMemo(() => allFollowers.slice(0, MAX_VISIBLE), [allFollowers]);
@@ -369,7 +371,7 @@ export function TopFollowersWidget({
 }) {
   const followersQ = useSeriesTopFollowers(seriesId, 24);
   const topFive = useMemo(() => (followersQ.data || []).slice(0, 5), [followersQ.data]);
-  const effectiveTotal = Math.max(followersCount || 0, followersQ.data?.length || 0);
+  const effectiveTotal = typeof followersCount === "number" ? followersCount : (followersQ.data?.length || 0);
 
   return (
     <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-1)] p-3.5 shadow-md space-y-3">

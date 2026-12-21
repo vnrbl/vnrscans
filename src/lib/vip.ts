@@ -10,6 +10,9 @@ export interface VipPlan {
   badge_color: string;
   price_monthly_cents: number;
   price_yearly_cents: number;
+  original_monthly_cents: number;
+  original_yearly_cents: number;
+  discount_label: string;
   currency: string;
   perks: string[];
   checkout_url_monthly: string | null;
@@ -58,8 +61,11 @@ export const DEFAULT_VIP_PLANS: VipPlan[] = [
     name: "Supporter VIP",
     tagline: "Ad-free reading & early chapter access",
     badge_color: "#38bdf8",
-    price_monthly_cents: 499,
-    price_yearly_cents: 4790,
+    price_monthly_cents: 100,
+    original_monthly_cents: 200,
+    price_yearly_cents: 900,
+    original_yearly_cents: 2400,
+    discount_label: "50% OFF",
     currency: "USD",
     perks: [
       "Zero ads across all series & chapters",
@@ -78,8 +84,11 @@ export const DEFAULT_VIP_PLANS: VipPlan[] = [
     name: "Empress Patron",
     tagline: "Best value for daily binge readers",
     badge_color: "#fbbf24",
-    price_monthly_cents: 999,
-    price_yearly_cents: 9590,
+    price_monthly_cents: 250,
+    original_monthly_cents: 500,
+    price_yearly_cents: 2200,
+    original_yearly_cents: 6000,
+    discount_label: "50% OFF",
     currency: "USD",
     perks: [
       "Everything in Supporter VIP",
@@ -99,8 +108,11 @@ export const DEFAULT_VIP_PLANS: VipPlan[] = [
     name: "Royal Founder",
     tagline: "Directly sponsor new manhwa & faster drops",
     badge_color: "#e11d48",
-    price_monthly_cents: 1999,
-    price_yearly_cents: 19190,
+    price_monthly_cents: 400,
+    original_monthly_cents: 800,
+    price_yearly_cents: 3600,
+    original_yearly_cents: 9600,
+    discount_label: "50% OFF",
     currency: "USD",
     perks: [
       "Everything in Empress Patron",
@@ -117,6 +129,25 @@ export const DEFAULT_VIP_PLANS: VipPlan[] = [
   },
 ];
 
+export function getPlanOffer(plan: VipPlan, billing: "monthly" | "yearly") {
+  const priceCents =
+    billing === "yearly" ? Number(plan.price_yearly_cents || 0) : Number(plan.price_monthly_cents || 0);
+  const rawOriginal =
+    billing === "yearly"
+      ? Number(plan.original_yearly_cents || 0)
+      : Number(plan.original_monthly_cents || 0);
+  const originalCents = rawOriginal > priceCents ? rawOriginal : Math.max(priceCents * 2, 100);
+  const savingsCents = Math.max(0, originalCents - priceCents);
+  const discountPct =
+    originalCents > 0 ? Math.max(10, Math.round((savingsCents / originalCents) * 100)) : 50;
+  const badgeText =
+    billing === "yearly"
+      ? `${discountPct}% OFF`
+      : plan.discount_label?.trim() || `${discountPct}% OFF`;
+
+  return { priceCents, originalCents, savingsCents, discountPct, badgeText };
+}
+
 export function formatUsdCents(cents: number, currency = "USD"): string {
   const value = (Number(cents || 0) / 100).toFixed(cents % 100 === 0 ? 0 : 2);
   if (currency.toUpperCase() === "USD") return `$${value}`;
@@ -127,13 +158,20 @@ function normalizePlanRow(row: any): VipPlan {
   const perks = Array.isArray(row?.perks)
     ? row.perks.filter((p: unknown): p is string => typeof p === "string" && p.trim().length > 0)
     : [];
+  const priceMonthly = Number(row.price_monthly_cents ?? 0);
+  const priceYearly = Number(row.price_yearly_cents ?? 0);
+  const origMonthly = Number(row.original_monthly_cents ?? 0);
+  const origYearly = Number(row.original_yearly_cents ?? 0);
   return {
     id: String(row.id),
     name: String(row.name || row.id),
     tagline: String(row.tagline || ""),
     badge_color: String(row.badge_color || "#fbbf24"),
-    price_monthly_cents: Number(row.price_monthly_cents ?? 0),
-    price_yearly_cents: Number(row.price_yearly_cents ?? 0),
+    price_monthly_cents: priceMonthly,
+    price_yearly_cents: priceYearly,
+    original_monthly_cents: origMonthly > priceMonthly ? origMonthly : Math.max(priceMonthly * 2, 200),
+    original_yearly_cents: origYearly > priceYearly ? origYearly : Math.max(priceYearly * 2, 1800),
+    discount_label: String(row.discount_label || "50% OFF").trim() || "50% OFF",
     currency: String(row.currency || "USD"),
     perks,
     checkout_url_monthly: row.checkout_url_monthly ?? null,
@@ -226,6 +264,9 @@ export async function upsertVipPlanAdmin(plan: VipPlan): Promise<void> {
     badge_color: plan.badge_color.trim() || "#fbbf24",
     price_monthly_cents: Math.max(0, Math.round(plan.price_monthly_cents)),
     price_yearly_cents: Math.max(0, Math.round(plan.price_yearly_cents)),
+    original_monthly_cents: Math.max(0, Math.round(plan.original_monthly_cents)),
+    original_yearly_cents: Math.max(0, Math.round(plan.original_yearly_cents)),
+    discount_label: plan.discount_label.trim() || "50% OFF",
     currency: plan.currency.trim().toUpperCase() || "USD",
     perks: plan.perks.filter((p) => p.trim().length > 0),
     checkout_url_monthly: plan.checkout_url_monthly?.trim() || null,

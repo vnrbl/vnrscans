@@ -141,6 +141,8 @@ export default function TitleDetailPageContent({
     enabled: !!seriesQ.data?.id && isSupabaseConfigured() && !isDemoSeriesId(seriesQ.data?.id),
     staleTime: 0,
     refetchOnMount: "always",
+    refetchOnWindowFocus: true,
+    refetchInterval: 15_000,
   });
 
   // Lightweight queries that only affect SeriesHeader props
@@ -158,6 +160,8 @@ export default function TitleDetailPageContent({
     enabled: !!seriesQ.data && isSupabaseConfigured() && !isDemoSeriesId(seriesQ.data?.id),
     staleTime: 0,
     refetchOnMount: "always",
+    refetchOnWindowFocus: true,
+    refetchInterval: 15_000,
   });
 
   const ratingsCount = useQuery({
@@ -174,6 +178,8 @@ export default function TitleDetailPageContent({
     enabled: !!seriesQ.data && isSupabaseConfigured() && !isDemoSeriesId(seriesQ.data?.id),
     staleTime: 0,
     refetchOnMount: "always",
+    refetchOnWindowFocus: true,
+    refetchInterval: 15_000,
   });
 
   // Session-deduplicated view increment when visiting /title/[slug]
@@ -189,20 +195,11 @@ export default function TitleDetailPageContent({
       try {
         const { error } = await supabase.rpc("increment_series_view", { _series_id: activeSeriesId });
         if (!error) {
-          qc.setQueryData(
-            ["series-live-stats", activeSeriesId],
-            (old: { view_count: number; rating_average: number } | null | undefined) => {
-              if (old) return { ...old, view_count: Number(old.view_count || 0) + 1 };
-              return {
-                view_count: Number(seriesQ.data?.view_count || 0) + 1,
-                rating_average: Number(seriesQ.data?.rating_average || 0),
-              };
-            }
-          );
+          qc.invalidateQueries({ queryKey: ["series-live-stats", activeSeriesId] });
         }
       } catch {}
     })();
-  }, [activeSeriesId, qc, seriesQ.data?.rating_average, seriesQ.data?.view_count]);
+  }, [activeSeriesId, qc]);
 
   // Real-time subscription for live views, follows, and ratings
   React.useEffect(() => {
@@ -335,10 +332,13 @@ export default function TitleDetailPageContent({
       liveStatsQ.data
         ? {
             ...s,
-            view_count: liveStatsQ.data.view_count,
-            rating_average: liveStatsQ.data.rating_average,
+            view_count: Number(liveStatsQ.data.view_count ?? 0),
+            rating_average: Number(liveStatsQ.data.rating_average ?? 0),
           }
-        : s,
+        : {
+            ...s,
+            view_count: Number(s.view_count ?? 0),
+          },
     [s, liveStatsQ.data]
   );
 

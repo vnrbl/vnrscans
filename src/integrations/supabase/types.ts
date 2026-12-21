@@ -2264,10 +2264,13 @@ export type Database = {
           checkout_url_monthly: string | null
           checkout_url_yearly: string | null
           currency: string
+          discount_label: string
           id: string
           is_active: boolean
           is_popular: boolean
           name: string
+          original_monthly_cents: number
+          original_yearly_cents: number
           perks: Json
           position: number
           price_monthly_cents: number
@@ -2281,10 +2284,13 @@ export type Database = {
           checkout_url_monthly?: string | null
           checkout_url_yearly?: string | null
           currency?: string
+          discount_label?: string
           id: string
           is_active?: boolean
           is_popular?: boolean
           name: string
+          original_monthly_cents?: number
+          original_yearly_cents?: number
           perks?: Json
           position?: number
           price_monthly_cents?: number
@@ -2297,10 +2303,13 @@ export type Database = {
           checkout_url_monthly?: string | null
           checkout_url_yearly?: string | null
           currency?: string
+          discount_label?: string
           id?: string
           is_active?: boolean
           is_popular?: boolean
           name?: string
+          original_monthly_cents?: number
+          original_yearly_cents?: number
           perks?: Json
           position?: number
           price_monthly_cents?: number

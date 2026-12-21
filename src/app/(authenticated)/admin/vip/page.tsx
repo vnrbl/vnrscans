@@ -388,7 +388,7 @@ export default function AdminVipPage() {
 
               <div className="grid grid-cols-2 gap-2">
                 <div className="space-y-1">
-                  <Label className="text-[11px]">Monthly ($)</Label>
+                  <Label className="text-[11px]">Sale Monthly ($)</Label>
                   <Input
                     type="number"
                     step="0.01"
@@ -403,7 +403,22 @@ export default function AdminVipPage() {
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-[11px]">Yearly ($)</Label>
+                  <Label className="text-[11px]">Original Monthly ($)</Label>
+                  <Input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={(plan.original_monthly_cents / 100).toFixed(2)}
+                    onChange={(e) =>
+                      handlePlanChange(plan.id, {
+                        original_monthly_cents: Math.round(Number(e.target.value || 0) * 100),
+                      })
+                    }
+                    className="h-9 bg-black/40 border-white/15 text-xs font-mono"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-[11px]">Sale Yearly ($)</Label>
                   <Input
                     type="number"
                     step="0.01"
@@ -417,6 +432,31 @@ export default function AdminVipPage() {
                     className="h-9 bg-black/40 border-white/15 text-xs font-mono"
                   />
                 </div>
+                <div className="space-y-1">
+                  <Label className="text-[11px]">Original Yearly ($)</Label>
+                  <Input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={(plan.original_yearly_cents / 100).toFixed(2)}
+                    onChange={(e) =>
+                      handlePlanChange(plan.id, {
+                        original_yearly_cents: Math.round(Number(e.target.value || 0) * 100),
+                      })
+                    }
+                    className="h-9 bg-black/40 border-white/15 text-xs font-mono"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <Label className="text-[11px]">Discount Badge Label</Label>
+                <Input
+                  value={plan.discount_label || ""}
+                  onChange={(e) => handlePlanChange(plan.id, { discount_label: e.target.value })}
+                  placeholder="50% OFF"
+                  className="h-9 bg-black/40 border-white/15 text-xs font-mono"
+                />
               </div>
 
               <div className="space-y-1">
