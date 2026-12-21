@@ -66,7 +66,10 @@ export function NavbarSearch({ open, onOpenChange }: NavbarSearchProps) {
   // Debounced search with in-memory caching and abort cancellation
   useEffect(() => {
     const rawQ = searchQuery.trim();
-    if (!rawQ || rawQ.length < 2) {
+    const startsWithAt = rawQ.startsWith("@");
+    const cleanUserQ = rawQ.replace(/^@+/, "").trim();
+    const minLen = startsWithAt || selectedCategory === "users" ? 1 : 2;
+    if (!rawQ || (startsWithAt ? cleanUserQ.length < 1 : rawQ.length < minLen)) {
       if (abortControllerRef.current) {
         abortControllerRef.current.abort();
       }
@@ -78,7 +81,7 @@ export function NavbarSearch({ open, onOpenChange }: NavbarSearchProps) {
     }
 
     const prepared = prepareSearchInput(rawQ);
-    const cacheKey = `${selectedCategory}:${prepared.normalized}`;
+    const cacheKey = `${selectedCategory}:${rawQ.toLowerCase()}`;
 
     // Instant Cache Hit (0ms latency)
     const cached = searchCacheRef.current.get(cacheKey);
@@ -99,9 +102,13 @@ export function NavbarSearch({ open, onOpenChange }: NavbarSearchProps) {
     const controller = new AbortController();
     abortControllerRef.current = controller;
 
+    const escapeOrTerm = (val: string) =>
+      val.replace(/[,()"'\\]/g, " ").replace(/\s+/g, " ").trim();
+
     const timer = setTimeout(async () => {
       const q = prepared.primaryTerm;
-      if (q.length >= 2) {
+      const safeUserTerm = escapeOrTerm(cleanUserQ || rawQ);
+      if (safeUserTerm.length >= 1 || q.length >= 2) {
         setSearching(true);
         try {
           if (!isSupabaseConfigured()) {
@@ -116,16 +123,23 @@ export function NavbarSearch({ open, onOpenChange }: NavbarSearchProps) {
             return;
           }
           if (selectedCategory === "users") {
+            if (!safeUserTerm) {
+              setUserResults([]);
+              return;
+            }
             const { data: usersData, error } = await supabase
               .from("profiles")
-              .select("username,avatar_url,user_level,reading_streak")
-              .ilike("username", `%${q}%`)
+              .select("user_id,username,display_name,avatar_url,user_level,reading_streak,reader_title")
+              .or(`username.ilike.%${safeUserTerm}%,display_name.ilike.%${safeUserTerm}%`)
+              .not("username", "is", null)
               .abortSignal(controller.signal)
-              .limit(8);
+              .limit(12);
 
             if (controller.signal.aborted) return;
             if (error) throw error;
             const users = usersData || [];
+            setSeriesResults([]);
+            setGroupResults([]);
             setUserResults(users);
             searchCacheRef.current.set(cacheKey, { series: [], users, groups: [] });
           } else if (selectedCategory === "groups") {
@@ -144,29 +158,51 @@ export function NavbarSearch({ open, onOpenChange }: NavbarSearchProps) {
                   new Set(groupsData.map((c: any) => canonicalScanlationGroup(c.scanlation_group)).filter(Boolean))
                 ) as string[]).slice(0, 10)
               : [];
+            setSeriesResults([]);
+            setUserResults([]);
             setGroupResults(uniqueGroups);
             searchCacheRef.current.set(cacheKey, { series: [], users: [], groups: uniqueGroups });
           } else {
-            // Search Series
-            const seriesFilter = buildSeriesSearchOrFilter(prepared.terms);
-            let queryBuilder = supabase
-              .from("series")
-              .select("id,slug,title,alternative_titles,description,cover_url,type,rating_average,view_count,is_trending")
-              .eq("is_hidden", false)
-              .or(seriesFilter)
-              .abortSignal(controller.signal);
+            const shouldFetchSeries = !startsWithAt && q.length >= 2;
+            const shouldFetchUsers =
+              selectedCategory === "all" && safeUserTerm.length >= (startsWithAt ? 1 : 2);
 
-            if (selectedCategory !== "all") {
-              queryBuilder = queryBuilder.eq("type", selectedCategory);
-            }
+            const seriesPromise = shouldFetchSeries
+              ? (() => {
+                  const seriesFilter = buildSeriesSearchOrFilter(prepared.terms);
+                  let queryBuilder = supabase
+                    .from("series")
+                    .select("id,slug,title,alternative_titles,description,cover_url,type,rating_average,view_count,is_trending")
+                    .eq("is_hidden", false)
+                    .or(seriesFilter)
+                    .abortSignal(controller.signal);
+                  if (selectedCategory !== "all") {
+                    queryBuilder = queryBuilder.eq("type", selectedCategory);
+                  }
+                  return queryBuilder.limit(24);
+                })()
+              : Promise.resolve({ data: [], error: null } as any);
 
-            const { data: seriesData, error } = await queryBuilder.limit(24);
+            const usersPromise = shouldFetchUsers
+              ? supabase
+                  .from("profiles")
+                  .select("user_id,username,display_name,avatar_url,user_level,reading_streak,reader_title")
+                  .or(`username.ilike.%${safeUserTerm}%,display_name.ilike.%${safeUserTerm}%`)
+                  .not("username", "is", null)
+                  .abortSignal(controller.signal)
+                  .limit(6)
+              : Promise.resolve({ data: [], error: null } as any);
+
+            const [seriesRes, usersRes] = await Promise.all([seriesPromise, usersPromise]);
             if (controller.signal.aborted) return;
-            if (error) throw error;
+            if (seriesRes.error) throw seriesRes.error;
 
-            const ranked = seriesData ? rankSeriesResults(seriesData, prepared).slice(0, 16) : [];
+            const ranked = seriesRes.data ? rankSeriesResults(seriesRes.data, prepared).slice(0, 16) : [];
+            const users = usersRes.error ? [] : (usersRes.data || []);
             setSeriesResults(ranked);
-            searchCacheRef.current.set(cacheKey, { series: ranked, users: [], groups: [] });
+            setUserResults(users);
+            setGroupResults([]);
+            searchCacheRef.current.set(cacheKey, { series: ranked, users, groups: [] });
           }
         } catch (err: any) {
           if (err?.name !== "AbortError" && !controller.signal.aborted) {
@@ -259,18 +295,23 @@ export function NavbarSearch({ open, onOpenChange }: NavbarSearchProps) {
 
   // Format search results (only when actively queried)
   const results: SearchResult[] = useMemo(() => {
-    const isQuerying = searchQuery.trim().length >= 2;
+    const rawQ = searchQuery.trim();
+    const startsWithAt = rawQ.startsWith("@");
+    const minLen = startsWithAt || selectedCategory === "users" ? 1 : 2;
+    const isQuerying = startsWithAt ? rawQ.replace(/^@+/, "").trim().length >= 1 : rawQ.length >= minLen;
     if (!isQuerying) {
       return [];
     }
 
-    if (selectedCategory === "users") {
-      return userResults.map((u) => ({
-        name: u.username,
-        meta: `Reader • Lv. ${u.user_level || 1} • Streak: ${u.reading_streak || 0}d`,
+    const formatUser = (u: any): SearchResult => {
+      const displayLabel = (u.display_name || "").trim() || u.username;
+      return {
+        name: displayLabel,
+        meta: `@${u.username} • Lv. ${u.user_level || 1} • Streak: ${u.reading_streak || 0}d`,
         avatar: u.avatar_url,
         avatarShape: "circle",
-        href: `/user/${u.username}`,
+        badge: "USER",
+        href: `/user/${encodeURIComponent(u.username)}`,
         actions: [
           {
             icon: <Users className="h-4 w-4" />,
@@ -278,7 +319,11 @@ export function NavbarSearch({ open, onOpenChange }: NavbarSearchProps) {
             onClick: () => handleNavigateUser(u.username),
           },
         ],
-      }));
+      };
+    };
+
+    if (selectedCategory === "users") {
+      return userResults.map(formatUser);
     }
 
     if (selectedCategory === "groups") {
@@ -297,7 +342,7 @@ export function NavbarSearch({ open, onOpenChange }: NavbarSearchProps) {
       }));
     }
 
-    return seriesResults.map((series) => {
+    const mappedSeries: SearchResult[] = seriesResults.map((series) => {
       const views = series.view_count
         ? series.view_count >= 1000
           ? `${(series.view_count / 1000).toFixed(0)}k views`
@@ -322,6 +367,15 @@ export function NavbarSearch({ open, onOpenChange }: NavbarSearchProps) {
         ],
       };
     });
+
+    if (selectedCategory === "all" && userResults.length > 0) {
+      const mappedUsers = userResults.map(formatUser);
+      return startsWithAt
+        ? [...mappedUsers, ...mappedSeries]
+        : [...mappedUsers, ...mappedSeries];
+    }
+
+    return mappedSeries;
   }, [searchQuery, selectedCategory, userResults, groupResults, seriesResults]);
 
   const handleSubmitQuery = (q: string) => {
@@ -336,7 +390,8 @@ export function NavbarSearch({ open, onOpenChange }: NavbarSearchProps) {
       modal={true}
       open={open}
       onOpenChange={onOpenChange}
-      placeholder="Search series by title, author, or press Enter to browse..."
+      disableClientFilter={true}
+      placeholder="Search series, authors, or @users (display name or username)..."
       tags={tags}
       onTagClick={handleTagClick}
       results={results}

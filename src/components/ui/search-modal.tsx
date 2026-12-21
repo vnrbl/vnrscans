@@ -130,6 +130,8 @@ export interface SearchModalProps {
   hotkey?: string | null;
   /** Close the modal on Escape. Defaults to true. */
   closeOnEscape?: boolean;
+  /** Skip client-side substring filtering when results are already server-filtered. */
+  disableClientFilter?: boolean;
   /** Extra classes for the overlay wrapper. */
   overlayClassName?: string;
 }
@@ -201,6 +203,7 @@ export function SearchModal({
   onOpenChange,
   hotkey = "k",
   closeOnEscape = true,
+  disableClientFilter = false,
   overlayClassName,
 }: SearchModalProps) {
   const [query, setQuery] = useState(defaultQuery);
@@ -258,10 +261,11 @@ export function SearchModal({
 
   // Filter results if caller hasn't pre-filtered them
   const filteredResults = useMemo(() => {
+    if (disableClientFilter) return results;
     const q = query.trim().toLowerCase();
     if (!q) return results;
     return results.filter((r) => `${r.name} ${r.meta ?? ""}`.toLowerCase().includes(q));
-  }, [query, results]);
+  }, [query, results, disableClientFilter]);
 
   const handleQuery = (value: string) => {
     setQuery(value);

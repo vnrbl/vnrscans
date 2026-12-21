@@ -3,7 +3,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState, useEffect, Suspense } from "react";
 import { useSearchParams, useRouter, usePathname } from "next/navigation";
-import { Search as SearchIcon } from "lucide-react";
+import Link from "next/link";
+import { Search as SearchIcon, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { SeriesGrid } from "@/components/SeriesGrid";
 import { Input } from "@/components/ui/input";
@@ -45,6 +46,25 @@ function SearchPageContent() {
     return () => clearTimeout(t);
   }, [value, router, pathname, searchParams]);
 
+  const cleanUserTerm = q.replace(/^@+/, "").replace(/[,()"'\\]/g, " ").replace(/\s+/g, " ").trim();
+
+  const userResults = useQuery({
+    queryKey: ["search-users", cleanUserTerm],
+    queryFn: async () => {
+      if (!cleanUserTerm) return [];
+      const { data, error } = await supabase
+        .from("profiles")
+        .select("user_id,username,display_name,avatar_url,user_level,reading_streak,reader_title")
+        .or(`username.ilike.%${cleanUserTerm}%,display_name.ilike.%${cleanUserTerm}%`)
+        .not("username", "is", null)
+        .limit(12);
+      if (error) throw error;
+      return data ?? [];
+    },
+    enabled: q.trim().startsWith("@") ? cleanUserTerm.length >= 1 : cleanUserTerm.length >= 2,
+    staleTime: 1000 * 60 * 2,
+  });
+
   const results = useQuery({
     queryKey: ["search", q],
     queryFn: async () => {
@@ -73,19 +93,60 @@ function SearchPageContent() {
           autoFocus
           value={value}
           onChange={(e) => setValue(e.target.value)}
-          placeholder="Search by title, author, alt title, or paste a link..."
+          placeholder="Search series, authors, or users by username / display name..."
           className="pl-10 h-12 text-base"
         />
       </div>
+      {(userResults.data?.length ?? 0) > 0 && (
+        <div className="mb-8 space-y-3">
+          <div className="flex items-center gap-2 text-xs font-mono font-bold uppercase tracking-[0.14em] text-muted-foreground">
+            <Users className="h-3.5 w-3.5 text-primary" />
+            <span>Readers &amp; Users</span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {(userResults.data ?? []).map((u: any) => {
+              const displayLabel = u.display_name?.trim() || u.username;
+              return (
+                <Link
+                  key={u.user_id}
+                  href={`/user/${encodeURIComponent(u.username)}`}
+                  className="flex items-center gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-1)] p-3 hover:bg-[var(--surface-2)] transition-colors"
+                >
+                  {u.avatar_url ? (
+                    <img
+                      src={u.avatar_url}
+                      alt={displayLabel}
+                      referrerPolicy="no-referrer"
+                      className="h-11 w-11 shrink-0 rounded-full object-cover bg-[var(--surface-2)]"
+                    />
+                  ) : (
+                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[var(--accent-soft)] text-sm font-bold text-primary">
+                      {(displayLabel.charAt(0) || "?").toUpperCase()}
+                    </span>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-sm font-bold text-foreground">
+                      {displayLabel}
+                    </div>
+                    <div className="truncate text-xs font-mono text-muted-foreground">
+                      @{u.username} • Lv. {u.user_level ?? 1}
+                    </div>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        </div>
+      )}
       {prepared.primaryTerm.length >= 2 ? (
         <SeriesGrid
           items={results.data}
           loading={results.isLoading}
-          emptyMessage={`No results for "${displayTerm}"`}
+          emptyMessage={`No series results for "${displayTerm}"`}
         />
-      ) : (
-        <p className="text-sm text-muted-foreground">Type at least 2 characters or paste a title link.</p>
-      )}
+      ) : (userResults.data?.length ?? 0) === 0 ? (
+        <p className="text-sm text-muted-foreground">Type at least 2 characters (or @name for readers) or paste a title link.</p>
+      ) : null}
     </div>
   );
 }

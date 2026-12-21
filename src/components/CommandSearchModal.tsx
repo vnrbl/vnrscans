@@ -13,7 +13,7 @@ import {
   CommandSeparator,
 } from "@/components/ui/command";
 import { supabase } from "@/integrations/supabase/client";
-import { BookOpen, Search, Sparkles, Compass, Library, Dice5, Flame, Crown } from "lucide-react";
+import { BookOpen, Search, Sparkles, Compass, Library, Dice5, Flame, Crown, Users } from "lucide-react";
 import Image from "next/image";
 
 interface SearchSeriesResult {
@@ -25,10 +25,19 @@ interface SearchSeriesResult {
   status: string | null;
 }
 
+interface SearchUserResult {
+  user_id: string;
+  username: string;
+  display_name: string | null;
+  avatar_url: string | null;
+  user_level: number | null;
+}
+
 export function CommandSearchModal() {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchSeriesResult[]>([]);
+  const [userResults, setUserResults] = useState<SearchUserResult[]>([]);
   const [loading, setLoading] = useState(false);
   const router = useRouter();
   const pathname = usePathname();
@@ -65,21 +74,26 @@ export function CommandSearchModal() {
     };
   }, [isReading]);
 
-  const searchCacheRef = useRef<Map<string, SearchSeriesResult[]>>(new Map());
+  const searchCacheRef = useRef<Map<string, { series: SearchSeriesResult[]; users: SearchUserResult[] }>>(new Map());
   const abortControllerRef = useRef<AbortController | null>(null);
 
   // Debounced search query with AbortController and instant cache
   useEffect(() => {
     const trimmed = query.trim();
-    if (!trimmed) {
+    const userQ = trimmed.replace(/^@+/, "").replace(/[,()"'\\]/g, " ").replace(/\s+/g, " ").trim();
+    if (!trimmed || (trimmed.startsWith("@") && !userQ)) {
       setResults([]);
+      setUserResults([]);
       setLoading(false);
       return;
     }
 
     // Check memory cache for instantaneous response (<1ms)
-    if (searchCacheRef.current.has(trimmed.toLowerCase())) {
-      setResults(searchCacheRef.current.get(trimmed.toLowerCase())!);
+    const cacheKey = trimmed.toLowerCase();
+    if (searchCacheRef.current.has(cacheKey)) {
+      const hit = searchCacheRef.current.get(cacheKey)!;
+      setResults(hit.series);
+      setUserResults(hit.users);
       setLoading(false);
       return;
     }
@@ -94,17 +108,32 @@ export function CommandSearchModal() {
     const timer = setTimeout(async () => {
       setLoading(true);
       try {
-        const { data, error } = await supabase
-          .from("series")
-          .select("id, slug, title, cover_url, type, status")
-          .or(`title.ilike.%${trimmed}%,alternative_titles.ilike.%${trimmed}%,author.ilike.%${trimmed}%`)
-          .abortSignal(controller.signal)
-          .limit(8);
+        const seriesReq = trimmed.startsWith("@")
+          ? Promise.resolve({ data: [], error: null } as any)
+          : supabase
+              .from("series")
+              .select("id, slug, title, cover_url, type, status")
+              .or(`title.ilike.%${trimmed}%,alternative_titles.ilike.%${trimmed}%,author.ilike.%${trimmed}%`)
+              .abortSignal(controller.signal)
+              .limit(8);
 
-        if (!error && data && !controller.signal.aborted) {
-          const formatted = data as SearchSeriesResult[];
-          searchCacheRef.current.set(trimmed.toLowerCase(), formatted);
-          setResults(formatted);
+        const usersReq = userQ
+          ? supabase
+              .from("profiles")
+              .select("user_id, username, display_name, avatar_url, user_level")
+              .or(`username.ilike.%${userQ}%,display_name.ilike.%${userQ}%`)
+              .not("username", "is", null)
+              .abortSignal(controller.signal)
+              .limit(6)
+          : Promise.resolve({ data: [], error: null } as any);
+
+        const [seriesRes, usersRes] = await Promise.all([seriesReq, usersReq]);
+        if (!controller.signal.aborted) {
+          const series = (!seriesRes.error && seriesRes.data ? seriesRes.data : []) as SearchSeriesResult[];
+          const users = (!usersRes.error && usersRes.data ? usersRes.data : []) as SearchUserResult[];
+          searchCacheRef.current.set(cacheKey, { series, users });
+          setResults(series);
+          setUserResults(users);
         }
       } catch (err: any) {
         if (err?.name !== "AbortError") {
@@ -138,19 +167,55 @@ export function CommandSearchModal() {
   return (
     <CommandDialog open={open} onOpenChange={setOpen}>
       <CommandInput
-        placeholder="Search series, authors, novels... (Ctrl+K)"
+        placeholder="Search series, authors, or @users... (Ctrl+K)"
         value={query}
         onValueChange={setQuery}
       />
       <CommandList className="max-h-[380px] p-2">
         {loading && (
           <div className="p-4 text-center text-xs text-muted-foreground animate-pulse">
-            Searching series database...
+            Searching series and readers...
           </div>
         )}
 
-        {!loading && query.trim() && results.length === 0 && (
-          <CommandEmpty>No matching series found.</CommandEmpty>
+        {!loading && query.trim() && results.length === 0 && userResults.length === 0 && (
+          <CommandEmpty>No matching series or readers found.</CommandEmpty>
+        )}
+
+        {userResults.length > 0 && (
+          <CommandGroup heading="Readers & Members">
+            {userResults.map((u) => {
+              const displayLabel = u.display_name?.trim() || u.username;
+              return (
+                <CommandItem
+                  key={u.user_id}
+                  value={`${displayLabel} @${u.username} ${query}`}
+                  onSelect={() => handleSelect(`/user/${encodeURIComponent(u.username)}`)}
+                  className="flex items-center gap-3 p-2 rounded-lg cursor-pointer hover:bg-accent/80 transition-colors"
+                >
+                  {u.avatar_url ? (
+                    <img
+                      src={u.avatar_url}
+                      alt={displayLabel}
+                      referrerPolicy="no-referrer"
+                      className="h-9 w-9 shrink-0 rounded-full object-cover bg-secondary"
+                      loading="lazy"
+                    />
+                  ) : (
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-bold">
+                      <Users className="h-4 w-4 text-muted-foreground" />
+                    </div>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <div className="font-semibold text-sm truncate">{displayLabel}</div>
+                    <div className="text-xs text-muted-foreground truncate">
+                      @{u.username} • Lv. {u.user_level ?? 1}
+                    </div>
+                  </div>
+                </CommandItem>
+              );
+            })}
+          </CommandGroup>
         )}
 
         {results.length > 0 && (
