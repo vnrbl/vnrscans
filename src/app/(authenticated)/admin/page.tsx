@@ -11,7 +11,6 @@ import {
   Shield,
   SlidersHorizontal,
   UploadCloud,
-  UserCog,
   Users,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -271,13 +270,12 @@ export default function AdminDashboardPage() {
       </div>
 
       {/* Quick Studio Launchpad */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {[
           { href: "/admin/upload", title: "Upload Studio", desc: "ZIP/CBZ, batch & auto-splitter", icon: UploadCloud },
           { href: "/admin/catalog", title: "Catalog", desc: "Series, covers & chapter lists", icon: Library },
           { href: "/admin/team", title: "Team & Roles", desc: "Discord roles, users & mod", icon: Users },
           { href: "/admin/settings", title: "Site Settings", desc: "Live brand, layout & policy", icon: SlidersHorizontal },
-          { href: "/admin/profile", title: "Admin Profile", desc: "Staff alias & credit card", icon: UserCog },
         ].map((card) => (
           <Link
             key={card.href}

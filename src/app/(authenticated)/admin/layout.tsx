@@ -9,7 +9,6 @@ import {
   Library,
   SlidersHorizontal,
   UploadCloud,
-  UserCog,
   Users,
 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
@@ -52,7 +51,6 @@ const NAV_GROUPS: Array<{ title: string; items: NavEntry[] }> = [
     title: "Administration",
     items: [
       { to: "/admin/settings", label: "Site Settings", icon: SlidersHorizontal, roles: ["admin"] },
-      { to: "/admin/profile", label: "Admin Profile", icon: UserCog, roles: ["admin", "moderator", "uploader"] },
     ],
   },
 ];
@@ -236,9 +234,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             })}
           </nav>
 
-          {/* Compact Staff Identity Card (separate from Reader /profile) */}
+          {/* Compact Synced Identity Card (links to unified /profile) */}
           <Link
-            href="/admin/profile"
+            href="/profile"
             className="hidden md:flex mt-auto items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.03] hover:border-purple-500/40 p-2.5 transition-colors"
           >
             <div
