@@ -31,6 +31,13 @@ import {
   useStudioState,
 } from "@/lib/studio-store";
 import { appendAdminActivity } from "@/lib/admin-profile-store";
+import {
+  fetchDbRolesAndMembers,
+  setDbMemberBan,
+  setDbMemberRole,
+  upsertDbCustomRole,
+} from "@/lib/admin-db";
+import { isSupabaseConfigured, supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -76,6 +83,24 @@ export default function AdminTeamPage() {
     setRoles(r);
     setSelectedRoleId(r[0]?.id || "");
     setMembers(loadLocalMembers());
+    if (!isSupabaseConfigured()) return;
+    let cancelled = false;
+    void fetchDbRolesAndMembers().then((res) => {
+      if (cancelled || !res) return;
+      if (res.roles.length > 0) {
+        const sorted = sortRolesByHierarchy(res.roles);
+        setRoles(sorted);
+        setSelectedRoleId(sorted[0]?.id || "");
+        saveLocalRoles(sorted);
+      }
+      if (res.members.length > 0) {
+        setMembers(res.members);
+        saveLocalMembers(res.members);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const activeRole = roles.find((r) => r.id === selectedRoleId) || roles[0];
@@ -84,6 +109,8 @@ export default function AdminTeamPage() {
     const next = roles.map((r) => (r.id === id ? { ...r, ...patch } : r));
     setRoles(next);
     saveLocalRoles(next);
+    const updated = next.find((r) => r.id === id);
+    if (updated && isSupabaseConfigured()) void upsertDbCustomRole(updated);
   };
 
   const handleCreateRole = () => {
@@ -100,6 +127,7 @@ export default function AdminTeamPage() {
     const next = sortRolesByHierarchy([...roles, created]);
     setRoles(next);
     saveLocalRoles(next);
+    if (isSupabaseConfigured()) void upsertDbCustomRole(created);
     setSelectedRoleId(created.id);
     toast.success("Created new Discord-style role");
   };
@@ -108,14 +136,17 @@ export default function AdminTeamPage() {
     const next = roles.filter((r) => r.id !== id);
     setRoles(next);
     saveLocalRoles(next);
+    if (isSupabaseConfigured()) void supabase.from("custom_roles").delete().eq("id", id);
     setSelectedRoleId(next[0]?.id || "");
     toast.success("Deleted role");
   };
 
   const toggleMemberRole = (memberId: string, roleId: string) => {
+    let assigned = false;
     const next = members.map((m) => {
       if (m.id !== memberId) return m;
       const has = m.roleIds.includes(roleId);
+      assigned = !has;
       return {
         ...m,
         roleIds: has ? m.roleIds.filter((r) => r !== roleId) : [...m.roleIds, roleId],
@@ -123,12 +154,19 @@ export default function AdminTeamPage() {
     });
     setMembers(next);
     saveLocalMembers(next);
+    if (isSupabaseConfigured()) void setDbMemberRole(memberId, roleId, assigned);
   };
 
   const toggleMemberBan = (memberId: string) => {
-    const next = members.map((m) => (m.id === memberId ? { ...m, isBanned: !m.isBanned } : m));
+    let nextBanned = false;
+    const next = members.map((m) => {
+      if (m.id !== memberId) return m;
+      nextBanned = !m.isBanned;
+      return { ...m, isBanned: nextBanned };
+    });
     setMembers(next);
     saveLocalMembers(next);
+    if (isSupabaseConfigured()) void setDbMemberBan(memberId, nextBanned);
     toast.success("Updated member status");
   };
 

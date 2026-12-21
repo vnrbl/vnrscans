@@ -37,6 +37,8 @@ import {
   useStudioState,
   type StudioStage,
 } from "@/lib/studio-store";
+import { createDbChapterWithPages, uploadAdminMedia } from "@/lib/admin-db";
+import { isSupabaseConfigured } from "@/integrations/supabase/client";
 import { useLiveSiteSettings } from "@/lib/site-settings-store";
 import { appendAdminActivity, useAdminProfile } from "@/lib/admin-profile-store";
 import { Button } from "@/components/ui/button";
@@ -228,7 +230,7 @@ function UploadStudioInner() {
     }
   };
 
-  const handlePublishSingle = () => {
+  const handlePublishSingle = async () => {
     if (!selectedSeries) {
       toast.error("Select a series first");
       return;
@@ -239,6 +241,40 @@ function UploadStudioInner() {
     }
     const chNum = Number(chapterNumber) || nextChapterNum;
     const chTitle = chapterTitle.trim() || `Chapter ${chNum}`;
+
+    let uploadedPages: Array<{ url: string; key: string; width?: number; height?: number }> = [];
+    if (isSupabaseConfigured()) {
+      try {
+        toast.loading(`Uploading ${pages.length} page(s) to Cloudflare R2...`, { id: "ch-upload" });
+        const prefix = `chapters/${selectedSeries.slug}/ch-${chNum}`;
+        uploadedPages = [];
+        for (let i = 0; i < pages.length; i++) {
+          const p = pages[i];
+          const res = await fetch(p.previewUrl);
+          const blob = await res.blob();
+          const file = new File([blob], `page-${String(i + 1).padStart(3, "0")}.webp`, {
+            type: blob.type || "image/webp",
+          });
+          const up = await uploadAdminMedia(file, prefix);
+          uploadedPages.push({ url: up.url, key: up.key, width: p.width, height: p.height });
+        }
+        await createDbChapterWithPages({
+          seriesSlug: selectedSeries.slug,
+          chapterNumber: chNum,
+          title: chTitle,
+          stage,
+          scheduledAt: stage === "scheduled" ? scheduledAt || undefined : undefined,
+          credits: { ...credits },
+          pages: uploadedPages,
+        });
+        toast.dismiss("ch-upload");
+      } catch (err: any) {
+        toast.dismiss("ch-upload");
+        toast.error(err?.message || "Failed to publish chapter to Supabase/R2");
+        return;
+      }
+    }
+
     upsertStudioChapter({
       id: `${selectedSeries.slug}-ch-${chNum}-${Date.now()}`,
       seriesSlug: selectedSeries.slug,
@@ -253,8 +289,8 @@ function UploadStudioInner() {
       pageCount: pages.length,
       credits: { ...credits },
       discordPosted: postDiscord && stage === "published",
-      pages: pages.slice(0, 6).map((p) => ({
-        url: p.previewUrl,
+      pages: (uploadedPages.length > 0 ? uploadedPages : pages).slice(0, 6).map((p: any) => ({
+        url: p.url || p.previewUrl,
         width: p.width,
         height: p.height,
       })),
@@ -356,20 +392,37 @@ function UploadStudioInner() {
     }
   };
 
-  const handlePublishNovel = () => {
+  const handlePublishNovel = async () => {
     if (!selectedSeries) return;
     if (!novelText.trim()) {
       toast.error("Write or import novel chapter text first");
       return;
     }
     const chNum = Number(chapterNumber) || nextChapterNum;
+    const chTitle = chapterTitle.trim() || `Chapter ${chNum}`;
+    if (isSupabaseConfigured()) {
+      try {
+        await createDbChapterWithPages({
+          seriesSlug: selectedSeries.slug,
+          chapterNumber: chNum,
+          title: chTitle,
+          stage,
+          isNovel: true,
+          novelContent: novelText,
+          credits: { ...credits },
+        });
+      } catch (err: any) {
+        toast.error(err?.message || "Failed to publish novel chapter");
+        return;
+      }
+    }
     upsertStudioChapter({
       id: `${selectedSeries.slug}-novel-${chNum}-${Date.now()}`,
       seriesSlug: selectedSeries.slug,
       seriesTitle: selectedSeries.title,
       volume: volume.trim() || "1",
       chapterNumber: chNum,
-      title: chapterTitle.trim() || `Chapter ${chNum}`,
+      title: chTitle,
       language: "EN",
       stage,
       publishedAt: new Date().toISOString(),

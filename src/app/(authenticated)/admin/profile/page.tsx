@@ -14,7 +14,8 @@ import {
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
 import { processAvatarFile } from "@/lib/avatar-upload";
-import { isSupabaseConfigured } from "@/integrations/supabase/client";
+import { isSupabaseConfigured, supabase } from "@/integrations/supabase/client";
+import { uploadAdminMedia } from "@/lib/admin-db";
 import { loadLocalRoles, type DiscordRole } from "@/lib/roles-store";
 import {
   appendAdminActivity,
@@ -55,8 +56,15 @@ export default function AdminProfilePage() {
   const handleStaffAvatarUpload = async (file?: File | null) => {
     if (!file) return;
     try {
-      const dataUrl = await processAvatarFile(file);
-      saveAdminProfile({ avatarUrl: dataUrl });
+      let avatarUrl: string;
+      if (isSupabaseConfigured() && user?.id) {
+        const uploaded = await uploadAdminMedia(file, `avatars/${user.id}`);
+        avatarUrl = uploaded.url;
+        await supabase.from("profiles").update({ avatar_url: avatarUrl }).eq("user_id", user.id);
+      } else {
+        avatarUrl = await processAvatarFile(file);
+      }
+      saveAdminProfile({ avatarUrl });
       appendAdminActivity("Updated Admin Staff avatar");
       toast.success("Staff avatar updated");
     } catch (err: any) {
@@ -78,8 +86,8 @@ export default function AdminProfilePage() {
     setAccentColor(profile.accentColor);
   }, [profile]);
 
-  const handleSave = () => {
-    saveAdminProfile({
+  const handleSave = async () => {
+    const nextStaff = {
       staffAlias: alias.trim() || "Group Lead",
       staffTitle: title.trim() || "Staff Member",
       department,
@@ -87,7 +95,24 @@ export default function AdminProfilePage() {
       staffBio: staffBio.trim(),
       creditSignature: creditSignature.trim(),
       accentColor,
-    });
+    };
+    saveAdminProfile(nextStaff);
+    if (isSupabaseConfigured() && user?.id) {
+      try {
+        await supabase
+          .from("profiles")
+          .update({
+            staff_profile: nextStaff,
+            bio: nextStaff.staffBio || null,
+            social_discord: nextStaff.discordHandle || null,
+            accent_color: nextStaff.accentColor || "#a855f7",
+          })
+          .eq("user_id", user.id);
+      } catch (err: any) {
+        toast.error(err?.message || "Could not sync staff profile to database");
+        return;
+      }
+    }
     appendAdminActivity("Updated Admin Staff Profile card");
     toast.success("Admin staff profile saved");
   };

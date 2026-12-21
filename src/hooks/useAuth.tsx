@@ -20,12 +20,22 @@ import {
 /*  Shared Auth Context — single Supabase listener for the entire app */
 /* ------------------------------------------------------------------ */
 
+export interface AssignedCustomRole {
+  id: string;
+  name: string;
+  color: string;
+  position: number;
+  hoist: boolean;
+  permissions: Record<string, boolean>;
+}
+
 interface AuthState {
   session: Session | null;
   user: User | null;
   loading: boolean;
   /** True when the current session is an anonymous/guest sign-in. */
   isGuest: boolean;
+  customRoles: AssignedCustomRole[];
 }
 
 const AuthContext = createContext<AuthState>({
@@ -33,9 +43,88 @@ const AuthContext = createContext<AuthState>({
   user: null,
   loading: true,
   isGuest: false,
+  customRoles: [],
 });
 
 const VNR_CACHED_USER_KEY = "vnr_cached_user";
+const GUEST_MERGE_KEY_PREFIX = "vnr_guest_merged_";
+
+async function mergeGuestReadingState(userId: string) {
+  if (typeof window === "undefined" || !isSupabaseConfigured()) return;
+  const flagKey = `${GUEST_MERGE_KEY_PREFIX}${userId}`;
+  try {
+    if (localStorage.getItem(flagKey) === "1") return;
+    // Merge any locally saved reading-position entries into reading_history
+    const entries: Array<{ seriesSlug?: string; chapterId?: string; chapterSlug?: string; progress?: number }> = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k || !k.startsWith("reading-pos-")) continue;
+      try {
+        const val = JSON.parse(localStorage.getItem(k) || "null");
+        if (val && typeof val === "object") entries.push(val);
+      } catch {}
+    }
+    if (entries.length > 0) {
+      for (const entry of entries.slice(0, 20)) {
+        if (!entry.seriesSlug || !entry.chapterSlug) continue;
+        const { data: s } = await supabase
+          .from("series")
+          .select("id")
+          .eq("slug", entry.seriesSlug)
+          .maybeSingle();
+        if (!s?.id) continue;
+        const { data: c } = await supabase
+          .from("chapters")
+          .select("id")
+          .eq("series_id", s.id)
+          .eq("slug", entry.chapterSlug)
+          .maybeSingle();
+        if (!c?.id) continue;
+        await supabase
+          .from("reading_history")
+          .upsert(
+            {
+              user_id: userId,
+              series_id: s.id,
+              chapter_id: c.id,
+              progress: Math.max(0, Math.min(100, Number(entry.progress || 0))),
+            },
+            { onConflict: "user_id,chapter_id" }
+          );
+      }
+    }
+    localStorage.setItem(flagKey, "1");
+  } catch {
+    // Non-fatal; retry on next session if needed
+  }
+}
+
+async function fetchUserCustomRoles(userId: string): Promise<AssignedCustomRole[]> {
+  try {
+    const { data, error } = await supabase
+      .from("user_custom_roles")
+      .select("role_id, custom_roles(id, name, color, position, hoist, permissions)")
+      .eq("user_id", userId);
+    if (error || !data) return [];
+    const list: AssignedCustomRole[] = [];
+    for (const row of data) {
+      const r = (row as { custom_roles?: AssignedCustomRole | null }).custom_roles;
+      if (r?.id) {
+        list.push({
+          id: r.id,
+          name: r.name,
+          color: r.color,
+          position: r.position,
+          hoist: r.hoist,
+          permissions: (r.permissions || {}) as Record<string, boolean>,
+        });
+      }
+    }
+    return list.sort((a, b) => b.position - a.position);
+  } catch {
+    return [];
+  }
+}
 
 function getInitialUser(): User | null {
   if (typeof window === "undefined") return null;
@@ -56,15 +145,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     user: null,
     loading: true,
     isGuest: false,
+    customRoles: [],
   });
 
   const applySession = (session: Session | null) => {
-    setState({
+    setState((prev) => ({
       session,
       user: session?.user ?? null,
       loading: false,
       isGuest: !!session?.user?.is_anonymous,
-    });
+      customRoles: session?.user ? prev.customRoles : [],
+    }));
   };
 
   useEffect(() => {
@@ -76,6 +167,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           user: demoUser,
           loading: false,
           isGuest: false,
+          customRoles: [],
         });
       };
       syncDemo();
@@ -128,11 +220,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             localStorage.removeItem("vnr_is_mod");
             localStorage.removeItem("vnr_is_uploader");
           } catch {}
-          setState({ session: null, user: null, loading: false, isGuest: false });
+          setState({ session: null, user: null, loading: false, isGuest: false, customRoles: [] });
           toast.error("Your account has been suspended. Contact support if you believe this is a mistake.");
         }
       } catch (err) {
         console.error("useAuth: checkBan exception occurred:", err);
+      }
+    }
+
+    async function hydrateUserExtras(session: Session) {
+      if (!session.user?.id || session.user.is_anonymous) return;
+      void mergeGuestReadingState(session.user.id);
+      const roles = await fetchUserCustomRoles(session.user.id);
+      if (mounted) {
+        setState((prev) => (prev.user?.id === session.user.id ? { ...prev, customRoles: roles } : prev));
       }
     }
 
@@ -142,7 +243,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       if (error) {
         console.error("useAuth: getSession error:", error);
-        setState({ session: null, user: null, loading: false, isGuest: false });
+        setState({ session: null, user: null, loading: false, isGuest: false, customRoles: [] });
         try {
           localStorage.removeItem(VNR_CACHED_USER_KEY);
         } catch {}
@@ -156,6 +257,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           localStorage.setItem(VNR_CACHED_USER_KEY, JSON.stringify(data.session.user));
         } catch {}
         checkBan(data.session);
+        void hydrateUserExtras(data.session);
       } else {
         try {
           localStorage.removeItem(VNR_CACHED_USER_KEY);
@@ -180,6 +282,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           localStorage.setItem(VNR_CACHED_USER_KEY, JSON.stringify(session.user));
         } catch {}
         checkBan(session);
+        void hydrateUserExtras(session);
       } else if (event === "SIGNED_OUT" || !session) {
         try {
           localStorage.removeItem(VNR_CACHED_USER_KEY);

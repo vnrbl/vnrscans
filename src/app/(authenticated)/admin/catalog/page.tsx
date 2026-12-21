@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ChevronDown,
@@ -24,6 +24,8 @@ import {
   type StudioSeries,
 } from "@/lib/studio-store";
 import { appendAdminActivity } from "@/lib/admin-profile-store";
+import { deleteDbSeries, fetchAdminDashboardKpis, upsertDbSeries } from "@/lib/admin-db";
+import { isSupabaseConfigured } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -39,15 +41,29 @@ export default function AdminCatalogPage() {
   const [typeFilter, setTypeFilter] = useState<"all" | StudioSeries["type"]>("all");
   const [expandedSlug, setExpandedSlug] = useState<string | null>(null);
   const [editing, setEditing] = useState<StudioSeries | null>(null);
+  const [liveSeries, setLiveSeries] = useState<StudioSeries[] | null>(null);
+
+  useEffect(() => {
+    if (!isSupabaseConfigured()) return;
+    let cancelled = false;
+    void fetchAdminDashboardKpis().then((res) => {
+      if (!cancelled && res && res.series.length > 0) setLiveSeries(res.series);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const catalogSeries = liveSeries ?? studio.series;
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return studio.series.filter((s) => {
+    return catalogSeries.filter((s) => {
       if (typeFilter !== "all" && s.type !== typeFilter) return false;
       if (q && !s.title.toLowerCase().includes(q) && !s.slug.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [studio.series, search, typeFilter]);
+  }, [catalogSeries, search, typeFilter]);
 
   const openNewModal = () => {
     setEditing({
@@ -66,7 +82,7 @@ export default function AdminCatalogPage() {
     });
   };
 
-  const handleSaveSeries = () => {
+  const handleSaveSeries = async () => {
     if (!editing || !editing.title.trim()) {
       toast.error("Series title is required");
       return;
@@ -77,9 +93,18 @@ export default function AdminCatalogPage() {
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, "-")
         .replace(/^-|-$/g, "");
-    upsertStudioSeries({ ...editing, slug, title: editing.title.trim() });
-    appendAdminActivity(`Saved series "${editing.title.trim()}"`);
-    toast.success(`Saved ${editing.title.trim()}`);
+    const savedItem = { ...editing, slug, title: editing.title.trim() };
+    upsertStudioSeries(savedItem);
+    if (isSupabaseConfigured()) {
+      try {
+        await upsertDbSeries(savedItem);
+      } catch (err: any) {
+        toast.error(err?.message || "Failed to save series to database");
+        return;
+      }
+    }
+    appendAdminActivity(`Saved series "${savedItem.title}"`);
+    toast.success(`Saved ${savedItem.title}`);
     setEditing(null);
   };
 
@@ -205,6 +230,7 @@ export default function AdminCatalogPage() {
                     variant="outline"
                     onClick={() => {
                       deleteStudioSeries(s.slug);
+                      if (isSupabaseConfigured()) void deleteDbSeries(s.slug);
                       appendAdminActivity(`Deleted series "${s.title}"`);
                       toast.success(`Removed ${s.title}`);
                     }}

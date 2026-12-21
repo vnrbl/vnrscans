@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { TEMPLATE_CONFIG, type SiteColorThemeKey } from "@/config/template";
+import { isSupabaseConfigured, supabase } from "@/integrations/supabase/client";
 
 export type RegistrationMode = "open" | "invite" | "closed";
 
@@ -186,6 +187,8 @@ export function useLiveSiteSettings(): LiveSiteSettings {
   useEffect(() => {
     const sync = () => setSettings(getLiveSiteSettings());
     sync();
+    // Hydrate once from live database (/api/site-settings) when configured
+    void hydrateLiveSiteSettingsFromDb();
     window.addEventListener(LIVE_SITE_SETTINGS_EVENT, sync);
     window.addEventListener("storage", sync);
     return () => {
@@ -195,4 +198,115 @@ export function useLiveSiteSettings(): LiveSiteSettings {
   }, []);
 
   return settings;
+}
+
+let _siteSettingsHydrated = false;
+let _siteSettingsHydrating: Promise<LiveSiteSettings | null> | null = null;
+
+export async function hydrateLiveSiteSettingsFromDb(
+  force = false
+): Promise<LiveSiteSettings | null> {
+  if (typeof window === "undefined" || !isSupabaseConfigured()) return null;
+  if (_siteSettingsHydrated && !force) return getLiveSiteSettings();
+  if (_siteSettingsHydrating && !force) return _siteSettingsHydrating;
+
+  _siteSettingsHydrating = (async () => {
+    try {
+      const res = await fetch("/api/site-settings", { cache: "no-store" });
+      if (!res.ok) return null;
+      const data = (await res.json()) as any;
+      if (!data?.configured) return null;
+      const branding = (data.branding || {}) as Partial<LiveSiteSettings>;
+      const features = (data.features || {}) as Partial<LiveSiteSettings>;
+      const merged: Partial<LiveSiteSettings> = {
+        ...branding,
+        ...features,
+        ...(data.defaultColorTheme ? { defaultColorTheme: data.defaultColorTheme } : {}),
+      };
+      const next = saveLiveSiteSettings(merged);
+      if (data.navbarVariant === "spotlight" || data.navbarVariant === "sidenav") {
+        window.localStorage.setItem("template_admin_site_navbar_v1", data.navbarVariant);
+        document.documentElement.setAttribute("data-nav-variant", data.navbarVariant);
+        window.dispatchEvent(new Event("template-site-navbar-change"));
+      }
+      if (data.footerVariant === "selemen" || data.footerVariant === "markopolo") {
+        window.localStorage.setItem("template_admin_site_footer_v1", data.footerVariant);
+        window.dispatchEvent(new Event("template-site-footer-change"));
+      }
+      _siteSettingsHydrated = true;
+      return next;
+    } catch {
+      return null;
+    } finally {
+      _siteSettingsHydrating = null;
+    }
+  })();
+
+  return _siteSettingsHydrating;
+}
+
+export async function persistLiveSiteSettings(
+  partial: Partial<LiveSiteSettings>
+): Promise<{ ok: boolean; error?: string; settings: LiveSiteSettings }> {
+  const next = saveLiveSiteSettings(partial);
+  if (!isSupabaseConfigured()) {
+    return { ok: true, settings: next };
+  }
+  try {
+    const { data: sessionData } = await supabase.auth.getSession();
+    const token = sessionData?.session?.access_token;
+    if (!token) {
+      return { ok: false, error: "Sign in required to save site settings", settings: next };
+    }
+    const brandingKeys: Array<keyof LiveSiteSettings> = [
+      "siteName",
+      "shortName",
+      "tagline",
+      "footerNote",
+      "contactEmail",
+      "dmcaEmail",
+      "discordUrl",
+      "twitterUrl",
+      "logoUrl",
+      "heroBannerUrl",
+      "footerBgUrl",
+      "siteAmbientBgUrl",
+      "enableAmbientBg",
+      "seoTitle",
+    ];
+    const branding: Record<string, unknown> = {};
+    const features: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(next)) {
+      if (k === "defaultColorTheme") continue;
+      if (brandingKeys.includes(k as keyof LiveSiteSettings)) {
+        branding[k] = v;
+      } else {
+        features[k] = v;
+      }
+    }
+    const res = await fetch("/api/site-settings", {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        defaultColorTheme: next.defaultColorTheme,
+        branding,
+        features,
+      }),
+    });
+    if (!res.ok) {
+      const errBody = (await res.json().catch(() => ({}))) as { error?: string };
+      return { ok: false, error: errBody?.error || "Failed to save site settings", settings: next };
+    }
+    _siteSettingsHydrated = true;
+    return { ok: true, settings: next };
+  } catch (err: unknown) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : "Network error saving site settings",
+      settings: next,
+    };
+  }
 }

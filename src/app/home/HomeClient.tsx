@@ -548,26 +548,28 @@ function HomeContent({ initialData }: { initialData?: HomeInitialData }) {
         };
 
         // Unwrap nested CarouselItem `{ id, series: { ... } }` properly!
-        const rawList =
+        const liveCarouselList =
           Array.isArray(initialData?.carouselItems) && initialData.carouselItems.length > 0
             ? initialData.carouselItems.map((ci: any) => ci?.series || ci).filter(Boolean)
-            : DEMO_SERIES;
+            : [];
+        const hasLiveCatalog = isSupabaseConfigured() && liveCarouselList.length > 0;
+        const sourcePool = hasLiveCatalog ? liveCarouselList : [...liveCarouselList, ...DEMO_SERIES];
 
         // Deduplicate by slug and ensure up to 5 rich distinct featured series
         const seen = new Set<string>();
         const mergedSeries: any[] = [];
-        for (const s of [...rawList, ...DEMO_SERIES]) {
+        for (const s of sourcePool) {
           const slug = String(s?.slug || "").trim();
           if (!slug || seen.has(slug)) continue;
           seen.add(slug);
           const demoMatch = DEMO_SERIES.find((d) => d.slug === slug);
           mergedSeries.push({
-            ...(demoMatch || {}),
+            ...(!hasLiveCatalog && demoMatch ? demoMatch : {}),
             ...s,
             slug,
             title: s?.title || demoMatch?.title || slug,
             cover_url: s?.cover_url || demoMatch?.cover_url,
-            banner_url: s?.banner_url || demoMatch?.banner_url,
+            banner_url: s?.banner_url || s?.cover_url || demoMatch?.banner_url,
             description: s?.description || demoMatch?.description,
             type: s?.type || demoMatch?.type || "manhwa",
             status: s?.status || demoMatch?.status || "ongoing",

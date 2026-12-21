@@ -1,0 +1,351 @@
+/**
+ * Typed Admin Studio DB & R2 Media Helpers
+ *
+ * Bridges all `/admin/**` screens to live Supabase Postgres tables and the
+ * Cloudflare R2 media bucket (`/api/media/upload`) when configured.
+ */
+
+import { isSupabaseConfigured, supabase } from "@/integrations/supabase/client";
+import type { DiscordRole, LocalMemberRecord } from "@/lib/roles-store";
+import type { StudioAnnouncement, StudioChapter, StudioSeries, StudioStage } from "@/lib/studio-store";
+
+export interface UploadedMediaResult {
+  url: string;
+  key: string;
+  width?: number;
+  height?: number;
+}
+
+export async function measureImageFile(file: File): Promise<{ width?: number; height?: number }> {
+  if (typeof window === "undefined" || !file.type.startsWith("image/")) return {};
+  return new Promise((resolve) => {
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const dims = { width: img.naturalWidth || undefined, height: img.naturalHeight || undefined };
+      URL.revokeObjectURL(objectUrl);
+      resolve(dims);
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      resolve({});
+    };
+    img.src = objectUrl;
+  });
+}
+
+export async function uploadAdminMedia(
+  file: File,
+  prefix: string
+): Promise<UploadedMediaResult> {
+  const { data: sessionData } = await supabase.auth.getSession();
+  const token = sessionData?.session?.access_token;
+  if (!token) {
+    throw new Error("Sign in as staff to upload media to R2.");
+  }
+
+  const dims = await measureImageFile(file);
+  const form = new FormData();
+  form.append("file", file);
+
+  const res = await fetch(`/api/media/upload?prefix=${encodeURIComponent(prefix)}`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+    body: form,
+  });
+
+  const payload = (await res.json().catch(() => ({}))) as { url?: string; key?: string; error?: string };
+  if (!res.ok || !payload?.url) {
+    throw new Error(payload?.error || "Failed to upload media file");
+  }
+  return {
+    url: payload.url as string,
+    key: payload.key as string,
+    width: dims.width,
+    height: dims.height,
+  };
+}
+
+export async function fetchAdminDashboardKpis() {
+  if (!isSupabaseConfigured()) return null;
+  const [seriesRes, chaptersRes, usersRes, commentsRes, recentChRes, annRes] = await Promise.all([
+    supabase.from("series").select("id, slug, title, type, status, cover_url, description, is_featured, rating_average, view_count").order("updated_at", { ascending: false }),
+    supabase.from("chapters").select("id, series_id, chapter_number, title, slug, status, workflow_stage, credits, created_at, scheduled_at, chapter_type, series(slug, title)").order("created_at", { ascending: false }).limit(80),
+    supabase.from("profiles").select("user_id", { count: "exact", head: true }),
+    supabase.from("comments").select("id, content, created_at, is_hidden, series(title), profiles(username)").order("created_at", { ascending: false }).limit(30),
+    supabase.from("chapters").select("id", { count: "exact", head: true }),
+    supabase.from("announcements").select("id, title, content, type, is_active, created_at").order("created_at", { ascending: false }),
+  ]);
+
+  const series: StudioSeries[] = (seriesRes.data || []).map((s) => ({
+    id: s.id,
+    slug: s.slug,
+    title: s.title,
+    type: (s.type as StudioSeries["type"]) || "manhwa",
+    status: s.status === "completed" ? "Completed" : s.status === "hiatus" ? "Hiatus" : "Ongoing",
+    genres: [],
+    cover_url: s.cover_url || "",
+    banner_url: s.cover_url || "",
+    description: s.description || "",
+    featured: Boolean(s.is_featured),
+    rating: Number(s.rating_average || 0),
+    views: Number(s.view_count || 0),
+  }));
+
+  const chapters: StudioChapter[] = (chaptersRes.data || []).map((c) => {
+    const ser = c.series as { slug?: string; title?: string } | null;
+    const credits = (c.credits && typeof c.credits === "object" ? c.credits : {}) as Record<string, string>;
+    const stage: StudioStage =
+      c.workflow_stage && ["raw", "translating", "proofreading", "typesetting", "qc", "scheduled", "published"].includes(c.workflow_stage)
+        ? (c.workflow_stage as StudioStage)
+        : c.status === "scheduled"
+          ? "scheduled"
+          : c.status === "published"
+            ? "published"
+            : "raw";
+    return {
+      id: c.id,
+      seriesSlug: ser?.slug || "",
+      seriesTitle: ser?.title || "Unknown",
+      chapterNumber: Number(c.chapter_number),
+      title: c.title || `Chapter ${c.chapter_number}`,
+      language: "EN",
+      stage,
+      scheduledAt: c.scheduled_at || undefined,
+      publishedAt: c.created_at,
+      pageCount: 0,
+      isNovel: c.chapter_type === "novel",
+      credits: {
+        tl: credits.tl || "",
+        pr: credits.pr || "",
+        cl: credits.cl || "",
+        ts: credits.ts || "",
+        qc: credits.qc || "",
+      },
+      discordPosted: false,
+    };
+  });
+
+  const announcements: StudioAnnouncement[] = (annRes.data || []).map((a) => ({
+    id: a.id,
+    title: a.title,
+    message: a.content,
+    type: a.type === "maintenance" ? "maintenance" : a.type === "release" ? "release" : "info",
+    active: Boolean(a.is_active),
+    createdAt: a.created_at || new Date().toISOString(),
+  }));
+
+  return {
+    series,
+    chapters,
+    announcements,
+    totalUsers: usersRes.count ?? 0,
+    totalChapters: recentChRes.count ?? chapters.length,
+    totalComments: commentsRes.data?.length ?? 0,
+  };
+}
+
+export async function upsertDbSeries(item: StudioSeries): Promise<void> {
+  if (!isSupabaseConfigured()) return;
+  const dbStatus =
+    item.status === "Completed" ? "completed" : item.status === "Hiatus" ? "hiatus" : "ongoing";
+  const { error } = await supabase
+    .from("series")
+    .upsert(
+      {
+        slug: item.slug,
+        title: item.title,
+        type: item.type,
+        status: dbStatus,
+        cover_url: item.cover_url || null,
+        description: item.description || null,
+        is_featured: item.featured,
+        is_hidden: false,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "slug" }
+    );
+  if (error) throw error;
+}
+
+export async function deleteDbSeries(slug: string): Promise<void> {
+  if (!isSupabaseConfigured()) return;
+  const { error } = await supabase.from("series").delete().eq("slug", slug);
+  if (error) throw error;
+}
+
+export async function advanceDbChapterStage(chapterId: string, nextStage: StudioStage): Promise<void> {
+  if (!isSupabaseConfigured()) return;
+  const status = nextStage === "published" ? "published" : nextStage === "scheduled" ? "scheduled" : "draft";
+  const { error } = await supabase
+    .from("chapters")
+    .update({ workflow_stage: nextStage, status, updated_at: new Date().toISOString() })
+    .eq("id", chapterId);
+  if (error) throw error;
+}
+
+export async function createDbChapterWithPages(input: {
+  seriesSlug: string;
+  chapterNumber: number;
+  title: string;
+  stage: StudioStage;
+  scheduledAt?: string;
+  isNovel?: boolean;
+  novelContent?: string;
+  credits?: Record<string, string>;
+  pages?: Array<{ url: string; key: string; width?: number; height?: number }>;
+}): Promise<string> {
+  const { data: series, error: sErr } = await supabase
+    .from("series")
+    .select("id")
+    .eq("slug", input.seriesSlug)
+    .single();
+  if (sErr || !series) throw new Error(`Series "${input.seriesSlug}" not found in database.`);
+
+  const slug = `chapter-${String(input.chapterNumber).replace(/\./g, "-")}`;
+  const status =
+    input.stage === "published" ? "published" : input.stage === "scheduled" ? "scheduled" : "draft";
+
+  const { data: ch, error: cErr } = await supabase
+    .from("chapters")
+    .insert({
+      series_id: series.id,
+      slug,
+      chapter_number: input.chapterNumber,
+      title: input.title || `Chapter ${input.chapterNumber}`,
+      chapter_type: input.isNovel ? "novel" : "image",
+      novel_content: input.isNovel ? input.novelContent || "" : null,
+      status,
+      workflow_stage: input.stage,
+      scheduled_at: input.scheduledAt || null,
+      credits: input.credits || {},
+      scanlation_group: "MommyScans",
+    })
+    .select("id")
+    .single();
+  if (cErr || !ch) throw cErr || new Error("Failed to insert chapter");
+
+  if (!input.isNovel && input.pages && input.pages.length > 0) {
+    const rows = input.pages.map((p, idx) => ({
+      chapter_id: ch.id,
+      page_number: idx + 1,
+      image_url: p.url,
+      storage_key: p.key,
+      width: p.width ?? null,
+      height: p.height ?? null,
+    }));
+    const { error: pErr } = await supabase.from("chapter_pages").insert(rows);
+    if (pErr) throw pErr;
+  }
+
+  // Update series.chapter_count
+  const { count } = await supabase
+    .from("chapters")
+    .select("id", { count: "exact", head: true })
+    .eq("series_id", series.id)
+    .eq("status", "published");
+  await supabase
+    .from("series")
+    .update({ chapter_count: count ?? 0, updated_at: new Date().toISOString() })
+    .eq("id", series.id);
+
+  return ch.id;
+}
+
+export async function fetchDbRolesAndMembers(): Promise<{
+  roles: DiscordRole[];
+  members: LocalMemberRecord[];
+} | null> {
+  if (!isSupabaseConfigured()) return null;
+  const [rolesRes, profRes, assignRes] = await Promise.all([
+    supabase.from("custom_roles").select("*").order("position", { ascending: false }),
+    supabase.from("profiles").select("user_id, username, bio, avatar_url, banner_url, custom_status, presence, is_vip, is_banned, ban_reason, user_level, reading_streak, created_at").order("created_at", { ascending: false }).limit(200),
+    supabase.from("user_custom_roles").select("user_id, role_id"),
+  ]);
+
+  const roles: DiscordRole[] = (rolesRes.data || []).map((r) => ({
+    id: r.id,
+    name: r.name,
+    color: r.color,
+    position: r.position,
+    hoist: r.hoist,
+    mentionable: r.mentionable,
+    description: r.description,
+    permissions: r.permissions as unknown as DiscordRole["permissions"],
+  }));
+
+  const roleMap = new Map<string, string[]>();
+  for (const a of assignRes.data || []) {
+    const arr = roleMap.get(a.user_id) || [];
+    arr.push(a.role_id);
+    roleMap.set(a.user_id, arr);
+  }
+
+  const members: LocalMemberRecord[] = (profRes.data || []).map((p) => ({
+    id: p.user_id,
+    username: p.username || "reader",
+    displayName: p.username || "reader",
+    email: "",
+    bio: p.bio || "",
+    avatarUrl: p.avatar_url,
+    bannerUrl: p.banner_url || "",
+    customStatus: p.custom_status || "",
+    presence: (p.presence as LocalMemberRecord["presence"]) || "online",
+    roleIds: roleMap.get(p.user_id) || ["role-member"],
+    isVip: Boolean(p.is_vip),
+    isBanned: Boolean(p.is_banned),
+    banReason: p.ban_reason || undefined,
+    level: p.user_level ?? 1,
+    streak: p.reading_streak ?? 0,
+    chaptersRead: 0,
+    joinedAt: p.created_at,
+  }));
+
+  return { roles, members };
+}
+
+export async function upsertDbCustomRole(role: DiscordRole): Promise<void> {
+  if (!isSupabaseConfigured()) return;
+  const { error } = await supabase.from("custom_roles").upsert({
+    id: role.id,
+    name: role.name,
+    color: role.color,
+    position: role.position,
+    hoist: role.hoist,
+    mentionable: role.mentionable,
+    description: role.description,
+    permissions: role.permissions as unknown as Record<string, boolean>,
+    updated_at: new Date().toISOString(),
+  });
+  if (error) throw error;
+}
+
+export async function setDbMemberRole(userId: string, roleId: string, assign: boolean): Promise<void> {
+  if (!isSupabaseConfigured()) return;
+  if (assign) {
+    const { error } = await supabase
+      .from("user_custom_roles")
+      .upsert({ user_id: userId, role_id: roleId }, { onConflict: "user_id,role_id" });
+    if (error) throw error;
+  } else {
+    const { error } = await supabase
+      .from("user_custom_roles")
+      .delete()
+      .eq("user_id", userId)
+      .eq("role_id", roleId);
+    if (error) throw error;
+  }
+}
+
+export async function setDbMemberBan(userId: string, banned: boolean, reason?: string): Promise<void> {
+  if (!isSupabaseConfigured()) return;
+  const { error } = await supabase
+    .from("profiles")
+    .update({
+      is_banned: banned,
+      ban_reason: banned ? reason || "Banned by staff" : null,
+      banned_at: banned ? new Date().toISOString() : null,
+    })
+    .eq("user_id", userId);
+  if (error) throw error;
+}

@@ -391,3 +391,19 @@ export function getEquippedBadges(ids?: string[]): BadgeItem[] {
     .filter((b): b is BadgeItem => Boolean(b));
   return list.slice(0, MAX_EQUIPPED_BADGES);
 }
+
+export async function persistEquippedBadgeIds(
+  userId: string | undefined,
+  ids: string[]
+): Promise<void> {
+  if (!userId || userId.startsWith("demo")) return;
+  try {
+    const { isSupabaseConfigured, supabase } = await import("@/integrations/supabase/client");
+    if (!isSupabaseConfigured()) return;
+    const { error } = await supabase
+      .from("profiles")
+      .update({ equipped_badge_ids: ids.slice(0, MAX_EQUIPPED_BADGES) })
+      .eq("user_id", userId);
+    if (error) console.warn("[badges-store] profile sync skipped:", error.message);
+  } catch {}
+}

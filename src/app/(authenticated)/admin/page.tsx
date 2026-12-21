@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -25,43 +25,71 @@ import {
 import { loadLocalRoles } from "@/lib/roles-store";
 import { appendAdminActivity } from "@/lib/admin-profile-store";
 import { useLiveSiteSettings } from "@/lib/site-settings-store";
+import { advanceDbChapterStage, fetchAdminDashboardKpis } from "@/lib/admin-db";
+import { isSupabaseConfigured } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 
 export default function AdminDashboardPage() {
   const studio = useStudioState();
   const liveSettings = useLiveSiteSettings();
   const [stageFilter, setStageFilter] = useState<"all" | StudioStage>("all");
+  const [liveData, setLiveData] = useState<Awaited<ReturnType<typeof fetchAdminDashboardKpis>>>(null);
+
+  useEffect(() => {
+    if (!isSupabaseConfigured()) return;
+    let cancelled = false;
+    void fetchAdminDashboardKpis().then((res) => {
+      if (!cancelled && res) setLiveData(res);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const activeSeries = liveData?.series ?? studio.series;
+  const activeChapters = liveData?.chapters ?? studio.chapters;
 
   const stats = useMemo(() => {
-    const published = studio.chapters.filter((c) => c.stage === "published").length;
-    const scheduled = studio.chapters.filter((c) => c.stage === "scheduled").length;
-    const pipeline = studio.chapters.filter(
+    const published = activeChapters.filter((c) => c.stage === "published").length;
+    const scheduled = activeChapters.filter((c) => c.stage === "scheduled").length;
+    const pipeline = activeChapters.filter(
       (c) => c.stage !== "published" && c.stage !== "scheduled"
     ).length;
     const openReports = studio.modQueue.filter((m) => m.status === "open").length;
     const rolesCount = typeof window !== "undefined" ? loadLocalRoles().length : 6;
     return {
-      series: studio.series.length,
-      published,
+      series: activeSeries.length,
+      published: liveData?.totalChapters ?? published,
       pipeline,
       scheduled,
       openReports,
       rolesCount,
     };
-  }, [studio]);
+  }, [activeSeries, activeChapters, liveData, studio.modQueue]);
 
   const filteredChapters = useMemo(() => {
     const base =
       stageFilter === "all"
-        ? studio.chapters.filter((c) => c.stage !== "published").concat(
-            studio.chapters.filter((c) => c.stage === "published").slice(0, 8)
+        ? activeChapters.filter((c) => c.stage !== "published").concat(
+            activeChapters.filter((c) => c.stage === "published").slice(0, 8)
           )
-        : studio.chapters.filter((c) => c.stage === stageFilter);
+        : activeChapters.filter((c) => c.stage === stageFilter);
     return base.slice(0, 20);
-  }, [studio.chapters, stageFilter]);
+  }, [activeChapters, stageFilter]);
 
   const handleAdvance = (id: string, label: string) => {
     advanceChapterStage(id);
+    if (isSupabaseConfigured()) {
+      const current = activeChapters.find((c) => c.id === id);
+      const idx = current ? STUDIO_STAGE_ORDER.indexOf(current.stage) : -1;
+      const nextStage: StudioStage =
+        idx >= 0 && idx < STUDIO_STAGE_ORDER.length - 1
+          ? STUDIO_STAGE_ORDER[idx + 1]
+          : "published";
+      void advanceDbChapterStage(id, nextStage).then(() =>
+        fetchAdminDashboardKpis().then((res) => res && setLiveData(res))
+      );
+    }
     appendAdminActivity(`Advanced pipeline stage for ${label}`);
     toast.success(`Moved ${label} to the next stage`);
   };

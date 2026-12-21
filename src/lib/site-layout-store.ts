@@ -3,6 +3,7 @@ import {
   type SiteFooterVariant,
   type SiteNavbarVariant,
 } from "@/config/template";
+import { isSupabaseConfigured, supabase } from "@/integrations/supabase/client";
 
 export const SITE_NAVBAR_STORAGE_KEY = "template_admin_site_navbar_v1";
 export const SITE_NAVBAR_EVENT = "template-site-navbar-change";
@@ -91,4 +92,58 @@ export function setAdminFooterVariant(variant: SiteFooterVariant): void {
     window.localStorage.setItem(SITE_FOOTER_STORAGE_KEY, variant);
     window.dispatchEvent(new Event(SITE_FOOTER_EVENT));
   } catch {}
+}
+
+export async function persistAdminNavbarVariant(
+  variant: SiteNavbarVariant
+): Promise<{ ok: boolean; error?: string }> {
+  setAdminNavbarVariant(variant);
+  if (!isSupabaseConfigured()) return { ok: true };
+  try {
+    const { data: sessionData } = await supabase.auth.getSession();
+    const token = sessionData?.session?.access_token;
+    if (!token) return { ok: false, error: "Sign in required" };
+    const res = await fetch("/api/site-settings", {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ navbarVariant: variant }),
+    });
+    if (!res.ok) {
+      const body = (await res.json().catch(() => ({}))) as { error?: string };
+      return { ok: false, error: body?.error || "Failed to save navbar variant" };
+    }
+    return { ok: true };
+  } catch (err: unknown) {
+    return { ok: false, error: err instanceof Error ? err.message : "Network error" };
+  }
+}
+
+export async function persistAdminFooterVariant(
+  variant: SiteFooterVariant
+): Promise<{ ok: boolean; error?: string }> {
+  setAdminFooterVariant(variant);
+  if (!isSupabaseConfigured()) return { ok: true };
+  try {
+    const { data: sessionData } = await supabase.auth.getSession();
+    const token = sessionData?.session?.access_token;
+    if (!token) return { ok: false, error: "Sign in required" };
+    const res = await fetch("/api/site-settings", {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ footerVariant: variant }),
+    });
+    if (!res.ok) {
+      const body = (await res.json().catch(() => ({}))) as { error?: string };
+      return { ok: false, error: body?.error || "Failed to save footer variant" };
+    }
+    return { ok: true };
+  } catch (err: unknown) {
+    return { ok: false, error: err instanceof Error ? err.message : "Network error" };
+  }
 }

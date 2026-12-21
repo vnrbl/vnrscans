@@ -1,12 +1,14 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import {
   SITE_COLOR_THEMES,
   TEMPLATE_CONFIG,
   type AccentPresetKey,
   type SiteColorThemeKey,
 } from "@/config/template";
+import { isSupabaseConfigured, supabase } from "@/integrations/supabase/client";
+import type { Json } from "@/integrations/supabase/types";
 
 export type ReaderDeviceType = "mobile" | "tablet" | "desktop";
 export type ReaderSizePreset = "auto" | "compact" | "comfortable" | "wide" | "full" | "custom";
@@ -353,14 +355,37 @@ function applyGlobalAppearance(settings: ReaderSettings) {
 export function ReaderSettingsProvider({ children }: { children: React.ReactNode }) {
   const [settings, setSettings] = useState<ReaderSettings>(defaultSettings);
   const [mounted, setMounted] = useState(false);
+  const userIdRef = useRef<string | null>(null);
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const scheduleProfileSync = (updated: ReaderSettings) => {
+    if (!isSupabaseConfigured() || !userIdRef.current) return;
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    const uid = userIdRef.current;
+    saveTimerRef.current = setTimeout(() => {
+      void supabase
+        .from("profiles")
+        .update({
+          reader_settings: updated as unknown as Json,
+          theme_preference: updated.colorTheme,
+        })
+        .eq("user_id", uid)
+        .then(({ error }) => {
+          if (error) console.warn("[ReaderSettings] profile sync skipped:", error.message);
+        });
+    }, 600);
+  };
 
   useEffect(() => {
     setMounted(true);
     const stored = localStorage.getItem("readerSettings");
+    let hasLocalOverride = false;
+    let initial: ReaderSettings = defaultSettings;
     if (stored) {
       try {
         const parsed = JSON.parse(stored);
-        const merged: ReaderSettings = {
+        hasLocalOverride = true;
+        initial = {
           ...defaultSettings,
           ...parsed,
           deviceWidths: {
@@ -368,14 +393,90 @@ export function ReaderSettingsProvider({ children }: { children: React.ReactNode
             ...(parsed?.deviceWidths || {}),
           },
         };
-        setSettings(merged);
-        applyGlobalAppearance(merged);
-        return;
       } catch (e) {
         console.error("Failed to parse reader settings:", e);
       }
     }
-    applyGlobalAppearance(defaultSettings);
+    setSettings(initial);
+    applyGlobalAppearance(initial);
+
+    if (!isSupabaseConfigured()) return;
+
+    // 1. Load admin global defaults for visitors with no personal override
+    if (!hasLocalOverride) {
+      void fetch("/api/site-settings")
+        .then((r) => (r.ok ? r.json() : null) as Promise<any>)
+        .then((data: any) => {
+          if (!data?.configured) return;
+          const patch: Partial<ReaderSettings> = {};
+          if (data.defaultColorTheme && SITE_COLOR_THEMES[data.defaultColorTheme as SiteColorThemeKey]) {
+            patch.colorTheme = data.defaultColorTheme as SiteColorThemeKey;
+          }
+          if (data.customAccentHex) patch.customAccentHex = data.customAccentHex;
+          if (data.customSecondaryHex) patch.customSecondaryHex = data.customSecondaryHex;
+          if (data.customHighlightHex) patch.customHighlightHex = data.customHighlightHex;
+          if (Object.keys(patch).length > 0) {
+            setSettings((prev) => {
+              const merged = { ...prev, ...patch };
+              applyGlobalAppearance(merged);
+              return merged;
+            });
+          }
+        })
+        .catch(() => {});
+    }
+
+    // 2. Sync authenticated user's personal reader_settings & theme_preference from profiles
+    const hydrateUserSettings = async (uid: string | null) => {
+      userIdRef.current = uid;
+      if (!uid) return;
+      try {
+        const { data, error } = await supabase
+          .from("profiles")
+          .select("reader_settings, theme_preference")
+          .eq("user_id", uid)
+          .maybeSingle();
+        if (error || !data) return;
+        const remote = (data.reader_settings && typeof data.reader_settings === "object"
+          ? (data.reader_settings as Partial<ReaderSettings>)
+          : {}) as Partial<ReaderSettings>;
+        const remoteTheme =
+          typeof data.theme_preference === "string" &&
+          SITE_COLOR_THEMES[data.theme_preference as SiteColorThemeKey]
+            ? (data.theme_preference as SiteColorThemeKey)
+            : remote.colorTheme;
+        if (Object.keys(remote).length === 0 && !remoteTheme) return;
+        setSettings((prev) => {
+          const merged: ReaderSettings = {
+            ...prev,
+            ...remote,
+            ...(remoteTheme ? { colorTheme: remoteTheme } : {}),
+            deviceWidths: {
+              ...prev.deviceWidths,
+              ...(remote.deviceWidths || {}),
+            },
+          };
+          localStorage.setItem("readerSettings", JSON.stringify(merged));
+          applyGlobalAppearance(merged);
+          return merged;
+        });
+      } catch {
+        // Ignore transient network errors
+      }
+    };
+
+    void supabase.auth.getSession().then(({ data }) => {
+      void hydrateUserSettings(data?.session?.user?.id ?? null);
+    });
+
+    const { data: sub } = supabase.auth.onAuthStateChange((_evt, session) => {
+      void hydrateUserSettings(session?.user?.id ?? null);
+    });
+
+    return () => {
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+      sub?.subscription?.unsubscribe();
+    };
   }, []);
 
   useEffect(() => {
@@ -390,6 +491,7 @@ export function ReaderSettingsProvider({ children }: { children: React.ReactNode
       if (mounted) {
         localStorage.setItem("readerSettings", JSON.stringify(updated));
         applyGlobalAppearance(updated);
+        scheduleProfileSync(updated);
       }
       return updated;
     });
@@ -400,6 +502,7 @@ export function ReaderSettingsProvider({ children }: { children: React.ReactNode
     if (mounted) {
       localStorage.setItem("readerSettings", JSON.stringify(defaultSettings));
       applyGlobalAppearance(defaultSettings);
+      scheduleProfileSync(defaultSettings);
     }
   };
 

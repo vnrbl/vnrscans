@@ -29,12 +29,12 @@ import {
   SITE_NAVBAR_EVENT,
   getActiveFooterVariant,
   getActiveNavbarVariant,
-  setAdminFooterVariant,
-  setAdminNavbarVariant,
+  persistAdminFooterVariant,
+  persistAdminNavbarVariant,
 } from "@/lib/site-layout-store";
 import {
+  persistLiveSiteSettings,
   resetLiveSiteSettings,
-  saveLiveSiteSettings,
   useLiveSiteSettings,
   type LiveSiteSettings,
   type RegistrationMode,
@@ -94,7 +94,9 @@ export default function AdminSettingsPage() {
     toastMessage?: string,
     activityLabel?: string
   ) => {
-    saveLiveSiteSettings({ [key]: value });
+    void persistLiveSiteSettings({ [key]: value }).then((res) => {
+      if (!res.ok && res.error) toast.error(res.error);
+    });
     if (activityLabel) appendAdminActivity(activityLabel);
     if (toastMessage) toast.success(toastMessage);
   };
@@ -321,7 +323,7 @@ export default function AdminSettingsPage() {
                 <Input
                   value={liveSettings.footerBgUrl}
                   onChange={(e) => {
-                    saveLiveSiteSettings({
+                    void persistLiveSiteSettings({
                       footerBgUrl: e.target.value,
                       siteAmbientBgUrl: e.target.value,
                     });
@@ -402,8 +404,10 @@ export default function AdminSettingsPage() {
                     key={opt.id}
                     type="button"
                     onClick={() => {
-                      setAdminNavbarVariant(opt.id);
                       setAdminNavbar(opt.id);
+                      void persistAdminNavbarVariant(opt.id).then((res) => {
+                        if (!res.ok && res.error) toast.error(res.error);
+                      });
                       appendAdminActivity(`Switched global navbar to ${opt.label}`);
                       toast.success(`Global navbar switched to ${opt.label}`);
                     }}
@@ -442,8 +446,10 @@ export default function AdminSettingsPage() {
                     key={opt.id}
                     type="button"
                     onClick={() => {
-                      setAdminFooterVariant(opt.id);
                       setAdminFooter(opt.id);
+                      void persistAdminFooterVariant(opt.id).then((res) => {
+                        if (!res.ok && res.error) toast.error(res.error);
+                      });
                       appendAdminActivity(`Switched global footer to ${opt.label}`);
                       toast.success(`Global footer switched to ${opt.label}`);
                     }}

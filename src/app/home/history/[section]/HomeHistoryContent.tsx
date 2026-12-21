@@ -679,7 +679,7 @@ async function fetchReadingHistory(
     // Dedicated RPC groups by series directly at DB level, returning all series read by user
     const { data, error } = await supabase.rpc("get_user_reading_history_series", {
       _user_id: userId,
-      _cutoff: cutoff,
+      _cutoff: cutoff ?? undefined,
     });
     if (!error && Array.isArray(data)) {
       return data.map((row: any) => ({
@@ -701,7 +701,7 @@ async function fetchReadingHistory(
     // Chapters view: return individual chapter read rows
     const { data, error } = await supabase.rpc("get_user_reading_history_chapters", {
       _user_id: userId,
-      _cutoff: cutoff,
+      _cutoff: cutoff ?? undefined,
       _limit: 1000,
     });
     if (!error && Array.isArray(data)) {

@@ -92,6 +92,8 @@ import {
   MAX_EQUIPPED_BADGES,
   getEquippedBadges,
   loadEquippedBadgeIds,
+  persistEquippedBadgeIds,
+  saveEquippedBadgeIds,
   toggleEquippedBadge,
   type BadgeItem,
 } from "@/lib/badges-store";
@@ -408,23 +410,90 @@ export function DiscordAtsuProfile() {
     });
   };
 
-  // Load saved social links from Supabase so the customize form mirrors the
-  // public profile (/user/[username]). Demo/local mode keeps using localStorage.
+  // Hydrate full profile prefs, media framing, favorites, equipped badges & socials from Supabase.
+  const [liveCatalog, setLiveCatalog] = useState<Array<{ id: string; slug: string; title: string; cover_url: string; type?: string; chapter_count?: number; rating_average?: number | null }>>([]);
+  const [liveBookmarkCount, setLiveBookmarkCount] = useState<number | null>(null);
+  const { customRoles } = useAuth();
+
   useEffect(() => {
-    if (!user?.id || !isSupabaseConfigured()) return;
+    if (!isSupabaseConfigured()) return;
     let cancelled = false;
     void (async () => {
-      const { data, error } = await supabase
-        .from("profiles")
-        .select(
-          "social_discord, social_instagram, social_twitter, social_mal, social_anilist, social_website"
-        )
-        .eq("user_id", user.id)
-        .maybeSingle();
-      if (cancelled || error || !data) return;
+      const { data: sRows } = await supabase
+        .from("series")
+        .select("id, slug, title, cover_url, type, chapter_count, rating_average")
+        .eq("is_hidden", false)
+        .order("updated_at", { ascending: false })
+        .limit(40);
+      if (!cancelled && sRows && sRows.length > 0) {
+        setLiveCatalog(
+          sRows.map((r) => ({
+            id: r.id,
+            slug: r.slug,
+            title: r.title,
+            cover_url: r.cover_url || "",
+            type: r.type,
+            chapter_count: r.chapter_count ?? 0,
+            rating_average: r.rating_average,
+          }))
+        );
+      }
+
+      if (!user?.id) return;
+      const [{ data, error }, { count: libCount }] = await Promise.all([
+        supabase
+          .from("profiles")
+          .select(
+            "bio, avatar_url, banner_url, accent_color, avatar_framing, cover_framing, avatar_shape, pronouns, reader_title, custom_status, presence, favorite_series_ids, equipped_badge_ids, social_discord, social_instagram, social_twitter, social_mal, social_anilist, social_website"
+          )
+          .eq("user_id", user.id)
+          .maybeSingle(),
+        supabase
+          .from("user_library")
+          .select("id", { count: "exact", head: true })
+          .eq("user_id", user.id),
+      ]);
+      if (cancelled) return;
+      if (typeof libCount === "number") setLiveBookmarkCount(libCount);
+      if (error || !data) return;
+
+      const favIds = Array.isArray(data.favorite_series_ids) ? data.favorite_series_ids : [];
+      const favSlugs =
+        favIds.length > 0 && sRows
+          ? favIds
+              .map((id) => sRows.find((r) => r.id === id)?.slug)
+              .filter((slug): slug is string => Boolean(slug))
+          : [];
+
+      if (Array.isArray(data.equipped_badge_ids) && data.equipped_badge_ids.length > 0) {
+        const syncedBadges = saveEquippedBadgeIds(data.equipped_badge_ids);
+        setEquippedBadgeIds(syncedBadges);
+      }
+
       setPrefs((prev) => {
         const next: LocalProfilePrefs = {
           ...prev,
+          bio: data.bio ?? prev.bio,
+          avatarUrl: data.avatar_url ?? prev.avatarUrl,
+          bannerUrl: data.banner_url ?? prev.bannerUrl,
+          accentHex: data.accent_color || prev.accentHex,
+          avatarFrame:
+            data.avatar_framing && typeof data.avatar_framing === "object"
+              ? { ...DEFAULT_AVATAR_FRAME, ...(data.avatar_framing as Partial<MediaFraming>) }
+              : prev.avatarFrame,
+          bannerFrame:
+            data.cover_framing && typeof data.cover_framing === "object"
+              ? { ...DEFAULT_BANNER_FRAME, ...(data.cover_framing as Partial<MediaFraming>) }
+              : prev.bannerFrame,
+          avatarShape: data.avatar_shape === "circle" ? "circle" : data.avatar_shape === "rounded" ? "rounded" : prev.avatarShape,
+          pronouns: data.pronouns ?? prev.pronouns,
+          readerTitle: data.reader_title || prev.readerTitle,
+          customStatus: data.custom_status ?? prev.customStatus,
+          presence:
+            data.presence === "idle" || data.presence === "dnd" || data.presence === "invisible" || data.presence === "online"
+              ? data.presence
+              : prev.presence,
+          pinnedSeriesSlugs: favSlugs.length > 0 ? favSlugs : prev.pinnedSeriesSlugs,
           discordHandle: data.social_discord || "",
           instagramHandle: data.social_instagram || "",
           twitterHandle: data.social_twitter || "",
@@ -441,6 +510,17 @@ export function DiscordAtsuProfile() {
     };
   }, [user?.id]);
 
+  const persistProfilePatch = async (patch: Record<string, unknown>) => {
+    if (!isSupabaseConfigured() || !user?.id || user.id.startsWith("demo")) return;
+    try {
+      const { error } = await supabase
+        .from("profiles")
+        .update(patch as any)
+        .eq("user_id", user.id);
+      if (error) console.warn("[DiscordAtsuProfile] sync skipped:", error.message);
+    } catch {}
+  };
+
   const avatarFrame: MediaFraming = prefs.avatarFrame || DEFAULT_AVATAR_FRAME;
   const bannerFrame: MediaFraming = prefs.bannerFrame || DEFAULT_BANNER_FRAME;
   const avatarShape: AvatarShape = prefs.avatarShape === "circle" ? "circle" : "rounded";
@@ -453,13 +533,15 @@ export function DiscordAtsuProfile() {
 
   const handleApplyAdjustment = (nextFrame: MediaFraming, nextShape?: AvatarShape) => {
     if (adjustModal === "avatar") {
+      const shape = nextShape || avatarShape;
       const next: LocalProfilePrefs = {
         ...prefs,
         avatarFrame: nextFrame,
-        avatarShape: nextShape || avatarShape,
+        avatarShape: shape,
       };
       setPrefs(next);
       saveLocalProfilePrefs(next);
+      void persistProfilePatch({ avatar_framing: nextFrame, avatar_shape: shape });
       toast.success("Profile picture framing updated!");
     } else if (adjustModal === "cover") {
       const next: LocalProfilePrefs = {
@@ -468,6 +550,7 @@ export function DiscordAtsuProfile() {
       };
       setPrefs(next);
       saveLocalProfilePrefs(next);
+      void persistProfilePatch({ cover_framing: nextFrame });
       toast.success("Cover banner framing updated!");
     }
     setAdjustModal(null);
@@ -492,6 +575,12 @@ export function DiscordAtsuProfile() {
     const next = { ...prefs, pinnedSeriesSlugs: nextSlugs };
     setPrefs(next);
     saveLocalProfilePrefs(next);
+    if (liveCatalog.length > 0) {
+      const favIds = nextSlugs
+        .map((sl) => liveCatalog.find((s) => s.slug === sl)?.id)
+        .filter((id): id is string => Boolean(id));
+      void persistProfilePatch({ favorite_series_ids: favIds });
+    }
   };
 
   useEffect(() => {
@@ -597,9 +686,11 @@ export function DiscordAtsuProfile() {
   const displayName = prefs.displayName || username;
   const initials = displayName.slice(0, 2).toUpperCase();
   const topRoles = useMemo(() => {
+    if (customRoles.length > 0) return customRoles.slice(0, 2);
+    if (isSupabaseConfigured()) return [];
     if (typeof window === "undefined") return [];
     return loadLocalRoles().slice(0, 2);
-  }, []);
+  }, [customRoles]);
 
   const equippedBadges = useMemo(() => getEquippedBadges(equippedBadgeIds), [equippedBadgeIds]);
   const hiddenBadgeCount = Math.max(0, BADGE_CATALOG.length - equippedBadges.length);
@@ -611,6 +702,7 @@ export function DiscordAtsuProfile() {
       return;
     }
     setEquippedBadgeIds(res.ids);
+    void persistEquippedBadgeIds(user?.id, res.ids);
     toast.success(
       res.equipped
         ? `Pinned "${badge.title}" to your profile bar`
@@ -656,9 +748,25 @@ export function DiscordAtsuProfile() {
 
     setSavingProfile(true);
     try {
+      const favIds = (prefs.pinnedSeriesSlugs || [])
+        .map((sl) => liveCatalog.find((s) => s.slug === sl)?.id)
+        .filter((id): id is string => Boolean(id));
       const { error } = await supabase
         .from("profiles")
         .update({
+          bio: prefs.bio.trim() || null,
+          avatar_url: prefs.avatarUrl || null,
+          banner_url: prefs.bannerUrl || null,
+          accent_color: prefs.accentHex || "#a855f7",
+          avatar_framing: prefs.avatarFrame || DEFAULT_AVATAR_FRAME,
+          cover_framing: prefs.bannerFrame || DEFAULT_BANNER_FRAME,
+          avatar_shape: prefs.avatarShape || "rounded",
+          pronouns: prefs.pronouns || "",
+          reader_title: prefs.readerTitle || "",
+          custom_status: prefs.customStatus || "",
+          presence: prefs.presence || "online",
+          favorite_series_ids: favIds,
+          equipped_badge_ids: equippedBadgeIds,
           social_discord: prefs.discordHandle.trim() || null,
           social_instagram: (prefs.instagramHandle || "").trim() || null,
           social_twitter: prefs.twitterHandle.trim() || null,
@@ -668,9 +776,9 @@ export function DiscordAtsuProfile() {
         } as any)
         .eq("user_id", user.id);
       if (error) throw error;
-      toast.success("Reader profile updated — social links are live on your public profile");
+      toast.success("Profile saved and synced to your account!");
     } catch (err: any) {
-      toast.error(err?.message || "Could not save social links");
+      toast.error(err?.message || "Could not save profile changes");
     } finally {
       setSavingProfile(false);
     }
@@ -985,7 +1093,7 @@ export function DiscordAtsuProfile() {
           {[
             { label: "Series Read", value: "24" },
             { label: "Chapters", value: "412" },
-            { label: "Bookmarks", value: String(DEMO_SERIES.length) },
+            { label: "Bookmarks", value: String(liveBookmarkCount ?? DEMO_SERIES.length) },
             { label: "Read Time", value: "38h" },
             { label: "My Lists", value: String(lists.length) },
             { label: "Days Active", value: "19" },
@@ -1198,7 +1306,7 @@ export function DiscordAtsuProfile() {
 
               {!publicPreview && editingFavorites && (
                 <div className="flex flex-wrap gap-1.5 rounded-xl border border-[var(--border-theme)] bg-[var(--surface-2)]/60 p-3">
-                  {DEMO_SERIES.map((s) => {
+                  {(liveCatalog.length > 0 ? liveCatalog : DEMO_SERIES).map((s) => {
                     const active = (prefs.pinnedSeriesSlugs || []).includes(s.slug);
                     return (
                       <button
@@ -1220,10 +1328,16 @@ export function DiscordAtsuProfile() {
               )}
 
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-                {((prefs.pinnedSeriesSlugs?.length ? prefs.pinnedSeriesSlugs : DEMO_SERIES.map((s) => s.slug))
-                  .map((slug) => DEMO_SERIES.find((s) => s.slug === slug))
-                  .filter(Boolean)
-                  .slice(0, 5) as typeof DEMO_SERIES).map((s, idx) => (
+                {(() => {
+                  const pool = liveCatalog.length > 0 ? liveCatalog : DEMO_SERIES;
+                  const slugs = prefs.pinnedSeriesSlugs?.length
+                    ? prefs.pinnedSeriesSlugs
+                    : pool.map((s) => s.slug);
+                  return slugs
+                    .map((slug) => pool.find((s) => s.slug === slug))
+                    .filter((item): item is (typeof pool)[number] => Boolean(item))
+                    .slice(0, 5);
+                })().map((s, idx) => (
                   <Link
                     key={s.slug}
                     href={`/title/${s.slug}`}
