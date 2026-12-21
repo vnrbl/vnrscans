@@ -8,7 +8,9 @@ import {
   ChevronDown,
   ChevronUp,
   Edit3,
+  ImagePlus,
   Plus,
+  RotateCcw,
   Search,
   Sparkles,
   Star,
@@ -36,7 +38,9 @@ import {
   fetchAdminDashboardKpis,
   fillAllSeriesToCarousel,
   reorderDbCarouselItems,
+  setBannerForAllCarouselItems,
   updateDbCarouselItem,
+  uploadAdminMedia,
   upsertDbSeries,
   type AdminCarouselItem,
 } from "@/lib/admin-db";
@@ -68,6 +72,87 @@ export default function AdminCatalogPage() {
     accent_tagline: string;
     banner_url: string;
   }>({ headline_top: "", headline_bottom: "", accent_tagline: "", banner_url: "" });
+  const [deckBgInput, setDeckBgInput] = useState("");
+  const [uploadingSlideId, setUploadingSlideId] = useState<string | null>(null);
+  const [uploadingAllBg, setUploadingAllBg] = useState(false);
+
+  const handleUploadSlideBanner = async (slideId: string, file: File) => {
+    setUploadingSlideId(slideId);
+    try {
+      const uploaded = await uploadAdminMedia(file, "banners");
+      setSlideDraft((p) => ({ ...p, banner_url: uploaded.url }));
+      await updateDbCarouselItem(slideId, { banner_url: uploaded.url });
+      await refreshDeck();
+      revalidateHome();
+      toast.success("Uploaded & applied slide background image");
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to upload slide background");
+    } finally {
+      setUploadingSlideId(null);
+    }
+  };
+
+  const handleResetSlideBanner = async (slideId: string) => {
+    setSlideDraft((p) => ({ ...p, banner_url: "" }));
+    try {
+      await updateDbCarouselItem(slideId, { banner_url: null });
+      await refreshDeck();
+      revalidateHome();
+      toast.success("Reset slide background to series cover");
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to reset slide background");
+    }
+  };
+
+  const handleUploadDeckWideBanner = async (file: File) => {
+    setUploadingAllBg(true);
+    try {
+      const uploaded = await uploadAdminMedia(file, "banners");
+      setDeckBgInput(uploaded.url);
+      await setBannerForAllCarouselItems(uploaded.url);
+      await refreshDeck();
+      revalidateHome();
+      toast.success("Applied uploaded background to all deck slides");
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to upload deck background");
+    } finally {
+      setUploadingAllBg(false);
+    }
+  };
+
+  const handleApplyDeckWideBannerUrl = async () => {
+    const trimmed = deckBgInput.trim();
+    if (!trimmed) {
+      toast.error("Enter a background image URL or upload a file");
+      return;
+    }
+    setUploadingAllBg(true);
+    try {
+      await setBannerForAllCarouselItems(trimmed);
+      await refreshDeck();
+      revalidateHome();
+      toast.success("Applied background URL to all deck slides");
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to apply background URL");
+    } finally {
+      setUploadingAllBg(false);
+    }
+  };
+
+  const handleResetAllBanners = async () => {
+    setUploadingAllBg(true);
+    try {
+      await setBannerForAllCarouselItems(null);
+      setDeckBgInput("");
+      await refreshDeck();
+      revalidateHome();
+      toast.success("Reset all deck slides back to their series covers");
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to reset deck backgrounds");
+    } finally {
+      setUploadingAllBg(false);
+    }
+  };
 
   const revalidateHome = () => {
     void fetch("/api/revalidate", { method: "POST" }).catch(() => {});
@@ -362,6 +447,54 @@ export default function AdminCatalogPage() {
               </Button>
             </div>
 
+            {/* Deck-wide Background Image Quick Bar */}
+            <div className="rounded-xl border border-white/[0.08] bg-black/25 p-3 space-y-2">
+              <div className="text-[11px] font-semibold text-white">
+                Deck Background Image (Apply to All Slides or Upload to R2)
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Input
+                  value={deckBgInput}
+                  onChange={(e) => setDeckBgInput(e.target.value)}
+                  placeholder="Paste background image URL or upload file..."
+                  className="h-9 flex-1 min-w-[220px] bg-black/50 border-white/15 text-xs font-mono"
+                />
+                <label className="inline-flex h-9 items-center gap-1.5 rounded-md border border-white/15 bg-white/[0.04] px-3 text-xs font-medium text-white cursor-pointer hover:bg-white/[0.09] transition-colors">
+                  <ImagePlus className="h-3.5 w-3.5" />
+                  {uploadingAllBg ? "Uploading..." : "Upload Image"}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    disabled={uploadingAllBg || !isSupabaseConfigured()}
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      e.target.value = "";
+                      if (f) void handleUploadDeckWideBanner(f);
+                    }}
+                  />
+                </label>
+                <Button
+                  size="sm"
+                  onClick={() => void handleApplyDeckWideBannerUrl()}
+                  disabled={uploadingAllBg || !deckBgInput.trim() || !isSupabaseConfigured()}
+                  className="h-9 text-xs bg-primary text-primary-foreground"
+                >
+                  Apply to All
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => void handleResetAllBanners()}
+                  disabled={uploadingAllBg || !isSupabaseConfigured()}
+                  className="h-9 text-xs border-white/15"
+                >
+                  <RotateCcw className="mr-1 h-3.5 w-3.5" />
+                  Reset All to Covers
+                </Button>
+              </div>
+            </div>
+
             {deckItems.length === 0 ? (
               <div className="rounded-xl bg-black/25 px-4 py-6 text-center text-xs text-neutral-400">
                 No slides in the Spotlight Deck yet. Select a series above or click &ldquo;Fill Up to 20&rdquo;.
@@ -477,14 +610,55 @@ export default function AdminCatalogPage() {
                               className="h-9 bg-black/50 border-white/15 text-xs"
                             />
                           </div>
-                          <div className="space-y-1 sm:col-span-2">
-                            <Label className="text-[11px]">Custom Banner URL (optional — defaults to cover)</Label>
-                            <Input
-                              value={slideDraft.banner_url}
-                              onChange={(e) => setSlideDraft((p) => ({ ...p, banner_url: e.target.value }))}
-                              placeholder="https://..."
-                              className="h-9 bg-black/50 border-white/15 text-xs font-mono"
-                            />
+                          <div className="space-y-2 sm:col-span-2">
+                            <Label className="text-[11px]">Slide Background Image (optional — defaults to series cover)</Label>
+                            <div className="flex flex-wrap items-center gap-3">
+                              <img
+                                src={
+                                  slideDraft.banner_url.trim() ||
+                                  item.series?.cover_url ||
+                                  "/brand/mommyscans-hero.jpg?v=manhwa2k"
+                                }
+                                alt="Slide background preview"
+                                className="h-14 w-24 rounded-lg object-cover bg-black shrink-0"
+                              />
+                              <div className="flex-1 min-w-[200px] space-y-2">
+                                <Input
+                                  value={slideDraft.banner_url}
+                                  onChange={(e) => setSlideDraft((p) => ({ ...p, banner_url: e.target.value }))}
+                                  placeholder="https://... or upload an image"
+                                  className="h-9 bg-black/50 border-white/15 text-xs font-mono"
+                                />
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <label className="inline-flex h-8 items-center gap-1.5 rounded-md border border-white/15 bg-white/[0.04] px-3 text-[11px] font-medium text-white cursor-pointer hover:bg-white/[0.09] transition-colors">
+                                    <ImagePlus className="h-3.5 w-3.5" />
+                                    {uploadingSlideId === item.id ? "Uploading..." : "Upload Background"}
+                                    <input
+                                      type="file"
+                                      accept="image/*"
+                                      disabled={uploadingSlideId === item.id || !isSupabaseConfigured()}
+                                      className="hidden"
+                                      onChange={(e) => {
+                                        const f = e.target.files?.[0];
+                                        e.target.value = "";
+                                        if (f) void handleUploadSlideBanner(item.id, f);
+                                      }}
+                                    />
+                                  </label>
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => void handleResetSlideBanner(item.id)}
+                                    disabled={!item.banner_url && !slideDraft.banner_url}
+                                    className="h-8 text-[11px] border-white/15"
+                                  >
+                                    <RotateCcw className="mr-1 h-3 w-3" />
+                                    Reset to Cover
+                                  </Button>
+                                </div>
+                              </div>
+                            </div>
                           </div>
                           <div className="sm:col-span-2 flex justify-end gap-2">
                             <Button

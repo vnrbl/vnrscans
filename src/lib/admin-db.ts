@@ -495,3 +495,12 @@ export async function fillAllSeriesToCarousel(
   if (error) throw error;
   return toInsert.length;
 }
+
+export async function setBannerForAllCarouselItems(bannerUrl: string | null): Promise<void> {
+  if (!isSupabaseConfigured()) return;
+  const { error } = await supabase
+    .from("carousel_items")
+    .update({ banner_url: bannerUrl, updated_at: new Date().toISOString() })
+    .not("id", "is", null);
+  if (error) throw error;
+}
