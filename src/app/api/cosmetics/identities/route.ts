@@ -7,6 +7,7 @@ import {
   sanitizeEquippedForEligibility,
   type EquippedCosmeticsState,
 } from "@/lib/cosmetics/catalog";
+import { isPrestigeSchemaMissing } from "@/lib/cosmetics/server";
 
 // Public compact identities. Restrict the projection before returning any data,
 // even though the server can read private profiles.
@@ -40,8 +41,13 @@ export async function GET(req: NextRequest) {
     supabaseAdmin.from("user_roles").select("user_id").eq("role", "admin").in("user_id", ids),
     db.rpc("prestige_access", { ids }),
   ]);
-  if ([profiles, equipment, grants, awards, catalog, access, adminRoles].some((r) => r.error))
+  if (
+    [profiles, equipment, grants, awards, catalog, adminRoles].some((r) => r.error) ||
+    (access.error && !isPrestigeSchemaMissing(access.error))
+  )
     return NextResponse.json({}, { status: 503, headers: NO_STORE_HEADERS });
+  const accessData: Record<string, { ids?: string[]; labels?: Record<string, string> }> =
+    access.error ? {} : (access.data ?? {});
   const result: Record<string, EquippedCosmeticsState> = {};
   const active = new Set(catalog.data.map((r: { id: string }) => r.id));
   const adminIds = new Set((adminRoles.data ?? []).map((r: { user_id: string }) => r.user_id));
@@ -90,8 +96,8 @@ export async function GET(req: NextRequest) {
         explicitEntitlementIds,
         revokedEntitlementIds,
         isAdmin: adminIds.has(id),
-        prestigeIds: new Set<string>(access.data?.[id]?.ids ?? []),
-        rankLabels: access.data?.[id]?.labels ?? undefined,
+        prestigeIds: new Set<string>(accessData[id]?.ids ?? []),
+        rankLabels: accessData[id]?.labels ?? undefined,
         activeVipTier:
           p.is_vip && (!p.vip_expires_at || Date.parse(p.vip_expires_at) > Date.now())
             ? normalizeVipTier(p.vip_tier)

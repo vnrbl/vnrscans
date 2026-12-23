@@ -92,10 +92,35 @@ export interface FullUserCosmeticsPayload {
   >;
 }
 
+const MISSING_PRESTIGE_CODES = new Set(["PGRST202", "PGRST205", "42P01", "42883"]);
+export function isPrestigeSchemaMissing(error: { code?: string } | null | undefined): boolean {
+  return !!error?.code && MISSING_PRESTIGE_CODES.has(error.code);
+}
+
 export async function loadVerifiedProgressionStats(
   userId: string,
 ): Promise<VerifiedProgressionStats> {
   const { data, error } = await (supabaseAdmin.rpc as any)("prestige_stats", { uid: userId });
+  if (error && isPrestigeSchemaMissing(error)) {
+    // The prestige migration is not applied yet. Keep older cosmetics and profile
+    // pages working; quests and new leaderboards stay unavailable until it is.
+    return {
+      contributions: 0,
+      events: {},
+      capacity: {},
+      uniqueChapters: 0,
+      uniqueSeries: 0,
+      distinctGenres: 0,
+      completedSeries: 0,
+      distinctActiveDays: 0,
+      accountAgeDays: 0,
+      uniqueRatingsGiven: 0,
+      momentsWithLikes: 0,
+      legacyStreakDays: 0,
+      dataAvailable: false,
+      snapshotAt: new Date().toISOString(),
+    };
+  }
   if (error || !data) throw new Error("Verified progress unavailable");
   return data;
 }
@@ -131,8 +156,10 @@ export async function loadUserCosmeticsState(userId: string): Promise<FullUserCo
       .select("slug,rule_version,eligibility_rules,is_active")
       .like("slug", "quest-%"),
   ]);
-  if (access.error || quests.error || rolesRes.error) throw new Error("Eligibility unavailable");
-  const rights = access.data?.[userId];
+  const accessMissing = isPrestigeSchemaMissing(access.error);
+  if ((access.error && !accessMissing) || quests.error || rolesRes.error)
+    throw new Error("Eligibility unavailable");
+  const rights = accessMissing ? undefined : access.data?.[userId];
 
   // Map existing unlocked achievements (including legacy v1 names)
   const existingUnlocks = new Map<string, string>();

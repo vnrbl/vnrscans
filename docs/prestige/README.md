@@ -24,6 +24,22 @@ Branch: `feat/prestige-collections` (not merged, not pushed). Nothing in this ch
 
 Figma editing access was not available. The drawings are editable vector source (generator modules plus exported SVGs), not a claimed Figma file. Import the SVGs into Figma as vectors and keep display names as separate text layers.
 
+## Completed work checklist
+
+- [x] Surveyed the existing 56-item catalog, three VIP tiers, 22 achievements, Profile Studio, identity batching, reader, themes and admin gifting.
+- [x] Created 45 complete eight-piece sets (360 new items): 20 lower-rarity, 10 Mythic, 5 Divine, 3 God Emperor, 1 Creator and 6 limited editions. Each set has its own motif, palette and eligible unlock rule.
+- [x] Drew original editable SVG artwork for all slots and sizes, regenerated the 288 older SVGs, and exported 900 new prestige SVG files (full, compact, frame corner/crest/side parts).
+- [x] Added the animation engine: 23 motion signatures drive a one-shot reveal for frame corners, crest, side fittings, bottom ornament, avatar decoration, nameplate plate, display name lettering, tag, title and pins. Frame crown and bottom ornament (also used for the profile effect art) keep a slow ambient float. Compact rows use static art; reduced motion, hidden tabs and `saveData` stop motion.
+- [x] Built the profile preview, category gallery, locked preview and full-set preview with Replay and Effects controls in Profile Studio and the collections gallery.
+- [x] Added server-only prestige tables, views, triggers and RPCs with RLS and service-role-only grants; reading checkpoints verify real interaction and time; awards are idempotent; legacy rows and unlock dates are kept.
+- [x] Built the leaderboard page and API: Top Readers, Top Completionists, Achievement Leaders; conditional Top Supporters and Top Popular boards; paginated rows; user rank; cached ranks; God Emperor rank labels and eligibility.
+- [x] Built the Dark Sovereign gallery (Iron Oath mission, Emerald Dominion and Throne of Doom at proposed USD $10), the Christmas gallery (Winter Wish quest, Holly & Gold and Midnight Noel pending approval), availability countdowns and ownership states.
+- [x] Added the refreshed Christmas theme (`christmas-noir` and light `christmas-ivory`), garland overlay, string-light twinkle and snow drift with reduced-motion and hidden-tab pauses.
+- [x] Added sandbox-only Stripe checkout, signed webhook verification, price checks, idempotency, refund and dispute handling.
+- [x] Added admin management on `/admin/cosmetics` with audited operations, quest progress counts, board status and asset checks.
+- [x] Added local Postgres proofs, sandbox checkout test, unit tests, production build check, Chromium QA, accessibility scan, theme checks, screenshots, motion previews, measurements and this documentation.
+- [x] Added a safe fallback for a database that does not yet have the prestige migration, so older cosmetics and profile pages continue to work while new prestige features report unavailable.
+
 ## Survey of 6974bd8
 
 The public address returned MommyScans branding. This branch targets the checkout. No hosted database was accessed. The disposable PostgreSQL 17 clone contains two synthetic users. Public roles are user, moderator, uploader and admin. Royal Founder is a VIP plan, never an admin role. The three IDs from `vip_plans` are `supporter`, `empress` and `founder`, in increasing order. The existing Stripe, PayPal, Lemon Squeezy, Khalti and eSewa code is for VIP. Membership can be gifted and stacked. A profile VIP flag alone does not prove settlement.
@@ -247,6 +263,8 @@ Not applied to hosted Supabase. Use an isolated project or disposable database f
 7. `supabase/prestige-seed.sql`
 
 The prestige migration is additive: it widens the rarity and eligibility checks, adds `prestige_*` tables/views/functions/triggers with RLS and service-role-only grants, extends `save_atelier_equipment` and `admin_manage_cosmetic_entitlement`, and replaces `notify pgrst, 'reload schema'`. `prestige-seed.sql` upserts the 360 catalog items and inserts 35 quest definitions with `on conflict do nothing`; it is safe to run twice (verified). Seeds do not enable events, products, supporter or popular boards.
+
+Until this migration and seed are applied, the server falls back to zero verified stats and empty prestige access. Older cosmetics, VIP items, profile pages and identity batches keep working. The leaderboard and collections pages show an honest unavailable state, reader checkpoints are ignored, and no new prestige reward can be granted. Once the migration and seed are applied, the same build enables the full system.
 
 Before applying, snapshot catalog rows, `user_achievements`, `cosmetic_entitlements`, `user_equipped_cosmetics`, `profiles.reader_settings`, VIP subscriptions and old equipment. Confirm all 22 existing achievements keep their IDs and unlock dates. On the hosted project use single-file execution with approval, not `supabase db push` (older migrations were applied out of band).
 
