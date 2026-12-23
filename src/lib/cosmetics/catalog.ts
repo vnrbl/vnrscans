@@ -162,13 +162,13 @@ export interface CosmeticItem {
     border: string;
     motif: "ink" | "jade" | "crimson" | "moon" | "astral" | "gold" | "sovereign" | "none";
   };
-  effectKind?: "none" | "regent_unfurl" | "sovereign_sheen" | "archive_ink_fade" | "astral_glint";
+  effectKind?: "none" | "regent_unfurl" | "sovereign_sheen" | "archive_ink_fade" | "astral_glint" | "jade_bloom";
   unlockHint: string;
   isActive: boolean;
   version: number;
 }
 
-export const COSMETIC_CATALOG: CosmeticItem[] = [
+const definitions: CosmeticItem[] = [
   // ── DEFAULT (Everyone owns) ─────────────────────────────────────────────────
   {
     id: "deco-none",
@@ -1151,7 +1151,29 @@ export const COSMETIC_CATALOG: CosmeticItem[] = [
     isActive: true,
     version: 1,
   },
+  ...([
+    ["supporter", "frame-vip-jade", "profile_frame", "Lotus Reliquary", "Bronze lotus corners and hanging jade drops."],
+    ["supporter", "namestyle-vip-jade", "name_style", "Celadon Script", "A clear serif with celadon leaf terminals."],
+    ["supporter", "effect-vip-jade", "profile_effect", "Lotus Bloom", "A carved lotus opens once at the foot of the frame."],
+    ["empress", "namestyle-vip-crimson", "name_style", "Regent Inscription", "A garnet inscription with a silver lancet."],
+  ] as const).map(([vipMinTier, id, slot, name, description]): CosmeticItem => {
+    const tier = VIP_TIER_META[vipMinTier]
+    return { id, slug:id, slot, name, description, collection: tier.dbName +  " — " + tier.collectionName,
+      vipMinTier, rarity: vipMinTier === "supporter" ? "rare" : "epic", eligibilityType:"vip",
+      permanentOnVipEnd:false, accentColor:tier.accent, secondaryColor:tier.secondary,
+      unlockHint:"Active " + tier.dbName + " membership", isActive:true, version:1,
+      ...(slot === "profile_effect" ? {animated:true,effectKind:"jade_bloom" as const}:{}),
+      ...(slot === "name_style" ? {nameStyle: vipMinTier === "supporter"
+        ? {fontClass:"serif" as const,colorDark:"#99ebc9",colorLight:"#125647"}
+        : {fontClass:"display" as const,colorDark:"#ffbbc6",colorLight:"#871a34"}}:{}) }
+  }),
 ];
+
+export const COSMETIC_CATALOG = definitions.map((item):CosmeticItem => {
+  if (item.eligibilityType === "default") return item
+  const assetSvg = "/cosmetics/svg/" + item.id + ".svg"
+  return {...item, assetSvg, staticFallbackSvg: assetSvg}
+})
 
 export const COSMETIC_MAP = new Map<string, CosmeticItem>(
   COSMETIC_CATALOG.map((item) => [item.id, item])
@@ -1271,10 +1293,10 @@ export function sanitizeEquippedForEligibility(
   ctx: EligibilityContext
 ): { sanitized: EquippedCosmeticsState; strippedIds: string[] } {
   const strippedIds: string[] = [];
-  const check = (id: string | null, fallback: string | null): string | null => {
+  const check = (id: string | null, fallback: string | null, slot: CosmeticSlot): string | null => {
     if (!id) return fallback;
     const item = COSMETIC_MAP.get(id);
-    if (!item) {
+    if (!item || item.slot !== slot) {
       strippedIds.push(id);
       return fallback;
     }
@@ -1286,9 +1308,10 @@ export function sanitizeEquippedForEligibility(
     return id;
   };
 
-  const featuredBadgeIds = (equipped.featuredBadgeIds || []).slice(0, 6).filter((id) => {
+  const featuredBadgeIds = (Array.isArray(equipped.featuredBadgeIds)?equipped.featuredBadgeIds:[]).slice(0, 6).filter((id) => {
     const item = COSMETIC_MAP.get(id);
-    if (!item) return true; // achievement badge IDs validated separately
+    if (!item) return ctx.unlockedAchievementSlugs.has(id);
+    if (item.slot !== "achievement_badge") return false;
     const ok = evaluateCosmeticEligibility(item, ctx).eligible;
     if (!ok) strippedIds.push(id);
     return ok;
@@ -1296,16 +1319,21 @@ export function sanitizeEquippedForEligibility(
 
   return {
     sanitized: {
-      avatarDecorationId: check(equipped.avatarDecorationId, "deco-none"),
-      profileFrameId: check(equipped.profileFrameId, "frame-none"),
-      nameplateId: check(equipped.nameplateId, "nameplate-none"),
-      nameStyleId: check(equipped.nameStyleId, "namestyle-default"),
-      tagId: check(equipped.tagId, null),
-      titleId: check(equipped.titleId, null),
-      profileEffectId: check(equipped.profileEffectId, "effect-none"),
+      avatarDecorationId: check(equipped.avatarDecorationId, "deco-none", "avatar_decoration"),
+      profileFrameId: check(equipped.profileFrameId, "frame-none", "profile_frame"),
+      nameplateId: check(equipped.nameplateId, "nameplate-none", "nameplate"),
+      nameStyleId: check(equipped.nameStyleId, "namestyle-default", "name_style"),
+      tagId: check(equipped.tagId, null, "tag"),
+      titleId: check(equipped.titleId, null, "title"),
+      profileEffectId: check(equipped.profileEffectId, "effect-none", "profile_effect"),
       featuredBadgeIds,
       hideOptionalBadges: Boolean(equipped.hideOptionalBadges),
     },
     strippedIds,
   };
 }
+
+export const SLOT_FIELD = {
+ avatar_decoration:"avatarDecorationId",profile_frame:"profileFrameId",nameplate:"nameplateId",
+ name_style:"nameStyleId",tag:"tagId",title:"titleId",profile_effect:"profileEffectId"
+} as const

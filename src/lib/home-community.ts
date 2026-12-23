@@ -69,11 +69,11 @@ export async function fetchHomeCommunityData(): Promise<HomeCommunityData> {
       content: c.content,
       is_spoiler: Boolean(c.is_spoiler),
       created_at: c.created_at,
-      author: authorMap.get(c.user_id) ?? {
+      author: {user_id:c.user_id,...(authorMap.get(c.user_id) ?? {
         username: null,
         display_name: null,
         avatar_url: null,
-      },
+      })},
       series: c.series ?? null,
       chapter: c.chapter ?? null,
     }));

@@ -46,37 +46,7 @@ export function BadgeGlyph({
   iconKey: BadgeIconKey;
   className?: string;
 }) {
-  switch (iconKey) {
-    case "crown":
-      return <Crown className={className} />;
-    case "sparkles":
-      return <Sparkles className={className} />;
-    case "moon":
-      return <Moon className={className} />;
-    case "book":
-      return <BookOpen className={className} />;
-    case "flame":
-      return <Flame className={className} />;
-    case "message":
-      return <MessageSquare className={className} />;
-    case "star":
-      return <Star className={className} />;
-    case "layers":
-      return <Layers className={className} />;
-    case "bug":
-      return <Bug className={className} />;
-    case "zap":
-      return <Zap className={className} />;
-    case "trophy":
-      return <Trophy className={className} />;
-    case "check":
-      return <Check className={className} />;
-    case "heart":
-      return <Heart className={className} />;
-    case "shield":
-    default:
-      return <Shield className={className} />;
-  }
+  return <img className={className} alt="" src={"/cosmetics/svg/archive-"+iconKey+(className.includes("h-3")?"-compact":"")+".svg"}/>
 }
 
 /**

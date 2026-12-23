@@ -1,13 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48" fill="none">
-  <defs>
-    <linearGradient id="epicAmethyst" x1="6" y1="6" x2="42" y2="42" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#DDD6FE"/>
-      <stop offset="48%" stop-color="#8B5CF6"/>
-      <stop offset="100%" stop-color="#3B0764"/>
-    </linearGradient>
-  </defs>
-  <!-- Epic: Octagonal Reliquary Diamond -->
-  <path d="M24 2L39.5 8.5L46 24L39.5 39.5L24 46L8.5 39.5L2 24L8.5 8.5L24 2Z" fill="#1A1228" stroke="url(#epicAmethyst)" stroke-width="2.2"/>
-  <path d="M24 9L34 24L24 39L14 24L24 9Z" fill="#2E1065" stroke="#C4B5FD" stroke-width="1.3"/>
-  <circle cx="24" cy="24" r="3.6" fill="#DDD6FE"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100"><defs><linearGradient id="m" x2="0.38" y2="1"><stop offset="0%" stop-color="#ffe3ba"/><stop offset="17%" stop-color="#af7ac9"/><stop offset="33%" stop-color="#ffe3ba"/><stop offset="50%" stop-color="#af7ac9"/><stop offset="67%" stop-color="#23153c"/><stop offset="83%" stop-color="#af7ac9"/><stop offset="100%" stop-color="#ffe3ba"/></linearGradient><linearGradient id="s" x2="0.65" y2="1"><stop offset="0%" stop-color="#81f8ff"/><stop offset="33%" stop-color="#4e73ca"/><stop offset="67%" stop-color="#151745"/><stop offset="100%" stop-color="#4e73ca"/></linearGradient></defs><g stroke-linejoin="round" stroke-linecap="round"><g transform="translate(50 50) rotate(0) scale(1)"><path d="M0-45 16-30 45-33 36-11 46 6 26 23 23 39 0 45-23 39-26 23-46 6-36-11-45-33-16-30Z" fill="url(#m)" stroke="#23153c" stroke-width="2"/><g transform="translate(0 0) rotate(0) scale(0.88)"><path d="M0-45 16-30 45-33 36-11 46 6 26 23 23 39 0 45-23 39-26 23-46 6-36-11-45-33-16-30Z" fill="url(#s)" stroke="#ffe3ba" stroke-width="1.2"/></g><g transform="translate(0 0) rotate(0) scale(0.74)"><path d="M0-45 16-30 45-33 36-11 46 6 26 23 23 39 0 45-23 39-26 23-46 6-36-11-45-33-16-30Z" fill="#151745" stroke="#af7ac9" stroke-width="1.2"/></g><g transform="translate(-35 0) rotate(0) scale(0.32)"><path d="M0-14 3-3 11 0 3 3 0 14-3 3-11 0-3-3Z" fill="#ffe3ba" stroke="none" stroke-width="1"/></g><g transform="translate(0 0) scale(-1 1)"><g transform="translate(-35 0) rotate(0) scale(0.32)"><path d="M0-14 3-3 11 0 3 3 0 14-3 3-11 0-3-3Z" fill="#ffe3ba" stroke="none" stroke-width="1"/></g></g><g transform="translate(0 32) rotate(0) scale(0.28)"><path d="M0-14 3-3 11 0 3 3 0 14-3 3-11 0-3-3Z" fill="#ffe3ba" stroke="none" stroke-width="1"/></g><g transform="translate(0 0) rotate(0) scale(0.87)"><path d="M0-29 9-10 27 0 9 10 0 29-9 10-27 0-9-10ZM0-11 8 0 0 11-8 0Z" fill="url(#m)" stroke="#23153c" stroke-width="2"/><path d="M0-29 9-10 27 0 9 10 0 29-9 10-27 0-9-10ZM0-11 8 0 0 11-8 0Z" fill="none" stroke="#ffe3ba" stroke-width="1"/></g></g></g></svg>

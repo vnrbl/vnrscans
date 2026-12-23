@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320" viewBox="0 0 200 200">
+<defs><linearGradient id="sky" x2=".3" y2="1"><stop stop-color="#161932"/><stop offset="1" stop-color="#93657c"/></linearGradient><linearGradient id="fur" x2=".3" y2=".95"><stop stop-color="#fffbec"/><stop offset=".58" stop-color="#fff2df"/><stop offset="1" stop-color="#b9b4d1"/></linearGradient></defs>
+<path fill="url(#sky)" d="M0 0H200V200H0Z"/><circle fill="#e89c75" cx="100" cy="91" r="72"/><circle fill="#ffcf90" cx="100" cy="90" r="64"/>
+<path fill="#402c4c" d="M16 210Q42 134 100 137T184 210"/><path fill="#aa293b" d="m44 171 19-33h75l18 34-56 21Z"/>
+<g id="ear"><path fill="#35223b" d="M37 103Q13 64 31 14Q65 30 80 66Z"/><path fill="url(#fur)" d="M39 99Q21 48 33 19Q61 36 76 65Z"/><path fill="#bc4a44" d="M42 89Q30 60 36 32L67 70Z"/><path fill="#612d47" d="m40 47 24 30-24 13 6-11-7 1 5-10Z"/></g><use href="#ear" transform="translate(200) scale(-1 1)"/>
+<path fill="url(#fur)" stroke="#35223b" stroke-width="2" d="M100 166 76 152Q42 143 22 118L32 119 22 108Q38 107 46 87Q65 40 100 54Q135 40 154 87Q162 107 178 108L168 119 178 118Q158 143 124 152Z"/>
+<g id="eye"><path fill="#9c3840" d="M41 101Q50 77 79 83Q64 84 59 95L72 90 65 99Q54 94 41 101M37 116l22-8-6 9 10-2-12 11Z"/>
+<path fill="#271e32" d="M48 97Q59 102 67 100Q83 101 88 117Q63 121 48 97"/><path fill="#db7544" d="M63 105Q78 102 83 114Q72 116 63 105"/><path fill="#35223b" d="m70 103 5 1-1 9Z"/><circle fill="white" cx="78" cy="108" r="2"/>
+<path fill="#fff8e9" d="M51 131Q76 144 90 118L99 134 100 161Z"/><path fill="#922938" d="m87 71 9 9-3 7Z"/></g><use href="#eye" transform="translate(200) scale(-1 1)"/>
+<path fill="#be423a" d="m100 58 5 15-5 15-5-15Z"/><path fill="#2e2439" d="M91 134Q100 129 109 134L100 142Z"/><path fill="none" stroke="#45213c" stroke-width="2" d="M89 146Q96 150 100 141Q104 150 111 146"/><path fill="#e1ab56" d="M48 160Q100 192 152 160L100 183Z"/><circle fill="#f9cd75" stroke="#7c4536" stroke-width="3" cx="100" cy="182" r="12"/><path fill="#5a3037" d="m100 174 4 8-4 8-4-8Z"/>
+</svg>

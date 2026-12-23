@@ -1,5 +1,6 @@
 "use client";
 
+import {MemberName,MemberPortrait} from "@/components/cosmetics/Identity"
 import Link from "next/link";
 import { useState } from "react";
 import { BookOpen, ExternalLink, Flag, Heart, Loader2, Sparkles, Trash2 } from "lucide-react";
@@ -189,7 +190,7 @@ export function MomentCard({
             )}
             <div className="flex items-center gap-1.5 truncate">
               <span className="truncate font-medium text-neutral-300">
-                {moment.username ? `@${moment.username.replace(/^@/, "")}` : "Reader"}
+                <MemberName id={moment.user_id} name={moment.username||"Reader"}/>
               </span>
               {moment.chapter_number != null && (
                 <span className="inline-flex shrink-0 items-center gap-1 font-mono text-[10px] text-neutral-500">

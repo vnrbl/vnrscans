@@ -1,5 +1,6 @@
 "use client";
 
+import {MemberName,MemberPortrait} from "@/components/cosmetics/Identity"
 import React, { lazy, Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -348,8 +349,8 @@ export function SimpleSidenav() {
               )}
             >
               {item.href === "/profile" && avatarUrl ? (
-                <div className="h-5 w-5 shrink-0 overflow-hidden rounded-full border border-white/25">
-                  <AvatarMedia src={avatarUrl} alt={displayName} framing={avatarFrame} />
+                <div className="h-5 w-5 shrink-0 overflow-visible rounded-full border border-white/25">
+                  <MemberPortrait personal id={user?.id} size={20} avatarUrl={avatarUrl} displayName={displayName} framing={avatarFrame}/>
                 </div>
               ) : (
                 <item.icon className="h-[18px] w-[18px] shrink-0 stroke-[1.65]" />
@@ -561,8 +562,8 @@ export function SimpleSidenav() {
               )}
             >
               {item.href === "/profile" && avatarUrl ? (
-                <div className="h-5 w-5 shrink-0 overflow-hidden rounded-full border border-white/25">
-                  <AvatarMedia src={avatarUrl} alt={displayName} framing={avatarFrame} />
+                <div className="h-5 w-5 shrink-0 overflow-visible rounded-full border border-white/25">
+                  <MemberPortrait personal id={user?.id} size={20} avatarUrl={avatarUrl} displayName={displayName} framing={avatarFrame}/>
                 </div>
               ) : (
                 <item.icon className="h-[18px] w-[18px] shrink-0 stroke-[1.65]" />
@@ -900,8 +901,8 @@ export function SimpleSidenav() {
               )}
             >
               {item.href === "/profile" && avatarUrl ? (
-                <div className="h-5 w-5 shrink-0 overflow-hidden rounded-full border border-white/25">
-                  <AvatarMedia src={avatarUrl} alt={displayName} framing={avatarFrame} />
+                <div className="h-5 w-5 shrink-0 overflow-visible rounded-full border border-white/25">
+                  <MemberPortrait personal id={user?.id} size={20} avatarUrl={avatarUrl} displayName={displayName} framing={avatarFrame}/>
                 </div>
               ) : (
                 <item.icon className="h-[18px] w-[18px] shrink-0 stroke-[1.65]" />
@@ -944,20 +945,14 @@ export function SimpleSidenav() {
               <div className="relative h-9 w-9 shrink-0">
                 <div
                   className={cn(
-                    "grid h-9 w-9 place-items-center overflow-hidden border border-white/15 text-xs font-black text-white shadow",
+                    "grid h-9 w-9 place-items-center overflow-visible border border-white/15 text-xs font-black text-white shadow",
                     avatarShape === "circle" ? "rounded-full" : "rounded-xl"
                   )}
                   style={{
                     background: `linear-gradient(135deg, ${activeAccentHex}, var(--surface-2))`,
                   }}
                 >
-                  <AvatarMedia
-                    src={avatarUrl}
-                    alt={displayName}
-                    fallback={initials}
-                    framing={avatarFrame}
-                    className="h-full w-full object-cover"
-                  />
+                  <MemberPortrait personal id={user?.id} size={36} avatarUrl={avatarUrl} displayName={displayName} framing={avatarFrame}/>
                 </div>
                 <span
                   className={cn(
@@ -1067,10 +1062,10 @@ export function SimpleSidenav() {
           </Link>
           <Link
             href={user ? "/profile" : "/auth"}
-            className="grid h-9 w-9 place-items-center overflow-hidden rounded-full border border-[var(--border)] bg-primary text-[11px] font-bold text-primary-foreground"
+            className="grid h-9 w-9 place-items-center overflow-visible rounded-full border border-[var(--border)] bg-primary text-[11px] font-bold text-primary-foreground"
           >
             {avatarUrl ? (
-              <AvatarMedia src={avatarUrl} alt={displayName} framing={avatarFrame} className="h-full w-full object-cover" />
+              <MemberPortrait personal id={user?.id} size={36} avatarUrl={avatarUrl} displayName={displayName} framing={avatarFrame}/>
             ) : (
               initials
             )}

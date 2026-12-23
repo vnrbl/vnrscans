@@ -918,6 +918,11 @@ function SettingsConsoleInner() {
             )}
 
             {/* TAB 6: LIBRARY SYNC & CACHE */}
+            {activeTab==="account"&&<Link href="/profile/settings" className="flex min-w-0 items-center gap-5 rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] p-5">
+              <img src="/cosmetics/fox.svg" width={58} height={58} className="rounded-full" alt=""/>
+              <span><strong>Profile Studio</strong><span className="block text-sm text-muted-foreground">Customize your portrait, nameplate and featured badges.</span></span>
+              <ArrowUp className="ml-auto shrink-0 rotate-45" size={18}/>
+            </Link>}
             {activeTab === "account" && (
               <div className="editorial-card rounded-2xl border border-white/10 bg-[var(--surface-1)]/95 p-6 space-y-4">
                 <div className="flex items-center justify-between">

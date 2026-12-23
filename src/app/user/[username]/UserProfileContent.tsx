@@ -36,16 +36,17 @@ import {
   CosmeticTitleLine,
   ProfileFrameShell,
   StaffRoleChip,
-  StyledDisplayName,
+  IdentityName, AchievementBadgeMedallion,PresetTitle,
 } from "@/components/cosmetics/CosmeticArt";
 import type { EquippedCosmeticsState } from "@/lib/cosmetics/catalog";
 import { SocialLinksDisplay } from "@/components/profile/SocialLinks";
-import { AtsuBadgePill } from "@/components/profile/AtsuBadgesView";
+import {COSMETIC_MAP,type CosmeticItem} from "@/lib/cosmetics/catalog"
+import {ACHIEVEMENT_CATALOG,type AchievementDefinition} from "@/lib/achievements/catalog"
 import { PublicProfileMoments } from "@/components/moments/PublicProfileMoments";
-import {
-  BADGE_CATALOG,
-  type BadgeItem,
-} from "@/lib/badges-store";
+type BadgeItem = CosmeticItem | AchievementDefinition
+function PublicPin({badge,size=38}:{badge:BadgeItem;size?:number}){
+ return <span className="inline-flex items-center gap-2"><AchievementBadgeMedallion name={badge.name} rarity={badge.rarity} size={size} svgOverride={"slot" in badge?badge.assetSvg:"/cosmetics/svg/achievement-"+badge.slug+".svg"}/>{size>=48&&badge.name}</span>
+}
 import {
   DEFAULT_AVATAR_FRAME,
   DEFAULT_BANNER_FRAME,
@@ -183,7 +184,7 @@ export default function UserProfileContent({ username }: { username: string }) {
     queryFn: async (): Promise<PublicProfileRow | null> => {
       if (!isSupabaseConfigured() || !decodedLookup) return null;
       const cols =
-        "user_id,username,display_name,avatar_url,banner_url,avatar_framing,cover_framing,avatar_shape,bio,pronouns,reader_title,presence,accent_color,favorite_series_ids,equipped_badge_ids,user_level,reading_streak,profile_visibility,show_reading_history,show_achievements,show_statistics,social_discord,social_instagram,social_twitter,social_mal,social_anilist,social_website,created_at,is_banned,is_vip,vip_tier";
+        "user_id,username,display_name,avatar_url,banner_url,avatar_framing,cover_framing,avatar_shape,bio,pronouns,reader_title,presence,accent_color,favorite_series_ids,user_level,reading_streak,profile_visibility,show_reading_history,show_achievements,show_statistics,social_discord,social_instagram,social_twitter,social_mal,social_anilist,social_website,created_at,is_banned,is_vip,vip_tier";
 
       const byUsername = await supabase
         .from("profiles")
@@ -264,17 +265,17 @@ export default function UserProfileContent({ username }: { username: string }) {
   const cosmeticsQ = useQuery({
     queryKey: ["public-cosmetics", profile?.user_id],
     queryFn: async (): Promise<{
-      equipped: EquippedCosmeticsState | null;
+      equipped: EquippedCosmeticsState | null; vipTier?:string|null;
       roles: string[];
     }> => {
       if (!profile?.user_id) return { equipped: null, roles: [] };
       const res = await fetch(`/api/cosmetics/public/${profile.user_id}`);
       if (!res.ok) return { equipped: null, roles: [] };
       const json = (await res.json()) as {
-        equipped?: EquippedCosmeticsState;
+        equipped?: EquippedCosmeticsState;vipTier?:string|null;
         roles?: string[];
       };
-      return { equipped: json.equipped ?? null, roles: json.roles ?? [] };
+      return { vipTier:json.vipTier,equipped: json.equipped ?? null, roles: json.roles ?? [] };
     },
     enabled: Boolean(profile?.user_id && !isPrivate),
     staleTime: 60_000,
@@ -398,13 +399,7 @@ export default function UserProfileContent({ username }: { username: string }) {
     staleTime: 30_000,
   });
 
-  const equippedBadges = useMemo<BadgeItem[]>(() => {
-    const ids = Array.isArray(profile?.equipped_badge_ids) ? profile!.equipped_badge_ids : [];
-    return ids
-      .map((id) => BADGE_CATALOG.find((b) => b.id === id))
-      .filter((b): b is BadgeItem => Boolean(b));
-  }, [profile?.equipped_badge_ids]);
-
+  const equippedBadges=(cosmeticsQ.data?.equipped?.featuredBadgeIds??[]).map(id=>COSMETIC_MAP.get(id)||ACHIEVEMENT_CATALOG.find(a=>a.slug===id)).filter((b):b is BadgeItem=>!!b)
   const filteredLibrary = useMemo(() => {
     const list = libraryQ.data ?? [];
     if (libFilter === "all") return list;
@@ -526,13 +521,7 @@ export default function UserProfileContent({ username }: { username: string }) {
               />
             )
           ) : (
-            <div
-              className="h-full w-full"
-              style={{
-                background:
-                  "linear-gradient(135deg, color-mix(in srgb, var(--accent-primary) 28%, var(--surface-2)), color-mix(in srgb, var(--accent-secondary) 20%, var(--surface-1)))",
-              }}
-            />
+            <img src="/cosmetics/horizon.svg" className="h-full w-full object-cover" alt=""/>
           )}
 
           {/* Adjustable dim + bottom blend into surface-1 */}
@@ -553,10 +542,10 @@ export default function UserProfileContent({ username }: { username: string }) {
         </div>
 
         {/* Identity Row */}
-        <div className="px-4 sm:px-6 md:px-8 pb-6 -mt-12 sm:-mt-16 relative z-10 space-y-4">
+        <div className="px-4 sm:px-6 md:px-10 pb-14 -mt-12 sm:-mt-16 relative z-10 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-            <div className="flex items-end gap-4 min-w-0">
-              <div className="relative shrink-0">
+            <div className="flex flex-col sm:flex-row sm:items-end gap-7 min-w-0 max-w-full">
+              <div className="relative w-fit shrink-0">
                 <AvatarWithDecoration
                   decorationId={cosmeticsQ.data?.equipped?.avatarDecorationId}
                   size={104}
@@ -569,38 +558,25 @@ export default function UserProfileContent({ username }: { username: string }) {
                       alt={displayName}
                       framing={avatarFrame}
                       className="h-full w-full object-cover"
-                      fallback={
-                        <span
-                          className="grid h-full w-full place-items-center text-3xl font-black"
-                          style={{
-                            backgroundColor: "color-mix(in srgb, var(--accent-primary) 22%, var(--surface-2))",
-                            color: "var(--accent-primary)",
-                          }}
-                        >
-                          {(displayName.charAt(0) || "?").toUpperCase()}
-                        </span>
-                      }
+                      fallback={<img src="/cosmetics/fox.svg" alt=""/>}
                     />
                   </div>
                 </AvatarWithDecoration>
-                <span className="absolute bottom-1 right-1 z-30 grid h-6 w-6 place-items-center rounded-full bg-[var(--surface-1)]">
+                <span className="absolute -bottom-2 -right-2 z-30 grid h-6 w-6 place-items-center rounded-full bg-[var(--surface-1)]">
                   <PresenceDot status={presence} />
                 </span>
               </div>
 
               <div className="min-w-0 pb-1 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="text-xl sm:text-2xl font-black tracking-tight truncate">
-                    <StyledDisplayName
-                      name={displayName}
-                      styleId={cosmeticsQ.data?.equipped?.nameStyleId}
-                    />
+                  <h1 className="max-w-full text-xl sm:text-2xl font-black tracking-tight truncate">
+                    <IdentityName name={displayName} outfit={cosmeticsQ.data?.equipped??undefined}/>
                   </h1>
                   {cosmeticsQ.data?.roles?.map((r) => (
                     <StaffRoleChip key={r} role={r} />
                   ))}
                   <CosmeticTagChip tagId={cosmeticsQ.data?.equipped?.tagId} />
-                  {profile.is_vip && !cosmeticsQ.data?.equipped?.tagId && (
+                  {cosmeticsQ.data?.vipTier && !cosmeticsQ.data?.equipped?.tagId && (
                     <span
                       className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-mono font-bold uppercase"
                       style={{
@@ -618,17 +594,7 @@ export default function UserProfileContent({ username }: { username: string }) {
                   )}
                   {cosmeticsQ.data?.equipped?.titleId ? (
                     <CosmeticTitleLine titleId={cosmeticsQ.data.equipped.titleId} />
-                  ) : profile.reader_title ? (
-                    <span
-                      className="rounded-full px-2.5 py-0.5 text-[10px] font-semibold"
-                      style={{
-                        backgroundColor: "var(--accent-soft)",
-                        color: "var(--accent-primary)",
-                      }}
-                    >
-                      {profile.reader_title}
-                    </span>
-                  ) : null}
+                  ) : <PresetTitle label={profile.reader_title}/>}
                 </div>
                 <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground font-mono">
                   <span>@{handle}</span>
@@ -686,12 +652,7 @@ export default function UserProfileContent({ username }: { username: string }) {
               ))}
               {canSeeBadges &&
                 equippedBadges.map((b) => (
-                  <AtsuBadgePill
-                    key={b.id}
-                    badge={b}
-                    size="sm"
-                    onClick={() => setSelectedBadge(b)}
-                  />
+                  <button type="button" aria-label={b.name} key={b.slug} onClick={()=>setSelectedBadge(b)}><PublicPin badge={b}/></button>
                 ))}
             </div>
           )}
@@ -958,12 +919,12 @@ export default function UserProfileContent({ username }: { username: string }) {
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                   {equippedBadges.map((badge) => (
                     <button
-                      key={badge.id}
+                      key={badge.slug}
                       type="button"
                       onClick={() => setSelectedBadge(badge)}
                       className="text-left rounded-xl bg-[var(--surface-2)]/70 p-4 space-y-2 hover:bg-[var(--surface-2)] cursor-pointer transition-colors"
                     >
-                      <AtsuBadgePill badge={badge} size="sm" />
+                      <PublicPin badge={badge} size={58}/>
                       <p className="text-xs text-muted-foreground leading-relaxed">
                         {badge.description}
                       </p>
@@ -1038,17 +999,17 @@ export default function UserProfileContent({ username }: { username: string }) {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between gap-2">
-              <AtsuBadgePill badge={selectedBadge} size="md" />
+              <PublicPin badge={selectedBadge} size={86}/>
               <span className="font-mono text-[11px] text-muted-foreground">
-                Tier {selectedBadge.tier}/{selectedBadge.maxTier}
+                {selectedBadge.rarity}
               </span>
             </div>
             <p className="text-sm text-foreground/85 leading-relaxed">
               {selectedBadge.description}
             </p>
             <div className="flex items-center justify-between pt-2 text-[11px] font-mono text-muted-foreground">
-              <span>{selectedBadge.category}</span>
-              <span>Rarity: {selectedBadge.rarityPct}</span>
+              <span>{"category" in selectedBadge?selectedBadge.category:selectedBadge.collection}</span>
+              
             </div>
             <div className="pt-1 flex justify-end">
               <Button size="sm" variant="outline" onClick={() => setSelectedBadge(null)}>

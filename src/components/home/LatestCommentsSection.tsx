@@ -1,5 +1,6 @@
 "use client";
 
+import {MemberName,MemberPortrait} from "@/components/cosmetics/Identity"
 import React from "react";
 import Link from "next/link";
 import { ArrowUpRight, Crown, MessageSquare } from "lucide-react";
@@ -10,6 +11,7 @@ export interface HomeLatestComment {
   is_spoiler: boolean;
   created_at: string;
   author: {
+    user_id?:string;
     username: string | null;
     display_name: string | null;
     avatar_url: string | null;
@@ -47,40 +49,6 @@ function formatCompactAge(iso: string): string {
   const months = Math.floor(days / 30);
   if (months < 12) return `${months}mo`;
   return `${Math.floor(months / 12)}y`;
-}
-
-function MemberAvatar({
-  src,
-  label,
-  sizeClass = "h-8 w-8 text-xs",
-}: {
-  src: string | null;
-  label: string;
-  sizeClass?: string;
-}) {
-  const initial = (label.trim().charAt(0) || "?").toUpperCase();
-  if (src) {
-    return (
-      <img
-        src={src}
-        alt={label}
-        loading="lazy"
-        className={`${sizeClass} shrink-0 rounded-full object-cover bg-[var(--surface-2)]`}
-      />
-    );
-  }
-  return (
-    <span
-      aria-hidden="true"
-      className={`${sizeClass} grid shrink-0 place-items-center rounded-full font-bold`}
-      style={{
-        backgroundColor: "color-mix(in srgb, var(--accent-primary) 22%, var(--surface-2))",
-        color: "var(--accent-primary)",
-      }}
-    >
-      {initial}
-    </span>
-  );
 }
 
 export function LatestCommentsSection({
@@ -172,11 +140,11 @@ export function LatestCommentsSection({
                   className="block p-3.5 sm:p-4 hover:bg-[var(--surface-2)]/65 transition-colors"
                 >
                   <div className="flex items-start gap-3">
-                    <MemberAvatar src={c.author.avatar_url} label={authorName} />
+                    <MemberPortrait id={c.author.user_id} avatarUrl={c.author.avatar_url} displayName={authorName} size={32}/>
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex items-center justify-between gap-2">
                         <span className="truncate text-xs sm:text-sm font-bold text-foreground">
-                          {authorName}
+                          <MemberName name={authorName} id={c.author.user_id}/>
                         </span>
                         <span className="shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums">
                           {formatCompactAge(c.created_at)}
@@ -239,11 +207,7 @@ export function LatestCommentsSection({
                     }}
                   >
                     <div className="relative shrink-0">
-                      <MemberAvatar
-                        src={featured.avatar_url}
-                        label={name}
-                        sizeClass="h-10 w-10 text-sm"
-                      />
+                      <MemberPortrait id={featured.user_id} avatarUrl={featured.avatar_url} displayName={name} size={40}/>
                       <span
                         aria-hidden="true"
                         className="absolute -top-1 -right-1 grid h-4 w-4 place-items-center rounded-full bg-[var(--surface-1)]"
@@ -253,7 +217,7 @@ export function LatestCommentsSection({
                       </span>
                     </div>
                     <div className="min-w-0 flex-1">
-                      <div className="truncate text-sm font-bold text-foreground">{name}</div>
+                      <div className="truncate text-sm font-bold text-foreground"><MemberName rank name={name} id={featured.user_id}/></div>
                       <div className="text-[11px] font-mono text-muted-foreground tabular-nums">
                         Level {featured.user_level}
                       </div>
@@ -284,13 +248,9 @@ export function LatestCommentsSection({
                         <span className="w-4 shrink-0 font-mono text-[11px] font-bold text-muted-foreground tabular-nums text-center">
                           {rank}
                         </span>
-                        <MemberAvatar
-                          src={member.avatar_url}
-                          label={name}
-                          sizeClass="h-7 w-7 text-[11px]"
-                        />
+                        <MemberPortrait id={member.user_id} avatarUrl={member.avatar_url} displayName={name} size={29}/>
                         <span className="min-w-0 flex-1 truncate text-xs font-semibold text-foreground">
-                          {name}
+                          <MemberName rank name={name} id={member.user_id}/>
                         </span>
                         <span className="shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums">
                           Level {member.user_level}

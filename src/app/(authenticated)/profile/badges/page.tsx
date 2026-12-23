@@ -1,7 +1,2 @@
-"use client";
-
-import { AtsuBadgesView } from "@/components/profile/AtsuBadgesView";
-
-export default function ProfileBadgesPage() {
-  return <AtsuBadgesView />;
-}
+import { DiscordAtsuProfile } from "@/components/profile/DiscordAtsuProfile";
+export default function BadgesPage(){return <DiscordAtsuProfile initialTab="badges"/>}

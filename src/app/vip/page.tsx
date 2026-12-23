@@ -40,7 +40,7 @@ import {
 import { formatAppDate } from "@/lib/date";
 import { Button } from "@/components/ui/button";
 import { VIP_TIER_META, type VipTierId } from "@/lib/cosmetics/catalog";
-import { AchievementBadgeMedallion, AvatarWithDecoration } from "@/components/cosmetics/CosmeticArt";
+import { AchievementBadgeMedallion, ProfileCover,collectionOutfit } from "@/components/cosmetics/CosmeticArt";
 
 interface MultiGatewayStatusResponse {
   paymentConfig: PaymentConfig;
@@ -96,6 +96,17 @@ export default function VipPage() {
       return res.json();
     },
     staleTime: 30_000,
+  });
+
+  const { data: previewProfile } = useQuery({
+    queryKey: ["vip-collection-preview", user?.id],
+    enabled: Boolean(user?.id),
+    queryFn: async () => {
+      const {data} = await supabase.from("profiles")
+        .select("username,display_name,avatar_url,banner_url,avatar_shape")
+        .eq("user_id", user!.id).maybeSingle();
+      return data;
+    },
   });
 
   const statusQ = useQuery({
@@ -717,77 +728,22 @@ export default function VipPage() {
             Exclusive VIP Collectible Collections
           </h2>
           <p className="text-xs text-muted-foreground">
-            Each active membership tier unlocks its own handcrafted vector avatar decoration, nameplate, tag, title, and crest — active while your membership is valid. VIP never grants staff privileges or skips achievements.
+            Preview each collection with its portrait, frame, nameplate, lettering, tag, title, badge and effect. Membership unlocks the collection for your tier and those below it while active.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {(
-            [
-              {
-                tier: "supporter" as VipTierId,
-                deco: "deco-vip-jade-insignia",
-                badge: "/cosmetics/svg/badge-vip-jade.svg",
-                tag: "SUPPORTER",
-                title: "Archive Supporter",
-              },
-              {
-                tier: "empress" as VipTierId,
-                deco: "deco-vip-crimson-regent",
-                badge: "/cosmetics/svg/badge-vip-crimson.svg",
-                tag: "EMPRESS",
-                title: "Crimson Regent",
-              },
-              {
-                tier: "founder" as VipTierId,
-                deco: "deco-vip-sovereign-archive",
-                badge: "/cosmetics/svg/badge-vip-sovereign.svg",
-                tag: "ROYAL FOUNDER",
-                title: "Sovereign of the Archive",
-              },
-            ]
-          ).map((c) => {
-            const meta = VIP_TIER_META[c.tier];
-            return (
-              <div
-                key={c.tier}
-                className="rounded-2xl border bg-[var(--surface-1)] p-5 space-y-3"
-                style={{ borderColor: meta.accent }}
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <AvatarWithDecoration decorationId={c.deco} size={60}>
-                    <div className="flex h-full w-full items-center justify-center bg-[var(--surface-2)] text-xs font-bold text-foreground">
-                      VS
-                    </div>
-                  </AvatarWithDecoration>
-                  <AchievementBadgeMedallion
-                    rarity={c.tier === "founder" ? "legendary" : c.tier === "empress" ? "epic" : "rare"}
-                    name={meta.collectionName}
-                    svgOverride={c.badge}
-                    size={44}
-                  />
-                </div>
-                <div className="space-y-1">
-                  <div className="text-[10px] font-mono font-bold uppercase tracking-wider" style={{ color: meta.accent }}>
-                    {meta.dbName}
-                  </div>
-                  <div className="text-base font-bold text-foreground">{meta.collectionName}</div>
-                  <p className="text-xs text-muted-foreground leading-relaxed">{meta.description}</p>
-                </div>
-                <div className="flex flex-wrap items-center gap-1.5 pt-1 text-[10px] font-mono">
-                  <span
-                    className="rounded border px-1.5 py-0.5 font-semibold"
-                    style={{ borderColor: meta.accent, color: "var(--foreground)" }}
-                  >
-                    {c.tag}
-                  </span>
-                  <span className="text-muted-foreground">{c.title}</span>
-                </div>
-              </div>
-            );
-          })}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-9 px-3 py-4">
+          {Object.values(VIP_TIER_META).map(meta=><article className="min-w-0 space-y-5" key={meta.id}>
+            <h3 className="text-center font-semibold">{meta.dbName}</h3>
+            <ProfileCover
+              displayName={previewProfile?.display_name || previewProfile?.username || meta.collectionName}
+              username={previewProfile?.username || undefined}
+              avatarUrl={previewProfile?.avatar_url}
+              avatarShape={previewProfile?.avatar_shape === "rounded" ? "rounded" : "circle"}
+              bannerUrl={previewProfile?.banner_url} outfit={collectionOutfit(meta.dbName+" — "+meta.collectionName)}/>
+            <p className="text-sm text-muted-foreground">{meta.description}</p>
+          </article>)}
         </div>
-
         <div className="flex items-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-4 py-3 text-xs">
           <AchievementBadgeMedallion
             rarity="uncommon"

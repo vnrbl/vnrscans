@@ -33,7 +33,7 @@ export async function GET(
         vipTier: null,
         featuredBadges: [],
       },
-      { headers: { "Cache-Control": "public, s-maxage=30, stale-while-revalidate=60" } }
+      { headers: { "Cache-Control": "no-store" } }
     );
   }
 
@@ -43,7 +43,7 @@ export async function GET(
   return NextResponse.json(
     {
       public: true,
-      equipped: state.equipped,
+      equipped: {...state.equipped,featuredBadgeIds:prof.show_achievements===false||state.equipped.hideOptionalBadges?[]:state.equipped.featuredBadgeIds},
       roles: state.roles,
       vipTier: prof.is_vip && expOk ? normalizeVipTier(prof.vip_tier) : null,
       featuredBadges:
@@ -61,9 +61,9 @@ export async function GET(
                 name: a.definition.name,
                 rarity: a.definition.rarity,
                 isLegacy: a.definition.isLegacy,
-                unlockedAt: a.unlockedAt,
+                unlockedAt: a.newlyUnlocked?null:a.unlockedAt,
               })),
     },
-    { headers: { "Cache-Control": "public, s-maxage=30, stale-while-revalidate=60" } }
+    { headers: { "Cache-Control": "no-store" } }
   );
 }

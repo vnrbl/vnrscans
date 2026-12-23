@@ -1,14 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48" fill="none">
-  <defs>
-    <linearGradient id="legGold" x1="4" y1="4" x2="44" y2="44" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#FCEAB3"/>
-      <stop offset="38%" stop-color="#C99A3F"/>
-      <stop offset="72%" stop-color="#6B4D18"/>
-      <stop offset="100%" stop-color="#E8C670"/>
-    </linearGradient>
-  </defs>
-  <!-- Legendary: Engraved Antique-Gold Sun Seal -->
-  <path d="M24 2L29.5 9L38 6.5L39 15.5L46.5 21L41 28L43.5 36.5L34.5 38L29.5 45.5L24 42L18.5 45.5L13.5 38L4.5 36.5L7 28L1.5 21L9 15.5L10 6.5L18.5 9L24 2Z" fill="#17130C" stroke="url(#legGold)" stroke-width="2" stroke-linejoin="round"/>
-  <circle cx="24" cy="24" r="11" stroke="url(#legGold)" stroke-width="1.5"/>
-  <path d="M24 15L26.5 21.5L33 24L26.5 26.5L24 33L21.5 26.5L15 24L21.5 21.5L24 15Z" fill="url(#legGold)"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100"><defs><linearGradient id="m" x2="0.38" y2="1"><stop offset="0%" stop-color="#fff0c0"/><stop offset="17%" stop-color="#c28137"/><stop offset="33%" stop-color="#fff0c0"/><stop offset="50%" stop-color="#c28137"/><stop offset="67%" stop-color="#30182b"/><stop offset="83%" stop-color="#c28137"/><stop offset="100%" stop-color="#fff0c0"/></linearGradient><linearGradient id="s" x2="0.65" y2="1"><stop offset="0%" stop-color="#ffca5f"/><stop offset="33%" stop-color="#9b3c45"/><stop offset="67%" stop-color="#281427"/><stop offset="100%" stop-color="#9b3c45"/></linearGradient></defs><g stroke-linejoin="round" stroke-linecap="round"><g transform="translate(50 50) rotate(0) scale(1)"><path d="M0-48 18-28 42-40 38-12 48 0 33 17 31 40 13 34 0 48-13 34-31 40-33 17-48 0-38-12-42-40-18-28Z" fill="url(#m)" stroke="#30182b" stroke-width="2"/><g transform="translate(0 0) rotate(0) scale(0.88)"><path d="M0-48 18-28 42-40 38-12 48 0 33 17 31 40 13 34 0 48-13 34-31 40-33 17-48 0-38-12-42-40-18-28Z" fill="url(#s)" stroke="#fff0c0" stroke-width="1.2"/></g><g transform="translate(0 0) rotate(0) scale(0.74)"><path d="M0-48 18-28 42-40 38-12 48 0 33 17 31 40 13 34 0 48-13 34-31 40-33 17-48 0-38-12-42-40-18-28Z" fill="#281427" stroke="#c28137" stroke-width="1.2"/></g><g transform="translate(-35 0) rotate(0) scale(0.32)"><path d="M0-14 3-3 11 0 3 3 0 14-3 3-11 0-3-3Z" fill="#fff0c0" stroke="none" stroke-width="1"/></g><g transform="translate(0 0) scale(-1 1)"><g transform="translate(-35 0) rotate(0) scale(0.32)"><path d="M0-14 3-3 11 0 3 3 0 14-3 3-11 0-3-3Z" fill="#fff0c0" stroke="none" stroke-width="1"/></g></g><g transform="translate(0 32) rotate(0) scale(0.28)"><path d="M0-14 3-3 11 0 3 3 0 14-3 3-11 0-3-3Z" fill="#fff0c0" stroke="none" stroke-width="1"/></g><g transform="translate(0 0) rotate(0) scale(0.87)"><path d="M-21-23H21Q9-9 3 0Q14 10 21 23H-21Q-14 9-3 0Q-16-13-21-23ZM-18-12H18M-16 16H16" fill="url(#m)" stroke="#30182b" stroke-width="2"/><path d="M-21-23H21Q9-9 3 0Q14 10 21 23H-21Q-14 9-3 0Q-16-13-21-23ZM-18-12H18M-16 16H16" fill="none" stroke="#fff0c0" stroke-width="1"/></g></g></g></svg>

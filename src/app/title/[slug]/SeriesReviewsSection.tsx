@@ -1,5 +1,6 @@
 "use client";
 
+import {MemberName,MemberPortrait} from "@/components/cosmetics/Identity"
 import React, { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -802,17 +803,12 @@ export function SeriesReviewsSection({
                 {/* Author Info & Rating Bar */}
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
-                    <Avatar className="h-9 w-9 border border-border/50">
-                      <AvatarImage src={author.avatar_url || ""} />
-                      <AvatarFallback className="text-xs font-bold">
-                        {(author.username || "U")[0]?.toUpperCase()}
-                      </AvatarFallback>
-                    </Avatar>
+                    <MemberPortrait id={review.user_id} displayName={author.username||"Reader"} avatarUrl={author.avatar_url} size={36}/>
 
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-bold text-xs sm:text-sm text-foreground truncate">
-                          {author.username || "Reader"}
+                          <MemberName id={review.user_id} name={author.username||"Reader"}/>
                         </span>
                         {author.roles?.includes("admin") && (
                           <Badge className="bg-red-600/80 text-white text-[10px] px-1.5 py-0">Admin</Badge>
@@ -1026,14 +1022,9 @@ export function SeriesReviewsSection({
                         >
                           <div className="flex items-center justify-between gap-2">
                             <div className="flex items-center gap-2">
-                              <Avatar className="h-6 w-6">
-                                <AvatarImage src={replyAuthor.avatar_url || ""} />
-                                <AvatarFallback className="text-[10px]">
-                                  {(replyAuthor.username || "U")[0]?.toUpperCase()}
-                                </AvatarFallback>
-                              </Avatar>
+                              <MemberPortrait id={reply.user_id} displayName={replyAuthor.username||"Reader"} avatarUrl={replyAuthor.avatar_url} size={26}/>
                               <span className="font-bold text-foreground">
-                                {replyAuthor.username || "Reader"}
+                                <MemberName id={reply.user_id} name={replyAuthor.username||"Reader"}/>
                               </span>
                               <span className="text-2xs text-muted-foreground">
                                 {formatAppDate(reply.created_at)}

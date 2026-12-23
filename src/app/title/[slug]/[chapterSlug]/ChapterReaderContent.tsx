@@ -1,5 +1,6 @@
 "use client";
 
+import {MemberName,MemberPortrait} from "@/components/cosmetics/Identity"
 import NextLink from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
@@ -5152,180 +5153,8 @@ function CommentAttachmentMedia({
   return <CommentAttachmentGrid urls={urls} alt={alt} type={type} />;
 }
 
-function CommentAvatarFrame({
-  avatarUrl,
-  avatarFrame,
-  accentColor,
-  username,
-  size = 36,
-}: {
-  avatarUrl?: string | null;
-  avatarFrame: string | null;
-  accentColor: string | null;
-  username?: string | null;
-  size?: number;
-}) {
-  const borderWidth = avatarFrame === "creator" ? 3 : 2; // px
-  const innerSize = size - borderWidth * 2;
-
-  const getFrameGradient = () => {
-    switch (avatarFrame) {
-      case "neon": return "conic-gradient(from 0deg, #A855F7, #06B6D4, #EC4899, #A855F7)";
-      case "gold": return "conic-gradient(from 0deg, #a67c00, #ffd700, #ffeb99, #ffd700, #a67c00)";
-      case "cyber": return "conic-gradient(from 0deg, #0ea5e9, transparent 30%, #c084fc, transparent 60%, #0ea5e9)";
-      case "fire": return "conic-gradient(from 0deg, #b91c1c, #f97316, #ef4444, #b91c1c)";
-      case "sakura": return "conic-gradient(from 0deg, #FDA4AF, #F472B6, #E879F9, #FDA4AF)";
-      case "shadow": return "conic-gradient(from 0deg, #4f46e5, #06b6d4, #1e1b4b, #4f46e5)";
-      case "qi": return "conic-gradient(from 0deg, #059669, #10B981, #FBBF24, #059669)";
-      case "asura": return "conic-gradient(from 0deg, #ef4444, #7f1d1d, #ef4444)";
-      case "system": return "conic-gradient(from 0deg, #06B6D4, transparent 30%, #06B6D4 50%, transparent 70%, #06B6D4)";
-      case "abyss": return "conic-gradient(from 0deg, #D946EF, #4A044E, #3B0764, #D946EF)";
-      case "glitch": return "conic-gradient(from 0deg, #ef4444, #06b6d4, #ef4444)";
-      case "divine": return "conic-gradient(from 0deg, #FCD34D, #FFFFFF, #FFFBEB, #FCD34D)";
-      case "creator": return `conic-gradient(from 0deg, ${accentColor}, transparent, ${accentColor}80, transparent, ${accentColor})`;
-      default: return accentColor || "#8B5CF6";
-    }
-  };
-
-  const getFrameGlow = () => {
-    switch (avatarFrame) {
-      case "neon": return "0 0 8px rgba(168,85,247,0.5), 0 0 16px rgba(6,182,212,0.3)";
-      case "gold": return "0 0 8px rgba(255,215,0,0.5), 0 0 14px rgba(255,215,0,0.25)";
-      case "cyber": return "0 0 8px rgba(6,182,212,0.5), 0 0 14px rgba(192,132,252,0.25)";
-      case "fire": return "0 0 10px rgba(239,68,68,0.6), 0 0 16px rgba(249,115,22,0.3)";
-      case "sakura": return "0 0 8px rgba(244,114,182,0.5), 0 0 14px rgba(233,121,249,0.25)";
-      case "shadow": return "0 0 10px rgba(99,102,241,0.6), 0 0 16px rgba(6,182,212,0.2)";
-      case "qi": return "0 0 8px rgba(16,185,129,0.5), 0 0 14px rgba(251,191,36,0.25)";
-      case "asura": return "0 0 10px rgba(239,68,68,0.7), 0 0 18px rgba(127,29,29,0.4)";
-      case "system": return "0 0 8px rgba(6,182,212,0.6), 0 0 14px rgba(6,182,212,0.3)";
-      case "abyss": return "0 0 10px rgba(217,70,239,0.6), 0 0 16px rgba(139,92,246,0.3)";
-      case "glitch": return "0 0 8px rgba(239,68,68,0.5), 0 0 14px rgba(6,182,212,0.3)";
-      case "divine": return "0 0 10px rgba(252,211,77,0.6), 0 0 16px rgba(255,255,255,0.3)";
-      case "creator": return `0 0 10px ${accentColor}, 0 0 16px ${accentColor}50`;
-      default: return `0 0 6px ${(accentColor || "#8B5CF6")}40`;
-    }
-  };
-
-  const isAnimated = avatarFrame && avatarFrame !== "none";
-  const animSpeed = avatarFrame === "fire" ? "1.5s" : avatarFrame === "neon" ? "2s" : avatarFrame === "abyss" ? "4.5s" : avatarFrame === "glitch" ? "1.2s" : "3s";
-
-  return (
-    <div
-      className="relative rounded-full flex items-center justify-center flex-shrink-0"
-      style={{ 
-        width: size, 
-        height: size,
-        boxShadow: isAnimated ? getFrameGlow() : undefined,
-      }}
-    >
-      {/* Rotating frame border */}
-      {isAnimated && (
-        <div 
-          className="absolute inset-0 rounded-full" 
-          style={{ 
-            background: getFrameGradient(),
-            animation: `navRotCW ${animSpeed} linear infinite`,
-          }} 
-        />
-      )}
-      {/* Static frame border for "none" */}
-      {!isAnimated && (
-        <div 
-          className="absolute inset-0 rounded-full border border-border/80" 
-          style={{ background: accentColor || "transparent" }} 
-        />
-      )}
-      {/* Inner background mask */}
-      <div 
-        className="absolute rounded-full bg-card" 
-        style={{ 
-          inset: isAnimated ? borderWidth : 0,
-        }} 
-      />
-
-      {/* Avatar image or initial */}
-      <div 
-        className="relative rounded-full overflow-hidden flex items-center justify-center bg-card z-10"
-        style={{ 
-          width: isAnimated ? innerSize : size, 
-          height: isAnimated ? innerSize : size,
-          animation: isAnimated ? `navPulse 4s ease-in-out infinite` : undefined,
-        }}
-      >
-        {avatarUrl ? (
-          <img
-            src={avatarUrl}
-            alt={username || "Profile"}
-            width={innerSize}
-            height={innerSize}
-            className="h-full w-full object-cover rounded-full"
-            decoding="async"
-          />
-        ) : (
-          <div 
-            className="h-full w-full flex items-center justify-center rounded-full text-[10px] font-bold"
-            style={{ 
-              background: `linear-gradient(135deg, ${(accentColor || "#8B5CF6")}30, ${(accentColor || "#8B5CF6")}10)`,
-              color: accentColor || "#8B5CF6",
-            }}
-          >
-            {username?.charAt(0)?.toUpperCase() || "U"}
-          </div>
-        )}
-      </div>
-
-      {/* Cyber brackets overlay */}
-      {avatarFrame === "cyber" && (
-        <div className="absolute inset-[-1px] pointer-events-none z-20 animate-[navGlitch_6s_infinite]">
-          <div className="absolute top-0 left-0 h-1 w-1 border-t border-l border-cyan-400 rounded-tl-sm" style={{ boxShadow: '0 0 2px cyan' }} />
-          <div className="absolute top-0 right-0 h-1 w-1 border-t border-r border-cyan-400 rounded-tr-sm" style={{ boxShadow: '0 0 2px cyan' }} />
-          <div className="absolute bottom-0 left-0 h-1 w-1 border-b border-l border-cyan-400 rounded-bl-sm" style={{ boxShadow: '0 0 2px cyan' }} />
-          <div className="absolute bottom-0 right-0 h-1 w-1 border-b border-r border-cyan-400 rounded-br-sm" style={{ boxShadow: '0 0 2px cyan' }} />
-        </div>
-      )}
-
-      {/* Glitch temporal overlay */}
-      {avatarFrame === "glitch" && (
-        <div className="absolute inset-[-1px] pointer-events-none z-20 animate-[navGlitch_4s_infinite]">
-          <div className="absolute top-0 left-0 w-full h-[1px] bg-red-500 shadow-[0_0_2px_red]" />
-          <div className="absolute bottom-0 left-0 w-full h-[1px] bg-cyan-400 shadow-[0_0_2px_cyan]" />
-        </div>
-      )}
-
-      {/* Divine stars tiny */}
-      {avatarFrame === "divine" && (
-        <div className="absolute -top-1 left-1/2 -translate-x-1/2 text-yellow-300 z-20 animate-pulse" style={{ fontSize: '6px' }}>
-          ✨
-        </div>
-      )}
-
-      {/* System S-RANK mini badge */}
-      {avatarFrame === "system" && (
-        <div className="absolute -top-0.5 -right-0.5 z-30 bg-slate-950 border border-cyan-400 text-cyan-400 text-[4px] font-black px-0.5 rounded leading-tight" style={{ boxShadow: '0 0 3px rgba(6,182,212,0.7)' }}>
-          S
-        </div>
-      )}
-
-      {/* Fire ember dot */}
-      {avatarFrame === "fire" && (
-        <div className="absolute -top-0.5 left-1/2 -translate-x-1/2 w-0.5 h-0.5 rounded-full bg-orange-500 z-20 animate-pulse" style={{ boxShadow: '0 0 3px #ef4444' }} />
-      )}
-
-      {/* Gold crown tiny */}
-      {avatarFrame === "gold" && (
-        <div className="absolute -top-1 left-1/2 -translate-x-1/2 text-amber-400 z-20" style={{ fontSize: '7px', filter: 'drop-shadow(0 1px 1px rgba(0,0,0,0.5))' }}>
-          👑
-        </div>
-      )}
-
-      {/* Creator crown tiny */}
-      {avatarFrame === "creator" && (
-        <div className="absolute -top-1.2 left-1/2 -translate-x-1/2 text-amber-400 z-20" style={{ fontSize: '7px', filter: 'drop-shadow(0 1px 1px rgba(0,0,0,0.5))', color: accentColor || undefined }}>
-          👑
-        </div>
-      )}
-    </div>
-  );
+export function CommentAvatarFrame({avatarUrl,username,userId,size=36,personal}:{avatarUrl?:string|null;username?:string|null;userId?:string;size?:number;personal?:boolean;avatarFrame?:string|null;accentColor?:string|null}){
+ return <MemberPortrait id={userId} displayName={username||"Reader"} avatarUrl={avatarUrl} size={size} personal={personal}/>
 }
 
 function ChapterComments({
@@ -6020,7 +5849,7 @@ function ChapterComments({
           <div className="flex items-start justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
               <div className="shrink-0">
-                <CommentAvatarFrame
+                <CommentAvatarFrame userId={comment.user_id}
                   avatarUrl={profile?.avatar_url}
                   avatarFrame={profile?.avatar_frame || 'none'}
                   accentColor={profile?.accent_color || '#8B5CF6'}
@@ -6035,7 +5864,7 @@ function ChapterComments({
                     style={{ color: profile?.accent_color || undefined }}
                     onClick={() => navigate({ to: "/user/$username", params: { username: profile?.username || "" } })}
                   >
-                    {profile?.username ?? "Reader"}
+                    <MemberName id={comment.user_id} name={profile?.username ?? "Reader"}/>
                   </span>
                   
                   {profile?.earned_tag && (
@@ -6207,7 +6036,7 @@ function ChapterComments({
             >
               <div className="flex gap-3 items-start">
                 <div className="shrink-0 mt-1">
-                  <CommentAvatarFrame
+                  <CommentAvatarFrame personal userId={user?.id}
                     avatarUrl={currentUserProfile.data?.avatar_url}
                     avatarFrame={currentUserProfile.data?.avatar_frame || 'none'}
                     accentColor={currentUserProfile.data?.accent_color || '#8B5CF6'}
@@ -6473,7 +6302,7 @@ function ChapterComments({
         <div className="flex gap-4 items-start">
           {/* Active User Avatar with Frame */}
           <div className="shrink-0 mt-1">
-            <CommentAvatarFrame
+            <CommentAvatarFrame personal userId={user?.id}
               avatarUrl={currentUserProfile.data?.avatar_url}
               avatarFrame={currentUserProfile.data?.avatar_frame || 'none'}
               accentColor={currentUserProfile.data?.accent_color || '#8B5CF6'}

@@ -1,5 +1,6 @@
 "use client";
 
+import { MemberPortrait } from "@/components/cosmetics/Identity"
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
@@ -241,22 +242,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             href="/profile"
             className="hidden md:flex mt-auto items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.03] p-2.5 transition-colors"
           >
-            <div
-              className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-lg border border-white/15 text-xs font-bold text-white"
-              style={{
-                background: `linear-gradient(135deg, ${adminProfile.accentColor}, #14141d)`,
-              }}
-            >
-              {adminProfile.avatarUrl ? (
-                <img
-                  src={adminProfile.avatarUrl}
-                  alt={adminProfile.staffAlias}
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                adminProfile.staffAlias.slice(0, 2).toUpperCase()
-              )}
-            </div>
+            <MemberPortrait personal id={user?.id} displayName={adminProfile.staffAlias} avatarUrl={adminProfile.avatarUrl} size={34}/>
             <div className="min-w-0 flex-1">
               <div className="truncate text-xs font-semibold text-white">
                 {adminProfile.staffAlias}

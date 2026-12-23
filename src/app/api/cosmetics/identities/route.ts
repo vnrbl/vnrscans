@@ -1,0 +1,94 @@
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { NO_STORE_HEADERS } from "@/lib/security";
+import {
+  normalizeVipTier,
+  sanitizeEquippedForEligibility,
+  type EquippedCosmeticsState,
+} from "@/lib/cosmetics/catalog";
+
+// Public compact identities. Restrict the projection before returning any data,
+// even though the server can read private profiles.
+export async function GET(req: NextRequest) {
+  const parsed = z
+    .array(z.string().uuid())
+    .min(1)
+    .max(32)
+    .safeParse(req.nextUrl.searchParams.getAll("id"));
+  if (!parsed.success) return NextResponse.json({}, { status: 400, headers: NO_STORE_HEADERS });
+  const ids = parsed.data;
+  const db = supabaseAdmin as any;
+  const [profiles, equipment, grants, awards, catalog] = await Promise.all([
+    supabaseAdmin
+      .from("profiles")
+      .select("user_id,show_achievements,is_vip,vip_tier,vip_expires_at")
+      .eq("profile_visibility", "public")
+      .in("user_id", ids),
+    db.from("user_equipped_cosmetics").select("*").in("user_id", ids),
+    db
+      .from("cosmetic_entitlements")
+      .select("user_id,cosmetic_id,status,grant_source,expires_at")
+      .in("user_id", ids),
+    db
+      .from("user_achievements")
+      .select("user_id,achievement_type,achievements(slug)")
+      .in("user_id", ids),
+    db.from("cosmetic_catalog").select("id").eq("is_active", true),
+  ]);
+  if ([profiles, equipment, grants, awards, catalog].some((r) => r.error))
+    return NextResponse.json({}, { status: 503, headers: NO_STORE_HEADERS });
+  const result: Record<string, EquippedCosmeticsState> = {};
+  const active = new Set(catalog.data.map((r: { id: string }) => r.id));
+  for (const p of profiles.data ?? []) {
+    const id = p.user_id;
+    const row = equipment.data.find((r: { user_id: string }) => r.user_id === id);
+    if (!row) continue;
+    const unlockedAchievementSlugs = new Set<string>(),
+      explicitEntitlementIds = new Set<string>(),
+      revokedEntitlementIds = new Set<string>();
+    for (const a of awards.data)
+      if (a.user_id === id)
+        unlockedAchievementSlugs.add(a.achievements?.slug || a.achievement_type);
+    for (const e of grants.data) {
+      if (e.user_id !== id) continue;
+      if (e.status === "revoked") revokedEntitlementIds.add(e.cosmetic_id);
+      if (
+        e.status === "active" &&
+        e.grant_source !== "vip" &&
+        (!e.expires_at || Date.parse(e.expires_at) > Date.now())
+      )
+        explicitEntitlementIds.add(e.cosmetic_id);
+    }
+    const valid = (key: string) => (active.has(key) ? key : null);
+    const { sanitized } = sanitizeEquippedForEligibility(
+      {
+        avatarDecorationId: valid(row.avatar_decoration_id),
+        nameplateId: valid(row.nameplate_id),
+        nameStyleId: valid(row.name_style_id),
+        tagId: valid(row.tag_id),
+        titleId: null,
+        profileFrameId: null,
+        profileEffectId: null,
+        featuredBadgeIds:
+          p.show_achievements === false || row.hide_optional_badges
+            ? []
+            : row.featured_badge_ids.filter(
+                (k: string) => active.has(k) || unlockedAchievementSlugs.has(k),
+              ),
+        hideOptionalBadges: false,
+      },
+      {
+        unlockedAchievementSlugs,
+        explicitEntitlementIds,
+        revokedEntitlementIds,
+        activeVipTier:
+          p.is_vip && (!p.vip_expires_at || Date.parse(p.vip_expires_at) > Date.now())
+            ? normalizeVipTier(p.vip_tier)
+            : null,
+      },
+    );
+    result[id] = sanitized;
+  }
+  return NextResponse.json(result, { headers: NO_STORE_HEADERS });
+}

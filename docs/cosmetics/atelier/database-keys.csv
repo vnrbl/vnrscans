@@ -1,0 +1,89 @@
+Table,ID,Name,Asset key,Status
+cosmetic_catalog,deco-none,No Decoration,,Existing
+cosmetic_catalog,frame-none,Editorial Hairline,,Existing
+cosmetic_catalog,nameplate-none,Plain Canvas,,Existing
+cosmetic_catalog,namestyle-default,Reader Sans,,Existing
+cosmetic_catalog,effect-none,No Entrance Effect,,Existing
+cosmetic_catalog,deco-inkbound,Inkbound Brushstroke,deco-inkbound,Existing
+cosmetic_catalog,frame-inkbound,Inkbound Margin,frame-inkbound,Existing
+cosmetic_catalog,nameplate-inkbound,Inkbound Vellum,nameplate-inkbound,Existing
+cosmetic_catalog,tag-inkbound,Inkbound Tag,tag-inkbound,Existing
+cosmetic_catalog,title-inkbound,Page Turner,title-inkbound,Existing
+cosmetic_catalog,deco-jade-archive,Jade Manuscript Ring,deco-jade-archive,Existing
+cosmetic_catalog,frame-jade-archive,Jade Ledger Frame,frame-jade-archive,Existing
+cosmetic_catalog,nameplate-jade-archive,Jade Slip Nameplate,nameplate-jade-archive,Existing
+cosmetic_catalog,namestyle-jade-serif,Archival Serif,namestyle-jade-serif,Existing
+cosmetic_catalog,title-jade-archive,Bibliophile,title-jade-archive,Existing
+cosmetic_catalog,deco-crimson-chronicle,Wax Seal & Steel,deco-crimson-chronicle,Existing
+cosmetic_catalog,frame-crimson-chronicle,Chronicle Clasp Frame,frame-crimson-chronicle,Existing
+cosmetic_catalog,nameplate-crimson-chronicle,Crimson Dossier,nameplate-crimson-chronicle,Existing
+cosmetic_catalog,tag-crimson-chronicle,Chronicler Tag,tag-crimson-chronicle,Existing
+cosmetic_catalog,deco-moonlit-librarian,Lunar Phase Ring,deco-moonlit-librarian,Existing
+cosmetic_catalog,frame-moonlit-librarian,Moonlit Folio Frame,frame-moonlit-librarian,Existing
+cosmetic_catalog,nameplate-moonlit-librarian,Midnight Folio Plate,nameplate-moonlit-librarian,Existing
+cosmetic_catalog,title-moonlit-librarian,Moonlit Librarian,title-moonlit-librarian,Existing
+cosmetic_catalog,deco-astral-codex,Astrolabe Meridian,deco-astral-codex,Existing
+cosmetic_catalog,frame-astral-codex,Astral Codex Border,frame-astral-codex,Existing
+cosmetic_catalog,nameplate-astral-codex,Celestial Chart Plate,nameplate-astral-codex,Existing
+cosmetic_catalog,effect-astral-glint,Starlight Meridian,effect-astral-glint,Existing
+cosmetic_catalog,deco-eternal-archive,Obsidian Filigree Halo,deco-eternal-archive,Existing
+cosmetic_catalog,frame-eternal-archive,Eternal Archive Reliquary,frame-eternal-archive,Existing
+cosmetic_catalog,nameplate-eternal-archive,Gilded Ledger Plate,nameplate-eternal-archive,Existing
+cosmetic_catalog,title-eternal-archive,Keeper of the Eternal Archive,title-eternal-archive,Existing
+cosmetic_catalog,badge-vip-patron-seal,Archive Patron Seal,badge-vip-patron-seal,Existing
+cosmetic_catalog,deco-vip-jade-insignia,Jade Insignia Ring,deco-vip-jade-insignia,Existing
+cosmetic_catalog,nameplate-vip-jade,Jade Insignia Nameplate,nameplate-vip-jade,Existing
+cosmetic_catalog,tag-vip-supporter,Supporter Tag,tag-vip-supporter,Existing
+cosmetic_catalog,title-vip-supporter,Archive Supporter,title-vip-supporter,Existing
+cosmetic_catalog,badge-vip-jade,Jade Insignia Crest,badge-vip-jade,Existing
+cosmetic_catalog,deco-vip-crimson-regent,Crimson Regent Diadem,deco-vip-crimson-regent,Existing
+cosmetic_catalog,frame-vip-crimson-regent,Crimson Regent Border,frame-vip-crimson-regent,Existing
+cosmetic_catalog,nameplate-vip-crimson,Crimson Regent Nameplate,nameplate-vip-crimson,Existing
+cosmetic_catalog,tag-vip-empress,Empress Tag,tag-vip-empress,Existing
+cosmetic_catalog,title-vip-empress,Crimson Regent,title-vip-empress,Existing
+cosmetic_catalog,badge-vip-crimson,Crimson Regent Seal,badge-vip-crimson,Existing
+cosmetic_catalog,effect-vip-regent-unfurl,Regent Unfurl,effect-vip-regent-unfurl,Existing
+cosmetic_catalog,deco-vip-sovereign-archive,Sovereign Crest & Wings,deco-vip-sovereign-archive,Existing
+cosmetic_catalog,frame-vip-sovereign-archive,Sovereign Archive Frame,frame-vip-sovereign-archive,Existing
+cosmetic_catalog,nameplate-vip-sovereign,Sovereign Gold Nameplate,nameplate-vip-sovereign,Existing
+cosmetic_catalog,namestyle-vip-sovereign,Sovereign Antique Gold,namestyle-vip-sovereign,Existing
+cosmetic_catalog,tag-vip-founder,Founder Tag,tag-vip-founder,Existing
+cosmetic_catalog,title-vip-founder,Sovereign of the Archive,title-vip-founder,Existing
+cosmetic_catalog,badge-vip-sovereign,Sovereign Archive Crest,badge-vip-sovereign,Existing
+cosmetic_catalog,effect-vip-sovereign-sheen,Travelling Metallic Sheen,effect-vip-sovereign-sheen,Existing
+cosmetic_catalog,frame-vip-jade,Lotus Reliquary,frame-vip-jade,Pending seed
+cosmetic_catalog,namestyle-vip-jade,Celadon Script,namestyle-vip-jade,Pending seed
+cosmetic_catalog,effect-vip-jade,Lotus Bloom,effect-vip-jade,Pending seed
+cosmetic_catalog,namestyle-vip-crimson,Regent Inscription,namestyle-vip-crimson,Pending seed
+achievements,d8bb5a62-2865-416b-948f-4b41fb0b40c3,Bookworm,achievement-legacy-bookworm,legacy
+achievements,23dbb901-008a-4a41-9a21-4339c40a2cbc,Marathon Reader,achievement-legacy-marathon-reader,legacy
+achievements,bb85835e-4490-48e9-b4b2-f2e6ab4f681f,Week Warrior,achievement-legacy-week-warrior,legacy
+achievements,c2976a5a-6300-44ca-bf02-f37cd54e3766,First Chapter,achievement-first-chapter,active_catalog
+achievements,076844cd-87cd-4abc-8c6d-f32928e49740,Archive Initiate,achievement-archive-initiate,active_catalog
+achievements,8959884c-5652-4ff6-9f46-5222c00496c3,Bibliophile,achievement-bibliophile,active_catalog
+achievements,18417bef-7e11-4371-9ef8-fc80692b5723,Chronicle Keeper,achievement-chronicle-keeper,active_catalog
+achievements,4c923326-faa0-4d22-8718-daa34ba411f1,Genre Wanderer,achievement-genre-wanderer,active_catalog
+achievements,9e20da1f-adf3-4b31-9ae8-ba7084d11921,Genre Scholar,achievement-genre-scholar,active_catalog
+achievements,c3c75764-4147-499f-9ce9-6889308f8337,Myriad Curator,achievement-myriad-curator,active_catalog
+achievements,5d274c3a-a17f-4ea0-bda3-d8bfa70c58a2,First Finale,achievement-first-finale,active_catalog
+achievements,a63b774d-2c9e-491b-ad6f-601247d6645d,Folio Finisher,achievement-folio-finisher,active_catalog
+achievements,585c447d-65d9-4be3-9f48-0784fbd7fce8,Steadfast Reader,achievement-steadfast-reader,active_catalog
+achievements,ef096ee6-0ddb-47d4-9d8a-b9af57406088,Seasoned Patron,achievement-seasoned-patron,active_catalog
+achievements,f61519a9-8174-43db-870e-2a9865051430,Veteran Archivist,achievement-veteran-archivist,active_catalog
+achievements,cc56fb0b-08ab-4f2c-a414-9bbf4ce181e5,Ancient Keeper,achievement-ancient-keeper,active_catalog
+achievements,b9a95ec5-5d23-4887-a35d-fa4ce47fe177,Thoughtful Critic,achievement-thoughtful-critic,active_catalog
+achievements,6096f09e-acd2-49b9-a5a8-59cf146f349d,Moment Archivist,achievement-moment-archivist,active_catalog
+achievements,5b582575-92db-4f38-9415-42400be7f590,Series Completionist,achievement-series-completionist,future_catalog
+achievements,d32d0822-6d02-4058-aa62-437860ad8c7a,Grand Archivist,achievement-grand-archivist,future_catalog
+achievements,cf606026-4735-456b-a02e-8dc6479b47cb,The Eternal Reader,achievement-eternal-reader,future_catalog
+achievements,2470728a-b576-466b-a43f-de39e05f54db,The Living Archive,achievement-living-archive,future_catalog
+profile_badges,82b57fcf-6335-41ab-90d4-2ef85e436150,Supreme Dao Ancestor,legacy-supreme-dao-ancestor,Historical
+profile_badges,28964f71-36e4-43f7-b218-5beca14affe3,Qi Condensation Speedrunner,legacy-qi-condensation-speedrunner,Historical
+profile_badges,c36c12c0-a10c-4841-9046-6a85e4b0e49d,Grandmaster of Demonic Cultivation,legacy-grandmaster-of-demonic-cultivation,Historical
+profile_badges,c0a8bd34-86a4-454b-b99b-d24cc0377ece,Sword Sect Disciple,legacy-sword-sect-disciple,Historical
+profile_badges,abced57c-9cbb-46ae-a83c-4f4e79458588,Asura Demon Emperor,legacy-asura-demon-emperor,Historical
+profile_badges,5790f860-1472-40fe-b9e6-991db9de11d5,Rising Sun Qi Gatherer,legacy-rising-sun-qi-gatherer,Historical
+profile_badges,a0e92e5d-6ccd-474e-8165-1b9fb4e79959,Shadow Realm Wanderer,legacy-shadow-realm-wanderer,Historical
+profile_badges,9579810a-28af-4ebc-a287-ec283ed82269,Myriad Beast Emperor,legacy-myriad-beast-emperor,Historical
+profile_badges,10940bfc-e86a-444c-99b0-58138c74ceb1,Heavenly Dao Gossip Scholar,legacy-heavenly-dao-gossip-scholar,Historical
+profile_badges,eda4a93b-1c9c-4e8a-b918-965b6b7c509d,Supreme Immortal Judge,legacy-supreme-immortal-judge,Historical

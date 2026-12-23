@@ -16,39 +16,30 @@ export async function POST(req: NextRequest) {
   const ip = getClientIp(req);
   const rl = syncLimiter.check(`cosmetics-sync:${auth.userId}:${ip}`);
   if (!rl.allowed) {
-    return NextResponse.json({ error: "Too many sync requests" }, { status: 429, headers: NO_STORE_HEADERS });
-  }
-
-  // Trigger atomic SQL recompute when the new migration is present
-  try {
-    await (supabaseAdmin.rpc as any)("recompute_user_progression_and_achievements", {
-      _user_id: auth.userId,
-    });
-  } catch {
-    // Graceful fallback before migration is applied
-  }
-
-  const state = await loadUserCosmeticsState(auth.userId);
-  const newlyUnlocked = state.achievements.filter((a) => a.newlyUnlocked);
-
-  // Idempotently persist newly earned cosmetic entitlements if migration active
-  if (state.migrationActive && newlyUnlocked.length > 0) {
-    const grantRows = newlyUnlocked.flatMap((ach) =>
-      ach.definition.rewardCosmeticIds.map((cosmeticId) => ({
-        user_id: auth.userId,
-        cosmetic_id: cosmeticId,
-        grant_source: "achievement",
-        source_record_id: ach.definition.slug,
-        status: "active",
-      }))
+    return NextResponse.json(
+      { error: "Too many sync requests" },
+      { status: 429, headers: NO_STORE_HEADERS },
     );
-    if (grantRows.length > 0) {
-      await (supabaseAdmin as any)
-        .from("cosmetic_entitlements")
-        .upsert(grantRows, { onConflict: "user_id,cosmetic_id" });
-    }
   }
 
+  const current = await loadUserCosmeticsState(auth.userId);
+  if (!current.stats.dataAvailable)
+    return NextResponse.json(
+      { error: "Reading history unavailable." },
+      { status: 503, headers: NO_STORE_HEADERS },
+    );
+  const newlyUnlocked = current.achievements.filter((a) => a.newlyUnlocked);
+  const { error } = await (supabaseAdmin.rpc as any)("save_atelier_equipment", {
+    _user_id: auth.userId,
+    _equipment: null,
+    _earned: newlyUnlocked.map((a) => a.definition.slug),
+  });
+  if (error)
+    return NextResponse.json(
+      { error: "Progress could not be recorded." },
+      { status: 409, headers: NO_STORE_HEADERS },
+    );
+  const state = await loadUserCosmeticsState(auth.userId);
   return NextResponse.json(
     {
       ok: true,
@@ -59,6 +50,6 @@ export async function POST(req: NextRequest) {
       })),
       state,
     },
-    { headers: NO_STORE_HEADERS }
+    { headers: NO_STORE_HEADERS },
   );
 }

@@ -240,7 +240,7 @@ export function ProfileBadges({ accentColor }: { accentColor?: string }) {
                       color: getBadgeColor(equippedBadge.badge.name, equippedBadge.badge.badge_color || "#8B5CF6"),
                     }}
                   >
-                    <BadgeIcon icon={equippedBadge.badge.icon || "Award"} className="h-10 w-10" />
+                    <HistoricalGlyph badge={equippedBadge.badge} className="h-10 w-10"/>
                   </div>
                   <div className="flex-1">
                     <div className="flex items-center gap-2 flex-wrap">
@@ -310,7 +310,7 @@ export function ProfileBadges({ accentColor }: { accentColor?: string }) {
                             color: getBadgeColor(userBadge.badge.name, userBadge.badge.badge_color || "#8B5CF6"),
                           }}
                         >
-                          <BadgeIcon icon={userBadge.badge.icon || "Award"} className="h-6 w-6" />
+                          <HistoricalGlyph badge={userBadge.badge} className="h-6 w-6"/>
                         </div>
                         <div className="flex-1 min-w-0">
                           <h4 className="font-semibold text-sm truncate">
@@ -359,7 +359,7 @@ export function ProfileBadges({ accentColor }: { accentColor?: string }) {
                     <Card className="p-3 opacity-60 hover:opacity-100 transition-all cursor-pointer">
                       <div className="flex flex-col items-center text-center gap-2">
                         <div className="relative flex h-12 w-12 items-center justify-center rounded-lg bg-gray-500/10 text-gray-500/40 p-2.5">
-                          <BadgeIcon icon={badge.icon || "Award"} className="h-6 w-6 opacity-30" />
+                          <HistoricalGlyph badge={badge} className="h-6 w-6 opacity-30"/>
                           <Lock className="absolute h-4 w-4 text-gray-500" />
                         </div>
                         <div>
@@ -420,7 +420,7 @@ export function ProfileBadges({ accentColor }: { accentColor?: string }) {
                     color: getBadgeColor(selectedBadge.badge.name, selectedBadge.badge.badge_color || "#8B5CF6"),
                   }}
                 >
-                  <BadgeIcon icon={selectedBadge.badge.icon || "Award"} className="h-14 w-14" />
+                  <HistoricalGlyph badge={selectedBadge.badge} className="h-14 w-14"/>
                 </div>
                 <div>
                   <h3 className="text-xl font-bold">{selectedBadge.badge.name}</h3>
@@ -470,4 +470,22 @@ export function ProfileBadges({ accentColor }: { accentColor?: string }) {
       </div>
     </TooltipProvider>
   );
+}
+
+const historicalBadges: Record<string,string> = {
+  "82b57fcf-6335-41ab-90d4-2ef85e436150": "supreme-dao-ancestor",
+  "28964f71-36e4-43f7-b218-5beca14affe3": "qi-condensation-speedrunner",
+  "c36c12c0-a10c-4841-9046-6a85e4b0e49d": "grandmaster-of-demonic-cultivation",
+  "c0a8bd34-86a4-454b-b99b-d24cc0377ece": "sword-sect-disciple",
+  "abced57c-9cbb-46ae-a83c-4f4e79458588": "asura-demon-emperor",
+  "5790f860-1472-40fe-b9e6-991db9de11d5": "rising-sun-qi-gatherer",
+  "a0e92e5d-6ccd-474e-8165-1b9fb4e79959": "shadow-realm-wanderer",
+  "9579810a-28af-4ebc-a287-ec283ed82269": "myriad-beast-emperor",
+  "10940bfc-e86a-444c-99b0-58138c74ceb1": "heavenly-dao-gossip-scholar",
+  "eda4a93b-1c9c-4e8a-b918-965b6b7c509d": "supreme-immortal-judge"
+};
+const engraved = new Set(Object.values(historicalBadges));
+function HistoricalGlyph({badge,className}:{badge:{id?:string;name:string;icon:string|null};className:string}){
+ const slug=historicalBadges[badge.id || ""] || badge.name.toLowerCase().replaceAll(" ","-")
+ return engraved.has(slug)?<img alt="" className={className.replace("opacity-30","")} src={"/cosmetics/svg/legacy-"+slug+(className.includes("w-6")?"-compact":"")+".svg"}/>:<BadgeIcon icon={badge.icon} className={className}/>
 }

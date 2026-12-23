@@ -1,3 +1,4 @@
+import {MemberName,MemberPortrait} from "@/components/cosmetics/Identity"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -133,17 +134,11 @@ export function ProfileWidgets() {
       return (
         <div className={`p-4 rounded-lg border ${colors.border} ${colors.bg}`}>
           <div className="flex items-center gap-3">
-            <div className="h-12 w-12 rounded-full overflow-hidden bg-violet-500/20">
-              {avatar_url ? (
-                <img src={avatar_url} alt={username} className="h-full w-full object-cover" referrerPolicy="no-referrer" />
-              ) : (
-                <div className="h-full w-full flex items-center justify-center font-bold text-violet-500">
-                  {username?.charAt(0)?.toUpperCase()}
-                </div>
-              )}
+            <div className="h-12 w-12 rounded-full bg-violet-500/20">
+              <MemberPortrait id={profile.data.user_id} avatarUrl={avatar_url} displayName={username||"Reader"} size={48}/>
             </div>
             <div className="flex-1">
-              <p className={`font-bold ${colors.text}`}>{username}</p>
+              <p className={`font-bold ${colors.text}`}><MemberName name={username||"Reader"} id={profile.data.user_id}/></p>
               <p className={`text-sm ${colors.secondary}`}>Level {user_level}</p>
             </div>
             <div className="text-right">
@@ -158,17 +153,11 @@ export function ProfileWidgets() {
       return (
         <div className={`p-6 rounded-lg border ${colors.border} ${colors.bg}`}>
           <div className="flex items-center gap-4">
-            <div className="h-20 w-20 rounded-full overflow-hidden bg-violet-500/20">
-              {avatar_url ? (
-                <img src={avatar_url} alt={username} className="h-full w-full object-cover" referrerPolicy="no-referrer" />
-              ) : (
-                <div className="h-full w-full flex items-center justify-center text-2xl font-bold text-violet-500">
-                  {username?.charAt(0)?.toUpperCase()}
-                </div>
-              )}
+            <div className="h-20 w-20 rounded-full bg-violet-500/20">
+              <MemberPortrait id={profile.data.user_id} avatarUrl={avatar_url} displayName={username||"Reader"} size={80}/>
             </div>
             <div className="flex-1">
-              <h3 className={`text-xl font-bold ${colors.text}`}>{username}</h3>
+              <h3 className={`text-xl font-bold ${colors.text}`}><MemberName name={username||"Reader"} id={profile.data.user_id}/></h3>
               {bio && <p className={`text-sm mt-1 ${colors.secondary} line-clamp-1`}>{bio}</p>}
               <div className="flex gap-4 mt-2">
                 <div>
@@ -194,16 +183,10 @@ export function ProfileWidgets() {
     return (
       <div className={`p-6 rounded-lg border ${colors.border} ${colors.bg}`}>
         <div className="text-center">
-          <div className="h-24 w-24 rounded-full overflow-hidden mx-auto bg-violet-500/20">
-            {avatar_url ? (
-              <img src={avatar_url} alt={username} className="h-full w-full object-cover" referrerPolicy="no-referrer" />
-            ) : (
-              <div className="h-full w-full flex items-center justify-center text-3xl font-bold text-violet-500">
-                {username?.charAt(0)?.toUpperCase()}
-              </div>
-            )}
+          <div className="h-24 w-24 rounded-full mx-auto bg-violet-500/20">
+            <MemberPortrait id={profile.data.user_id} avatarUrl={avatar_url} displayName={username||"Reader"} size={96}/>
           </div>
-          <h3 className={`text-xl font-bold mt-4 ${colors.text}`}>{username}</h3>
+          <h3 className={`text-xl font-bold mt-4 ${colors.text}`}><MemberName name={username||"Reader"} id={profile.data.user_id}/></h3>
           <p className={`text-sm mt-1 ${colors.secondary}`}>Level {user_level}</p>
           {bio && <p className={`text-sm mt-2 ${colors.secondary} line-clamp-2`}>{bio}</p>}
 

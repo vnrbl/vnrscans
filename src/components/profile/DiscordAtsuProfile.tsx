@@ -80,24 +80,8 @@ import {
   type PresenceStatus,
 } from "@/lib/roles-store";
 import { ReadingHeatmap } from "@/components/profile/ReadingHeatmap";
-import {
-  AtsuBadgePill,
-  AtsuBadgesView,
-  BadgeDetailModal,
-} from "@/components/profile/AtsuBadgesView";
-import {
-  BADGE_CATALOG,
-  BADGE_CATEGORIES,
-  BADGE_CATEGORY_LABELS,
-  BADGES_SYNC_EVENT,
-  MAX_EQUIPPED_BADGES,
-  getEquippedBadges,
-  loadEquippedBadgeIds,
-  persistEquippedBadgeIds,
-  saveEquippedBadgeIds,
-  toggleEquippedBadge,
-  type BadgeItem,
-} from "@/lib/badges-store";
+import {PresetTitle,AvatarWithDecoration,ProfileFrameShell,BadgeRow,CosmeticTagChip,CosmeticTitleLine,IdentityName} from "@/components/cosmetics/CosmeticArt"
+import {useOutfit} from "@/components/cosmetics/Identity"
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -352,9 +336,8 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
     isVideo: boolean;
     isGif: boolean;
   }>({ src: "", isVideo: false, isGif: false });
-  const [equippedBadgeIds, setEquippedBadgeIds] = useState<string[]>([]);
-  const [badgeDrawerOpen, setBadgeDrawerOpen] = useState(false);
-  const [activeBadgeDetail, setActiveBadgeDetail] = useState<BadgeItem | null>(null);
+  const [reading,setReading]=useState<{level:number|null;streak:number|null;xp:number|null}>()
+  const outfit=useOutfit(user?.id,true)
   const [adjustModal, setAdjustModal] = useState<"avatar" | "cover" | null>(null);
   const [editingFavorites, setEditingFavorites] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
@@ -441,7 +424,7 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
         supabase
           .from("profiles")
           .select(
-            "username, display_name, username_changed_at, bio, avatar_url, banner_url, accent_color, avatar_framing, cover_framing, avatar_shape, pronouns, reader_title, presence, profile_visibility, show_reading_history, show_achievements, show_statistics, notification_settings, favorite_series_ids, equipped_badge_ids, social_discord, social_instagram, social_twitter, social_mal, social_anilist, social_website"
+            "user_level, reading_streak, experience_points, username, display_name, username_changed_at, bio, avatar_url, banner_url, accent_color, avatar_framing, cover_framing, avatar_shape, pronouns, reader_title, presence, profile_visibility, show_reading_history, show_achievements, show_statistics, notification_settings, favorite_series_ids, social_discord, social_instagram, social_twitter, social_mal, social_anilist, social_website"
           )
           .eq("user_id", user.id)
           .maybeSingle(),
@@ -454,6 +437,7 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
       if (typeof libCount === "number") setLiveBookmarkCount(libCount);
       if (error || !data) return;
 
+      setReading({level:data.user_level,streak:data.reading_streak,xp:data.experience_points})
       if (data.username) {
         setDbUsername(data.username);
         setUsernameInput(data.username);
@@ -487,11 +471,6 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
               .filter((slug): slug is string => Boolean(slug))
           : [];
 
-      if (Array.isArray(data.equipped_badge_ids) && data.equipped_badge_ids.length > 0) {
-        const syncedBadges = saveEquippedBadgeIds(data.equipped_badge_ids);
-        setEquippedBadgeIds(syncedBadges);
-      }
-
       setPrefs((prev) => {
         const next: LocalProfilePrefs = {
           ...prev,
@@ -510,7 +489,7 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
               : prev.bannerFrame,
           avatarShape: data.avatar_shape === "circle" ? "circle" : data.avatar_shape === "rounded" ? "rounded" : prev.avatarShape,
           pronouns: data.pronouns ?? prev.pronouns,
-          readerTitle: data.reader_title || prev.readerTitle,
+          readerTitle: READER_TITLE_PRESETS.find(t=>t===data.reader_title)||"",
           presence:
             data.presence === "idle" || data.presence === "dnd" || data.presence === "invisible" || data.presence === "online"
               ? data.presence
@@ -671,7 +650,7 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
 
   const handleResetBanner = async () => {
     await clearStoredBannerBlob();
-    const fallback = BANNER_PRESETS[0]?.url || "/brand/mommyscans-hero.jpg?v=manhwa2k";
+    const fallback = "/cosmetics/horizon.svg";
     const next = { ...prefs, bannerUrl: fallback };
     setPrefs(next);
     saveLocalProfilePrefs(next);
@@ -719,18 +698,14 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
   };
   useEffect(() => {
     setPrefs(loadLocalProfilePrefs());
-    setEquippedBadgeIds(loadEquippedBadgeIds());
     try {
       const saved = window.localStorage.getItem(LISTS_STORAGE_KEY);
       if (saved) setLists(JSON.parse(saved));
     } catch { /* ignore */ }
     const sync = () => setPrefs(loadLocalProfilePrefs());
-    const syncBadges = () => setEquippedBadgeIds(loadEquippedBadgeIds());
     window.addEventListener(PROFILE_SYNC_EVENT, sync);
-    window.addEventListener(BADGES_SYNC_EVENT, syncBadges);
     return () => {
       window.removeEventListener(PROFILE_SYNC_EVENT, sync);
-      window.removeEventListener(BADGES_SYNC_EVENT, syncBadges);
     };
   }, []);
 
@@ -838,24 +813,6 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
     return loadLocalRoles().slice(0, 2);
   }, [customRoles]);
 
-  const equippedBadges = useMemo(() => getEquippedBadges(equippedBadgeIds), [equippedBadgeIds]);
-  const hiddenBadgeCount = Math.max(0, BADGE_CATALOG.length - equippedBadges.length);
-
-  const handleToggleBadgeEquip = (badge: BadgeItem) => {
-    const res = toggleEquippedBadge(badge.id);
-    if (res.limitReached) {
-      toast.error(`You can pin up to ${MAX_EQUIPPED_BADGES} badges on your profile bar.`);
-      return;
-    }
-    setEquippedBadgeIds(res.ids);
-    void persistEquippedBadgeIds(user?.id, res.ids);
-    toast.success(
-      res.equipped
-        ? `Pinned "${badge.title}" to your profile bar`
-        : `Unpinned "${badge.title}"`
-    );
-  };
-
   const persistLists = (next: ReaderList[]) => {
     setLists(next);
     try {
@@ -909,7 +866,7 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
           cover_framing: prefs.bannerFrame || DEFAULT_BANNER_FRAME,
           avatar_shape: prefs.avatarShape || "rounded",
           pronouns: prefs.pronouns || "",
-          reader_title: prefs.readerTitle || "",
+          ...(!outfit?.titleId && READER_TITLE_PRESETS.some(t=>t===prefs.readerTitle)?{reader_title:prefs.readerTitle}:{}),
           presence: prefs.presence || "online",
           profile_visibility: profileVisibility,
           show_reading_history: showReadingHistory,
@@ -917,7 +874,6 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
           show_statistics: showStatistics,
           notification_settings: notifSettings,
           favorite_series_ids: favIds,
-          equipped_badge_ids: equippedBadgeIds,
           social_discord: prefs.discordHandle.trim() || null,
           social_instagram: (prefs.instagramHandle || "").trim() || null,
           social_twitter: prefs.twitterHandle.trim() || null,
@@ -1004,7 +960,8 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
           </div>
         )}
 
-        {/* atsu.moe-Style Public Reader Profile Hero */}
+        {activeTab!=="customize"&&activeTab!=="badges"&&<>
+        <ProfileFrameShell frameId={outfit?.profileFrameId} effectId={outfit?.profileEffectId}>
         <div className="editorial-card overflow-hidden rounded-3xl border border-white/10 bg-[var(--surface-1)]/95">
           <div className="group/banner relative h-40 sm:h-60 w-full overflow-hidden bg-black">
             {bannerIsGradient ? (
@@ -1022,7 +979,7 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
               />
             ) : (
               <img
-                src={resolvedBanner.src || "/brand/mommyscans-hero.jpg?v=manhwa2k"}
+                src={resolvedBanner.src || "/cosmetics/horizon.svg"}
                 alt=""
                 className="h-full w-full object-cover"
                 style={bannerMediaStyle}
@@ -1099,13 +1056,14 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
             </div>
           </div>
 
-          <div className="relative px-4 sm:px-8 pb-6 -mt-10 sm:-mt-12 space-y-4">
+          <div className="relative px-4 sm:px-10 pb-14 -mt-10 sm:-mt-12 space-y-4">
             <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-end justify-between gap-4">
-              <div className="flex flex-col sm:flex-row sm:items-end gap-3 sm:gap-4">
+              <div className="flex flex-col sm:flex-row sm:items-end gap-5 sm:gap-8 min-w-0 max-w-full">
                 {/* Overlapping Avatar with Upload + Adjust Controls */}
                 <div className="relative group w-fit">
+                  <AvatarWithDecoration decorationId={outfit?.avatarDecorationId} size={104} className="account-face">
                   <div
-                    className={`grid h-20 w-20 sm:h-28 sm:w-28 place-items-center overflow-hidden border-4 border-[var(--surface-1)] text-2xl sm:text-3xl font-black text-white ${
+                    className={`grid h-full w-full place-items-center overflow-hidden border-4 border-[var(--surface-1)] text-2xl sm:text-3xl font-black text-white ${
                       avatarShape === "circle" ? "rounded-full" : "rounded-2xl"
                     }`}
                     style={{
@@ -1121,12 +1079,13 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
                         className="h-full w-full object-cover"
                       />
                     ) : (
-                      initials
+                      <img src="/cosmetics/fox.svg" alt=""/>
                     )}
                   </div>
+                  </AvatarWithDecoration>
                   {!publicPreview && (
                     <div
-                      className={`absolute inset-1 flex items-center justify-center gap-1.5 bg-black/60 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity ${
+                      className={`absolute z-10 inset-1 flex items-center justify-center gap-1.5 bg-black/60 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity ${
                         avatarShape === "circle" ? "rounded-full" : "rounded-xl"
                       }`}
                     >
@@ -1171,18 +1130,14 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
                   </span>
                 </div>
 
-                <div className="pb-1 space-y-1">
+                <div className="pb-1 space-y-1 min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h1 className="text-2xl sm:text-3xl font-black text-foreground tracking-tight">
-                      {displayName}
+                    <h1 className="max-w-full text-xl sm:text-2xl font-black text-foreground tracking-tight">
+                      <IdentityName name={displayName} outfit={outfit}/>
                     </h1>
-                    <ShieldCheck className="h-5 w-5 text-[var(--accent-secondary)]" />
-                    {prefs.readerTitle && (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-[var(--accent-highlight-border)] bg-[var(--accent-highlight-soft)] px-2.5 py-0.5 text-[10px] font-mono font-bold uppercase tracking-wider text-[var(--accent-highlight)]">
-                        <Crown className="h-3 w-3" />
-                        {prefs.readerTitle}
-                      </span>
-                    )}
+                    <CosmeticTagChip tagId={outfit?.tagId}/>
+                    <CosmeticTitleLine titleId={outfit?.titleId}/>
+                    {!outfit?.titleId&&<PresetTitle label={prefs.readerTitle}/>}
                   </div>
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground font-mono">
                     <span>@{username}</span>
@@ -1191,10 +1146,6 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
                         {prefs.pronouns}
                       </span>
                     )}
-                    <span>•</span>
-                    <span className="text-foreground">128 followers</span>
-                    <span>•</span>
-                    <span className="text-foreground">42 following</span>
                   </div>
                 </div>
               </div>
@@ -1205,14 +1156,7 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
 
             {/* Horizontal atsu.moe Badge Bar */}
             <div className="flex flex-wrap items-center gap-1.5">
-              {equippedBadges.map((b) => (
-                <AtsuBadgePill
-                  key={b.id}
-                  badge={b}
-                  size="sm"
-                  onClick={() => setActiveBadgeDetail(b)}
-                />
-              ))}
+              <BadgeRow outfit={outfit}/>
               {topRoles.map((r) => (
                 <span
                   key={r.id}
@@ -1222,15 +1166,6 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
                   ● {r.name}
                 </span>
               ))}
-              {hiddenBadgeCount > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setBadgeDrawerOpen(true)}
-                  className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/[0.06] hover:bg-white/[0.12] px-2.5 py-1 text-[11px] font-semibold text-neutral-200 cursor-pointer transition-colors"
-                >
-                  +{hiddenBadgeCount} more
-                </button>
-              )}
             </div>
 
             {prefs.bio && (
@@ -1241,28 +1176,12 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
           </div>
         </div>
 
-        {/* 6-KPI Summary Row (atsu.moe style) */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
-          {[
-            { label: "Series Read", value: "24" },
-            { label: "Chapters", value: "412" },
-            { label: "Bookmarks", value: String(liveBookmarkCount ?? DEMO_SERIES.length) },
-            { label: "Read Time", value: "38h" },
-            { label: "My Lists", value: String(lists.length) },
-            { label: "Days Active", value: "19" },
-          ].map((kpi) => (
-            <div
-              key={kpi.label}
-              className="editorial-card rounded-2xl border border-white/10 bg-[var(--surface-1)]/90 px-4 py-3 text-center"
-            >
-              <div className="text-xl font-black text-white tabular-nums">{kpi.value}</div>
-              <div className="text-[10px] font-mono uppercase tracking-wider text-neutral-500 mt-0.5">
-                {kpi.label}
-              </div>
-            </div>
-          ))}
+        </ProfileFrameShell>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          {([["Level",reading?.level],["XP",reading?.xp],["Reading streak",reading?.streak],["Bookmarks",liveBookmarkCount]] as const).map(([label,value])=>
+          <div key={label} className="rounded-xl bg-[var(--surface-1)] p-4 text-center">
+          <strong className="block text-xl tabular-nums">{value??"—"}</strong><span className="text-xs text-muted-foreground">{label}</span></div>)}
         </div>
-
         {/* Profile feature quick links: moments, statistics, my comments, integrations */}
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
           {[
@@ -1310,6 +1229,7 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
           ))}
         </div>
 
+        </>}
         {/* Tab Bar — Balanced Full-Width Distribution */}
         <div className="grid grid-cols-4 sm:flex sm:w-full sm:items-center sm:justify-between gap-2 sm:gap-2.5 rounded-2xl border border-white/10 bg-[var(--surface-1)]/90 p-2">
           {(
@@ -1320,9 +1240,9 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
               { id: "activity", label: "Activity", icon: Activity },
               { id: "lists", label: "My Lists", count: lists.length, icon: List },
               { id: "moments", label: "Moments", icon: Sparkles },
-              { id: "badges", label: "Badges", count: BADGE_CATALOG.length, icon: Award },
+              { id: "badges", label: "Badges", count: outfit?.featuredBadgeIds.length ?? 0, icon: Award },
               ...(!publicPreview
-                ? [{ id: "customize" as ProfileTab, label: "Profile Settings", icon: SlidersHorizontal }]
+                ? [{ id: "customize" as ProfileTab, label: "Profile Studio", icon: SlidersHorizontal }]
                 : []),
             ] as Array<{
               id: ProfileTab;
@@ -1361,80 +1281,6 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
         {/* TAB 1: OVERVIEW (atsu.moe × KaynScans Hybrid Showcase) */}
         {activeTab === "overview" && (
           <div className="space-y-6 min-w-0">
-            {/* KaynScans-Inspired Reader Rank & Reading Streak Strip */}
-            <div className="grid gap-4 md:grid-cols-2">
-              <div className="editorial-card rounded-2xl border border-[var(--border-theme)] bg-[var(--surface-1)]/90 p-5 space-y-3.5">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-primary/35 bg-primary/15 text-primary">
-                      <Trophy className="h-5 w-5" />
-                    </span>
-                    <div>
-                      <div className="text-[10px] font-mono uppercase tracking-widest text-muted-foreground">
-                        Reader Rank &amp; Level
-                      </div>
-                      <div className="text-lg font-black text-foreground leading-tight">
-                        Level 24 • <span className="text-primary">{prefs.readerTitle || "Shadow Monarch"}</span>
-                      </div>
-                    </div>
-                  </div>
-                  <span className="rounded-full border border-[var(--accent-highlight-border)] bg-[var(--accent-highlight-soft)] px-2.5 py-0.5 text-[10px] font-mono font-bold text-[var(--accent-highlight)]">
-                    Top 4%
-                  </span>
-                </div>
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between text-xs font-mono">
-                    <span className="text-muted-foreground">Progress to Level 25</span>
-                    <span className="font-semibold text-foreground tabular-nums">2,480 / 3,000 XP</span>
-                  </div>
-                  <div className="h-2.5 w-full overflow-hidden rounded-full bg-[var(--surface-2)]">
-                    <div
-                      className="h-full rounded-full transition-all duration-500"
-                      style={{
-                        width: "82%",
-                        background: "linear-gradient(90deg, var(--accent-primary), var(--accent-highlight))",
-                      }}
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div className="editorial-card rounded-2xl border border-[var(--border-theme)] bg-[var(--surface-1)]/90 p-5 space-y-3.5">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-[var(--accent-secondary-border)] bg-[var(--accent-secondary-soft)] text-[var(--accent-secondary)]">
-                      <Flame className="h-5 w-5" />
-                    </span>
-                    <div>
-                      <div className="text-[10px] font-mono uppercase tracking-widest text-muted-foreground">
-                        Reading Streak
-                      </div>
-                      <div className="text-lg font-black text-foreground leading-tight tabular-nums">
-                        19-Day Streak
-                      </div>
-                    </div>
-                  </div>
-                  <span className="rounded-full border border-[var(--border-theme)] bg-[var(--surface-2)] px-2.5 py-0.5 text-[10px] font-mono font-semibold text-muted-foreground tabular-nums">
-                    Best: 31d
-                  </span>
-                </div>
-                <div className="grid grid-cols-7 gap-1.5">
-                  {WEEK_DAYS.map((day, idx) => (
-                    <div
-                      key={`${day.label}-${idx}`}
-                      className={`flex flex-col items-center justify-center rounded-lg border py-1.5 text-[10px] font-mono font-bold ${
-                        day.active
-                          ? "border-[var(--accent-secondary-border)] bg-[var(--accent-secondary-soft)] text-[var(--accent-secondary)]"
-                          : "border-[var(--border-theme)] bg-[var(--surface-2)] text-muted-foreground"
-                      }`}
-                    >
-                      {day.label}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-
             {/* atsu.moe-Inspired Top 5 Favorite Series Showcase */}
             <div className="editorial-card rounded-2xl border border-[var(--border-theme)] bg-[var(--surface-1)]/90 p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1517,46 +1363,6 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
                     </div>
                   </Link>
                 ))}
-              </div>
-            </div>
-
-            {/* Series Types + Genre Affinity + Featured Lists */}
-            <div className="grid gap-5 lg:grid-cols-2 items-stretch">
-              <div className="editorial-card rounded-2xl border border-[var(--border-theme)] bg-[var(--surface-1)]/90 p-5 space-y-4 min-w-0">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-sm font-bold text-foreground uppercase tracking-wider font-mono">
-                    Series Types
-                  </h2>
-                  <Sparkles className="h-4 w-4 text-primary" />
-                </div>
-                <SeriesTypeDonut />
-              </div>
-
-              <div className="editorial-card rounded-2xl border border-[var(--border-theme)] bg-[var(--surface-1)]/90 p-5 space-y-3.5 min-w-0">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-sm font-bold text-foreground uppercase tracking-wider font-mono">
-                    Genre Affinity
-                  </h2>
-                  <span className="rounded-full border border-[var(--accent-highlight-border)] bg-[var(--accent-highlight-soft)] px-2 py-0.5 text-[10px] font-mono font-bold text-[var(--accent-highlight)]">
-                    Avg 9.6 / 10
-                  </span>
-                </div>
-                <div className="space-y-2.5">
-                  {GENRE_AFFINITY.map((g) => (
-                    <div key={g.label} className="space-y-1">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="font-medium text-foreground">{g.label}</span>
-                        <span className="font-mono text-muted-foreground tabular-nums">{g.pct}%</span>
-                      </div>
-                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--surface-2)]">
-                        <div
-                          className="h-full rounded-full"
-                          style={{ width: `${g.pct}%`, backgroundColor: g.color }}
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </div>
               </div>
             </div>
 
@@ -1775,22 +1581,8 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
           </div>
         )}
 
-        {/* TAB 4.5: BADGES (atsu.moe Badges Collection) */}
-        {activeTab === "badges" && (
-          <div className="editorial-card rounded-2xl border border-white/10 bg-[var(--surface-1)]/90 p-4 sm:p-6">
-            <AtsuBadgesView compact />
-          </div>
-        )}
-
-        {/* TAB 5: CUSTOMIZE — Collectible Profile Studio + Avatar/Banner Controls */}
-        {activeTab === "customize" && (
-          <div className="space-y-6">
-            <ProfileStudio
-              displayName={displayName}
-              username={username}
-              avatarUrl={prefs.avatarUrl || null}
-            />
-
+        {(activeTab==="customize"||activeTab==="badges")&&<ProfileStudio bannerStyle={bannerMediaStyle} bannerVideo={resolvedBanner.isVideo} avatarShape={avatarShape} presetTitle={prefs.readerTitle} key={activeTab} initialTab={activeTab==="badges"?"achievement_badge":"avatar_decoration"} displayName={displayName} username={username} avatarUrl={prefs.avatarUrl} framing={avatarFrame} bannerUrl={resolvedBanner.src||undefined}/>}
+        {activeTab==="customize"&&(<div className="space-y-6">
           <div className="editorial-card rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] p-5 sm:p-6 space-y-5">
             {/* Profile Picture Upload & Framing Card */}
             <div className="flex flex-col sm:flex-row sm:items-center gap-4 rounded-2xl border border-[var(--border-theme)] bg-[var(--surface-2)]/40 p-4">
@@ -1959,7 +1751,8 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label className="text-xs text-muted-foreground">Equipped Reader Title</Label>
+                <Label className="text-xs text-muted-foreground">Free reader title</Label>
+                {outfit?.titleId&&<p className="text-xs">Remove the Studio title to show a free title.</p>}
                 <div className="flex flex-wrap gap-1.5">
                   {READER_TITLE_PRESETS.map((title) => {
                     const active = prefs.readerTitle === title;
@@ -1974,7 +1767,7 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
                             : "border-[var(--border-theme)] bg-[var(--surface-2)]/60 text-muted-foreground hover:text-foreground"
                         }`}
                       >
-                        {title}
+                        <PresetTitle label={title}/>
                       </button>
                     );
                   })}
@@ -2371,84 +2164,6 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
           </div>
         </div>
       )}
-      {/* +N more Badge Collection Popover/Modal (grouped by atsu.moe categories) */}
-      {badgeDrawerOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-5"
-          onClick={() => setBadgeDrawerOpen(false)}
-          role="dialog"
-          aria-modal="true"
-          aria-label="Badge collection"
-        >
-          <div
-            data-lenis-prevent
-            className="w-full max-w-2xl max-h-[85vh] overflow-y-auto rounded-3xl border border-white/15 bg-[var(--surface-1)] p-5 sm:p-6 space-y-5 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <h3 className="text-lg font-black text-white">Badge Collection</h3>
-                <p className="text-xs text-neutral-400">
-                  {equippedBadgeIds.length} of {MAX_EQUIPPED_BADGES} pinned • Click any badge to inspect tiers
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                <Link
-                  href="/profile/badges"
-                  onClick={() => setBadgeDrawerOpen(false)}
-                  className="rounded-xl border border-purple-500/40 bg-purple-500/15 hover:bg-purple-500/25 px-3 py-1.5 text-xs font-semibold text-purple-200 transition-colors"
-                >
-                  View all badges →
-                </Link>
-                <button
-                  type="button"
-                  onClick={() => setBadgeDrawerOpen(false)}
-                  className="grid h-8 w-8 place-items-center rounded-full border border-white/10 bg-white/5 text-neutral-400 hover:text-white cursor-pointer"
-                  aria-label="Close badge collection"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-            </div>
-
-            <div className="space-y-4">
-              {BADGE_CATEGORIES.map((cat) => {
-                const items = BADGE_CATALOG.filter((b) => b.category === cat);
-                if (items.length === 0) return null;
-                return (
-                  <div key={cat} className="space-y-2">
-                    <div className="text-[10px] font-mono font-bold uppercase tracking-widest text-neutral-500">
-                      {BADGE_CATEGORY_LABELS[cat]}
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      {items.map((b) => (
-                        <AtsuBadgePill
-                          key={b.id}
-                          badge={b}
-                          onClick={() => {
-                            setBadgeDrawerOpen(false);
-                            setActiveBadgeDetail(b);
-                          }}
-                        />
-                      ))}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {activeBadgeDetail && (
-        <BadgeDetailModal
-          badge={activeBadgeDetail}
-          isEquipped={equippedBadgeIds.includes(activeBadgeDetail.id)}
-          onToggleEquip={handleToggleBadgeEquip}
-          onClose={() => setActiveBadgeDetail(null)}
-        />
-      )}
-
       {/* Interactive Drag-to-Reposition & Zoom Studio (Avatar & Cover) */}
       <MediaAdjustModal
         open={adjustModal !== null}
@@ -2456,7 +2171,7 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
         src={
           adjustModal === "avatar"
             ? prefs.avatarUrl || ""
-            : resolvedBanner.src || "/brand/mommyscans-hero.jpg?v=manhwa2k"
+            : resolvedBanner.src || "/cosmetics/horizon.svg"
         }
         isVideo={adjustModal === "cover" ? resolvedBanner.isVideo : false}
         initialFrame={adjustModal === "avatar" ? avatarFrame : bannerFrame}

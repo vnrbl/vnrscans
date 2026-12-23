@@ -10,6 +10,7 @@ interface AvatarMediaProps {
   fallback?: React.ReactNode;
   className?: string;
   framing?: Pick<MediaFraming, "x" | "y" | "zoom">;
+  staticOnly?: boolean;
   onMediaType?: (info: { isVideo: boolean; isGif: boolean }) => void;
 }
 
@@ -24,6 +25,7 @@ export function AvatarMedia({
   fallback = null,
   className = "h-full w-full object-cover",
   framing,
+  staticOnly = false,
   onMediaType,
 }: AvatarMediaProps) {
   const [resolved, setResolved] = useState<{
@@ -76,8 +78,9 @@ export function AvatarMedia({
       <video
         key={resolved.src}
         src={resolved.src}
-        autoPlay
-        loop
+        preload={staticOnly ? "metadata" : "auto"}
+        autoPlay={!staticOnly}
+        loop={!staticOnly}
         muted
         playsInline
         className={className}

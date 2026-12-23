@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { NO_STORE_HEADERS } from "@/lib/security";
 import { COSMETIC_CATALOG, COSMETIC_MAP } from "@/lib/cosmetics/catalog";
@@ -51,7 +52,7 @@ export async function GET(req: NextRequest) {
       auditLogs,
       userSnapshot,
     },
-    { headers: NO_STORE_HEADERS }
+    { headers: NO_STORE_HEADERS },
   );
 }
 
@@ -71,17 +72,32 @@ export async function POST(req: NextRequest) {
   const parsed = ManualGrantSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: "Invalid grant payload (reason min 3 chars required)", details: parsed.error.flatten() },
-      { status: 400, headers: NO_STORE_HEADERS }
+      {
+        error: "Invalid grant payload (reason min 3 chars required)",
+        details: parsed.error.flatten(),
+      },
+      { status: 400, headers: NO_STORE_HEADERS },
     );
   }
 
   if (!COSMETIC_MAP.has(parsed.data.cosmeticId)) {
-    return NextResponse.json({ error: "Unknown cosmetic ID" }, { status: 400, headers: NO_STORE_HEADERS });
+    return NextResponse.json(
+      { error: "Unknown cosmetic ID" },
+      { status: 400, headers: NO_STORE_HEADERS },
+    );
   }
 
   try {
-    const { data, error } = await (supabaseAdmin.rpc as any)("admin_manage_cosmetic_entitlement", {
+    // Run as the verified admin so the existing RPC checks the role and logs auth.uid().
+    const actor = createClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
+      {
+        auth: { persistSession: false, autoRefreshToken: false },
+        global: { headers: { Authorization: req.headers.get("authorization")! } },
+      },
+    );
+    const { data, error } = await actor.rpc("admin_manage_cosmetic_entitlement", {
       _target_user_id: parsed.data.targetUserId,
       _cosmetic_id: parsed.data.cosmeticId,
       _action: parsed.data.action,
@@ -91,17 +107,16 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         {
           error:
-            "Apply migration 20261224100000_collectible_cosmetics_and_achievements.sql before writing manual entitlements.",
-          detail: error.message,
+            "The change could not be recorded. Check your role, the user and the catalogue entry.",
         },
-        { status: 409, headers: NO_STORE_HEADERS }
+        { status: 409, headers: NO_STORE_HEADERS },
       );
     }
     return NextResponse.json({ ok: true, result: data }, { headers: NO_STORE_HEADERS });
   } catch (err) {
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "Database error" },
-      { status: 500, headers: NO_STORE_HEADERS }
+      { status: 500, headers: NO_STORE_HEADERS },
     );
   }
 }

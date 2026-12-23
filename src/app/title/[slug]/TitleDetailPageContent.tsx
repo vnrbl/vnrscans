@@ -36,7 +36,7 @@ import { useAuth, useIsAdmin } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import {MemberName,MemberPortrait} from "@/components/cosmetics/Identity"
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -1244,14 +1244,9 @@ function CommunityRecommendationsSection({
 
                   {/* Recommender Profile */}
                   <div className="mt-2 pt-2 border-t border-border/30 flex items-center gap-1.5">
-                    <Avatar className="h-4 w-4 border border-purple-500/30">
-                      <AvatarImage src={rec.profile?.avatar_url || ""} />
-                      <AvatarFallback className="text-[8px] bg-purple-900/60 text-purple-200">
-                        {(rec.profile?.username || "U")[0]?.toUpperCase()}
-                      </AvatarFallback>
-                    </Avatar>
+                    <MemberPortrait id={rec.user_id} avatarUrl={rec.profile?.avatar_url} displayName={rec.profile?.username||"Anonymous"} size={22}/>
                     <span className="text-[11px] text-muted-foreground truncate">
-                      by <span className="font-semibold text-neutral-200">{rec.profile?.username || "Anonymous"}</span>
+                      by <span className="font-semibold text-neutral-200"><MemberName id={rec.user_id} name={rec.profile?.username||"Anonymous"}/></span>
                     </span>
                   </div>
                 </div>

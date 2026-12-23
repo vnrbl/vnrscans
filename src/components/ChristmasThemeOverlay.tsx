@@ -168,6 +168,7 @@ export function ChristmasThemeOverlay({
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   const isChristmas =
+    !/^\/(profile|user|vip|admin\/cosmetics)(?:\/|$)/.test(pathname||"") &&
     settings.themeMode !== "system" && settings.colorTheme === "christmas-noir";
   const isReader = isReaderLayoutPath(pathname);
   const showSnow =
@@ -285,7 +286,7 @@ export function ChristmasThemeOverlay({
       {/* Zero-blur GPU-friendly winter aurora glow behind UI */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-[1] overflow-hidden"
+        data-holiday-art="" className="pointer-events-none fixed inset-0 z-[1] overflow-hidden"
         style={{
           background:
             "radial-gradient(circle 340px at 8% 0%, rgba(5, 150, 105, 0.16), transparent 72%), radial-gradient(circle 380px at 92% 4%, rgba(225, 29, 72, 0.15), transparent 72%), radial-gradient(circle 420px at 46% 96%, rgba(56, 189, 248, 0.10), transparent 75%)",
@@ -321,7 +322,7 @@ export function ChristmasThemeOverlay({
           ref={canvasRef}
           aria-hidden="true"
           style={{ transform: "translateZ(0)", willChange: "transform" }}
-          className="pointer-events-none fixed inset-0 z-[45] h-full w-full"
+          data-holiday-art="" className="pointer-events-none fixed inset-0 z-[45] h-full w-full"
         />
       )}
     </>

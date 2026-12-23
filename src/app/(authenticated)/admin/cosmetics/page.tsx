@@ -5,7 +5,8 @@ import { Award, CheckCircle2, Lock, Shield, Sparkles, Sun, Moon } from "lucide-r
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { COSMETIC_CATALOG, RARITY_META, type CosmeticItem } from "@/lib/cosmetics/catalog";
-import { ACHIEVEMENT_CATALOG, REAL_CATALOG_BASELINE } from "@/lib/achievements/catalog";
+import { ACHIEVEMENT_CATALOG } from "@/lib/achievements/catalog";
+import { useRefreshIdentities } from "@/components/cosmetics/Identity";
 import { CosmeticThumbnailPreview } from "@/components/cosmetics/CosmeticArt";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -29,6 +30,7 @@ export default function AdminCosmeticsPage() {
   const [cosmeticId, setCosmeticId] = useState(COSMETIC_CATALOG[5]?.id || "deco-inkbound");
   const [action, setAction] = useState<"grant" | "revoke">("grant");
   const [reason, setReason] = useState("");
+  const refreshIdentities = useRefreshIdentities();
   const [busy, setBusy] = useState(false);
 
   const loadAdminData = async () => {
@@ -40,7 +42,7 @@ export default function AdminCosmeticsPage() {
         headers: { Authorization: `Bearer ${token}` },
         cache: "no-store",
       });
-      if (!res.ok) return;
+      if (!res.ok) throw new Error("Catalogue unavailable");
       const json = (await res.json()) as {
         migrationActive: boolean;
         auditLogs: AuditEntry[];
@@ -48,7 +50,7 @@ export default function AdminCosmeticsPage() {
       setMigrationActive(json.migrationActive);
       setAuditLogs(json.auditLogs || []);
     } catch {
-      // handled gracefully
+      toast.error("Could not verify audit access. Changes are disabled.");
     }
   };
 
@@ -78,6 +80,7 @@ export default function AdminCosmeticsPage() {
       const json = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) throw new Error(json.error || `HTTP ${res.status}`);
       toast.success(`Audited ${action} recorded for ${cosmeticId}.`);
+      refreshIdentities();
       setReason("");
       await loadAdminData();
     } catch (err) {
@@ -96,7 +99,7 @@ export default function AdminCosmeticsPage() {
             Cosmetics &amp; Achievements Studio
           </h1>
           <p className="text-xs text-[var(--muted-foreground)] mt-1">
-            Inspect the canonical catalog, rebalanced v2 achievements (calibrated to {REAL_CATALOG_BASELINE.seriesTotal} series / {REAL_CATALOG_BASELINE.chaptersPublished} chapters), and record audited grants.
+            Inspect artwork and unlock rules. Select an item in the collection to review it before recording a grant or revocation.
           </p>
         </div>
         <button
@@ -128,8 +131,9 @@ export default function AdminCosmeticsPage() {
         </div>
         <div className="grid gap-3 md:grid-cols-4">
           <div className="space-y-1">
-            <Label className="text-xs">Target User UUID</Label>
+            <Label htmlFor="grant-target" className="text-xs">Target User UUID</Label>
             <Input
+              id="grant-target"
               value={targetUserId}
               onChange={(e) => setTargetUserId(e.target.value)}
               placeholder="00000000-0000-..."
@@ -137,8 +141,9 @@ export default function AdminCosmeticsPage() {
             />
           </div>
           <div className="space-y-1">
-            <Label className="text-xs">Cosmetic Item</Label>
+            <Label htmlFor="grant-cosmeticId" className="text-xs">Cosmetic Item</Label>
             <select
+              id="grant-cosmeticId"
               value={cosmeticId}
               onChange={(e) => setCosmeticId(e.target.value)}
               className="h-10 w-full rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2.5 text-xs text-foreground"
@@ -151,8 +156,9 @@ export default function AdminCosmeticsPage() {
             </select>
           </div>
           <div className="space-y-1">
-            <Label className="text-xs">Action</Label>
+            <Label htmlFor="grant-action" className="text-xs">Action</Label>
             <select
+              id="grant-action"
               value={action}
               onChange={(e) => setAction(e.target.value as "grant" | "revoke")}
               className="h-10 w-full rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2.5 text-xs text-foreground"
@@ -162,8 +168,9 @@ export default function AdminCosmeticsPage() {
             </select>
           </div>
           <div className="space-y-1">
-            <Label className="text-xs">Mandatory Reason</Label>
+            <Label htmlFor="grant-reason" className="text-xs">Mandatory Reason</Label>
             <Input
+              id="grant-reason"
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               placeholder="e.g., Community event winner"
@@ -172,7 +179,12 @@ export default function AdminCosmeticsPage() {
             />
           </div>
         </div>
-        <Button type="submit" disabled={busy || !targetUserId.trim()} size="sm">
+        <div className="flex flex-wrap items-center gap-6 py-3">
+        <div data-tone={previewMode} className="grid h-40 w-56 place-items-center rounded-xl bg-[var(--folio)] text-[var(--foil)]">
+         <CosmeticThumbnailPreview item={COSMETIC_CATALOG.find(i=>i.id===cosmeticId)!} mode={previewMode}/>
+        </div>
+        <div><strong>{COSMETIC_CATALOG.find(i=>i.id===cosmeticId)?.name}</strong><p className="text-xs text-muted-foreground">{cosmeticId}</p></div></div>
+        <Button type="submit" disabled={busy || !migrationActive || !targetUserId.trim()} size="sm">
           {busy ? "Recording..." : "Submit Audited Change"}
         </Button>
       </form>
@@ -180,9 +192,9 @@ export default function AdminCosmeticsPage() {
       {/* Cosmetic Catalog Preview Grid */}
       <div className="space-y-3">
         <h2 className="text-sm font-bold text-foreground">
-          Canonical Collectible Catalog ({COSMETIC_CATALOG.length} items)
+          Collection library ({COSMETIC_CATALOG.length} items)
         </h2>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {COSMETIC_CATALOG.map((item: CosmeticItem) => {
             const r = RARITY_META[item.rarity];
             return (
@@ -190,17 +202,18 @@ export default function AdminCosmeticsPage() {
                 key={item.id}
                 className="rounded-xl border border-[var(--border)] bg-[var(--surface-1)] p-3 space-y-2"
               >
-                <div className="flex h-20 items-center justify-center rounded-lg bg-[var(--surface-2)] p-2">
+                <div data-tone={previewMode} style={{backgroundColor:"var(--folio)",color:"var(--foil)"}} className="flex h-44 items-center justify-center rounded-lg p-3">
                   <CosmeticThumbnailPreview item={item} mode={previewMode} />
                 </div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="truncate text-xs font-semibold text-foreground">{item.name}</span>
+                  <button type="button" className="text-left text-sm font-semibold text-foreground hover:underline" onClick={()=>setCosmeticId(item.id)}>{item.name}</button>
                   {item.eligibilityType === "vip" ? (
                     <Lock className="h-3.5 w-3.5 shrink-0 text-[var(--status-warning)]" />
                   ) : (
                     <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[var(--status-success)]" />
                   )}
                 </div>
+                <p className="text-xs text-muted-foreground">{item.collection} · {item.unlockHint}</p>
                 <div className="flex items-center justify-between text-[10px] font-mono">
                   <span style={{ color: r.color }}>{r.label}</span>
                   <span className="text-[var(--muted-foreground)]">{item.eligibilityType}</span>
@@ -230,7 +243,7 @@ export default function AdminCosmeticsPage() {
           <tbody className="divide-y divide-[var(--border)]">
             {ACHIEVEMENT_CATALOG.map((a) => (
               <tr key={a.slug}>
-                <td className="px-4 py-2.5 font-medium text-foreground">{a.name}</td>
+                <td className="px-4 py-2.5 font-medium text-foreground"><img className="inline mr-2" alt="" width={34} height={34} src={"/cosmetics/svg/achievement-"+a.slug+"-compact.svg"}/>{a.name}</td>
                 <td className="px-4 py-2.5 font-mono" style={{ color: RARITY_META[a.rarity].color }}>
                   {RARITY_META[a.rarity].label}
                 </td>

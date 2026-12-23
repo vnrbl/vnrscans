@@ -1,5 +1,6 @@
 "use client";
 
+import {MemberName,MemberPortrait} from "@/components/cosmetics/Identity"
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { Link, useNavigate } from "@/lib/router-compat";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -220,284 +221,9 @@ function formatCultivationLevel(username: string, level: number): string {
 
 // ─── Professional Avatar Component with Profile-Identical Animated Frames ───
 
-const getAvatarFrameStyles = (frame: string, accent: string) => {
-  // All glow effects removed per requirements 1.1 and 1.2
-  return {};
-};
-
-const getFrameSmokeColor = (frame: string, accent: string) => {
-  switch (frame) {
-    case "neon": return "#A855F7";
-    case "gold": return "#ffd700";
-    case "cyber": return "#06B6D4";
-    case "fire": return "#EF4444";
-    case "sakura": return "#F472B6";
-    case "shadow": return "#6366F1";
-    case "qi": return "#10B981";
-    case "asura": return "#EF4444";
-    case "system": return "#06B6D4";
-    case "abyss": return "#D946EF";
-    case "glitch": return "#EF4444";
-    case "divine": return "#FCD34D";
-    case "silver": return "#CBD5E1";
-    case "bronze": return "#D97706";
-    case "sovereign": return "#8B5CF6";
-    case "creator": return accent;
-    default: return accent;
-  }
-};
-
-export function LeaderboardAvatar({
-  avatarUrl,
-  avatarFrame,
-  accentColor = "#8B5CF6",
-  username,
-  size = 40,
-  rank,
-}: {
-  avatarUrl?: string | null;
-  avatarFrame?: string | null;
-  accentColor?: string | null;
-  username: string;
-  size?: number;
-  rank?: number;
-}) {
-  const effectiveFrame = useMemo(() => {
-    if (avatarFrame && avatarFrame !== "none") {
-      return avatarFrame.toLowerCase();
-    }
-    if (rank === 1) return "gold";
-    if (rank === 2) return "silver";
-    if (rank === 3) return "bronze";
-    if (rank && rank <= 10) return "sovereign";
-    return "none";
-  }, [avatarFrame, rank]);
-
-  const hasFrame = effectiveFrame !== "none";
-  const frameStyles = getAvatarFrameStyles(effectiveFrame, accentColor || "#8B5CF6");
-  const smokeColor = getFrameSmokeColor(effectiveFrame, accentColor || "#8B5CF6");
-
-  return (
-    <div
-      className="relative flex-shrink-0 rounded-full flex items-center justify-center select-none"
-      style={{
-        width: size,
-        height: size,
-        ...frameStyles,
-        background: !hasFrame ? (accentColor || "#8B5CF6") : undefined,
-        padding: size >= 50 ? "3px" : "2px",
-      }}
-    >
-      {/* Smoke wisps orbiting the avatar frame */}
-      {hasFrame && size >= 40 && (
-        <div className="absolute inset-0 pointer-events-none z-[25]">
-          <div
-            className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-2 h-2 rounded-full"
-            style={{
-              background: `radial-gradient(circle, ${smokeColor}50, transparent)`,
-              animation: "avatarSmokeOrbit 6s linear infinite",
-            }}
-          />
-          <div
-            className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full"
-            style={{
-              background: `radial-gradient(circle, ${smokeColor}40, transparent)`,
-              animation: "avatarSmokeOrbit 8s linear infinite 2s",
-            }}
-          />
-        </div>
-      )}
-
-      {/* Layer 1: Frame specific dual-rotating animated rings */}
-      {effectiveFrame === "neon" && (
-        <div className="absolute inset-0 rounded-full overflow-hidden animate-[lightningFlicker_6s_ease-in-out_infinite]">
-          <div className="absolute inset-[-50%] rounded-full bg-[conic-gradient(from_0deg,#A855F7,#06B6D4,#EC4899,#A855F7)] animate-[rotationCW_4s_linear_infinite]" />
-          <div className="absolute inset-[2px] rounded-full bg-neutral-950 z-5" />
-          <div className="absolute inset-[2px] rounded-full overflow-hidden z-6">
-            <div className="absolute inset-[-50%] rounded-full bg-[conic-gradient(from_180deg,#EC4899,#06B6D4,#A855F7,#EC4899)] animate-[rotationCCW_3s_linear_infinite]" />
-          </div>
-        </div>
-      )}
-
-      {(effectiveFrame === "gold" || rank === 1) && (
-        <>
-          <div className="absolute inset-[-2px] rounded-full bg-gradient-to-tr from-[#a67c00] via-[#ffd700] to-[#ffeb99] animate-[rotationCW_10s_linear_infinite]" />
-          <div className="absolute inset-[1.5px] rounded-full bg-gradient-to-bl from-[#ffeb99] via-[#ffd700] to-[#aa7c11] animate-[rotationCCW_8s_linear_infinite]" />
-        </>
-      )}
-
-      {effectiveFrame === "silver" && (
-        <>
-          <div className="absolute inset-[-2px] rounded-full bg-gradient-to-tr from-[#475569] via-[#cbd5e1] to-[#ffffff] animate-[rotationCW_10s_linear_infinite]" />
-          <div className="absolute inset-[1.5px] rounded-full bg-gradient-to-bl from-[#ffffff] via-[#cbd5e1] to-[#64748b] animate-[rotationCCW_8s_linear_infinite]" />
-        </>
-      )}
-
-      {effectiveFrame === "bronze" && (
-        <>
-          <div className="absolute inset-[-2px] rounded-full bg-gradient-to-tr from-[#78350f] via-[#d97706] to-[#fde68a] animate-[rotationCW_10s_linear_infinite]" />
-          <div className="absolute inset-[1.5px] rounded-full bg-gradient-to-bl from-[#fde68a] via-[#d97706] to-[#92400e] animate-[rotationCCW_8s_linear_infinite]" />
-        </>
-      )}
-
-      {effectiveFrame === "sovereign" && (
-        <>
-          <div className="absolute inset-[-2px] rounded-full bg-gradient-to-tr from-[#581c87] via-[#a855f7] to-[#e9d5ff] animate-[rotationCW_8s_linear_infinite]" />
-          <div className="absolute inset-[1.5px] rounded-full bg-gradient-to-bl from-[#e9d5ff] via-[#c084fc] to-[#7e22ce] animate-[rotationCCW_7s_linear_infinite]" />
-        </>
-      )}
-
-      {effectiveFrame === "cyber" && (
-        <div className="absolute inset-0 rounded-full overflow-hidden">
-          <div className="absolute inset-[-50%] rounded-full bg-[conic-gradient(from_0deg,#0ea5e9,transparent,#c084fc,transparent,#0ea5e9)] animate-[rotationCW_6s_linear_infinite]" />
-          <div className="absolute inset-[2px] rounded-full border border-dashed border-cyan-400/40 animate-[rotationCCW_12s_linear_infinite] z-5" />
-        </div>
-      )}
-
-      {effectiveFrame === "fire" && (
-        <div className="absolute inset-0 rounded-full overflow-hidden">
-          <div className="absolute inset-[-50%] rounded-full bg-[conic-gradient(from_0deg,#b91c1c,#f97316,#ef4444,#b91c1c)] animate-[rotationCW_3s_linear_infinite]" />
-          <div className="absolute inset-[2px] rounded-full overflow-hidden z-5">
-            <div className="absolute inset-[-50%] rounded-full bg-[conic-gradient(from_180deg,#7f1d1d,#f97316,#ef4444,#7f1d1d)] animate-[rotationCCW_4s_linear_infinite]" />
-          </div>
-        </div>
-      )}
-
-      {effectiveFrame === "sakura" && (
-        <>
-          <div className="absolute inset-0 rounded-full bg-gradient-to-tr from-[#FDA4AF] via-[#F472B6] to-[#E879F9] animate-[smoothBreath_4s_ease-in-out_infinite]" />
-          <div className="absolute inset-[2px] rounded-full bg-gradient-to-bl from-[#E879F9] via-[#F472B6] to-[#FDA4AF] animate-[rotationCW_8s_linear_infinite]" />
-        </>
-      )}
-
-      {effectiveFrame === "shadow" && (
-        <div className="absolute inset-0 rounded-full overflow-hidden">
-          <div className="absolute inset-[-50%] rounded-full bg-[conic-gradient(from_0deg,#4f46e5,#06b6d4,#1e1b4b,#4f46e5)] animate-[rotationCW_5s_linear_infinite]" />
-          <div className="absolute inset-[2px] rounded-full overflow-hidden z-5">
-            <div className="absolute inset-[-50%] rounded-full bg-[conic-gradient(from_180deg,#1e1b4b,#06b6d4,#4f46e5,#1e1b4b)] animate-[rotationCCW_6s_linear_infinite]" />
-          </div>
-          <div className="absolute inset-0 rounded-full border border-cyan-400/20 animate-[shadowWispMove_4s_ease-in-out_infinite] z-6" />
-        </div>
-      )}
-
-      {effectiveFrame === "qi" && (
-        <div className="absolute inset-0 rounded-full overflow-hidden">
-          <div className="absolute inset-[-50%] rounded-full bg-[conic-gradient(from_0deg,#059669,#10B981,#FBBF24,#059669)] animate-[rotationCW_6s_linear_infinite]" />
-          <div className="absolute inset-[2px] rounded-full border border-emerald-400/40 bg-emerald-950/20 animate-[runeJadePulse_8s_linear_infinite] z-5" />
-        </div>
-      )}
-
-      {effectiveFrame === "asura" && (
-        <div className="absolute inset-0 rounded-full bg-gradient-to-tr from-[#7f1d1d] via-[#b91c1c] to-[#000000] animate-[asuraRage_2.5s_ease-in-out_infinite] overflow-hidden">
-          <div className="absolute inset-[-50%] rounded-full bg-[conic-gradient(from_0deg,#ef4444,transparent,#7f1d1d,transparent,#ef4444)] animate-[rotationCW_4s_linear_infinite] opacity-80" />
-        </div>
-      )}
-
-      {effectiveFrame === "system" && (
-        <div className="absolute inset-0 rounded-full border-2 border-cyan-400 bg-cyan-950/20 animate-[asuraRage_4s_ease-in-out_infinite] overflow-hidden">
-          <div className="absolute inset-[-50%] rounded-full bg-[conic-gradient(from_0deg,rgba(6,182,212,0.25),transparent_40%,transparent)] animate-[rotationCW_3s_linear_infinite]" />
-        </div>
-      )}
-
-      {effectiveFrame === "abyss" && (
-        <div className="absolute inset-0 rounded-full bg-slate-950 overflow-hidden animate-[abyssVoidGlow_5s_ease-in-out_infinite]">
-          <div className="absolute inset-[-50%] rounded-full bg-[conic-gradient(from_0deg,#D946EF,#4A044E,#3B0764,#D946EF)] animate-[rotationCW_8s_linear_infinite]" />
-          <div className="absolute inset-[2px] rounded-full border border-purple-500/30 bg-purple-950/20 animate-[rotationCCW_10s_linear_infinite] z-5" />
-        </div>
-      )}
-
-      {effectiveFrame === "glitch" && (
-        <div className="absolute inset-0 rounded-full border-2 border-red-500/40 bg-slate-950/20 overflow-hidden animate-[glitchFlicker_4s_linear_infinite]">
-          <div className="absolute inset-[-50%] rounded-full bg-[conic-gradient(from_0deg,#ef4444,#06b6d4,#ef4444)] animate-[rotationCW_4s_linear_infinite]" />
-        </div>
-      )}
-
-      {effectiveFrame === "divine" && (
-        <div className="absolute inset-0 rounded-full bg-amber-50/10 overflow-hidden animate-[divineHalo_4s_ease-in-out_infinite]">
-          <div className="absolute inset-[-50%] rounded-full bg-[conic-gradient(from_0deg,#FCD34D,#FFFFFF,#FFFBEB,#FCD34D)] animate-[rotationCW_6s_linear_infinite]" />
-          <div className="absolute inset-[2px] rounded-full bg-gradient-to-bl from-[#FFFBEB] via-[#FCD34D] to-[#FFFFFF] animate-[rotationCCW_5s_linear_infinite]" />
-        </div>
-      )}
-
-      {effectiveFrame === "creator" && (
-        <div className="absolute inset-0 rounded-full bg-slate-950 overflow-hidden">
-          <div className="absolute inset-[-55%] rounded-full" style={{
-            background: `conic-gradient(from 0deg, ${accentColor}, transparent, ${accentColor}80, transparent, ${accentColor})`,
-            animation: "rotationCW 4s linear infinite",
-          }} />
-          <div className="absolute inset-[-55%] rounded-full" style={{
-            background: `conic-gradient(from 180deg, ${accentColor}dd, transparent, #ffffffaa, transparent, ${accentColor}dd)`,
-            animation: "rotationCCW 6s linear infinite",
-          }} />
-        </div>
-      )}
-
-      {/* Layer 2: Inner mask background to shape the ring */}
-      {hasFrame && (
-        <div
-          className="absolute rounded-full bg-neutral-950 z-10"
-          style={{
-            inset: effectiveFrame === "creator" ? (size >= 50 ? "4px" : "3px") : (size >= 50 ? "3px" : "2px"),
-          }}
-        />
-      )}
-
-      {/* Layer 3: Avatar image or initials */}
-      <div className="h-full w-full rounded-full overflow-hidden relative z-10 flex items-center justify-center bg-neutral-900">
-        {avatarUrl ? (
-          <img
-            src={avatarUrl}
-            alt={username}
-            className="h-full w-full object-cover rounded-full"
-            loading="lazy"
-          />
-        ) : (
-          <span className="text-[11px] font-bold text-white font-sans uppercase">
-            {username?.slice(0, 2) || "?"}
-          </span>
-        )}
-      </div>
-
-      {/* Decorative badges (crown, cyber brackets, s-rank, sparkles) */}
-      {(effectiveFrame === "gold" || effectiveFrame === "creator" || rank === 1) && (
-        <div
-          className="absolute -top-1.5 left-1/2 -translate-x-1/2 text-amber-400 z-20 pointer-events-none select-none"
-          style={{
-            fontSize: size >= 50 ? "14px" : "9px",
-            filter: "drop-shadow(0 1px 3px rgba(0,0,0,0.8))",
-          }}
-        >
-          👑
-        </div>
-      )}
-
-      {effectiveFrame === "cyber" && (
-        <div className="absolute inset-[-1px] pointer-events-none z-20" style={{ animation: "glitchFlicker 6s infinite" }}>
-          <div className="absolute top-0 left-0 h-1.5 w-1.5 border-t border-l border-cyan-400 rounded-tl-sm" />
-          <div className="absolute top-0 right-0 h-1.5 w-1.5 border-t border-r border-cyan-400 rounded-tr-sm" />
-          <div className="absolute bottom-0 left-0 h-1.5 w-1.5 border-b border-l border-cyan-400 rounded-bl-sm" />
-          <div className="absolute bottom-0 right-0 h-1.5 w-1.5 border-b border-r border-cyan-400 rounded-br-sm" />
-        </div>
-      )}
-
-      {effectiveFrame === "divine" && (
-        <div className="absolute -top-1.5 left-1/2 -translate-x-1/2 text-yellow-300 z-20 animate-pulse pointer-events-none select-none" style={{ fontSize: "8px" }}>
-          ✨
-        </div>
-      )}
-
-      {effectiveFrame === "system" && (
-        <div
-          className="absolute -top-1 -right-1 z-30 bg-slate-950 border border-cyan-400 text-cyan-400 text-[6px] font-black px-0.5 rounded leading-tight pointer-events-none select-none"
-        >
-          S
-        </div>
-      )}
-    </div>
-  );
+export function LeaderboardAvatar({avatarUrl,username,userId,size=40}:{userId?:string;avatarUrl?:string|null;username:string;size?:number;rank?:number;avatarFrame?:string|null;accentColor?:string|null}){
+ return <MemberPortrait id={userId} displayName={username} avatarUrl={avatarUrl} size={size}/>
 }
-
-// ─── Main Client Component ──────────────────────────────────────────────────
 
 export function LeaderboardClient() {
   const { user } = useAuth();
@@ -750,7 +476,7 @@ export function LeaderboardClient() {
               <div className="flex items-center gap-3.5">
                 <div className="relative">
                   <LeaderboardAvatar
-                    avatarUrl={currentUserStanding.user.avatar_url}
+                    userId={currentUserStanding.user.user_id} avatarUrl={currentUserStanding.user.avatar_url}
                     avatarFrame={currentUserStanding.user.avatar_frame}
                     accentColor={currentUserStanding.user.accent_color}
                     username={currentUserStanding.user.username}
@@ -765,7 +491,7 @@ export function LeaderboardClient() {
                 <div>
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-bold text-sm text-white">
-                      {currentUserStanding.user.username}
+                      <MemberName rank id={currentUserStanding.user.user_id} name={currentUserStanding.user.username}/>
                     </span>
                     <span className="text-3xs font-mono uppercase tracking-wider px-2 py-0.5 rounded border border-white/10 text-neutral-300 bg-white/5">
                       {isDaoAncestor(currentUserStanding.user.username, currentUserStanding.user.user_level)
@@ -919,7 +645,7 @@ export function LeaderboardClient() {
                     <div className="flex flex-col items-center space-y-2">
                       <Link to="/user/$username" params={{ username: podiumUsers[1].username }}>
                         <LeaderboardAvatar
-                          avatarUrl={podiumUsers[1].avatar_url}
+                          userId={podiumUsers[1].user_id} avatarUrl={podiumUsers[1].avatar_url}
                           avatarFrame={podiumUsers[1].avatar_frame}
                           accentColor={podiumUsers[1].accent_color}
                           username={podiumUsers[1].username}
@@ -933,7 +659,7 @@ export function LeaderboardClient() {
                           params={{ username: podiumUsers[1].username }}
                           className="font-bold text-base text-white hover:text-purple-400 transition-colors block truncate max-w-[160px]"
                         >
-                          {podiumUsers[1].username}
+                          <MemberName rank id={podiumUsers[1].user_id} name={podiumUsers[1].username}/>
                         </Link>
                         <p className="text-3xs font-mono text-neutral-400 mt-0.5">
                           {formatCultivationLevel(podiumUsers[1].username, podiumUsers[1].user_level)}
@@ -964,7 +690,7 @@ export function LeaderboardClient() {
                     <div className="flex flex-col items-center space-y-2.5">
                       <Link to="/user/$username" params={{ username: podiumUsers[0].username }}>
                         <LeaderboardAvatar
-                          avatarUrl={podiumUsers[0].avatar_url}
+                          userId={podiumUsers[0].user_id} avatarUrl={podiumUsers[0].avatar_url}
                           avatarFrame={podiumUsers[0].avatar_frame}
                           accentColor={podiumUsers[0].accent_color}
                           username={podiumUsers[0].username}
@@ -978,7 +704,7 @@ export function LeaderboardClient() {
                           params={{ username: podiumUsers[0].username }}
                           className="font-black text-lg text-white hover:text-amber-300 transition-colors block truncate max-w-[180px]"
                         >
-                          {podiumUsers[0].username}
+                          <MemberName rank id={podiumUsers[0].user_id} name={podiumUsers[0].username}/>
                         </Link>
                         <p className="text-3xs font-mono text-amber-400/90 font-bold mt-0.5">
                           {formatCultivationLevel(podiumUsers[0].username, podiumUsers[0].user_level)}
@@ -1007,7 +733,7 @@ export function LeaderboardClient() {
                     <div className="flex flex-col items-center space-y-2">
                       <Link to="/user/$username" params={{ username: podiumUsers[2].username }}>
                         <LeaderboardAvatar
-                          avatarUrl={podiumUsers[2].avatar_url}
+                          userId={podiumUsers[2].user_id} avatarUrl={podiumUsers[2].avatar_url}
                           avatarFrame={podiumUsers[2].avatar_frame}
                           accentColor={podiumUsers[2].accent_color}
                           username={podiumUsers[2].username}
@@ -1021,7 +747,7 @@ export function LeaderboardClient() {
                           params={{ username: podiumUsers[2].username }}
                           className="font-bold text-base text-white hover:text-purple-400 transition-colors block truncate max-w-[160px]"
                         >
-                          {podiumUsers[2].username}
+                          <MemberName rank id={podiumUsers[2].user_id} name={podiumUsers[2].username}/>
                         </Link>
                         <p className="text-3xs font-mono text-neutral-400 mt-0.5">
                           {formatCultivationLevel(podiumUsers[2].username, podiumUsers[2].user_level)}
@@ -1092,7 +818,7 @@ export function LeaderboardClient() {
                           {/* Cultivator Column */}
                           <div className="col-span-6 sm:col-span-5 md:col-span-4 flex items-center gap-3 min-w-0">
                             <LeaderboardAvatar
-                              avatarUrl={rowUser.avatar_url}
+                              userId={rowUser.user_id} avatarUrl={rowUser.avatar_url}
                               avatarFrame={rowUser.avatar_frame}
                               accentColor={rowUser.accent_color}
                               username={rowUser.username}
@@ -1106,7 +832,7 @@ export function LeaderboardClient() {
                                   params={{ username: rowUser.username }}
                                   className="font-bold text-white hover:text-purple-400 transition-colors truncate max-w-[140px] sm:max-w-[180px]"
                                 >
-                                  {rowUser.username}
+                                  <MemberName rank id={rowUser.user_id} name={rowUser.username}/>
                                 </Link>
                                 {rowUser.is_vip && (
                                   <span className="text-[9px] font-mono px-1 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">

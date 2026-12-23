@@ -479,11 +479,11 @@ export function evaluateAchievementsForStats(
     const allMet = criteria.length > 0 && criteria.every((c) => c.met);
     const eligibleToUnlock = !def.isLegacy && def.catalogStatus === "active_catalog" && stats.dataAvailable && allMet;
 
-    const unlocked = Boolean(existingDate) || eligibleToUnlock;
-    const newlyUnlocked = !existingDate && eligibleToUnlock;
+    const unlocked = existingUnlocks.has(def.slug) || eligibleToUnlock;
+    const newlyUnlocked = !existingUnlocks.has(def.slug) && eligibleToUnlock;
 
     let measuredRarityPct: number | null = null;
-    if (rarityStats && rarityStats.totalUsers >= MIN_USERS_FOR_MEASURED_RARITY) {
+    if (rarityStats?.unlockCounts.has(def.slug) && rarityStats.totalUsers >= MIN_USERS_FOR_MEASURED_RARITY) {
       const count = rarityStats.unlockCounts.get(def.slug) ?? 0;
       measuredRarityPct = Math.round((count / rarityStats.totalUsers) * 1000) / 10;
     }
@@ -491,7 +491,7 @@ export function evaluateAchievementsForStats(
     return {
       definition: def,
       unlocked,
-      unlockedAt: existingDate ?? (newlyUnlocked ? stats.snapshotAt : null),
+      unlockedAt: existingDate || (newlyUnlocked ? stats.snapshotAt : null),
       progressPct: unlocked ? 100 : Math.min(99, progressPct),
       criteria,
       newlyUnlocked,

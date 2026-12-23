@@ -1,13 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48" fill="none">
-  <defs>
-    <linearGradient id="rareCobalt" x1="6" y1="6" x2="42" y2="42" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#93C5FD"/>
-      <stop offset="50%" stop-color="#3B82F6"/>
-      <stop offset="100%" stop-color="#1E3A8A"/>
-    </linearGradient>
-  </defs>
-  <!-- Rare: Silver-Edged Archive Shield -->
-  <path d="M24 3L40 10V23C40 34 32.5 41.5 24 45C15.5 41.5 8 34 8 23V10L24 3Z" fill="#111C2F" stroke="url(#rareCobalt)" stroke-width="2.2"/>
-  <path d="M24 8.5L35.5 13.5V22.8C35.5 30.8 30.2 36.8 24 39.8C17.8 36.8 12.5 30.8 12.5 22.8V13.5L24 8.5Z" stroke="#93C5FD" stroke-opacity="0.45" stroke-width="1"/>
-  <path d="M24 14L27 21L34 22L28.5 26.8L30 34L24 30.2L18 34L19.5 26.8L14 22L21 21L24 14Z" stroke="#DBEAFE" stroke-width="1.5" stroke-linejoin="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100"><defs><linearGradient id="m" x2="0.38" y2="1"><stop offset="0%" stop-color="#fcf6e5"/><stop offset="17%" stop-color="#929fd6"/><stop offset="33%" stop-color="#fcf6e5"/><stop offset="50%" stop-color="#929fd6"/><stop offset="67%" stop-color="#20203b"/><stop offset="83%" stop-color="#929fd6"/><stop offset="100%" stop-color="#fcf6e5"/></linearGradient><linearGradient id="s" x2="0.65" y2="1"><stop offset="0%" stop-color="#e6d4ff"/><stop offset="33%" stop-color="#7662c2"/><stop offset="67%" stop-color="#261c52"/><stop offset="100%" stop-color="#7662c2"/></linearGradient></defs><g stroke-linejoin="round" stroke-linecap="round"><g transform="translate(50 50) rotate(0) scale(1)"><path d="M0-47 15-32 40-27 36 0 40 26 14 32 0 47-14 32-40 26-36 0-40-27-15-32Z" fill="url(#m)" stroke="#20203b" stroke-width="2"/><g transform="translate(0 0) rotate(0) scale(0.88)"><path d="M0-47 15-32 40-27 36 0 40 26 14 32 0 47-14 32-40 26-36 0-40-27-15-32Z" fill="url(#s)" stroke="#fcf6e5" stroke-width="1.2"/></g><g transform="translate(0 0) rotate(0) scale(0.74)"><path d="M0-47 15-32 40-27 36 0 40 26 14 32 0 47-14 32-40 26-36 0-40-27-15-32Z" fill="#261c52" stroke="#929fd6" stroke-width="1.2"/></g><g transform="translate(-35 0) rotate(0) scale(0.32)"><path d="M0-14 3-3 11 0 3 3 0 14-3 3-11 0-3-3Z" fill="#fcf6e5" stroke="none" stroke-width="1"/></g><g transform="translate(0 0) scale(-1 1)"><g transform="translate(-35 0) rotate(0) scale(0.32)"><path d="M0-14 3-3 11 0 3 3 0 14-3 3-11 0-3-3Z" fill="#fcf6e5" stroke="none" stroke-width="1"/></g></g><g transform="translate(0 32) rotate(0) scale(0.28)"><path d="M0-14 3-3 11 0 3 3 0 14-3 3-11 0-3-3Z" fill="#fcf6e5" stroke="none" stroke-width="1"/></g><g transform="translate(0 0) rotate(0) scale(0.87)"><path d="M0-28 7-9 27-9 11 4 17 24 0 12-17 24-11 4-27-9-7-9Z" fill="url(#m)" stroke="#20203b" stroke-width="2"/><path d="M0-28 7-9 27-9 11 4 17 24 0 12-17 24-11 4-27-9-7-9Z" fill="none" stroke="#fcf6e5" stroke-width="1"/></g></g></g></svg>

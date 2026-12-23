@@ -1,5 +1,6 @@
 "use client";
 
+import {MemberName,MemberPortrait} from "@/components/cosmetics/Identity"
 import React, { useState, useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -297,24 +298,12 @@ export function SeriesFollowersStack({
                         #{rank}
                       </span>
 
-                      {follower.avatarUrl ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={follower.avatarUrl}
-                          alt={follower.displayName}
-                          className="h-9 w-9 rounded-full object-cover border border-[var(--border-subtle)] shrink-0"
-                          referrerPolicy="no-referrer"
-                        />
-                      ) : (
-                        <div className="h-9 w-9 rounded-full bg-[var(--surface-2)] border border-[var(--border-subtle)] flex items-center justify-center font-bold text-xs text-[var(--text-secondary)] shrink-0">
-                          {follower.displayName.charAt(0).toUpperCase()}
-                        </div>
-                      )}
+                      <MemberPortrait id={follower.userId} avatarUrl={follower.avatarUrl} displayName={follower.displayName} size={32}/>
 
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5 min-w-0">
                           <span className="text-sm font-semibold text-[var(--text-primary)] truncate">
-                            {follower.displayName}
+                            <MemberName id={follower.userId} name={follower.displayName}/>
                           </span>
                           {follower.isVip && (
                             <span
@@ -442,24 +431,12 @@ export function TopFollowersWidget({
                     #{rank}
                   </span>
 
-                  {follower.avatarUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={follower.avatarUrl}
-                      alt={follower.displayName}
-                      className="h-8 w-8 rounded-full object-cover border border-[var(--border-subtle)] shrink-0"
-                      referrerPolicy="no-referrer"
-                    />
-                  ) : (
-                    <div className="h-8 w-8 rounded-full bg-[var(--surface-2)] border border-[var(--border-subtle)] flex items-center justify-center text-[11px] font-bold text-[var(--text-secondary)] shrink-0">
-                      {follower.displayName.charAt(0).toUpperCase()}
-                    </div>
-                  )}
+                  <MemberPortrait id={follower.userId} avatarUrl={follower.avatarUrl} displayName={follower.displayName} size={32}/>
 
                   <div className="min-w-0">
                     <div className="flex items-center gap-1 min-w-0">
                       <span className="text-xs font-bold text-[var(--text-primary)] truncate">
-                        {follower.displayName}
+                        <MemberName id={follower.userId} name={follower.displayName}/>
                       </span>
                       {follower.isVip && (
                         <Crown

@@ -1,5 +1,6 @@
 "use client";
 
+import {MemberName,MemberPortrait} from "@/components/cosmetics/Identity"
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -127,20 +128,14 @@ export function MobileBottomNav() {
         >
           <span
             className={cn(
-              "grid h-9 w-9 place-items-center overflow-hidden rounded-full bg-[var(--surface-2)] text-[11px] font-semibold text-foreground transition-all",
+              "grid h-9 w-9 place-items-center overflow-visible rounded-full bg-[var(--surface-2)] text-[11px] font-semibold text-foreground transition-all",
               isProfileActive
                 ? "ring-2 ring-[var(--accent-primary)] ring-offset-2 ring-offset-[var(--surface-1)]"
                 : "ring-1 ring-[var(--border)] hover:ring-[var(--accent-primary)]"
             )}
           >
             {user && avatarUrl ? (
-              <AvatarMedia
-                src={avatarUrl}
-                alt={displayName}
-                fallback={initials}
-                framing={avatarFrame}
-                className="h-full w-full object-cover"
-              />
+              <MemberPortrait personal id={user?.id} size={36} avatarUrl={avatarUrl} displayName={displayName} framing={avatarFrame}/>
             ) : user ? (
               initials
             ) : (
