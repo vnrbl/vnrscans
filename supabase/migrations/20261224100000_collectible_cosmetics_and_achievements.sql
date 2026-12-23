@@ -118,6 +118,10 @@ ALTER TABLE public.achievements
 CREATE UNIQUE INDEX IF NOT EXISTS idx_achievements_slug_unique
   ON public.achievements (slug) WHERE slug IS NOT NULL;
 
+ALTER TABLE public.achievements DROP CONSTRAINT IF EXISTS achievements_rarity_check;
+ALTER TABLE public.achievements ADD CONSTRAINT achievements_rarity_check
+  CHECK (rarity = ANY (ARRAY['common'::text, 'uncommon'::text, 'rare'::text, 'epic'::text, 'legendary'::text, 'mythic'::text]));
+
 ALTER TABLE public.user_achievements
   ADD COLUMN IF NOT EXISTS rule_version integer NOT NULL DEFAULT 1,
   ADD COLUMN IF NOT EXISTS progress_value integer NOT NULL DEFAULT 0,
