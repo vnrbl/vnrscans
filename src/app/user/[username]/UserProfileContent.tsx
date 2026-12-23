@@ -45,7 +45,7 @@ import {ACHIEVEMENT_CATALOG,type AchievementDefinition} from "@/lib/achievements
 import { PublicProfileMoments } from "@/components/moments/PublicProfileMoments";
 type BadgeItem = CosmeticItem | AchievementDefinition
 function PublicPin({badge,size=38}:{badge:BadgeItem;size?:number}){
- return <span className="inline-flex items-center gap-2"><AchievementBadgeMedallion name={badge.name} rarity={badge.rarity} size={size} svgOverride={"slot" in badge?badge.assetSvg:"/cosmetics/svg/achievement-"+badge.slug+".svg"}/>{size>=48&&badge.name}</span>
+ return <span className="inline-flex items-center gap-2"><AchievementBadgeMedallion name={badge.name} rarity={badge.rarity} size={size} svgOverride={"slot" in badge?badge.assetSvg:"/cosmetics/svg/achievement-"+badge.slug+".svg"}/>{(size>=48||("rank" in badge && badge.rank))&&badge.name}</span>
 }
 import {
   DEFAULT_AVATAR_FRAME,
@@ -267,6 +267,8 @@ export default function UserProfileContent({ username }: { username: string }) {
     queryFn: async (): Promise<{
       equipped: EquippedCosmeticsState | null; vipTier?:string|null;
       roles: string[];
+      stats?: { uniqueChapters: number; distinctActiveDays: number };
+      earned?: number;
     }> => {
       if (!profile?.user_id) return { equipped: null, roles: [] };
       const res = await fetch(`/api/cosmetics/public/${profile.user_id}`);
@@ -274,8 +276,10 @@ export default function UserProfileContent({ username }: { username: string }) {
       const json = (await res.json()) as {
         equipped?: EquippedCosmeticsState;vipTier?:string|null;
         roles?: string[];
+        stats?: { uniqueChapters: number; distinctActiveDays: number };
+        achievements?: unknown[];
       };
-      return { vipTier:json.vipTier,equipped: json.equipped ?? null, roles: json.roles ?? [] };
+      return { stats: json.stats, earned: json.achievements?.length, vipTier:json.vipTier,equipped: json.equipped ?? null, roles: json.roles ?? [] };
     },
     enabled: Boolean(profile?.user_id && !isPrivate),
     staleTime: 60_000,
@@ -399,7 +403,11 @@ export default function UserProfileContent({ username }: { username: string }) {
     staleTime: 30_000,
   });
 
-  const equippedBadges=(cosmeticsQ.data?.equipped?.featuredBadgeIds??[]).map(id=>COSMETIC_MAP.get(id)||ACHIEVEMENT_CATALOG.find(a=>a.slug===id)).filter((b):b is BadgeItem=>!!b)
+  const equippedBadges=(cosmeticsQ.data?.equipped?.featuredBadgeIds??[]).map(id=>COSMETIC_MAP.get(id)||ACHIEVEMENT_CATALOG.find(a=>a.slug===id)).filter((b):b is BadgeItem=>!!b).flatMap(b => {
+    if (!("rank" in b) || !b.rank) return [b];
+    const label = cosmeticsQ.data?.equipped?.rankLabels?.[b.rank];
+    return label ? [{...b, name:label}] : [];
+  })
   const filteredLibrary = useMemo(() => {
     const list = libraryQ.data ?? [];
     if (libFilter === "all") return list;
@@ -485,6 +493,7 @@ export default function UserProfileContent({ username }: { username: string }) {
     <div className="container mx-auto max-w-6xl px-3 sm:px-6 lg:px-8 py-5 sm:py-8 space-y-5">
       {/* ─── Collectible-Framed Discord + atsu.moe Profile Hero Card ─── */}
       <ProfileFrameShell
+        proof={cosmeticsQ.data?.equipped ?? undefined}
         frameId={cosmeticsQ.data?.equipped?.profileFrameId}
         effectId={cosmeticsQ.data?.equipped?.profileEffectId}
         className="rounded-3xl"
@@ -575,7 +584,7 @@ export default function UserProfileContent({ username }: { username: string }) {
                   {cosmeticsQ.data?.roles?.map((r) => (
                     <StaffRoleChip key={r} role={r} />
                   ))}
-                  <CosmeticTagChip tagId={cosmeticsQ.data?.equipped?.tagId} />
+                  <CosmeticTagChip labels={cosmeticsQ.data?.equipped?.rankLabels} tagId={cosmeticsQ.data?.equipped?.tagId} />
                   {cosmeticsQ.data?.vipTier && !cosmeticsQ.data?.equipped?.tagId && (
                     <span
                       className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-mono font-bold uppercase"
@@ -593,7 +602,7 @@ export default function UserProfileContent({ username }: { username: string }) {
                     </span>
                   )}
                   {cosmeticsQ.data?.equipped?.titleId ? (
-                    <CosmeticTitleLine titleId={cosmeticsQ.data.equipped.titleId} />
+                    <CosmeticTitleLine labels={cosmeticsQ.data?.equipped?.rankLabels} titleId={cosmeticsQ.data.equipped.titleId} />
                   ) : <PresetTitle label={profile.reader_title}/>}
                 </div>
                 <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground font-mono">
@@ -723,26 +732,26 @@ export default function UserProfileContent({ username }: { username: string }) {
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   {[
                     {
-                      label: "Chapters Read",
-                      value: statsQ.data?.chapters_read ?? 0,
+                      label: "Verified chapters",
+                      value: cosmeticsQ.data?.stats?.uniqueChapters ?? "—",
                       icon: BookOpen,
                       color: "var(--accent-primary)",
                     },
                     {
                       label: "Series Tracked",
-                      value: statsQ.data?.series_followed ?? (libraryQ.data?.length ?? 0),
+                      value: statsQ.data?.series_followed ?? "—",
                       icon: Heart,
                       color: "var(--accent-secondary)",
                     },
                     {
-                      label: "Day Streak",
-                      value: profile.reading_streak ?? 0,
+                      label: "Verified days",
+                      value: cosmeticsQ.data?.stats?.distinctActiveDays ?? "—",
                       icon: Flame,
                       color: "var(--accent-highlight)",
                     },
                     {
-                      label: "Badges",
-                      value: statsQ.data?.achievements_unlocked ?? equippedBadges.length,
+                      label: "Achievements",
+                      value: canSeeBadges ? (cosmeticsQ.data?.earned ?? "—") : "Hidden",
                       icon: Trophy,
                       color: "var(--accent-primary)",
                     },
@@ -764,6 +773,8 @@ export default function UserProfileContent({ username }: { username: string }) {
                   ))}
                 </div>
               )}
+
+              {canSeeStats && <p className="text-xs text-muted-foreground">Verified chapters and days include only activity since tracking began.</p>}
 
               {/* Top 5 Favorite Series Showcase */}
               {(favoritesQ.data?.length ?? 0) > 0 && (

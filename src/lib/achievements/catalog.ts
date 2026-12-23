@@ -400,6 +400,9 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
 ];
 
 export interface VerifiedProgressionStats {
+  contributions?:number;
+  events?: Record<string,{active:boolean;eventChapters:number;eventDays:number}>;
+  capacity?:Record<string,number>;
   uniqueChapters: number;
   uniqueSeries: number;
   distinctGenres: number;

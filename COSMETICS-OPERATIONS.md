@@ -74,3 +74,15 @@ Expected: all 5 tables report `rowsecurity = true`, and security advisors report
 1. **Application Rollback (Zero DB Risk):** Revert branch merge or deploy previous Cloudflare Workers Version ID (`e9d46a85-b184-41f9-b331-bcaf2fb0b23c`).
 2. **Database Rollback (Only if migration was applied and must be undone):**
    Because the migration is strictly additive, existing v1 features ignore the new tables and columns. If full removal is needed, first back up `cosmetic_entitlements` and `cosmetic_audit_log`, then drop the two new RPCs and 5 new tables in reverse dependency order (`user_equipped_cosmetics`, `cosmetic_entitlements`, `cosmetic_audit_log`, `user_progression_stats`, `cosmetic_catalog`). Leave legacy v1 `user_achievements` rows intact.
+
+---
+
+## 6. Prestige Collections, Leaderboards & Seasonal Releases (Branch `feat/prestige-collections`)
+
+> **Status:** UNAPPLIED to hosted Supabase. See [docs/prestige/README.md](docs/prestige/README.md) for the full design, inventory, validation results, measurements, owner approvals and rollback steps.
+
+- **Apply order (after approval):** `20261224100000_collectible_cosmetics_and_achievements.sql`, `20261224100001_atelier_equipment.sql`, `20261224100002_admin_full_cosmetics_access.sql`, `20261224100003_prestige.sql`, then seeds `atelier-catalog.sql`, `atelier-achievements.sql`, `prestige-seed.sql`.
+- **Defaults:** events, store products, Top Supporters and Top Popular boards are disabled until the owner approves the proposed policies and prices. Do not enable them during migration.
+- **Admin console:** `/admin/cosmetics` -> Prestige administration. All operations need a reason and write to `cosmetic_audit_log`. Admin gifting no longer applies to prestige editions.
+- **Payments:** store checkout is Stripe test sandbox only (`PRESTIGE_SANDBOX=1`, `sk_test_` key, `whsec_` secret, loopback site URL). No live keys.
+- **Rollback:** disable boards/events/products first, then revert the app; database removal needs a reviewed follow-up migration and a backup. Preserve achievement unlock dates and entitlement rows.

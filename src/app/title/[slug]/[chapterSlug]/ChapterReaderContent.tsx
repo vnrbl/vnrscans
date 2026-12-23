@@ -58,6 +58,7 @@ import {
   Plus,
   Camera,
 } from "lucide-react";
+import {useChapterProof} from "@/hooks/useChapterProof";
 import { supabase, isSupabaseConfigured } from "@/integrations/supabase/client";
 import { getDemoChapterFullData, isDemoSeriesId, isDemoSeriesSlug } from "@/data/demo-catalog";
 import { renderCommentMarkdown, COMMENT_TEXT_COLORS } from "@/lib/bbcode";
@@ -576,6 +577,10 @@ export default function Reader({
     }
   }, [chapterQ.data?.id, chapterSlug]);
 
+  useChapterProof(
+    user?.id, chapterQ.data?.id, activePageIndex, pagesQ.data?.length ?? 0,
+    pagesQ.data?.[activePageIndex]?.id,
+  );
   // Save reading history with scroll progress
   useEffect(() => {
     if (!chapterQ.data) return;
@@ -778,7 +783,9 @@ export default function Reader({
     try {
       if (sessionStorage.getItem(sessionKey)) return;
       sessionStorage.setItem(sessionKey, "1");
-    } catch {}
+    } catch {
+      // Private browsing can disable storage. Reading must still work.
+    }
     supabase.rpc("increment_chapter_view", { _chapter_id: chId }).then(({ error }) => {
       if (error) {
         console.error("Failed to increment chapter view", error);
@@ -880,7 +887,9 @@ export default function Reader({
     // Prefetch Next.js page route bundle when reader nears chapter end
     try {
       router.prefetch(`/title/${seriesSlug}/${cleanNextSlug}`);
-    } catch {}
+    } catch {
+      // The page images below can still be prefetched without the route.
+    }
 
     if (prefetchedNextRef.current === cleanNextSlug) return;
 
@@ -2134,7 +2143,9 @@ function ScheduledChapterUnlockView({
         if (main && main.toLowerCase().includes("flame")) return "Flame Comics";
         if (main && main.toLowerCase().includes("reaper")) return "Reaper Scans";
         if (main) return main.charAt(0).toUpperCase() + main.slice(1);
-      } catch {}
+      } catch {
+        return "Official Scans Source";
+      }
     }
     return "Official Scans Source";
   };
@@ -3040,7 +3051,7 @@ function ImageView({
       );
 
       let targetPage = savedPos ? Math.min(Math.max(0, savedPos.pageIndex || 0), pages.length - 1) : 0;
-      let percent = savedPos?.scrollRatio ? Math.round(savedPos.scrollRatio * 100) : savedLocalProgress;
+      const percent = savedPos?.scrollRatio ? Math.round(savedPos.scrollRatio * 100) : savedLocalProgress;
       if (targetPage === 0 && savedLocalProgress > 5) {
         targetPage = Math.min(Math.floor((savedLocalProgress / 100) * pages.length), pages.length - 1);
       }
@@ -3401,7 +3412,6 @@ function ImageView({
       {linkedMoment && (
         <div className="fixed bottom-20 left-3 z-[70] w-[min(340px,calc(100vw-1.5rem))] rounded-2xl border border-purple-400/35 bg-[#111116]/95 p-2.5 shadow-2xl backdrop-blur-md sm:bottom-5 sm:left-5">
           <div className="flex gap-3">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={linkedMoment.media_url}
               alt={linkedMoment.caption || "Linked Moment"}

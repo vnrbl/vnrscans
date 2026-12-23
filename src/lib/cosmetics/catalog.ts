@@ -16,6 +16,7 @@
  *  - Reserved staff-label guard so cosmetics can NEVER impersonate staff
  */
 
+import {prestigeItems} from "./prestige";
 export type CosmeticSlot =
   | "avatar_decoration"
   | "profile_frame"
@@ -32,13 +33,13 @@ export type CosmeticRarity =
   | "rare"
   | "epic"
   | "legendary"
-  | "mythic";
+  | "mythic" | "divine" | "god_emperor" | "creator" | "limited";
 
 export type CosmeticEligibilityType =
   | "default"
   | "achievement"
   | "vip"
-  | "admin_grant";
+  | "admin_grant" | "creator" | "rank" | "purchase";
 
 export type VipTierId = "supporter" | "empress" | "founder";
 
@@ -82,6 +83,10 @@ export const RARITY_META: Record<
   CosmeticRarity,
   { label: string; color: string; bgDark: string; bgLight: string; rank: number; badgeSvg: string }
 > = {
+  divine: { label:"Divine",color:"#6abed7",bgDark:"#131824",bgLight:"#f4eee4",rank:7,badgeSvg:"/cosmetics/svg/badge-rarity-divine.svg"},
+  god_emperor: { label:"God Emperor",color:"#d5af62",bgDark:"#131824",bgLight:"#f4eee4",rank:8,badgeSvg:"/cosmetics/svg/badge-rarity-god_emperor.svg"},
+  creator: { label:"Creator",color:"#a48ec3",bgDark:"#131824",bgLight:"#f4eee4",rank:9,badgeSvg:"/cosmetics/svg/badge-rarity-creator.svg"},
+  limited: { label:"Limited",color:"#46ae89",bgDark:"#131824",bgLight:"#f4eee4",rank:10,badgeSvg:"/cosmetics/svg/badge-rarity-limited.svg"},
   common: {
     label: "Common",
     color: "#8E96A4",
@@ -133,6 +138,9 @@ export const RARITY_META: Record<
 };
 
 export interface CosmeticItem {
+  edition?: string;
+  motion?: string;
+  rank?: number;
   id: string;
   slug: string;
   collection: string;
@@ -1169,7 +1177,8 @@ const definitions: CosmeticItem[] = [
   }),
 ];
 
-export const COSMETIC_CATALOG = definitions.map((item):CosmeticItem => {
+export const COSMETIC_CATALOG = [...definitions,...prestigeItems].map((item):CosmeticItem => {
+  if(!item.edition && item.collection==="Astral Codex") item={...item,collection:"Astral Codex · Archive"}
   if (item.eligibilityType === "default") return item
   const assetSvg = "/cosmetics/svg/" + item.id + ".svg"
   return {...item, assetSvg, staticFallbackSvg: assetSvg}
@@ -1211,6 +1220,9 @@ export interface EligibilityContext {
   revokedEntitlementIds?: Set<string>;
   activeVipTier: VipTierId | null;
   isAdmin?: boolean;
+  prestigeIds?: Set<string>;
+  rankLabels?: Record<string,string>;
+  unavailable?: Set<string>;
 }
 
 export interface EligibilityResult {
@@ -1230,11 +1242,15 @@ export function evaluateCosmeticEligibility(
   item: CosmeticItem,
   ctx: EligibilityContext
 ): EligibilityResult {
-  if (!item.isActive) {
+  if (!item.isActive || ctx.unavailable?.has(item.id)) {
     return { eligible: false, reason: "retired", source: null };
   }
   if (item.eligibilityType === "default") {
     return { eligible: true, reason: "default", source: "default" };
+  }
+  if(item.edition) {
+    const allowed = !!ctx.prestigeIds?.has(item.id);
+    return allowed ? {eligible:true,reason:item.vipMinTier?"active_vip":item.requiredAchievementSlug?"owned_achievement":"owned_grant",source:item.eligibilityType==="achievement"?"achievement":item.vipMinTier?"vip":null} : {eligible:false,reason:item.vipMinTier&&!ctx.activeVipTier?"expired_vip":"locked",source:null}
   }
   if (ctx.isAdmin) {
     return { eligible: true, reason: "owned_grant", source: "admin_grant" };
@@ -1265,6 +1281,7 @@ export function evaluateCosmeticEligibility(
 }
 
 export interface EquippedCosmeticsState {
+  rankLabels?:Record<string,string>;
   avatarDecorationId: string | null;
   profileFrameId: string | null;
   nameplateId: string | null;
@@ -1314,7 +1331,7 @@ export function sanitizeEquippedForEligibility(
 
   const featuredBadgeIds = (Array.isArray(equipped.featuredBadgeIds)?equipped.featuredBadgeIds:[]).slice(0, 6).filter((id) => {
     const item = COSMETIC_MAP.get(id);
-    if (!item) return Boolean(ctx.isAdmin) || ctx.unlockedAchievementSlugs.has(id);
+    if (!item) return (!id.startsWith("quest-") && Boolean(ctx.isAdmin)) || ctx.unlockedAchievementSlugs.has(id);
     if (item.slot !== "achievement_badge") return false;
     const ok = evaluateCosmeticEligibility(item, ctx).eligible;
     if (!ok) strippedIds.push(id);
@@ -1323,6 +1340,7 @@ export function sanitizeEquippedForEligibility(
 
   return {
     sanitized: {
+      rankLabels: ctx.rankLabels,
       avatarDecorationId: check(equipped.avatarDecorationId, "deco-none", "avatar_decoration"),
       profileFrameId: check(equipped.profileFrameId, "frame-none", "profile_frame"),
       nameplateId: check(equipped.nameplateId, "nameplate-none", "nameplate"),

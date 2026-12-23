@@ -109,7 +109,9 @@ function HomeContent({ initialData }: { initialData?: HomeInitialData }) {
           setHiddenSections(new Set(JSON.parse(saved)));
         }
       }
-    } catch {}
+    } catch {
+      setHiddenSections(new Set());
+    }
   }, []);
 
   // Save hidden sections to localStorage
@@ -755,7 +757,7 @@ function HomeContent({ initialData }: { initialData?: HomeInitialData }) {
           };
         });
 
-        return <HiveEditorialHero slides={heroSlides} />;
+        return <><div aria-hidden className="winter-bough"/><HiveEditorialHero slides={heroSlides} /></>;
       })()}
 
       {user && (

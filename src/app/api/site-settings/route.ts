@@ -15,6 +15,7 @@ export const dynamic = "force-dynamic";
 const ALLOWED_THEMES = new Set([
   "atsu-default",
   "christmas-noir",
+  "christmas-ivory",
   "obsidian-violet",
   "pure-oled",
   "midnight-cyan",

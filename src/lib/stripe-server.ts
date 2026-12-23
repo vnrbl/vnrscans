@@ -179,8 +179,8 @@ export async function activateVipFromStripeSession(session: any): Promise<{
   const billingCycle: "monthly" | "yearly" =
     session?.metadata?.billing_cycle === "yearly" ? "yearly" : "monthly";
 
-  if (!userId) {
-    throw new Error("Stripe session missing user_id metadata.");
+  if (!userId || session.mode !== "subscription" || !session.subscription || !session.metadata?.plan_id || !["paid","no_payment_required"].includes(session.payment_status)) {
+    throw new Error("Invalid subscription checkout.");
   }
 
   const stripeSessionId = String(session.id || "").trim();

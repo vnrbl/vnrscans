@@ -38,6 +38,9 @@ import {
   BadgeRow,
   collectionOutfit,
 } from "@/components/cosmetics/CosmeticArt";
+import {useReaderSettings} from "@/contexts/ReaderSettingsContext";
+import {QuestProgress} from "@/components/cosmetics/QuestProgress";
+import type {FullUserCosmeticsPayload} from "@/lib/cosmetics/server";
 import "./studio.css";
 
 interface EnrichedCosmetic extends CosmeticItem {
@@ -47,6 +50,7 @@ interface EnrichedCosmetic extends CosmeticItem {
 }
 
 interface StudioApiPayload {
+ quests:FullUserCosmeticsPayload["quests"];
   userId: string;
   migrationActive: boolean;
   vip: { isVip: boolean; tier: VipTierId | null; expiresAt: string | null };
@@ -149,6 +153,8 @@ export function ProfileStudio({
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [selected, select] = useState<EnrichedCosmetic>();
   const [setMode, showSet] = useState(false);
+  const {settings,updateSettings}=useReaderSettings();
+  const [replay,play]=useState(0);
   const [mode, setTone] = useState<"dark" | "light">("dark");
   const rows = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
@@ -164,7 +170,7 @@ export function ProfileStudio({
   useEffect(() => {
     setVisibleCount(PAGE_SIZE);
   }, [tab, search, collection, filter, rarity, order]);
-  const loadState = async () => {
+  const loadState = React.useCallback(async () => {
     setLoading(true);
     try {
       const { data: sess } = await supabase.auth.getSession();
@@ -184,6 +190,9 @@ export function ProfileStudio({
       const payload = (await res.json()) as StudioApiPayload;
       if (payload.userId !== user?.id) return;
       setData(payload);
+      const edition=new URLSearchParams(location.search).get("edition");
+      const match=payload.catalog.find(i=>i.edition===edition);
+      if(match){setCollection(match.collection);select(match);showSet(true)}
       setDraft(payload.equipped);
       setSavedSnapshot(payload.equipped);
       if (payload.strippedOnLoad.length > 0) {
@@ -194,7 +203,7 @@ export function ProfileStudio({
     } finally {
       setLoading(false);
     }
-  };
+  },[user?.id]);
 
   useEffect(() => {
     setData(null);
@@ -204,7 +213,7 @@ export function ProfileStudio({
     } else {
       setLoading(false);
     }
-  }, [user?.id]);
+  }, [user?.id,loadState]);
 
   const handleSyncProgress = async () => {
     setSyncing(true);
@@ -357,7 +366,7 @@ export function ProfileStudio({
           ? "Legacy · earned"
           : "Legacy"
         : i.eligible
-          ? i.source === "vip"
+          ? i.rank ? "Current rank" : i.eligibilityType === "creator" ? "Admin access" : i.eligibilityType === "purchase" ? "Purchased" : i.source === "vip"
             ? "Active"
             : "Owned"
           : i.reason === "retired"
@@ -373,11 +382,11 @@ export function ProfileStudio({
       : [];
   const allOwned = setMode ? pieces.every((i) => i.eligible) : selected?.eligible;
   const pinned = selected && wearing(draft, selected);
-  const preview = selected
+  const preview = {...(selected
     ? setMode
       ? collectionOutfit(selected.collection, pieces)
       : tryItem(draft, selected)
-    : draft;
+    : draft),rankLabels:data.equipped.rankLabels};
   const full = preview.featuredBadgeIds.length > 6;
   const achievement = data.achievements.find(
     (a) => a.definition.slug === selected?.requiredAchievementSlug,
@@ -395,6 +404,7 @@ export function ProfileStudio({
     <section className="atelier" aria-label="Profile Studio">
       <header>
         <h2>Profile Studio</h2>
+        <a href="/collections">Seasonal collections →</a>
         <button type="button" onClick={handleSyncProgress} disabled={saving || syncing}>
           <RefreshCw size={15} />
           {syncing ? "Syncing…" : "Sync progress"}
@@ -412,7 +422,8 @@ export function ProfileStudio({
               {mode === "dark" ? <Sun size={17} /> : <Moon size={17} />}
             </button>
           </div>
-          <ProfileCover {...me} outfit={draft} />
+          <ProfileCover {...me} outfit={draft} key={JSON.stringify(draft)+replay} />
+          <button className="replay" type="button" aria-pressed={!settings.reducedMotion} onClick={()=>updateSettings({reducedMotion:!settings.reducedMotion})}>Effects {settings.reducedMotion?"off":"on"}</button>
           <details className="atelier-rows" ref={rows}>
             <summary>Comments & rankings</summary>
             {[false, true].map((rank) => (
@@ -435,7 +446,7 @@ export function ProfileStudio({
                     size={24}
                   />
                 ) : (
-                  <CosmeticTagChip tagId={draft.tagId} />
+                  <CosmeticTagChip labels={data.equipped.rankLabels} tagId={draft.tagId} />
                 )}
               </div>
             ))}
@@ -633,7 +644,8 @@ export function ProfileStudio({
             </header>
             <div className="studio-detail">
               <div>
-                <ProfileCover {...me} outfit={preview} key={String(setMode)} />
+                <ProfileCover {...me} outfit={preview} key={String(setMode)+replay} />
+                <button type="button" className="replay" disabled={settings.reducedMotion} onClick={()=>play(n=>n+1)}>Replay reveal</button>
                 {selected.slot === "achievement_badge" && !setMode && (
                   <div className="studio-medal">
                     <CosmeticThumbnailPreview item={selected} {...me} />
@@ -643,7 +655,7 @@ export function ProfileStudio({
               <div>
                 <small>
                   {RARITY_META[selected.rarity].label} · {status(selected)} ·{" "}
-                  {selected.source === "admin_grant"
+                  {selected.rank ? data.equipped.rankLabels?.[selected.rank]||"Rank only":selected.eligibilityType==="purchase"?"Event purchase":selected.eligibilityType==="creator"?"Administrator":selected.source === "admin_grant"
                     ? "Granted"
                     : selected.eligibilityType === "vip"
                       ? "VIP"
@@ -659,6 +671,8 @@ export function ProfileStudio({
                     ? pieces.length + " matching pieces. Applying a set replaces the current look."
                     : selected.description}
                 </p>
+                <QuestProgress data={data} slug={selected.requiredAchievementSlug}/>
+                {selected.rarity==="limited"&&<a href={"/collections#"+selected.edition}>Check event availability →</a>}
                 {setMode ? (
                   <>
                     <ul>
@@ -669,7 +683,7 @@ export function ProfileStudio({
                         </li>
                       ))}
                     </ul>
-                    {[...new Set(pieces.filter((p) => !p.eligible).map((p) => p.unlockHint))].map(
+                    {[...new Set(pieces.filter((p) => !p.eligible&&!p.requiredAchievementSlug?.startsWith("quest-")).map((p) => p.unlockHint))].map(
                       (h) => (
                         <p key={h}>{h}</p>
                       ),
@@ -677,7 +691,7 @@ export function ProfileStudio({
                   </>
                 ) : (
                   <>
-                    <p>{selected.unlockHint}</p>
+                    {!selected.requiredAchievementSlug?.startsWith('quest-')&&<p>{selected.unlockHint}</p>}
                     {achievement && (
                       <div>
                         {achievement.unlockedAt && !achievement.newlyUnlocked && (

@@ -39,6 +39,7 @@ import {
 } from "@/lib/vip";
 import { formatAppDate } from "@/lib/date";
 import { Button } from "@/components/ui/button";
+import {editions} from "@/lib/cosmetics/prestige";
 import { VIP_TIER_META, type VipTierId } from "@/lib/cosmetics/catalog";
 import { AchievementBadgeMedallion, ProfileCover,collectionOutfit } from "@/components/cosmetics/CosmeticArt";
 
@@ -742,6 +743,7 @@ export default function VipPage() {
               avatarShape={previewProfile?.avatar_shape === "rounded" ? "rounded" : "circle"}
               bannerUrl={previewProfile?.banner_url} outfit={collectionOutfit(meta.dbName+" — "+meta.collectionName)}/>
             <p className="text-sm text-muted-foreground">{meta.description}</p>
+            {editions.filter(e=>e.vip===meta.id).map(e=><Link className="block text-sm underline" href={"/collections#"+e.id} key={e.id}>{e.name} · paid membership preview</Link>)}
           </article>)}
         </div>
         <div className="flex items-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-4 py-3 text-xs">

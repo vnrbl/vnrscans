@@ -43,11 +43,16 @@ export async function POST(req: NextRequest) {
   return NextResponse.json(
     {
       ok: true,
-      newlyUnlocked: newlyUnlocked.map((a) => ({
-        slug: a.definition.slug,
-        name: a.definition.name,
-        rarity: a.definition.rarity,
-      })),
+      newlyUnlocked: [
+        ...Object.entries(state.quests)
+          .filter(([id, q]) => q.earned && !current.quests[id]?.earned)
+          .map(([slug]) => ({ slug, name: slug })),
+        ...newlyUnlocked.map((a) => ({
+          slug: a.definition.slug,
+          name: a.definition.name,
+          rarity: a.definition.rarity,
+        })),
+      ],
       state,
     },
     { headers: NO_STORE_HEADERS },

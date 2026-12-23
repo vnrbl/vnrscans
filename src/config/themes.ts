@@ -28,6 +28,7 @@ export type CuratedThemeKey =
 export type LegacyThemeKey =
   | "atsu-default"
   | "christmas-noir"
+  | "christmas-ivory"
   | "obsidian-violet"
   | "midnight-cyan"
   | "crimson-noir"
@@ -416,6 +417,13 @@ export const SITE_COLOR_THEMES: Record<ResolvedThemeKey, SiteColorTheme> = {
       danger: "#F87171",
     },
   },
+  "christmas-ivory": {
+    key:"christmas-ivory",label:"Christmas Ivory",description:"Candlelit ivory, holly, cranberry and antique brass",group:"classic",mode:"light",
+    bg:"#FBF6EA",surface:"#FFFCF5",surfaceElevated:"#F3ECDC",surface3:"#EAE2D0",sidebar:"#F7F1E2",
+    border:"#CEC5AF",borderSubtle:"#E4D8BF",divider:"#EAE0CF",fg:"#102F27",fgSecondary:"#314F42",fgMuted:"#556157",
+    accentHex:"#A32040",accentText:"#922039",onAccent:"#FFFFFF",secondaryHex:"#17644E",highlightHex:"#885714",
+    status:{success:"#146243",info:"#24568A",warning:"#924C0E",danger:"#B11C36"},
+  },
   "christmas-noir": {
     key: "christmas-noir",
     label: "Christmas Noir",
@@ -637,6 +645,7 @@ export const CURATED_THEME_KEYS: CuratedThemeKey[] = [
 export const LEGACY_THEME_KEYS: LegacyThemeKey[] = [
   "atsu-default",
   "christmas-noir",
+  "christmas-ivory",
   "obsidian-violet",
   "midnight-cyan",
   "crimson-noir",

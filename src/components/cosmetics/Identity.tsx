@@ -54,7 +54,7 @@ export function useOutfit(id?: string, personal = false) {
 export function useRefreshIdentities() {
   const query = useQueryClient();
   return () => {
-    for (const key of ["outfit", "public-cosmetics", "user-stats"])
+    for (const key of ["outfit", "public-cosmetics", "user-stats", "collection-preview"])
       void query.invalidateQueries({ queryKey: [key] });
   };
 }
@@ -90,7 +90,7 @@ export function MemberName({
           />
         )
       ) : (
-        <CosmeticTagChip tagId={outfit?.tagId} />
+        <CosmeticTagChip labels={outfit?.rankLabels} tagId={outfit?.tagId} />
       )}
     </span>
   );

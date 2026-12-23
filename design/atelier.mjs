@@ -1,7 +1,8 @@
 // Editable engraving masters. Run with Node 24 from the project root.
 import { readFileSync, writeFileSync, statSync } from "node:fs";
-import { COSMETIC_CATALOG as catalog, RARITY_META } from "../src/lib/cosmetics/catalog.ts";
+import { COSMETIC_CATALOG, RARITY_META } from "../src/lib/cosmetics/catalog.ts";
 import { ACHIEVEMENT_CATALOG as achievements } from "../src/lib/achievements/catalog.ts";
+const catalog=COSMETIC_CATALOG.filter(i=>!i.edition);
 const dir = "public/cosmetics/svg/";
 const hues = {
   lotus: [
@@ -121,7 +122,7 @@ function draw(id, w, h, key, body, stretch = false) {
   const [a, b, d, e, f, hue] = hues[key];
   const gradient = (id, colors, x) =>
     `<linearGradient id="${id}" x2="${x}" y2="1">${colors.map((col, i) => `<stop offset="${Math.round((100 * i) / (colors.length - 1))}%" stop-color="${col}"/>`).join("")}</linearGradient>`;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"${stretch ? ' preserveAspectRatio="none"' : ""}><defs>${gradient("m", [d, b, d, b, a, b, d], 0.38)}${gradient("s", [hue, f, e, f], 0.65)}</defs><g stroke-linejoin="round" stroke-linecap="round">${body}</g></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"${stretch ? ' preserveAspectRatio="none"' : ""}><defs>${gradient("m", [b, d, b, a, b, d, b, a, d], 0.26)}${gradient("s", [hue, f, e, f, hue, e], 0.55)}</defs><g stroke-linejoin="round" stroke-linecap="round">${body}</g></svg>`;
   writeFileSync(dir + id + ".svg", svg);
 }
 function master(key, small) {
@@ -420,6 +421,7 @@ const groups = {
   "Crimson Chronicle": "seal",
   "Moonlit Librarian": "moon",
   "Astral Codex": "orbit",
+  "Astral Codex · Archive":"orbit",
   "Eternal Archive": "gate",
 };
 function emit(i) {
@@ -515,7 +517,7 @@ achievements.forEach((a, i) => {
   const r = RARITY_META[a.rarity].rank - 1;
   mint("achievement-" + a.slug, i, r, dies[r]);
 });
-Object.keys(RARITY_META).forEach((r, i) =>
+Object.keys(RARITY_META).filter(k=>RARITY_META[k].rank<=6).forEach((r, i) =>
   mint("badge-rarity-" + r, [0, 4, 10, 6, 11, 18][i], i, dies[i]),
 );
 const historical = {

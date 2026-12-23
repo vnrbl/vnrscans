@@ -74,6 +74,7 @@ import { ACHIEVEMENT_CATALOG } from "@/lib/achievements/catalog";
 import { READER_TITLE_PRESETS } from "@/lib/roles-store";
 import { AvatarMedia } from "@/components/profile/AvatarMedia";
 import "./art.css";
+import { useReveal } from "./useReveal";
 
 type Mode = "dark" | "light";
 type Identity = {
@@ -170,7 +171,9 @@ export function ProfileFrameShell({
   className,
   staticOnly = false,
   compact = false,
+  proof,
 }: {
+  proof?: Outfit;
   frameId?: string | null;
   effectId?: string | null;
   children: React.ReactNode;
@@ -180,8 +183,25 @@ export function ProfileFrameShell({
 }) {
   const frame = itemFor(frameId, "profile_frame"),
     fx = itemFor(effectId, "profile_effect");
+  const featured =
+    proof &&
+    [
+      proof.avatarDecorationId,
+      proof.tagId,
+      proof.nameplateId,
+      proof.titleId,
+      proof.nameStyleId,
+      ...proof.featuredBadgeIds,
+    ]
+      .map((id) => id && COSMETIC_MAP.get(id))
+      .find((item) => item && item.assetSvg);
+  const ref = useReveal(
+    fx?.motion ?? frame?.motion ?? ((featured && featured.motion) || fx?.effectKind || "engrave"),
+    [frame?.assetSvg, fx?.assetSvg, featured && featured.id].filter(Boolean).join(":"),
+    compact || staticOnly,
+  );
   return (
-    <div className={cn("folio-shell", compact && "folio-mini", className)}>
+    <div ref={ref} className={cn("folio-shell", compact && "folio-mini", className)}>
       {children}
       <span
         aria-hidden
@@ -198,11 +218,7 @@ export function ProfileFrameShell({
                 src={asset(frame, compact)}
               />
             ))}
-            <img
-              alt=""
-              className={cn("folio-crown", !staticOnly && frame.animated && "folio-enter")}
-              src={asset(frame, compact, "-crest")}
-            />
+            <img alt="" className="folio-crown" src={asset(frame, compact, "-crest")} />
             {!compact &&
               [false, true].map((right) => (
                 <img
@@ -217,15 +233,12 @@ export function ProfileFrameShell({
         {(fx?.assetSvg || frame?.assetSvg) && (
           <img
             key={effectId || frameId}
-            className={"folio-end " + (!staticOnly ? fx?.effectKind || "" : "")}
+            className="folio-end"
             alt=""
             loading="lazy"
             src={fx?.assetSvg ? asset(fx, compact) : asset(frame, compact, "-crest")}
             style={{ rotate: fx?.assetSvg ? "0deg" : "180deg" }}
           />
-        )}
-        {fx?.effectKind === "sovereign_sheen" && !staticOnly && (
-          <span className="folio-sheen" style={{ maskImage: "url(" + fx.assetSvg + ")" }} />
         )}
       </span>
     </div>
@@ -305,9 +318,11 @@ export function IdentityName({
   );
 }
 export function CosmeticTagChip({
+  labels,
   tagId,
   className,
 }: {
+  labels?: Record<string, string>;
   tagId?: string | null;
   className?: string;
 }) {
@@ -315,14 +330,16 @@ export function CosmeticTagChip({
   return i ? (
     <span className={cn("folio-tag", className)}>
       <img alt="" src={asset(i, true)} />
-      {i.displayLabel}
+      {i.rank ? (labels?.[i.rank] ?? "Rank #" + i.rank) : i.displayLabel}
     </span>
   ) : null;
 }
 export function CosmeticTitleLine({
+  labels,
   titleId,
   className,
 }: {
+  labels?: Record<string, string>;
   titleId?: string | null;
   className?: string;
 }) {
@@ -330,7 +347,7 @@ export function CosmeticTitleLine({
   return i ? (
     <span className={cn("folio-title", className)}>
       <img alt="" src={asset(i)} />
-      {i.displayLabel}
+      {i.rank ? (labels?.[i.rank] ?? "Rank #" + i.rank) : i.displayLabel}
       <img alt="" src={asset(i)} />
     </span>
   ) : null;
@@ -342,18 +359,23 @@ export function BadgeRow({ outfit, size = 36 }: { outfit?: Outfit; size?: number
       {outfit.featuredBadgeIds.map((id) => {
         const i =
           itemFor(id, "achievement_badge") || ACHIEVEMENT_CATALOG.find((a) => a.slug === id);
+        const place = COSMETIC_MAP.get(id)?.rank;
+        const rankLabel = place && outfit.rankLabels?.[place];
         return i ? (
-          <AchievementBadgeMedallion
-            key={id}
-            rarity={i.rarity}
-            name={i.name}
-            svgOverride={
-              "slug" in i && !COSMETIC_MAP.has(id)
-                ? "/cosmetics/svg/achievement-" + i.slug + ".svg"
-                : COSMETIC_MAP.get(id)?.assetSvg
-            }
-            size={size}
-          />
+          <span key={id} className="folio-insignia">
+            <AchievementBadgeMedallion
+              key={id}
+              rarity={i.rarity}
+              name={rankLabel || i.name}
+              svgOverride={
+                "slug" in i && !COSMETIC_MAP.has(id)
+                  ? "/cosmetics/svg/achievement-" + i.slug + ".svg"
+                  : COSMETIC_MAP.get(id)?.assetSvg
+              }
+              size={size}
+            />
+            {rankLabel && <small>{rankLabel}</small>}
+          </span>
         ) : null;
       })}
     </span>
@@ -392,6 +414,7 @@ export function ProfileCover({
 }: Identity & { outfit: Outfit; staticOnly?: boolean }) {
   return (
     <ProfileFrameShell
+      proof={outfit}
       frameId={outfit.profileFrameId}
       effectId={outfit.profileEffectId}
       staticOnly={staticOnly}
@@ -407,12 +430,12 @@ export function ProfileCover({
         <IdentityName name={me.displayName} outfit={outfit} mode={mode} />
         {me.username && <small dir="auto">@{me.username}</small>}
         {outfit.titleId ? (
-          <CosmeticTitleLine titleId={outfit.titleId} />
+          <CosmeticTitleLine labels={outfit.rankLabels} titleId={outfit.titleId} />
         ) : (
           <PresetTitle label={me.presetTitle} />
         )}
         <div className="folio-ribbon">
-          <CosmeticTagChip tagId={outfit.tagId} />
+          <CosmeticTagChip labels={outfit.rankLabels} tagId={outfit.tagId} />
           <BadgeRow outfit={outfit} />
         </div>
       </div>

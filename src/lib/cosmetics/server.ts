@@ -1,10 +1,7 @@
 /**
  * Authoritative server-side cosmetics & achievements engine.
  *
- * - Reads real data from Supabase Postgres (zero fake stats / zero client trust)
- * - Requires the ledger and active catalogue to verify eligibility. Reads counts
- *   from live `profiles`, `reading_history`, `ratings`,
- *   `moments`, `series`, `series_genres`, and `user_achievements`.
+ * - Server-only progress and grant queries. Client reading history is not proof.
  * - Stores equipped cosmetics in `user_equipped_cosmetics` and
  *   always keeps `profiles.reader_settings.equippedCosmetics`,
  *   `profiles.avatar_frame`, `profiles.reader_title`, and
@@ -30,7 +27,6 @@ import {
 } from "@/lib/cosmetics/catalog";
 import {
   ACHIEVEMENT_CATALOG,
-  countUniqueCompletedChapters,
   evaluateAchievementsForStats,
   type EvaluatedAchievement,
   type VerifiedProgressionStats,
@@ -45,7 +41,7 @@ function getAnonAuthClient() {
 
 export async function authenticateBearerUser(
   req: NextRequest,
-): Promise<{ userId: string; isAdmin: boolean } | null> {
+): Promise<{ userId: string; isAdmin: boolean; joinedAt: string; verified: boolean } | null> {
   const authHeader = req.headers.get("authorization") || "";
   const token = authHeader.toLowerCase().startsWith("bearer ") ? authHeader.slice(7).trim() : "";
   if (!token) return null;
@@ -62,7 +58,12 @@ export async function authenticateBearerUser(
     .eq("user_id", data.user.id);
 
   const isAdmin = (roles ?? []).some((r: { role: string }) => r.role === "admin");
-  return { userId: data.user.id, isAdmin };
+  return {
+    userId: data.user.id,
+    isAdmin,
+    joinedAt: data.user.created_at,
+    verified: !!data.user.email_confirmed_at,
+  };
 }
 
 export interface FullUserCosmeticsPayload {
@@ -85,155 +86,18 @@ export interface FullUserCosmeticsPayload {
   >;
   achievements: EvaluatedAchievement[];
   roles: string[];
+  quests: Record<
+    string,
+    { version: number; rules: Record<string, number | string>; active: boolean; earned?: string }
+  >;
 }
 
 export async function loadVerifiedProgressionStats(
   userId: string,
-  profileCreatedAt?: string | null,
-  legacyStreakDays = 0,
 ): Promise<VerifiedProgressionStats> {
-  const nowIso = new Date().toISOString();
-  const createdMs = profileCreatedAt ? new Date(profileCreatedAt).getTime() : Date.now();
-  const accountAgeDays = Math.max(0, Math.floor((Date.now() - createdMs) / 86_400_000));
-
-  try {
-    const [histRes, ratingsRes, momentsRes, completedSeriesRes] = await Promise.all([
-      supabaseAdmin
-        .from("reading_history")
-        .select(
-          "series_id, chapter_id, progress, updated_at, chapters!inner(chapter_number, status)",
-        )
-        .eq("user_id", userId)
-        .limit(5000),
-      supabaseAdmin.from("ratings").select("series_id").eq("user_id", userId).limit(1000),
-      supabaseAdmin.from("moments").select("id").eq("user_id", userId).limit(500),
-      supabaseAdmin
-        .from("series")
-        .select("id, status, chapters(id, chapter_number, status)")
-        .eq("status", "completed")
-        .limit(200),
-    ]);
-
-    if ([histRes, ratingsRes, momentsRes, completedSeriesRes].some((r) => r.error))
-      throw new Error("Progress unavailable");
-    const histRows = (histRes.data ?? []) as Array<{
-      series_id: string;
-      chapter_id: string;
-      progress: number | null;
-      updated_at: string | null;
-      chapters?: { chapter_number?: number; status?: string } | null;
-    }>;
-
-    const completedRows = histRows.filter(
-      (r) =>
-        (r.progress === null || Number(r.progress) >= 90) &&
-        (!r.chapters?.status || r.chapters.status === "published"),
-    );
-
-    const { uniqueChapters, uniqueSeries } = countUniqueCompletedChapters(
-      completedRows.map((r) => ({
-        seriesId: r.series_id,
-        chapterNumber: r.chapters?.chapter_number ?? r.chapter_id,
-        progress: r.progress,
-      })),
-    );
-
-    const activeDaySet = new Set<string>();
-    for (const r of completedRows) {
-      if (r.updated_at) activeDaySet.add(r.updated_at.slice(0, 10));
-    }
-
-    // Distinct genres across completed series
-    const seriesIds = Array.from(new Set(completedRows.map((r) => r.series_id).filter(Boolean)));
-    const genreSet = new Set<string>();
-    if (seriesIds.length > 0) {
-      const { data: sgRows, error: genreError } = await supabaseAdmin
-        .from("series_genres")
-        .select("genre_id")
-        .in("series_id", seriesIds.slice(0, 200));
-      if (genreError) throw genreError;
-      for (const sg of sgRows ?? []) {
-        if (sg.genre_id) genreSet.add(String(sg.genre_id));
-      }
-    }
-
-    // Completed series check (only series whose real status is 'completed')
-    const completedChapterNumsBySeries = new Map<string, Set<string>>();
-    for (const r of completedRows) {
-      const num = String(Number(r.chapters?.chapter_number ?? 0));
-      if (!completedChapterNumsBySeries.has(r.series_id)) {
-        completedChapterNumsBySeries.set(r.series_id, new Set());
-      }
-      completedChapterNumsBySeries.get(r.series_id)!.add(num);
-    }
-
-    let completedSeries = 0;
-    for (const s of (completedSeriesRes.data ?? []) as Array<{
-      id: string;
-      chapters?: Array<{ chapter_number: number; status?: string }> | null;
-    }>) {
-      const publishedNums = new Set(
-        (s.chapters ?? [])
-          .filter((c) => !c.status || c.status === "published")
-          .map((c) => String(Number(c.chapter_number))),
-      );
-      if (publishedNums.size === 0) continue;
-      const readNums = completedChapterNumsBySeries.get(s.id);
-      if (!readNums) continue;
-      let allRead = true;
-      for (const n of publishedNums) {
-        if (!readNums.has(n)) {
-          allRead = false;
-          break;
-        }
-      }
-      if (allRead) completedSeries += 1;
-    }
-
-    const uniqueRatingsGiven = new Set(
-      (ratingsRes.data ?? []).map((r: { series_id: string }) => r.series_id).filter(Boolean),
-    ).size;
-
-    const momentIds = (momentsRes.data ?? []).map((m: { id: string }) => m.id).filter(Boolean);
-    let momentsWithLikes = 0;
-    if (momentIds.length > 0) {
-      const { data: likedRows, error: likeError } = await supabaseAdmin
-        .from("moment_likes")
-        .select("moment_id")
-        .in("moment_id", momentIds.slice(0, 200));
-      if (likeError) throw likeError;
-      momentsWithLikes = new Set((likedRows ?? []).map((l: { moment_id: string }) => l.moment_id))
-        .size;
-    }
-
-    return {
-      uniqueChapters,
-      uniqueSeries,
-      distinctGenres: genreSet.size,
-      completedSeries,
-      distinctActiveDays: activeDaySet.size,
-      accountAgeDays,
-      uniqueRatingsGiven,
-      momentsWithLikes,
-      legacyStreakDays: Math.max(0, Number(legacyStreakDays || 0)),
-      dataAvailable: true,
-      snapshotAt: nowIso,
-    };
-  } catch {
-    return {
-      uniqueChapters: 0,
-      uniqueSeries: 0,
-      distinctGenres: 0,
-      completedSeries: 0,
-      distinctActiveDays: 0,
-      accountAgeDays,
-      uniqueRatingsGiven: 0,
-      momentsWithLikes: 0,
-      legacyStreakDays: 0,
-      dataAvailable: false,
-      snapshotAt: nowIso,
-    };
-  }
+  const { data, error } = await (supabaseAdmin.rpc as any)("prestige_stats", { uid: userId });
+  if (error || !data) throw new Error("Verified progress unavailable");
+  return data;
 }
 
 export async function loadUserCosmeticsState(userId: string): Promise<FullUserCosmeticsPayload> {
@@ -248,7 +112,7 @@ export async function loadUserCosmeticsState(userId: string): Promise<FullUserCo
     supabaseAdmin.from("user_roles").select("role").eq("user_id", userId),
     supabaseAdmin
       .from("user_achievements")
-      .select("achievement_type, unlocked_at, achievements(name,slug)")
+      .select("achievement_type, rule_version, unlocked_at, achievements(name,slug)")
       .eq("user_id", userId),
   ]);
 
@@ -259,16 +123,23 @@ export async function loadUserCosmeticsState(userId: string): Promise<FullUserCo
   const notExpired = !expiresAt || new Date(expiresAt).getTime() > Date.now();
   const activeVipTier = prof?.is_vip && notExpired ? normalizeVipTier(prof?.vip_tier) : null;
 
-  const stats = await loadVerifiedProgressionStats(
-    userId,
-    prof?.created_at ?? null,
-    Number(prof?.reading_streak ?? 0),
-  );
+  const [stats, access, quests] = await Promise.all([
+    loadVerifiedProgressionStats(userId),
+    (supabaseAdmin.rpc as any)("prestige_access", { ids: [userId] }),
+    (supabaseAdmin as any)
+      .from("achievements")
+      .select("slug,rule_version,eligibility_rules,is_active")
+      .like("slug", "quest-%"),
+  ]);
+  if (access.error || quests.error || rolesRes.error) throw new Error("Eligibility unavailable");
+  const rights = access.data?.[userId];
 
   // Map existing unlocked achievements (including legacy v1 names)
   const existingUnlocks = new Map<string, string>();
+  const earnedVersions = new Map<string, number>();
   for (const row of (userAchRes.data ?? []) as Array<{
     achievement_type?: string | null;
+    rule_version?: number | null;
     unlocked_at?: string | null;
     achievements?: { name?: string; slug?: string } | null;
   }>) {
@@ -276,13 +147,20 @@ export async function loadUserCosmeticsState(userId: string): Promise<FullUserCo
     const slug = String(row.achievements?.slug || row.achievement_type || "").toLowerCase();
     const nm = String(row.achievements?.name || "").toLowerCase();
     if (slug) existingUnlocks.set(slug, dt);
+    if (slug && row.rule_version) earnedVersions.set(slug, row.rule_version);
     if (nm === "first chapter") existingUnlocks.set("first-chapter", dt);
     if (nm === "bookworm") existingUnlocks.set("legacy-bookworm", dt);
     if (nm === "marathon reader") existingUnlocks.set("legacy-marathon-reader", dt);
     if (nm === "week warrior") existingUnlocks.set("legacy-week-warrior", dt);
   }
 
-  const achievements = evaluateAchievementsForStats(stats, existingUnlocks, ACHIEVEMENT_CATALOG);
+  const achievements = evaluateAchievementsForStats(
+    stats,
+    existingUnlocks,
+    ACHIEVEMENT_CATALOG.map((d) =>
+      d.category === "community" ? { ...d, isLegacy: true, catalogStatus: "legacy" as const } : d,
+    ),
+  );
   const unlockedAchievementSlugs = new Set<string>(
     achievements.filter((a) => a.unlocked).map((a) => a.definition.slug),
   );
@@ -366,6 +244,9 @@ export async function loadUserCosmeticsState(userId: string): Promise<FullUserCo
     revokedEntitlementIds,
     activeVipTier,
     isAdmin,
+    unavailable,
+    prestigeIds: new Set<string>(rights?.ids ?? []),
+    rankLabels: rights?.labels ?? undefined,
   };
 
   const { sanitized, strippedIds } = sanitizeEquippedForEligibility(
@@ -377,12 +258,16 @@ export async function loadUserCosmeticsState(userId: string): Promise<FullUserCo
   const catalog = COSMETIC_CATALOG.map((item) => {
     const res = evaluateCosmeticEligibility(item, eligibilityCtx);
     // A lapsed subscription alone does not imply access to a higher tier.
-    const wasIncluded = priorTier && item.vipMinTier &&
-      VIP_TIER_RANK[priorTier] >= VIP_TIER_RANK[item.vipMinTier];
+    const wasIncluded =
+      priorTier && item.vipMinTier && VIP_TIER_RANK[priorTier] >= VIP_TIER_RANK[item.vipMinTier];
     return {
       ...item,
       eligible: res.eligible,
-      reason: unavailable.has(item.id) ? "retired" : res.reason === "expired_vip" && !wasIncluded ? "locked" : res.reason,
+      reason: unavailable.has(item.id)
+        ? "retired"
+        : res.reason === "expired_vip" && !wasIncluded
+          ? "locked"
+          : res.reason,
       source: res.source,
     };
   });
@@ -399,6 +284,24 @@ export async function loadUserCosmeticsState(userId: string): Promise<FullUserCo
     equipped: sanitized,
     strippedOnLoad: strippedIds,
     catalog,
+    quests: Object.fromEntries(
+      quests.data.map(
+        (q: {
+          slug: string;
+          rule_version: number;
+          eligibility_rules: object;
+          is_active: boolean;
+        }) => [
+          q.slug,
+          {
+            version: earnedVersions.get(q.slug) ?? q.rule_version,
+            rules: q.eligibility_rules,
+            active: q.is_active,
+            earned: existingUnlocks.get(q.slug),
+          },
+        ],
+      ),
+    ),
     achievements,
     roles,
   };
@@ -425,7 +328,11 @@ export async function saveEquippedCosmetics(
     const badge = current.catalog.some(
       (i) => i.id === id && i.slot === "achievement_badge" && i.eligible,
     );
-    if (!badge && !isAdmin && !current.achievements.some((a) => a.definition.slug === id && a.unlocked))
+    if (
+      !badge &&
+      (!isAdmin || !ACHIEVEMENT_CATALOG.some((a) => a.slug === id)) &&
+      !current.achievements.some((a) => a.definition.slug === id && a.unlocked)
+    )
       return { ok: false, status: 403, error: "Badge not earned." };
   }
 
@@ -452,5 +359,5 @@ export async function saveEquippedCosmetics(
       status: 409,
       error: "Could not save equipment. Refresh your inventory and try again.",
     };
-  return { ok: true, equipped: cleaned };
+  return { ok: true, equipped: { ...cleaned, rankLabels: current.equipped.rankLabels } };
 }

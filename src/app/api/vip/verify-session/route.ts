@@ -96,9 +96,8 @@ export async function POST(req: Request) {
     }
 
     const paid =
-      session.payment_status === "paid" ||
-      session.payment_status === "no_payment_required" ||
-      session.status === "complete";
+      session.mode === "subscription" && session.status === "complete" &&
+      (session.payment_status === "paid" || session.payment_status === "no_payment_required");
     if (!paid) {
       return NextResponse.json(
         { active: false, status: session.payment_status || session.status },

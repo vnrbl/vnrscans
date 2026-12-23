@@ -19,7 +19,7 @@ export async function GET(req: NextRequest) {
   if (!parsed.success) return NextResponse.json({}, { status: 400, headers: NO_STORE_HEADERS });
   const ids = parsed.data;
   const db = supabaseAdmin as any;
-  const [profiles, equipment, grants, awards, catalog, adminRoles] = await Promise.all([
+  const [profiles, equipment, grants, awards, catalog, adminRoles, access] = await Promise.all([
     supabaseAdmin
       .from("profiles")
       .select("user_id,show_achievements,is_vip,vip_tier,vip_expires_at")
@@ -29,15 +29,18 @@ export async function GET(req: NextRequest) {
     db
       .from("cosmetic_entitlements")
       .select("user_id,cosmetic_id,status,grant_source,expires_at")
+      .not("cosmetic_id", "like", "p-%")
       .in("user_id", ids),
     db
       .from("user_achievements")
       .select("user_id,achievement_type,achievements(slug)")
+      .not("achievement_type", "like", "quest-%")
       .in("user_id", ids),
     db.from("cosmetic_catalog").select("id").eq("is_active", true),
     supabaseAdmin.from("user_roles").select("user_id").eq("role", "admin").in("user_id", ids),
+    db.rpc("prestige_access", { ids }),
   ]);
-  if ([profiles, equipment, grants, awards, catalog].some((r) => r.error))
+  if ([profiles, equipment, grants, awards, catalog, access, adminRoles].some((r) => r.error))
     return NextResponse.json({}, { status: 503, headers: NO_STORE_HEADERS });
   const result: Record<string, EquippedCosmeticsState> = {};
   const active = new Set(catalog.data.map((r: { id: string }) => r.id));
@@ -76,7 +79,9 @@ export async function GET(req: NextRequest) {
           p.show_achievements === false || row.hide_optional_badges
             ? []
             : row.featured_badge_ids.filter(
-                (k: string) => active.has(k) || adminIds.has(id) || unlockedAchievementSlugs.has(k),
+                (k: string) =>
+                  active.has(k) ||
+                  (!k.startsWith("p-") && (adminIds.has(id) || unlockedAchievementSlugs.has(k))),
               ),
         hideOptionalBadges: false,
       },
@@ -85,6 +90,8 @@ export async function GET(req: NextRequest) {
         explicitEntitlementIds,
         revokedEntitlementIds,
         isAdmin: adminIds.has(id),
+        prestigeIds: new Set<string>(access.data?.[id]?.ids ?? []),
+        rankLabels: access.data?.[id]?.labels ?? undefined,
         activeVipTier:
           p.is_vip && (!p.vip_expires_at || Date.parse(p.vip_expires_at) > Date.now())
             ? normalizeVipTier(p.vip_tier)

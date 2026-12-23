@@ -520,7 +520,8 @@ export function SimpleSidenav() {
           {!isSlim && communityExpanded && (
             <div className="mt-1 space-y-0.5 pl-9 pr-1">
               {[
-                { label: "Leaderboard", href: "/leaderboard" },
+                { label: "Leaderboards", href: "/leaderboard" },
+                { label:"Seasonal collections",href:"/collections" },
                 { label: "For You", href: "/recommendations" },
                 { label: "Articles", href: "/articles" },
               ].map((sub) => (

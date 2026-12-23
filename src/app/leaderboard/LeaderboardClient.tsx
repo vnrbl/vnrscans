@@ -1,211 +1,173 @@
 "use client";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useAuth } from "@/hooks/useAuth";
+import { supabase } from "@/integrations/supabase/client";
+import { MemberName, MemberPortrait } from "@/components/cosmetics/Identity";
+import { ProfileFrameShell } from "@/components/cosmetics/CosmeticArt";
+import { editions } from "@/lib/cosmetics/prestige";
+import "../collections/cabinet.css";
 
-import React, { useState, useEffect } from "react";
-import { Link } from "@/lib/router-compat";
-import {
-  Trophy,
-  Crown,
-  Flame,
-  Zap,
-  Sparkles,
-  ArrowRight,
-  BookOpen,
-  Shield,
-  Clock,
-} from "lucide-react";
-import { Button } from "@/components/ui/button";
-
+const names = {
+  readers: "Top Readers",
+  completionists: "Top Completionists",
+  achievements: "Achievement Leaders",
+  supporter: "Top Supporters",
+  popular: "Top Popular",
+};
+const units = {
+  readers: "unique chapters",
+  completionists: "complete series",
+  achievements: "achievements",
+  supporter: "settled membership days",
+  popular: "reviewed readers",
+};
+type Board = keyof typeof names;
+type Row = {
+  place: number;
+  score: number;
+  user_id: string;
+  display_name: string;
+  username: string;
+  avatar_url: string | null;
+};
+type Page = { categories: Board[]; rows: Row[]; updated: string; mine: number | null };
 export function LeaderboardClient() {
-  // Season countdown timer
-  const [countdown, setCountdown] = useState({ days: 0, hours: 0, minutes: 0, seconds: 0 });
-
+  const { user } = useAuth();
+  const cache = useQueryClient();
+  const [category, choose] = useState<Board>("readers"),
+    [page, set] = useState(0);
+  const { data, error, refetch, isFetching } = useQuery<Page>({
+    queryKey: ["prestige-boards", category, page, user?.id],
+    staleTime: 60000,
+    refetchInterval: 300000,
+    retry: 1,
+    queryFn: async ({ signal }) => {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      const res = await fetch("/api/cosmetics/leaderboard?category=" + category + "&page=" + page, {
+        signal,
+        headers:
+          session && session.user.id === user?.id
+            ? { Authorization: "Bearer " + session.access_token }
+            : {},
+      });
+      if (!res.ok) throw Error("Standings unavailable");
+      return res.json();
+    },
+  });
   useEffect(() => {
-    const updateCountdown = () => {
-      const now = new Date();
-      const endOfMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0, 23, 59, 59));
-      const diff = Math.max(0, endOfMonth.getTime() - now.getTime());
-
-      const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-      const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
-      const minutes = Math.floor((diff / 1000 / 60) % 60);
-      const seconds = Math.floor((diff / 1000) % 60);
-
-      setCountdown({ days, hours, minutes, seconds });
-    };
-
-    updateCountdown();
-    const interval = setInterval(updateCountdown, 1000);
-    return () => clearInterval(interval);
-  }, []);
-
+    if (!data) return;
+    for (const r of data.rows.slice(0, 25)) {
+      void cache.invalidateQueries({
+        queryKey: ["outfit", r.user_id, false],
+        refetchType: "active",
+      });
+    }
+  }, [cache, data]);
+  function member(r: Row, size: number) {
+    const name = r.display_name || r.username || "Reader";
+    return (
+      <Link href={"/user/" + encodeURIComponent(r.username || r.user_id)} className="standing">
+        <strong>#{r.place}</strong>
+        <MemberPortrait id={r.user_id} avatarUrl={r.avatar_url} displayName={name} size={size} />
+        <MemberName id={r.user_id} name={name} rank />
+        <b>
+          {r.score.toLocaleString()} <small>{units[category]}</small>
+        </b>
+      </Link>
+    );
+  }
+  const rows = data?.rows.slice(0, 25) ?? [],
+    imperial = category === "popular" || category === "supporter";
   return (
-    <div className="min-h-screen bg-black text-neutral-200 relative overflow-hidden flex flex-col justify-center py-12 sm:py-16">
-      {/* Ambient background glows */}
-      <div 
-        className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-4xl h-[450px] pointer-events-none opacity-40 blur-3xl"
-        style={{
-          background: "radial-gradient(ellipse 60% 50% at 50% 20%, rgba(139, 92, 246, 0.25), rgba(245, 158, 11, 0.08), transparent 70%)",
-        }}
-      />
-
-      <div className="container mx-auto px-4 sm:px-6 md:px-8 max-w-5xl relative z-10 space-y-8">
-        {/* Breadcrumbs */}
-        <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-neutral-400 font-sans">
-          <Link to="/" className="hover:text-white transition-colors">
-            Home
-          </Link>
-          <span className="text-neutral-600">/</span>
-          <span className="text-white font-medium">Leaderboard</span>
-        </nav>
-
-        {/* Central Obsidian Feature Card */}
-        <div className="rounded-2xl border border-white/10 bg-[var(--surface-1)]/90 backdrop-blur-xl p-8 sm:p-12 md:p-16 text-center space-y-8 shadow-2xl relative overflow-hidden">
-          {/* Subtle decorative edge lights */}
-          <div className="absolute top-0 left-1/4 right-1/4 h-[1px] bg-gradient-to-r from-transparent via-purple-500/50 to-transparent" />
-          <div className="absolute bottom-0 left-1/3 right-1/3 h-[1px] bg-gradient-to-r from-transparent via-amber-500/40 to-transparent" />
-
-          {/* Top Status Pill */}
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/[0.04] border border-white/10 text-xs font-mono">
-            <span className="h-2 w-2 rounded-full bg-amber-400 animate-ping" />
-            <span className="text-amber-300 font-bold uppercase tracking-wider">
-              Season 1 • Heavenly Dao Ascension
-            </span>
-            <span className="text-neutral-600">•</span>
-            <span className="text-neutral-400">Coming Soon</span>
-          </div>
-
-          {/* Emblem with rotating aura */}
-          <div className="relative mx-auto w-24 h-24 sm:w-28 sm:h-28 flex items-center justify-center">
-            <div 
-              className="absolute inset-0 rounded-full"
-              style={{
-                background: "conic-gradient(from 0deg, #a67c00, #ffd700, #c084fc, #8B5CF6, #a67c00)",
-                animation: "rotationCW 8s linear infinite",
-              }}
-            />
-            <div className="absolute inset-[3px] rounded-full bg-neutral-950 flex items-center justify-center">
-              <Trophy className="h-10 w-10 sm:h-12 sm:w-12 text-amber-300 drop-shadow-[0_0_12px_var(--accent-highlight-glow)]" />
+    <section className="cabinet">
+      <Link href="/collections">Seasonal collections →</Link>
+      <h1>Leaderboards</h1>
+      <p>
+        {category === "supporter"
+          ? "Current paid members · Days since the latest qualifying settlement, including the payment day."
+          : category === "popular"
+            ? "All time · One independently reviewed Moment like per distinct eligible reader. Readers need 90 days of membership and 15 verified reading days."
+            : "All time · Verified reads begin with the new tracking system."}{" "}
+        Public profiles only. Ties favor earlier account creation, then account ID.
+        {imperial && " God Emperor pieces remain available only while you hold that rank."}
+      </p>
+      <nav aria-label="Ranking category">
+        {(data?.categories ?? [category]).map((k) => (
+          <button
+            key={k}
+            aria-pressed={k === category}
+            onClick={() => {
+              choose(k);
+              set(0);
+            }}
+          >
+            {names[k]}
+          </button>
+        ))}
+      </nav>
+      {error ? (
+        <p role="alert">
+          Standings unavailable. <button onClick={() => refetch()}>Retry</button>
+        </p>
+      ) : !data ? (
+        <p role="status">Loading standings…</p>
+      ) : (
+        <>
+          <p aria-live="polite">
+            Updated {new Date(data.updated).toLocaleString()}{" "}
+            {data.mine && " · Your rank #" + data.mine}{" "}
+            <button disabled={isFetching} onClick={() => refetch()}>
+              Refresh
+            </button>
+          </p>
+          {!rows.length && <p>No qualifying records yet.</p>}
+          {!page && (
+            <div className="podium" key={category}>
+              {rows
+                .filter((r) => r.place <= 3)
+                .map((r) => {
+                  const edition = imperial
+                    ? editions.find((e) => e.rank === r.place)
+                    : editions[[16, 6, 2][r.place - 1]];
+                  return (
+                    <ProfileFrameShell
+                      key={r.user_id}
+                      frameId={"p-" + edition?.id + "-profile_frame"}
+                      staticOnly
+                    >
+                      {imperial && (
+                        <small>
+                          Top {category === "popular" ? "Popular" : "Supporter"} #{r.place}
+                        </small>
+                      )}
+                      {member(r, 68)}
+                    </ProfileFrameShell>
+                  );
+                })}
             </div>
-          </div>
-
-          {/* Headline & Body text */}
-          <div className="space-y-3 max-w-2xl mx-auto">
-            <h1 className="text-3xl sm:text-4xl md:text-5xl font-black text-white tracking-tight uppercase font-heading leading-tight">
-              Leaderboard Coming Soon
-            </h1>
-            <p className="text-sm sm:text-base text-neutral-400 leading-relaxed font-sans font-normal">
-              The grand cultivation rankings, spiritual Qi accumulation, and seasonal realm rewards are currently undergoing heavenly refinement. Prepare your reading streaks and sharpen your Dao heart before the heavenly gates unseal.
-            </p>
-          </div>
-
-          {/* Countdown Clock */}
-          <div className="flex flex-col items-center gap-3 pt-2">
-            <div className="flex items-center gap-1.5 text-3xs font-mono uppercase tracking-widest text-neutral-500">
-              <Clock className="h-3.5 w-3.5 text-purple-400" />
-              <span>Estimated Season Unsealing</span>
-            </div>
-            <div className="grid grid-cols-4 gap-2.5 sm:gap-4 max-w-md w-full mx-auto">
-              <div className="bg-black/80 border border-white/10 rounded-xl p-3 sm:p-4 text-center">
-                <span className="block text-xl sm:text-2xl font-black text-white font-mono tabular-nums">
-                  {countdown.days}
-                </span>
-                <span className="text-[10px] sm:text-xs text-neutral-500 uppercase tracking-wider font-mono">
-                  Days
-                </span>
-              </div>
-              <div className="bg-black/80 border border-white/10 rounded-xl p-3 sm:p-4 text-center">
-                <span className="block text-xl sm:text-2xl font-black text-white font-mono tabular-nums">
-                  {String(countdown.hours).padStart(2, "0")}
-                </span>
-                <span className="text-[10px] sm:text-xs text-neutral-500 uppercase tracking-wider font-mono">
-                  Hours
-                </span>
-              </div>
-              <div className="bg-black/80 border border-white/10 rounded-xl p-3 sm:p-4 text-center">
-                <span className="block text-xl sm:text-2xl font-black text-white font-mono tabular-nums">
-                  {String(countdown.minutes).padStart(2, "0")}
-                </span>
-                <span className="text-[10px] sm:text-xs text-neutral-500 uppercase tracking-wider font-mono">
-                  Mins
-                </span>
-              </div>
-              <div className="bg-black/80 border border-white/10 rounded-xl p-3 sm:p-4 text-center">
-                <span className="block text-xl sm:text-2xl font-black text-amber-300 font-mono tabular-nums">
-                  {String(countdown.seconds).padStart(2, "0")}
-                </span>
-                <span className="text-[10px] sm:text-xs text-neutral-500 uppercase tracking-wider font-mono">
-                  Secs
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Feature Teasers */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-4 text-left">
-            <div className="rounded-xl border border-white/5 bg-black/50 p-4 space-y-2 transition-colors">
-              <div className="flex items-center gap-2">
-                <div className="h-7 w-7 rounded-lg bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-400">
-                  <Zap className="h-4 w-4" />
-                </div>
-                <h3 className="font-bold text-white text-xs sm:text-sm font-heading">
-                  Spiritual Qi Ranking
-                </h3>
-              </div>
-              <p className="text-xs text-neutral-400 leading-relaxed font-sans font-normal">
-                Earn Qi points through active reading to ascend through cultivation realms from Qi Condensation to Dao Ancestor.
-              </p>
-            </div>
-
-            <div className="rounded-xl border border-white/5 bg-black/50 p-4 space-y-2 transition-colors">
-              <div className="flex items-center gap-2">
-                <div className="h-7 w-7 rounded-lg bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">
-                  <Flame className="h-4 w-4" />
-                </div>
-                <h3 className="font-bold text-white text-xs sm:text-sm font-heading">
-                  Dao Heart Streaks
-                </h3>
-              </div>
-              <p className="text-xs text-neutral-400 leading-relaxed font-sans font-normal">
-                Maintain continuous daily reading habits to accumulate unstoppable streak multipliers and special achievements.
-              </p>
-            </div>
-
-            <div className="rounded-xl border border-white/5 bg-black/50 p-4 space-y-2 transition-colors">
-              <div className="flex items-center gap-2">
-                <div className="h-7 w-7 rounded-lg bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center text-cyan-400">
-                  <Crown className="h-4 w-4" />
-                </div>
-                <h3 className="font-bold text-white text-xs sm:text-sm font-heading">
-                  Cosmetic Realm Frames
-                </h3>
-              </div>
-              <p className="text-xs text-neutral-400 leading-relaxed font-sans font-normal">
-                Top seasonal cultivators permanently unlock exclusive animated avatar frames, glowing badges, and profile titles.
-              </p>
-            </div>
-          </div>
-
-          {/* Action CTAs */}
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-4 border-t border-white/5">
-            <Link to="/browse">
-              <Button className="bg-white hover:bg-neutral-200 text-black font-semibold text-xs h-9 px-4 rounded-lg gap-2 cursor-pointer transition-all">
-                <BookOpen className="h-4 w-4" />
-                <span>Explore Series</span>
-              </Button>
-            </Link>
-
-            <Link to="/">
-              <Button 
-                variant="ghost"
-                className="hover:bg-white/5 text-neutral-400 hover:text-white text-xs h-9 px-4 rounded-lg gap-1.5 cursor-pointer"
-              >
-                <span>Return to Home</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Button>
-            </Link>
-          </div>
-        </div>
-      </div>
-    </div>
+          )}
+          <ol aria-label={names[category]}>
+            {rows
+              .filter((r) => r.place > 3)
+              .map((r) => (
+                <li key={r.user_id}>{member(r, 34)}</li>
+              ))}
+          </ol>
+          <nav aria-label="Ranking pages">
+            <button disabled={!page} onClick={() => set(page - 1)}>
+              Previous
+            </button>
+            <span>Page {page + 1}</span>
+            <button disabled={data.rows.length <= 25} onClick={() => set(page + 1)}>
+              Next
+            </button>
+          </nav>
+        </>
+      )}
+    </section>
   );
 }

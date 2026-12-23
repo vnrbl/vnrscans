@@ -35,7 +35,8 @@ interface UserSearchHit {
 
 type GrantScope = "single" | "collection" | "all";
 
-const GRANTABLE_ITEMS = COSMETIC_CATALOG.filter((c) => c.isActive && c.eligibilityType !== "default");
+import PrestigeAdmin from "@/components/cosmetics/PrestigeAdmin";
+const GRANTABLE_ITEMS = COSMETIC_CATALOG.filter((c) => !c.edition && c.isActive && c.eligibilityType !== "default");
 const COLLECTIONS = Array.from(new Set(GRANTABLE_ITEMS.map((c) => c.collection)));
 
 export default function AdminCosmeticsPage() {
@@ -161,6 +162,7 @@ export default function AdminCosmeticsPage() {
 
   return (
     <div className="space-y-6 p-4 sm:p-6 max-w-7xl mx-auto">
+      <PrestigeAdmin/>
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
@@ -168,7 +170,7 @@ export default function AdminCosmeticsPage() {
             Cosmetics &amp; Achievements Studio
           </h1>
           <p className="text-xs text-[var(--muted-foreground)] mt-1">
-            Admins automatically have every active cosmetic and badge unlocked. Search any user by username or display name to grant or revoke individual items, full sets, or the entire catalog.
+            Use gifting for archive pieces. Prestige rewards require a verified source.
           </p>
         </div>
         <button

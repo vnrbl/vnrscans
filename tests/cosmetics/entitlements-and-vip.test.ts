@@ -108,7 +108,7 @@ test("Revoked entitlements override achievement or VIP eligibility", () => {
   assert.equal(res.eligible, false);
 });
 
-test("Server-verified admins have all active cosmetics unlocked while non-admins stay gated", () => {
+test("Admins retain archive access but prestige needs independent proof", () => {
   const adminCtx = {
     unlockedAchievementSlugs: new Set<string>(),
     explicitEntitlementIds: new Set<string>(),
@@ -119,7 +119,7 @@ test("Server-verified admins have all active cosmetics unlocked while non-admins
 
   for (const item of COSMETIC_CATALOG.filter((c) => c.isActive)) {
     const adminRes = evaluateCosmeticEligibility(item, adminCtx);
-    assert.equal(adminRes.eligible, true, `Admin must have ${item.id} unlocked`);
+    assert.equal(adminRes.eligible, !item.edition, `Unexpected admin access for ${item.id}`);
   }
 
   const founderFrame = COSMETIC_MAP.get("frame-vip-sovereign-archive")!;

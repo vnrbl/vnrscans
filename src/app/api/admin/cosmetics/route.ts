@@ -160,7 +160,7 @@ export async function POST(req: NextRequest) {
   }
 
   for (const id of requestedIds) {
-    if (!COSMETIC_MAP.has(id)) {
+    if (!COSMETIC_MAP.has(id) || COSMETIC_MAP.get(id)?.edition) {
       return NextResponse.json(
         { error: `Unknown cosmetic ID: ${id}` },
         { status: 400, headers: NO_STORE_HEADERS },

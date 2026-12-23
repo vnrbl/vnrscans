@@ -284,47 +284,11 @@ html[data-theme-mode="light"] .folio-letter[data-font] {
   html:not([data-reduced-motion="true"]) :is(.folio-enter, .jade_bloom) {
     animation: folio-open 0.72s ease-out both;
   }
-  html:not([data-reduced-motion="true"]) :is(.regent_unfurl, .astral_glint, .sovereign_sheen) {
-    animation: folio-trace 1s ease-out both;
-  }
-  html:not([data-reduced-motion="true"]) .astral_glint {
-    animation-name: folio-line;
-  }
-  html:not([data-reduced-motion="true"]) .sovereign_sheen {
-    animation:
-      folio-open 0.65s ease-out both,
-      folio-reflect 0.92s 0.35s;
-  }
 }
 @keyframes folio-open {
   from {
     opacity: 0;
     transform: scale(0.77) translateY(5px);
-  }
-}
-@keyframes folio-trace {
-  from {
-    clip-path: inset(0 50%);
-  }
-  to {
-    clip-path: inset(0);
-  }
-}
-@keyframes folio-line {
-  from {
-    clip-path: inset(0 100% 0 0);
-  }
-  to {
-    clip-path: inset(0);
-  }
-}
-@keyframes folio-reflect {
-  0%,
-  100% {
-    filter: brightness(1);
-  }
-  45% {
-    filter: brightness(1.55);
   }
 }
 .folio-byline {
@@ -375,26 +339,25 @@ html[data-theme-mode="light"] .folio-plate .folio-letter[data-font] {
 .folio-proof > img {
   width: 100%;
 }
-.folio-sheen {
-  position: absolute;
-  bottom: -6px;
-  left: 50%;
-  translate: -50% 0;
-  width: min(42%, 156px);
-  aspect-ratio: 5;
-  mask-size: 100% 100%;
+.folio-insignia {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
 }
-@media (prefers-reduced-motion: no-preference) {
-  html:not([data-reduced-motion="true"]) .folio-sheen {
-    background: linear-gradient(110deg, transparent 42%, #ffefbd 50%, transparent 58%) 100%
-      center/300% 100%;
-    animation: folio-sweep 0.95s 0.35s ease-in-out forwards;
-  }
+.folio-insignia small {
+  font: 600 11px/1.3 system-ui;
+  max-width: 14ch;
+  white-space: normal;
 }
-@keyframes folio-sweep {
-  to {
-    background-position: 0% center;
-  }
+.folio-tag,
+.folio-title {
+  overflow-wrap: anywhere;
+  white-space: normal;
+  max-width: 100%;
+}
+.folio-shell .folio-enter {
+  animation: none !important;
 }
 @media (max-width: 520px) {
   .folio-showplate {
@@ -411,4 +374,34 @@ html[data-theme-mode="light"] .folio-plate .folio-letter[data-font] {
 .folio-rounded > .folio-unframed,
 .folio-rounded > .folio-unframed > :is(img, video) {
   border-radius: 18%;
+}
+
+.quest-progress {
+  display: grid;
+  gap: 8px;
+  margin: 14px 0;
+  font: 14px/1.45 system-ui;
+  color: var(--text-secondary);
+}
+.quest-progress progress {
+  display: block;
+  width: 100%;
+  height: 7px;
+  accent-color: var(--accent-secondary);
+}
+.atelier > header {
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+.atelier > header a,
+.atelier dialog a {
+  color: var(--gilt);
+  font-size: 13px;
+}
+.atelier .replay {
+  margin-top: 12px;
+  min-height: 44px;
+  padding: 6px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
 }

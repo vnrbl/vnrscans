@@ -1,0 +1,110 @@
+.solstice {
+  position: fixed;
+  inset: 0 0 auto;
+  height: 14px;
+  pointer-events: none;
+  background: url(/cosmetics/garland.svg) center top/360px auto repeat-x;
+  z-index: 10;
+  overflow: hidden;
+}
+.solstice i {
+  position: absolute;
+  left: 14%;
+  top: 4px;
+  width: 4px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #fff3c1;
+  box-shadow: 0 0 4px #ffe78e;
+}
+.solstice i:nth-child(2) {
+  left: 82%;
+  animation-delay: -2s;
+}
+.solstice i:last-child {
+  left: 68%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-reduced-motion]) .solstice i {
+    animation: winter-wick 3.4s ease-in-out alternate infinite;
+  }
+  html:not([data-reduced-motion]) .solstice[data-drift="true"] i:last-child {
+    animation: winter-drift 9s infinite;
+  }
+  .solstice[data-paused] i {
+    animation-play-state: paused !important;
+  }
+}
+@keyframes winter-wick {
+  to {
+    opacity: 0.18;
+    transform: scale(0.7);
+  }
+}
+@keyframes winter-drift {
+  0%,
+  65% {
+    opacity: 0;
+    transform: translate(-12px, -5px);
+  }
+  78% {
+    opacity: 0.78;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(3px, 12px);
+  }
+}
+html[data-color-theme^="christmas-"] :is(.cabinet, .atelier) {
+  --gilt: var(--accent-highlight);
+}
+html[data-color-theme^="christmas-"] :is(.cabinet, .atelier)::before,
+.winter-bough {
+  display: none;
+}
+html[data-color-theme^="christmas-"] :is(.cabinet, .atelier)::before,
+html[data-color-theme^="christmas-"] .winter-bough {
+  content: "";
+  display: block;
+  width: 100%;
+  height: 52px;
+  background: url(/cosmetics/garland.svg) center top/480px auto repeat-x;
+  pointer-events: none;
+}
+html[data-color-theme^="christmas-"]
+  :is(
+    .editorial-card,
+    .bento-surface,
+    .glass-card,
+    [role="dialog"],
+    dialog,
+    .atelier .exhibit,
+    [role="menu"],
+    [role="listbox"]
+  ) {
+  border-color: color-mix(in srgb, var(--border) 68%, #d6ac61);
+  background-color: var(--surface-1);
+}
+html[data-color-theme^="christmas-"] :is(input, select, textarea, [role="tooltip"]) {
+  border-color: var(--border);
+  accent-color: var(--accent);
+}
+html[data-color-theme^="christmas-"] :is(aside, footer, [data-nav-chrome]) {
+  --border: color-mix(in srgb, var(--border-theme) 65%, #c99e53);
+}
+html[data-color-theme^="christmas-"] :is(aside, footer) {
+  background-image: linear-gradient(140deg, var(--accent-secondary-soft), transparent 45%);
+}
+html[data-color-theme^="christmas-"] .folio-cover[data-tone="dark"] {
+  --folio: #0d241e;
+  --foil: #fff6dd;
+}
+html[data-color-theme^="christmas-"] .folio-cover[data-tone="light"] {
+  --folio: #faf4e5;
+  --foil: #133729;
+}
+
+body:has(.cabinet, .atelier, .winter-bough) .solstice {
+  background-image: none;
+  top: 3px;
+}

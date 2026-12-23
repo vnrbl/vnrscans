@@ -288,6 +288,7 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
   const { settings, updateSettings } = useReaderSettings();
 
   const [activeTab, setActiveTab] = useState<ProfileTab>(initialTab);
+  useEffect(()=>{if(new URLSearchParams(location.search).has("edition"))setActiveTab("badges")},[]);
   const [bmFilter, setBmFilter] = useState<BookmarkStatus>("all");
   const [prefs, setPrefs] = useState<LocalProfilePrefs>(() => loadLocalProfilePrefs());
   const prefsRef = useRef(prefs);
@@ -966,7 +967,7 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
         )}
 
         {activeTab!=="customize"&&activeTab!=="badges"&&<>
-        <ProfileFrameShell frameId={outfit?.profileFrameId} effectId={outfit?.profileEffectId}>
+        <ProfileFrameShell proof={outfit ?? undefined} frameId={outfit?.profileFrameId} effectId={outfit?.profileEffectId}>
         <div className="editorial-card overflow-hidden rounded-3xl border border-white/10 bg-[var(--surface-1)]/95">
           <div className="group/banner relative h-40 sm:h-60 w-full overflow-hidden bg-black">
             {bannerIsGradient ? (
@@ -1140,8 +1141,8 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
                     <h1 className="max-w-full text-xl sm:text-2xl font-black text-foreground tracking-tight">
                       <IdentityName name={displayName} outfit={outfit}/>
                     </h1>
-                    <CosmeticTagChip tagId={outfit?.tagId}/>
-                    <CosmeticTitleLine titleId={outfit?.titleId}/>
+                    <CosmeticTagChip labels={outfit?.rankLabels} tagId={outfit?.tagId}/>
+                    <CosmeticTitleLine labels={outfit?.rankLabels} titleId={outfit?.titleId}/>
                     {!outfit?.titleId&&<PresetTitle label={prefs.readerTitle}/>}
                   </div>
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground font-mono">
