@@ -45,18 +45,28 @@ export const Link = React.forwardRef<HTMLAnchorElement, any>(function Link(
   }
 
   const router = useRouter();
+  const prefetchedRef = React.useRef(false);
 
-  const handleMouseEnter = (e: React.MouseEvent<HTMLAnchorElement>) => {
+  const triggerPrefetch = () => {
+    if (prefetchedRef.current) return;
     if (href && typeof href === "string" && href.startsWith("/")) {
+      prefetchedRef.current = true;
       try { router.prefetch(href); } catch {}
     }
+  };
+
+  const handleMouseEnter = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    triggerPrefetch();
     props.onMouseEnter?.(e);
   };
 
+  const handleFocus = (e: React.FocusEvent<HTMLAnchorElement>) => {
+    triggerPrefetch();
+    props.onFocus?.(e);
+  };
+
   const handleTouchStart = (e: React.TouchEvent<HTMLAnchorElement>) => {
-    if (href && typeof href === "string" && href.startsWith("/")) {
-      try { router.prefetch(href); } catch {}
-    }
+    triggerPrefetch();
     props.onTouchStart?.(e);
   };
 
@@ -65,8 +75,9 @@ export const Link = React.forwardRef<HTMLAnchorElement, any>(function Link(
       ref={ref}
       href={href}
       className={finalClassName}
-      prefetch={props.prefetch ?? (typeof href === "string" && href.startsWith("/"))}
+      prefetch={props.prefetch ?? false}
       onMouseEnter={handleMouseEnter}
+      onFocus={handleFocus}
       onTouchStart={handleTouchStart}
       {...mergedProps}
     >

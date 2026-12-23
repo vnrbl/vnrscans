@@ -50,14 +50,15 @@ function SearchPageContent() {
 
   const userResults = useQuery({
     queryKey: ["search-users", cleanUserTerm],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       if (!cleanUserTerm) return [];
       const { data, error } = await supabase
         .from("profiles")
         .select("user_id,username,display_name,avatar_url,user_level,reading_streak,reader_title")
         .or(`username.ilike.%${cleanUserTerm}%,display_name.ilike.%${cleanUserTerm}%`)
         .not("username", "is", null)
-        .limit(12);
+        .limit(12)
+        .abortSignal(signal);
       if (error) throw error;
       return data ?? [];
     },
@@ -67,7 +68,7 @@ function SearchPageContent() {
 
   const results = useQuery({
     queryKey: ["search", q],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       if (!prepared.primaryTerm || prepared.primaryTerm.length < 2) return [];
       const searchFilter = buildSeriesSearchOrFilter(prepared.terms);
       if (!searchFilter) return [];
@@ -76,7 +77,8 @@ function SearchPageContent() {
         .from("series")
         .select("id,slug,title,alternative_titles,description,cover_url,type,rating_average,status,view_count,author,artist,is_trending")
         .eq("is_hidden", false)
-        .or(searchFilter);
+        .or(searchFilter)
+        .abortSignal(signal);
       if (error) throw error;
       return rankSeriesResults(data ?? [], prepared);
     },
@@ -85,7 +87,7 @@ function SearchPageContent() {
   });
 
   return (
-    <div className="container mx-auto px-4 sm:px-6 md:px-8 lg:px-12 xl:px-16 py-8">
+    <div className="container mx-auto min-h-[75vh] px-4 sm:px-6 md:px-8 lg:px-12 xl:px-16 py-8">
       <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Search</h1>
       <div className="relative my-6">
         <SearchIcon className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -154,7 +156,7 @@ function SearchPageContent() {
 export default function SearchPage() {
   return (
     <Suspense fallback={
-      <div className="container mx-auto px-4 py-8">
+      <div className="container mx-auto min-h-[75vh] px-4 py-8">
         <h1 className="text-2xl font-bold tracking-tight md:text-3xl animate-pulse">Loading Search...</h1>
       </div>
     }>

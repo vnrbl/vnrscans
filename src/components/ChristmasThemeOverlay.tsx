@@ -158,7 +158,11 @@ function createGlacierCrystalSprite(variant: number, size = 84): HTMLCanvasEleme
  * - Soft pine/crimson/glacier-blue corner aurora wash
  * - 60fps faceted crystalline glacier snowflake fall (offscreen pre-rendered sprites)
  */
-export function ChristmasThemeOverlay() {
+export function ChristmasThemeOverlay({
+  snowfall = true,
+}: {
+  snowfall?: boolean;
+} = {}) {
   const { settings } = useReaderSettings();
   const pathname = usePathname();
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -166,6 +170,7 @@ export function ChristmasThemeOverlay() {
   const isChristmas = settings.colorTheme === "christmas-noir";
   const isReader = isReaderLayoutPath(pathname);
   const showSnow =
+    snowfall &&
     isChristmas &&
     settings.snowfallEnabled !== false &&
     !settings.reducedMotion;

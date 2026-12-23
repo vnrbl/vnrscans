@@ -1,5 +1,6 @@
 "use client";
 
+import { IntentLink } from "@/components/perf/IntentLink";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Search, LayoutGrid, List, Star, X, BookOpen, Check, Layers, Infinity as InfinityIcon, Loader2, ArrowUp } from "lucide-react";
 import { supabase, isSupabaseConfigured } from "@/integrations/supabase/client";
@@ -493,10 +494,8 @@ function BrowsePageContent({ initialData }: { initialData?: BrowseInitialData })
   const allManhwa = useQuery({
     queryKey: ["browse-manhwa", typeFilters, statusFilter, contentRating, genreFilters, tagFilters, sortBy, duration, debouncedSearchQuery, groupFilter],
     initialData: isDefaultBrowseState ? initialData?.defaultManhwa : undefined,
-    initialDataUpdatedAt: 0,
-    refetchOnMount: true,
-    refetchOnWindowFocus: true,
-    queryFn: async () => {
+    staleTime: 1000 * 60,
+    queryFn: async ({ signal }) => {
       if (!isSupabaseConfigured()) {
         let items = [...getDemoBrowseInitialData().defaultManhwa];
         if (typeFilters.length > 0) {
@@ -629,7 +628,7 @@ function BrowsePageContent({ initialData }: { initialData?: BrowseInitialData })
       }
 
       // Fetch all series from DB without artificial small limits
-      const { data, error } = await query;
+      const { data, error } = await query.abortSignal(signal);
       if (error) throw error;
       
       const fetchedSeries = data ?? [];
@@ -640,7 +639,8 @@ function BrowsePageContent({ initialData }: { initialData?: BrowseInitialData })
           .from("chapters")
           .select("series_id,chapter_number")
           .in("series_id", fetchedSeries.map((s: any) => s.id))
-          .eq("status", "published");
+          .eq("status", "published")
+          .abortSignal(signal);
 
         const uniqueChaptersBySeries = new Map<string, Set<number>>();
         (chapters ?? []).forEach((chapter: any) => {
@@ -710,7 +710,6 @@ function BrowsePageContent({ initialData }: { initialData?: BrowseInitialData })
       
       return debouncedSearchQuery ? rankSeriesResults(filtered, preparedSearch) : filtered;
     },
-    staleTime: 1000 * 5, // 5s stale time for snappy browsing always in sync with DB
     gcTime: 1000 * 60 * 20,
   });
 
@@ -1285,7 +1284,7 @@ function SeriesList({ items, loading, rankOffset = 0 }: { items?: any[]; loading
   return (
     <div className="space-y-3">
       {items.map((s, index) => (
-        <Link
+        <IntentLink
           key={s.id}
           href={`/title/${s.slug}`}
           className="glass-card group flex gap-4 rounded-[4px] p-3.5 hover-lift transition-all"
@@ -1361,7 +1360,7 @@ function SeriesList({ items, loading, rankOffset = 0 }: { items?: any[]; loading
               </p>
             )}
           </div>
-        </Link>
+        </IntentLink>
       ))}
     </div>
   );

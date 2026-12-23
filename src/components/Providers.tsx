@@ -23,7 +23,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { supabase, isSupabaseConfigured } from "@/integrations/supabase/client";
 import { SmoothScrollProvider } from "@/components/motion/SmoothScrollProvider";
 import { ChristmasThemeOverlay } from "@/components/ChristmasThemeOverlay";
-import { GlobalDiceRollModal } from "@/components/DiceRollOverlay";
+import { WebVitalsReporter } from "@/components/perf/WebVitalsReporter";
 import { isReaderLayoutPath } from "@/lib/layout";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import { ReaderSettingsProvider } from "@/contexts/ReaderSettingsContext";
@@ -31,6 +31,11 @@ import { AuthProvider } from "@/hooks/useAuth";
 import { NavigationProgress } from "@/components/NavigationProgress";
 
 import { ProcessingTaskProvider } from "@/contexts/ProcessingTaskContext";
+
+const GlobalDiceRollModal = dynamic(
+  () => import("@/components/DiceRollOverlay").then((m) => m.GlobalDiceRollModal),
+  { ssr: false }
+);
 
 const CommandSearchModal = dynamic(
   () => import("@/components/CommandSearchModal").then((m) => m.CommandSearchModal),
@@ -82,6 +87,14 @@ function AppShell({ children }: { children: ReactNode }) {
   const [navbarVariant, setNavbarVariant] = useState<SiteNavbarVariant>(
     TEMPLATE_CONFIG.defaultNavbar
   );
+  // Only load the DiceRollOverlay chunk once the user actually opens it.
+  const [diceModalLoaded, setDiceModalLoaded] = useState(false);
+
+  useEffect(() => {
+    const onOpenDice = () => setDiceModalLoaded(true);
+    window.addEventListener("open-dice-roll", onOpenDice, { once: true });
+    return () => window.removeEventListener("open-dice-roll", onOpenDice);
+  }, []);
 
   const useIsoLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
@@ -132,8 +145,9 @@ function AppShell({ children }: { children: ReactNode }) {
   if (bare) {
     return (
       <SmoothScrollProvider>
-        <ChristmasThemeOverlay />
+        <ChristmasThemeOverlay snowfall={!isReaderLayoutPath(pathname)} />
         <NavigationProgress />
+        <WebVitalsReporter />
         {children}
         <Toaster />
         <CommandSearchModal />
@@ -142,6 +156,13 @@ function AppShell({ children }: { children: ReactNode }) {
     );
   }
 
+  const ambientBgSrc =
+    liveSettings.siteAmbientBgUrl &&
+    !liveSettings.siteAmbientBgUrl.startsWith("/brand/mommyscans-footer-bg.jpg")
+      ? liveSettings.siteAmbientBgUrl
+      : "/brand/opt/mommyscans-footer-bg-960.webp";
+  const isDefaultAmbient = ambientBgSrc.startsWith("/brand/opt/mommyscans-footer-bg-");
+
   const ambientBackdrop =
     liveSettings.enableAmbientBg && liveSettings.siteAmbientBgUrl ? (
       <div
@@ -149,7 +170,18 @@ function AppShell({ children }: { children: ReactNode }) {
         className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
       >
         <img
-          src={liveSettings.siteAmbientBgUrl}
+          src={ambientBgSrc}
+          srcSet={
+            isDefaultAmbient
+              ? "/brand/opt/mommyscans-footer-bg-960.webp 960w, /brand/opt/mommyscans-footer-bg-1920.webp 1920w"
+              : undefined
+          }
+          sizes="100vw"
+          width={1920}
+          height={1080}
+          loading="lazy"
+          decoding="async"
+          fetchPriority="low"
           alt=""
           className="h-full w-full object-cover object-top opacity-[0.18] saturate-110 scale-105"
         />
@@ -178,7 +210,8 @@ function AppShell({ children }: { children: ReactNode }) {
             <Footer />
           </div>
           <MobileBottomNav />
-          <GlobalDiceRollModal />
+          <WebVitalsReporter />
+          {diceModalLoaded && <GlobalDiceRollModal initialOpen />}
           <Toaster />
           <PwaInstallPrompt />
         </div>
@@ -202,7 +235,8 @@ function AppShell({ children }: { children: ReactNode }) {
           <Footer />
         </div>
         <MobileBottomNav />
-        <GlobalDiceRollModal />
+        <WebVitalsReporter />
+        {diceModalLoaded && <GlobalDiceRollModal initialOpen />}
         <Toaster />
         <PwaInstallPrompt />
       </div>
