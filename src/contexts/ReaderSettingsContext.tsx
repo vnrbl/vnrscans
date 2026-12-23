@@ -2,9 +2,14 @@
 
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import {
+  ALL_RESOLVED_THEME_KEYS,
+  READER_BACKGROUND_PRESETS,
   SITE_COLOR_THEMES,
   TEMPLATE_CONFIG,
+  migrateThemeKey,
   type AccentPresetKey,
+  type ReaderBackgroundMode,
+  type ResolvedThemeKey,
   type SiteColorThemeKey,
 } from "@/config/template";
 import { isSupabaseConfigured, supabase } from "@/integrations/supabase/client";
@@ -31,7 +36,9 @@ export interface ReaderSettings {
   smoothScroll: boolean;
   reducedMotion: boolean;
   accentPreset: AccentPresetKey;
+  themeMode: "system" | "custom";
   colorTheme: SiteColorThemeKey;
+  readerBgMode: ReaderBackgroundMode;
   customAccentHex: string;
   customSecondaryHex: string;
   customHighlightHex: string;
@@ -82,7 +89,9 @@ const defaultSettings: ReaderSettings = {
   smoothScroll: true,
   reducedMotion: false,
   accentPreset: TEMPLATE_CONFIG.defaultAccent,
+  themeMode: "custom",
   colorTheme: TEMPLATE_CONFIG.defaultColorTheme,
+  readerBgMode: "theme",
   customAccentHex: "",
   customSecondaryHex: "",
   customHighlightHex: "",
@@ -249,13 +258,19 @@ function isLightHex(hex: string): boolean {
   return (r * 299 + g * 587 + b * 114) / 1000 > 180;
 }
 
+function resolveEffectiveThemeKey(settings: Pick<ReaderSettings, "themeMode" | "colorTheme">): ResolvedThemeKey {
+  if (settings.themeMode === "system" && typeof window !== "undefined") {
+    const prefersDark = window.matchMedia?.("(prefers-color-scheme: dark)")?.matches ?? true;
+    return prefersDark ? "obsidian" : "paper-light";
+  }
+  return migrateThemeKey(settings.colorTheme, "obsidian");
+}
+
 function applyGlobalAppearance(settings: ReaderSettings) {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
-  const themeDef =
-    SITE_COLOR_THEMES[settings.colorTheme] ||
-    SITE_COLOR_THEMES[TEMPLATE_CONFIG.defaultColorTheme] ||
-    SITE_COLOR_THEMES["christmas-noir"];
+  const resolvedKey = resolveEffectiveThemeKey(settings);
+  const themeDef = SITE_COLOR_THEMES[resolvedKey] || SITE_COLOR_THEMES.obsidian;
 
   const primaryHex = isValidHex(settings.customAccentHex)
     ? settings.customAccentHex.trim()
@@ -266,15 +281,20 @@ function applyGlobalAppearance(settings: ReaderSettings) {
   const highlightHex = isValidHex(settings.customHighlightHex)
     ? settings.customHighlightHex.trim()
     : themeDef.highlightHex;
-  const primaryFg = isLightHex(primaryHex) ? "#0a0a0d" : "#ffffff";
-  const secondaryFg = isLightHex(secondaryHex) ? "#0a0a0d" : "#ffffff";
+  const hasCustomPrimary = isValidHex(settings.customAccentHex);
+  const primaryFg = hasCustomPrimary
+    ? isLightHex(primaryHex)
+      ? "#0D0E11"
+      : "#FFFFFF"
+    : themeDef.onAccent;
+  const accentTextHex = hasCustomPrimary ? primaryHex : themeDef.accentText;
+  const secondaryFg = isLightHex(secondaryHex) ? "#0D0E11" : "#FFFFFF";
   const isLightMode = themeDef.mode === "light";
 
   // 60% — Base Canvas, Surface Ladder, Ink & Border Tokens
-  const surface3 = `color-mix(in srgb, ${themeDef.surfaceElevated} 88%, ${themeDef.fg})`;
-  const borderSubtle = isLightMode ? "rgba(15,23,42,0.08)" : "rgba(255,255,255,0.07)";
-  const borderDefault = themeDef.border;
-  const borderStrong = isLightMode ? "rgba(15,23,42,0.22)" : `color-mix(in srgb, ${primaryHex} 38%, rgba(255,255,255,0.2))`;
+  const borderStrong = isLightMode
+    ? "rgba(24,25,29,0.24)"
+    : `color-mix(in srgb, ${primaryHex} 38%, rgba(255,255,255,0.22))`;
 
   root.style.setProperty("--bg-canvas", themeDef.bg);
   root.style.setProperty("--background", themeDef.bg);
@@ -283,65 +303,84 @@ function applyGlobalAppearance(settings: ReaderSettings) {
   root.style.setProperty("--surface-theme", themeDef.surface);
   root.style.setProperty("--surface-1", themeDef.surface);
   root.style.setProperty("--surface-2", themeDef.surfaceElevated);
-  root.style.setProperty("--surface-3", surface3);
+  root.style.setProperty("--surface-3", themeDef.surface3);
   root.style.setProperty("--surface-elevated", themeDef.surfaceElevated);
   root.style.setProperty("--secondary", themeDef.surfaceElevated);
   root.style.setProperty("--muted", themeDef.surfaceElevated);
-  root.style.setProperty("--input", isLightMode ? "#ffffff" : `color-mix(in srgb, ${themeDef.surface} 85%, ${themeDef.fg} 6%)`);
+  root.style.setProperty("--input", isLightMode ? "#FFFFFF" : themeDef.surfaceElevated);
   root.style.setProperty("--sidebar", themeDef.sidebar);
   root.style.setProperty("--sidebar-accent", themeDef.surfaceElevated);
-  root.style.setProperty("--sidebar-border", borderDefault);
+  root.style.setProperty("--sidebar-border", themeDef.border);
   root.style.setProperty("--sidebar-foreground", themeDef.fg);
   root.style.setProperty("--sidebar-primary", primaryHex);
   root.style.setProperty("--sidebar-primary-foreground", primaryFg);
   root.style.setProperty("--sidebar-ring", primaryHex);
-  root.style.setProperty("--border", borderDefault);
-  root.style.setProperty("--border-theme", borderDefault);
-  root.style.setProperty("--border-subtle", borderSubtle);
-  root.style.setProperty("--border-default", borderDefault);
+  root.style.setProperty("--border", themeDef.border);
+  root.style.setProperty("--border-theme", themeDef.border);
+  root.style.setProperty("--border-subtle", themeDef.borderSubtle);
+  root.style.setProperty("--border-default", themeDef.border);
   root.style.setProperty("--border-strong", borderStrong);
+  root.style.setProperty("--divider", themeDef.divider);
   root.style.setProperty("--foreground", themeDef.fg);
   root.style.setProperty("--text-primary", themeDef.fg);
-  root.style.setProperty("--text-secondary", `color-mix(in srgb, ${themeDef.fg} 80%, ${themeDef.fgMuted})`);
+  root.style.setProperty("--text-secondary", themeDef.fgSecondary);
   root.style.setProperty("--card-foreground", themeDef.fg);
   root.style.setProperty("--popover-foreground", themeDef.fg);
   root.style.setProperty("--secondary-foreground", themeDef.fg);
   root.style.setProperty("--muted-foreground", themeDef.fgMuted);
   root.style.setProperty("--text-muted", themeDef.fgMuted);
 
-  // 30% — Primary Brand Accent + derived soft/border/glow shades
+  // 30% — Primary Brand Accent + derived shades
   root.style.setProperty("--primary", primaryHex);
   root.style.setProperty("--primary-foreground", primaryFg);
   root.style.setProperty("--accent", primaryHex);
+  root.style.setProperty("--accent-text", accentTextHex);
   root.style.setProperty("--accent-foreground", primaryFg);
   root.style.setProperty("--ring", primaryHex);
   root.style.setProperty("--accent-hex", primaryHex);
   root.style.setProperty("--accent-primary", primaryHex);
-  root.style.setProperty("--accent-soft", `color-mix(in srgb, ${primaryHex} 16%, transparent)`);
-  root.style.setProperty("--accent-border", `color-mix(in srgb, ${primaryHex} 45%, transparent)`);
-  root.style.setProperty("--accent-glow", `color-mix(in srgb, ${primaryHex} 32%, transparent)`);
+  root.style.setProperty("--accent-soft", `color-mix(in srgb, ${primaryHex} 14%, transparent)`);
+  root.style.setProperty("--accent-border", `color-mix(in srgb, ${primaryHex} 42%, transparent)`);
+  root.style.setProperty("--accent-glow", `color-mix(in srgb, ${primaryHex} 24%, transparent)`);
 
   // 10% — Harmonized Secondary & Highlight Companion Pair + derived shades
   root.style.setProperty("--accent-secondary", secondaryHex);
   root.style.setProperty("--accent-secondary-foreground", secondaryFg);
-  root.style.setProperty("--accent-secondary-soft", `color-mix(in srgb, ${secondaryHex} 16%, transparent)`);
-  root.style.setProperty("--accent-secondary-border", `color-mix(in srgb, ${secondaryHex} 42%, transparent)`);
-  root.style.setProperty("--accent-secondary-glow", `color-mix(in srgb, ${secondaryHex} 28%, transparent)`);
+  root.style.setProperty("--accent-secondary-soft", `color-mix(in srgb, ${secondaryHex} 14%, transparent)`);
+  root.style.setProperty("--accent-secondary-border", `color-mix(in srgb, ${secondaryHex} 40%, transparent)`);
+  root.style.setProperty("--accent-secondary-glow", `color-mix(in srgb, ${secondaryHex} 22%, transparent)`);
 
   root.style.setProperty("--accent-highlight", highlightHex);
-  root.style.setProperty("--accent-highlight-soft", `color-mix(in srgb, ${highlightHex} 16%, transparent)`);
-  root.style.setProperty("--accent-highlight-border", `color-mix(in srgb, ${highlightHex} 42%, transparent)`);
-  root.style.setProperty("--accent-highlight-glow", `color-mix(in srgb, ${highlightHex} 28%, transparent)`);
+  root.style.setProperty("--accent-highlight-soft", `color-mix(in srgb, ${highlightHex} 14%, transparent)`);
+  root.style.setProperty("--accent-highlight-border", `color-mix(in srgb, ${highlightHex} 40%, transparent)`);
+  root.style.setProperty("--accent-highlight-glow", `color-mix(in srgb, ${highlightHex} 22%, transparent)`);
+
+  // Independent WCAG-verified Semantic Status Tokens
+  root.style.setProperty("--status-success", themeDef.status.success);
+  root.style.setProperty("--status-info", themeDef.status.info);
+  root.style.setProperty("--status-warning", themeDef.status.warning);
+  root.style.setProperty("--status-danger", themeDef.status.danger);
+
+  // Independent Reader Background Preset
+  const rPreset = READER_BACKGROUND_PRESETS[settings.readerBgMode || "theme"];
+  root.style.setProperty(
+    "--reader-canvas-bg",
+    settings.readerBgMode && settings.readerBgMode !== "theme"
+      ? rPreset.bg
+      : settings.readerBgColor || themeDef.bg
+  );
 
   // Charts synced to 3-color theme triad
   root.style.setProperty("--chart-1", primaryHex);
   root.style.setProperty("--chart-2", secondaryHex);
   root.style.setProperty("--chart-3", highlightHex);
-  root.style.setProperty("--chart-4", `color-mix(in srgb, ${primaryHex} 60%, ${secondaryHex})`);
-  root.style.setProperty("--chart-5", `color-mix(in srgb, ${primaryHex} 60%, ${highlightHex})`);
+  root.style.setProperty("--chart-4", themeDef.status.success);
+  root.style.setProperty("--chart-5", themeDef.status.info);
 
   root.style.colorScheme = themeDef.mode;
+  root.style.accentColor = primaryHex;
   root.setAttribute("data-color-theme", themeDef.key);
+  root.setAttribute("data-theme-mode", themeDef.mode);
   root.classList.remove("dark", "light");
   root.classList.add(themeDef.mode);
 
@@ -388,6 +427,7 @@ export function ReaderSettingsProvider({ children }: { children: React.ReactNode
         initial = {
           ...defaultSettings,
           ...parsed,
+          colorTheme: migrateThemeKey(parsed?.colorTheme, defaultSettings.colorTheme as ResolvedThemeKey),
           deviceWidths: {
             ...defaultSettings.deviceWidths,
             ...(parsed?.deviceWidths || {}),
@@ -409,8 +449,8 @@ export function ReaderSettingsProvider({ children }: { children: React.ReactNode
         .then((data: any) => {
           if (!data?.configured) return;
           const patch: Partial<ReaderSettings> = {};
-          if (data.defaultColorTheme && SITE_COLOR_THEMES[data.defaultColorTheme as SiteColorThemeKey]) {
-            patch.colorTheme = data.defaultColorTheme as SiteColorThemeKey;
+          if (data.defaultColorTheme && ALL_RESOLVED_THEME_KEYS.includes(migrateThemeKey(data.defaultColorTheme))) {
+            patch.colorTheme = migrateThemeKey(data.defaultColorTheme);
           }
           if (data.customAccentHex) patch.customAccentHex = data.customAccentHex;
           if (data.customSecondaryHex) patch.customSecondaryHex = data.customSecondaryHex;
@@ -441,10 +481,11 @@ export function ReaderSettingsProvider({ children }: { children: React.ReactNode
           ? (data.reader_settings as Partial<ReaderSettings>)
           : {}) as Partial<ReaderSettings>;
         const remoteTheme =
-          typeof data.theme_preference === "string" &&
-          SITE_COLOR_THEMES[data.theme_preference as SiteColorThemeKey]
-            ? (data.theme_preference as SiteColorThemeKey)
-            : remote.colorTheme;
+          typeof data.theme_preference === "string"
+            ? migrateThemeKey(data.theme_preference, defaultSettings.colorTheme as ResolvedThemeKey)
+            : remote.colorTheme
+              ? migrateThemeKey(remote.colorTheme, defaultSettings.colorTheme as ResolvedThemeKey)
+              : undefined;
         if (Object.keys(remote).length === 0 && !remoteTheme) return;
         setSettings((prev) => {
           const merged: ReaderSettings = {
@@ -484,6 +525,15 @@ export function ReaderSettingsProvider({ children }: { children: React.ReactNode
       applyGlobalAppearance(settings);
     }
   }, [settings, mounted]);
+
+  // Follow OS color-scheme live when user chooses System / Auto
+  useEffect(() => {
+    if (!mounted || settings.themeMode !== "system" || typeof window === "undefined") return;
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const onChange = () => applyGlobalAppearance(settings);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, [mounted, settings]);
 
   const updateSettings = (newSettings: Partial<ReaderSettings>) => {
     setSettings((prev) => {

@@ -1,0 +1,688 @@
+/**
+ * Canonical VNRScans Theme Collection (WCAG 2.2 AA Adapted)
+ *
+ * Single source of truth for:
+ *  - 10 curated editorial & classic-editor-inspired themes (Obsidian default,
+ *    Midnight OLED, Paper Light, Manga Sepia, Nord Frost, Catppuccin Mocha,
+ *    Catppuccin Latte, Dracula, Tokyo Night, Gruvbox)
+ *  - 8 preserved legacy/signature themes so existing user preferences migrate
+ *    cleanly without loss
+ *  - Explicit independent semantic status colors (success, info, warning, danger)
+ *    that never get clobbered by a theme's primary brand accent
+ *  - Legacy key migration helper (`pure-oled` -> `midnight-oled`,
+ *    `clean-paper` -> `paper-light`)
+ */
+
+export type CuratedThemeKey =
+  | "obsidian"
+  | "midnight-oled"
+  | "paper-light"
+  | "manga-sepia"
+  | "nord-frost"
+  | "catppuccin-mocha"
+  | "catppuccin-latte"
+  | "dracula"
+  | "tokyo-night"
+  | "gruvbox";
+
+export type LegacyThemeKey =
+  | "atsu-default"
+  | "christmas-noir"
+  | "obsidian-violet"
+  | "midnight-cyan"
+  | "crimson-noir"
+  | "murim-jade"
+  | "solar-amber"
+  | "monochrome-studio";
+
+export type SiteColorThemeKey =
+  | CuratedThemeKey
+  | LegacyThemeKey
+  | "pure-oled"
+  | "clean-paper";
+
+export type ResolvedThemeKey = CuratedThemeKey | LegacyThemeKey;
+
+export type ReaderBackgroundMode = "theme" | "black" | "graphite" | "sepia" | "white";
+
+export interface SiteColorTheme {
+  key: ResolvedThemeKey;
+  label: string;
+  description: string;
+  group: "curated" | "classic";
+  mode: "dark" | "light";
+  bg: string;
+  surface: string;
+  surfaceElevated: string;
+  surface3: string;
+  sidebar: string;
+  border: string;
+  borderSubtle: string;
+  divider: string;
+  fg: string;
+  fgSecondary: string;
+  fgMuted: string;
+  accentHex: string;
+  accentText: string;
+  onAccent: string;
+  secondaryHex: string;
+  highlightHex: string;
+  status: {
+    success: string;
+    info: string;
+    warning: string;
+    danger: string;
+  };
+  sourceNote?: string;
+}
+
+export const READER_BACKGROUND_PRESETS: Record<
+  ReaderBackgroundMode,
+  { key: ReaderBackgroundMode; label: string; bg: string; fg: string }
+> = {
+  theme: { key: "theme", label: "Match Theme", bg: "var(--background)", fg: "var(--foreground)" },
+  black: { key: "black", label: "OLED Black", bg: "#000000", fg: "#ECEEF2" },
+  graphite: { key: "graphite", label: "Graphite", bg: "#14161B", fg: "#ECEEF2" },
+  sepia: { key: "sepia", label: "Warm Paper", bg: "#F3EAD8", fg: "#2B2118" },
+  white: { key: "white", label: "Clean White", bg: "#FAF9F7", fg: "#18191D" },
+};
+
+export const SITE_COLOR_THEMES: Record<ResolvedThemeKey, SiteColorTheme> = {
+  obsidian: {
+    key: "obsidian",
+    label: "Obsidian",
+    description: "Graphite dark surfaces with restrained vermilion editorial accent",
+    group: "curated",
+    mode: "dark",
+    bg: "#0D0E11",
+    surface: "#14161B",
+    surfaceElevated: "#1C1F26",
+    surface3: "#252932",
+    sidebar: "#101216",
+    border: "#2A2F3A",
+    borderSubtle: "rgba(255,255,255,0.07)",
+    divider: "#20242D",
+    fg: "#F2F3F5",
+    fgSecondary: "#C8CDD8",
+    fgMuted: "#969DAB",
+    accentHex: "#C93A28",
+    accentText: "#F2705C",
+    onAccent: "#FFFFFF",
+    secondaryHex: "#4F8EF7",
+    highlightHex: "#EAB308",
+    status: {
+      success: "#34D399",
+      info: "#60A5FA",
+      warning: "#FBBF24",
+      danger: "#F87171",
+    },
+    sourceNote: "Original VNRScans default editorial palette",
+  },
+  "midnight-oled": {
+    key: "midnight-oled",
+    label: "Midnight OLED",
+    description: "True #000000 canvas with minimal chrome for late-night reading",
+    group: "curated",
+    mode: "dark",
+    bg: "#000000",
+    surface: "#0A0B0E",
+    surfaceElevated: "#13151B",
+    surface3: "#1D2029",
+    sidebar: "#050608",
+    border: "#242833",
+    borderSubtle: "rgba(255,255,255,0.08)",
+    divider: "#191C24",
+    fg: "#ECEEF2",
+    fgSecondary: "#C2C7D1",
+    fgMuted: "#9198A8",
+    accentHex: "#C93A28",
+    accentText: "#F2705C",
+    onAccent: "#FFFFFF",
+    secondaryHex: "#38BDF8",
+    highlightHex: "#F59E0B",
+    status: {
+      success: "#34D399",
+      info: "#38BDF8",
+      warning: "#FBBF24",
+      danger: "#F87171",
+    },
+  },
+  "paper-light": {
+    key: "paper-light",
+    label: "Paper Light",
+    description: "Warm-white print paper, charcoal ink, and muted vermilion",
+    group: "curated",
+    mode: "light",
+    bg: "#F7F5F0",
+    surface: "#FFFFFF",
+    surfaceElevated: "#EFECE5",
+    surface3: "#E6E1D6",
+    sidebar: "#F1EEE8",
+    border: "#D8D1C5",
+    borderSubtle: "rgba(24,25,29,0.08)",
+    divider: "#E5E0D6",
+    fg: "#18191D",
+    fgSecondary: "#383B44",
+    fgMuted: "#595E6B",
+    accentHex: "#B83322",
+    accentText: "#A82C1D",
+    onAccent: "#FFFFFF",
+    secondaryHex: "#1B6B5F",
+    highlightHex: "#9A5B06",
+    status: {
+      success: "#166534",
+      info: "#1D4ED8",
+      warning: "#92400E",
+      danger: "#B91C1C",
+    },
+  },
+  "manga-sepia": {
+    key: "manga-sepia",
+    label: "Manga Sepia",
+    description: "Warm tankobon parchment with deep espresso ink (artwork stays untinted)",
+    group: "curated",
+    mode: "light",
+    bg: "#F3EAD8",
+    surface: "#FAF4E8",
+    surfaceElevated: "#E9DEC7",
+    surface3: "#DED0B4",
+    sidebar: "#EDE3CE",
+    border: "#CFBE9E",
+    borderSubtle: "rgba(43,33,24,0.10)",
+    divider: "#DFD2B8",
+    fg: "#2B2118",
+    fgSecondary: "#4A3A2B",
+    fgMuted: "#655340",
+    accentHex: "#9E3524",
+    accentText: "#8F2F20",
+    onAccent: "#FFFFFF",
+    secondaryHex: "#265E4F",
+    highlightHex: "#87530E",
+    status: {
+      success: "#1E5E3A",
+      info: "#244C7A",
+      warning: "#854D0E",
+      danger: "#991B1B",
+    },
+  },
+  "nord-frost": {
+    key: "nord-frost",
+    label: "Nord Frost",
+    description: "Muted Polar Night slate with cool Frost icy-blue accents",
+    group: "curated",
+    mode: "dark",
+    bg: "#2E3440",
+    surface: "#353C4A",
+    surfaceElevated: "#3E4656",
+    surface3: "#464F61",
+    sidebar: "#292E39",
+    border: "#4C566A",
+    borderSubtle: "rgba(236,239,244,0.09)",
+    divider: "#434C5E",
+    fg: "#ECEFF4",
+    fgSecondary: "#D8DEE9",
+    fgMuted: "#B7C1D3",
+    accentHex: "#88C0D0",
+    accentText: "#8FCDDD",
+    onAccent: "#1D222B",
+    secondaryHex: "#81A1C1",
+    highlightHex: "#EBCB8B",
+    status: {
+      success: "#A3BE8C",
+      info: "#88C0D0",
+      warning: "#EBCB8B",
+      danger: "#F29BA3",
+    },
+    sourceNote: "Inspired by Nord (nordtheme.com), adjusted for WCAG 2.2 AA web contrast",
+  },
+  "catppuccin-mocha": {
+    key: "catppuccin-mocha",
+    label: "Catppuccin Mocha",
+    description: "Soft charcoal base with calm Mauve and Sapphire pastel accents",
+    group: "curated",
+    mode: "dark",
+    bg: "#1E1E2E",
+    surface: "#242437",
+    surfaceElevated: "#313244",
+    surface3: "#3B3D52",
+    sidebar: "#181825",
+    border: "#45475A",
+    borderSubtle: "rgba(205,214,244,0.09)",
+    divider: "#34364A",
+    fg: "#CDD6F4",
+    fgSecondary: "#BAC2DE",
+    fgMuted: "#A6ADC8",
+    accentHex: "#CBA6F7",
+    accentText: "#D4B6FA",
+    onAccent: "#11111B",
+    secondaryHex: "#89B4FA",
+    highlightHex: "#F9E2AF",
+    status: {
+      success: "#A6E3A1",
+      info: "#89B4FA",
+      warning: "#F9E2AF",
+      danger: "#F38BA8",
+    },
+    sourceNote: "Inspired by Catppuccin Mocha (MIT License, catppuccin.com/palette)",
+  },
+  "catppuccin-latte": {
+    key: "catppuccin-latte",
+    label: "Catppuccin Latte",
+    description: "Crisp cool light paper with accessible Mauve and Blue accents",
+    group: "curated",
+    mode: "light",
+    bg: "#EFF1F5",
+    surface: "#FFFFFF",
+    surfaceElevated: "#E6E9EF",
+    surface3: "#DCE0E8",
+    sidebar: "#E6E9EF",
+    border: "#C4C9D4",
+    borderSubtle: "rgba(76,79,105,0.10)",
+    divider: "#DCE0E8",
+    fg: "#383B52",
+    fgSecondary: "#4C4F69",
+    fgMuted: "#5B5F77",
+    accentHex: "#7A2CE0",
+    accentText: "#6E23CF",
+    onAccent: "#FFFFFF",
+    secondaryHex: "#1B5BD8",
+    highlightHex: "#A4620B",
+    status: {
+      success: "#286E1A",
+      info: "#1B5BD8",
+      warning: "#945708",
+      danger: "#B91C42",
+    },
+    sourceNote: "Inspired by Catppuccin Latte (MIT License, darkened for ≥4.5:1 web contrast)",
+  },
+  dracula: {
+    key: "dracula",
+    label: "Dracula",
+    description: "Restrained blue-gray night palette with balanced violet & rose accents",
+    group: "curated",
+    mode: "dark",
+    bg: "#21222C",
+    surface: "#282A36",
+    surfaceElevated: "#323544",
+    surface3: "#3C4052",
+    sidebar: "#1C1D26",
+    border: "#44475A",
+    borderSubtle: "rgba(248,248,242,0.09)",
+    divider: "#343746",
+    fg: "#F8F8F2",
+    fgSecondary: "#D7DAE8",
+    fgMuted: "#AEB4CF",
+    accentHex: "#BD93F9",
+    accentText: "#CBA9FA",
+    onAccent: "#1B1C24",
+    secondaryHex: "#FF8AC8",
+    highlightHex: "#F1FA8C",
+    status: {
+      success: "#6CEB91",
+      info: "#8BE9FD",
+      warning: "#F1FA8C",
+      danger: "#FF7B7B",
+    },
+    sourceNote: "Inspired by Dracula (MIT License, draculatheme.com), toned for long reading",
+  },
+  "tokyo-night": {
+    key: "tokyo-night",
+    label: "Tokyo Night",
+    description: "Deep navy evening surfaces with calm periwinkle and lavender accents",
+    group: "curated",
+    mode: "dark",
+    bg: "#1A1B26",
+    surface: "#202230",
+    surfaceElevated: "#292C3E",
+    surface3: "#33374D",
+    sidebar: "#16161E",
+    border: "#3B4261",
+    borderSubtle: "rgba(192,202,245,0.09)",
+    divider: "#282B3C",
+    fg: "#C8D3F5",
+    fgSecondary: "#B4C0E6",
+    fgMuted: "#98A4CC",
+    accentHex: "#7AA2F7",
+    accentText: "#8FB3FA",
+    onAccent: "#15161E",
+    secondaryHex: "#BB9AF7",
+    highlightHex: "#E0AF68",
+    status: {
+      success: "#9ECE6A",
+      info: "#7DCFFF",
+      warning: "#E0AF68",
+      danger: "#F7768E",
+    },
+    sourceNote: "Inspired by Tokyo Night Storm/Night palette, tuned for readability",
+  },
+  gruvbox: {
+    key: "gruvbox",
+    label: "Gruvbox",
+    description: "Earthy retro dark surfaces with warm amber gold and muted sage",
+    group: "curated",
+    mode: "dark",
+    bg: "#1D2021",
+    surface: "#282828",
+    surfaceElevated: "#32302F",
+    surface3: "#3C3836",
+    sidebar: "#181A1B",
+    border: "#504945",
+    borderSubtle: "rgba(235,219,178,0.09)",
+    divider: "#3C3836",
+    fg: "#EBDBB2",
+    fgSecondary: "#D5C4A1",
+    fgMuted: "#B8A98E",
+    accentHex: "#D79921",
+    accentText: "#FABD2F",
+    onAccent: "#1D2021",
+    secondaryHex: "#8EC07C",
+    highlightHex: "#FE8019",
+    status: {
+      success: "#B8BB26",
+      info: "#83A598",
+      warning: "#FABD2F",
+      danger: "#FC7464",
+    },
+    sourceNote: "Inspired by Gruvbox Dark palette, verified for WCAG 2.2 AA contrast",
+  },
+
+  // ── Preserved Classic / Legacy Themes ─────────────────────────────────────
+  "atsu-default": {
+    key: "atsu-default",
+    label: "Mommy's Default",
+    description: "Legacy charcoal zinc surfaces with soft indigo accent",
+    group: "classic",
+    mode: "dark",
+    bg: "#0E0E11",
+    surface: "#16161A",
+    surfaceElevated: "#1F1F24",
+    surface3: "#2A2A32",
+    sidebar: "#121216",
+    border: "#2E2E36",
+    borderSubtle: "rgba(255,255,255,0.08)",
+    divider: "#232329",
+    fg: "#F4F4F5",
+    fgSecondary: "#D4D4D8",
+    fgMuted: "#A1A1AA",
+    accentHex: "#818CF8",
+    accentText: "#9CA5FA",
+    onAccent: "#0E0E11",
+    secondaryHex: "#38BDF8",
+    highlightHex: "#F4F4F5",
+    status: {
+      success: "#34D399",
+      info: "#38BDF8",
+      warning: "#FBBF24",
+      danger: "#F87171",
+    },
+  },
+  "christmas-noir": {
+    key: "christmas-noir",
+    label: "Christmas Noir",
+    description: "Seasonal midnight pine, ruby crimson, emerald & champagne gold",
+    group: "classic",
+    mode: "dark",
+    bg: "#050B09",
+    surface: "#0C1714",
+    surfaceElevated: "#12211D",
+    surface3: "#1B2F29",
+    sidebar: "#07100E",
+    border: "#263B34",
+    borderSubtle: "rgba(251,191,36,0.14)",
+    divider: "#162621",
+    fg: "#F8FAFC",
+    fgSecondary: "#CBD5E1",
+    fgMuted: "#9DB0A9",
+    accentHex: "#E11D48",
+    accentText: "#FB7185",
+    onAccent: "#FFFFFF",
+    secondaryHex: "#10B981",
+    highlightHex: "#FBBF24",
+    status: {
+      success: "#34D399",
+      info: "#38BDF8",
+      warning: "#FBBF24",
+      danger: "#FB7185",
+    },
+  },
+  "obsidian-violet": {
+    key: "obsidian-violet",
+    label: "Obsidian Violet",
+    description: "Deep obsidian with royal violet accent (legacy preset)",
+    group: "classic",
+    mode: "dark",
+    bg: "#07070B",
+    surface: "#0E0E16",
+    surfaceElevated: "#161622",
+    surface3: "#202030",
+    sidebar: "#0A0A10",
+    border: "#28283A",
+    borderSubtle: "rgba(255,255,255,0.08)",
+    divider: "#1D1D2B",
+    fg: "#F8FAFC",
+    fgSecondary: "#D1D5E5",
+    fgMuted: "#A1A1B8",
+    accentHex: "#A855F7",
+    accentText: "#C084FC",
+    onAccent: "#0B0612",
+    secondaryHex: "#818CF8",
+    highlightHex: "#F472B6",
+    status: {
+      success: "#34D399",
+      info: "#60A5FA",
+      warning: "#FBBF24",
+      danger: "#F87171",
+    },
+  },
+  "midnight-cyan": {
+    key: "midnight-cyan",
+    label: "Midnight Cyan",
+    description: "Deep navy with crisp cyan accent",
+    group: "classic",
+    mode: "dark",
+    bg: "#040812",
+    surface: "#0A1222",
+    surfaceElevated: "#101C33",
+    surface3: "#182846",
+    sidebar: "#070D18",
+    border: "#1F3354",
+    borderSubtle: "rgba(125,211,252,0.12)",
+    divider: "#15233B",
+    fg: "#F0F9FF",
+    fgSecondary: "#C8DCF0",
+    fgMuted: "#93ADC7",
+    accentHex: "#22D3EE",
+    accentText: "#67E8F9",
+    onAccent: "#04101A",
+    secondaryHex: "#60A5FA",
+    highlightHex: "#E0F2FE",
+    status: {
+      success: "#34D399",
+      info: "#67E8F9",
+      warning: "#FBBF24",
+      danger: "#F87171",
+    },
+  },
+  "crimson-noir": {
+    key: "crimson-noir",
+    label: "Crimson Noir",
+    description: "Charcoal ink with action crimson accent",
+    group: "classic",
+    mode: "dark",
+    bg: "#0B0608",
+    surface: "#150C10",
+    surfaceElevated: "#1F1218",
+    surface3: "#2B1921",
+    sidebar: "#0F080C",
+    border: "#38222B",
+    borderSubtle: "rgba(251,113,133,0.14)",
+    divider: "#26161D",
+    fg: "#FFF1F2",
+    fgSecondary: "#E2CCD0",
+    fgMuted: "#BA9DA3",
+    accentHex: "#E11D48",
+    accentText: "#FB7185",
+    onAccent: "#FFFFFF",
+    secondaryHex: "#FB923C",
+    highlightHex: "#FBBF24",
+    status: {
+      success: "#34D399",
+      info: "#60A5FA",
+      warning: "#FBBF24",
+      danger: "#FB7185",
+    },
+  },
+  "murim-jade": {
+    key: "murim-jade",
+    label: "Murim Jade",
+    description: "Night forest with calm jade emerald accent",
+    group: "classic",
+    mode: "dark",
+    bg: "#050B09",
+    surface: "#0B1612",
+    surfaceElevated: "#11221C",
+    surface3: "#183028",
+    sidebar: "#07110E",
+    border: "#203B31",
+    borderSubtle: "rgba(52,211,153,0.14)",
+    divider: "#162A23",
+    fg: "#ECFDF5",
+    fgSecondary: "#BFD7CE",
+    fgMuted: "#91B2A5",
+    accentHex: "#10B981",
+    accentText: "#34D399",
+    onAccent: "#04140E",
+    secondaryHex: "#2DD4BF",
+    highlightHex: "#F59E0B",
+    status: {
+      success: "#34D399",
+      info: "#38BDF8",
+      warning: "#FBBF24",
+      danger: "#F87171",
+    },
+  },
+  "solar-amber": {
+    key: "solar-amber",
+    label: "Solar Amber",
+    description: "Warm espresso dark with solar amber accent",
+    group: "classic",
+    mode: "dark",
+    bg: "#0B0905",
+    surface: "#15110A",
+    surfaceElevated: "#20190F",
+    surface3: "#2C2315",
+    sidebar: "#100D07",
+    border: "#382D1D",
+    borderSubtle: "rgba(251,191,36,0.14)",
+    divider: "#271F14",
+    fg: "#FFFBEB",
+    fgSecondary: "#DDD0B6",
+    fgMuted: "#B7A88C",
+    accentHex: "#F59E0B",
+    accentText: "#FBBF24",
+    onAccent: "#161006",
+    secondaryHex: "#FB923C",
+    highlightHex: "#FDE68A",
+    status: {
+      success: "#4ADE80",
+      info: "#60A5FA",
+      warning: "#FBBF24",
+      danger: "#F87171",
+    },
+  },
+  "monochrome-studio": {
+    key: "monochrome-studio",
+    label: "Monochrome Studio",
+    description: "Architectural neutral black with crisp silver accent",
+    group: "classic",
+    mode: "dark",
+    bg: "#09090B",
+    surface: "#121216",
+    surfaceElevated: "#1C1C22",
+    surface3: "#27272F",
+    sidebar: "#0C0C0F",
+    border: "#2E2E38",
+    borderSubtle: "rgba(255,255,255,0.10)",
+    divider: "#22222A",
+    fg: "#FAFAFA",
+    fgSecondary: "#D4D4D8",
+    fgMuted: "#A1A1AA",
+    accentHex: "#E4E4E7",
+    accentText: "#F4F4F5",
+    onAccent: "#09090B",
+    secondaryHex: "#94A3B8",
+    highlightHex: "#38BDF8",
+    status: {
+      success: "#34D399",
+      info: "#38BDF8",
+      warning: "#FBBF24",
+      danger: "#F87171",
+    },
+  },
+};
+
+export const CURATED_THEME_KEYS: CuratedThemeKey[] = [
+  "obsidian",
+  "midnight-oled",
+  "paper-light",
+  "manga-sepia",
+  "nord-frost",
+  "catppuccin-mocha",
+  "catppuccin-latte",
+  "dracula",
+  "tokyo-night",
+  "gruvbox",
+];
+
+export const LEGACY_THEME_KEYS: LegacyThemeKey[] = [
+  "atsu-default",
+  "christmas-noir",
+  "obsidian-violet",
+  "midnight-cyan",
+  "crimson-noir",
+  "murim-jade",
+  "solar-amber",
+  "monochrome-studio",
+];
+
+export const ALL_RESOLVED_THEME_KEYS: ResolvedThemeKey[] = [
+  ...CURATED_THEME_KEYS,
+  ...LEGACY_THEME_KEYS,
+];
+
+const LEGACY_ALIAS_MAP: Record<string, ResolvedThemeKey> = {
+  "pure-oled": "midnight-oled",
+  "clean-paper": "paper-light",
+  "mommy-default": "atsu-default",
+};
+
+/**
+ * Safely migrates any persisted or query-param theme key (including removed
+ * aliases like `pure-oled` and `clean-paper`) to a valid ResolvedThemeKey.
+ */
+export function migrateThemeKey(
+  raw: string | null | undefined,
+  fallback: ResolvedThemeKey = "obsidian"
+): ResolvedThemeKey {
+  if (!raw || typeof raw !== "string") return fallback;
+  const normalized = raw.trim().toLowerCase();
+  if (normalized in LEGACY_ALIAS_MAP) {
+    return LEGACY_ALIAS_MAP[normalized];
+  }
+  if (normalized in SITE_COLOR_THEMES) {
+    return normalized as ResolvedThemeKey;
+  }
+  return fallback;
+}
+
+export function getThemeDefinition(raw: string | null | undefined): SiteColorTheme {
+  return SITE_COLOR_THEMES[migrateThemeKey(raw)];
+}
+
+export function getAllCuratedThemes(): SiteColorTheme[] {
+  return CURATED_THEME_KEYS.map((k) => SITE_COLOR_THEMES[k]);
+}
+
+export function getAllLegacyThemes(): SiteColorTheme[] {
+  return LEGACY_THEME_KEYS.map((k) => SITE_COLOR_THEMES[k]);
+}

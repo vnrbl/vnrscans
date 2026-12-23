@@ -23,6 +23,16 @@ const ALLOWED_THEMES = new Set([
   "solar-amber",
   "monochrome-studio",
   "clean-paper",
+  "obsidian",
+  "midnight-oled",
+  "paper-light",
+  "manga-sepia",
+  "nord-frost",
+  "catppuccin-mocha",
+  "catppuccin-latte",
+  "dracula",
+  "tokyo-night",
+  "gruvbox",
 ]);
 
 const HexColorSchema = z

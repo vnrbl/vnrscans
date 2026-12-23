@@ -1,0 +1,380 @@
+[
+  {
+    "key": "obsidian",
+    "label": "Obsidian",
+    "group": "curated",
+    "mode": "dark",
+    "checks": {
+      "fgOnBg": 17.38,
+      "fgOnSurface": 16.3,
+      "fgSecondaryOnSurface": 11.36,
+      "fgMutedOnSurface": 6.64,
+      "fgMutedOnBg": 7.08,
+      "onAccentOnAccent": 5.1,
+      "accentTextOnSurface": 6.25,
+      "accentTextOnBg": 6.66,
+      "successOnSurface": 9.41,
+      "infoOnSurface": 7.12,
+      "warningOnSurface": 10.84,
+      "dangerOnSurface": 6.54
+    },
+    "passAA": true
+  },
+  {
+    "key": "midnight-oled",
+    "label": "Midnight OLED",
+    "group": "curated",
+    "mode": "dark",
+    "checks": {
+      "fgOnBg": 18.08,
+      "fgOnSurface": 16.94,
+      "fgSecondaryOnSurface": 11.61,
+      "fgMutedOnSurface": 6.8,
+      "fgMutedOnBg": 7.26,
+      "onAccentOnAccent": 5.1,
+      "accentTextOnSurface": 6.79,
+      "accentTextOnBg": 7.25,
+      "successOnSurface": 10.24,
+      "infoOnSurface": 9.19,
+      "warningOnSurface": 11.79,
+      "dangerOnSurface": 7.11
+    },
+    "passAA": true
+  },
+  {
+    "key": "paper-light",
+    "label": "Paper Light",
+    "group": "curated",
+    "mode": "light",
+    "checks": {
+      "fgOnBg": 16.12,
+      "fgOnSurface": 17.56,
+      "fgSecondaryOnSurface": 11.19,
+      "fgMutedOnSurface": 6.49,
+      "fgMutedOnBg": 5.95,
+      "onAccentOnAccent": 5.94,
+      "accentTextOnSurface": 6.9,
+      "accentTextOnBg": 6.33,
+      "successOnSurface": 7.13,
+      "infoOnSurface": 6.7,
+      "warningOnSurface": 7.09,
+      "dangerOnSurface": 6.47
+    },
+    "passAA": true
+  },
+  {
+    "key": "manga-sepia",
+    "label": "Manga Sepia",
+    "group": "curated",
+    "mode": "light",
+    "checks": {
+      "fgOnBg": 13.18,
+      "fgOnSurface": 14.38,
+      "fgSecondaryOnSurface": 9.93,
+      "fgMutedOnSurface": 6.69,
+      "fgMutedOnBg": 6.13,
+      "onAccentOnAccent": 7.03,
+      "accentTextOnSurface": 7.39,
+      "accentTextOnBg": 6.77,
+      "successOnSurface": 7.05,
+      "infoOnSurface": 8.02,
+      "warningOnSurface": 6.25,
+      "dangerOnSurface": 7.59
+    },
+    "passAA": true
+  },
+  {
+    "key": "nord-frost",
+    "label": "Nord Frost",
+    "group": "curated",
+    "mode": "dark",
+    "checks": {
+      "fgOnBg": 10.84,
+      "fgOnSurface": 9.61,
+      "fgSecondaryOnSurface": 8.2,
+      "fgMutedOnSurface": 6.11,
+      "fgMutedOnBg": 6.89,
+      "onAccentOnAccent": 7.98,
+      "accentTextOnSurface": 6.3,
+      "accentTextOnBg": 7.1,
+      "successOnSurface": 5.43,
+      "infoOnSurface": 5.53,
+      "warningOnSurface": 7.09,
+      "dangerOnSurface": 5.27
+    },
+    "passAA": true
+  },
+  {
+    "key": "catppuccin-mocha",
+    "label": "Catppuccin Mocha",
+    "group": "curated",
+    "mode": "dark",
+    "checks": {
+      "fgOnBg": 11.34,
+      "fgOnSurface": 10.5,
+      "fgSecondaryOnSurface": 8.58,
+      "fgMutedOnSurface": 6.82,
+      "fgMutedOnBg": 7.37,
+      "onAccentOnAccent": 9.23,
+      "accentTextOnSurface": 8.59,
+      "accentTextOnBg": 9.27,
+      "successOnSurface": 10.22,
+      "infoOnSurface": 7.21,
+      "warningOnSurface": 11.95,
+      "dangerOnSurface": 6.56
+    },
+    "passAA": true
+  },
+  {
+    "key": "catppuccin-latte",
+    "label": "Catppuccin Latte",
+    "group": "curated",
+    "mode": "light",
+    "checks": {
+      "fgOnBg": 9.69,
+      "fgOnSurface": 10.96,
+      "fgSecondaryOnSurface": 7.99,
+      "fgMutedOnSurface": 6.27,
+      "fgMutedOnBg": 5.55,
+      "onAccentOnAccent": 6.43,
+      "accentTextOnSurface": 7.49,
+      "accentTextOnBg": 6.62,
+      "successOnSurface": 6.3,
+      "infoOnSurface": 5.94,
+      "warningOnSurface": 5.79,
+      "dangerOnSurface": 6.35
+    },
+    "passAA": true
+  },
+  {
+    "key": "dracula",
+    "label": "Dracula",
+    "group": "curated",
+    "mode": "dark",
+    "checks": {
+      "fgOnBg": 14.81,
+      "fgOnSurface": 13.36,
+      "fgSecondaryOnSurface": 10.23,
+      "fgMutedOnSurface": 6.94,
+      "fgMutedOnBg": 7.69,
+      "onAccentOnAccent": 7.03,
+      "accentTextOnSurface": 7.18,
+      "accentTextOnBg": 7.97,
+      "successOnSurface": 9.45,
+      "infoOnSurface": 10.29,
+      "warningOnSurface": 12.74,
+      "dangerOnSurface": 5.68
+    },
+    "passAA": true
+  },
+  {
+    "key": "tokyo-night",
+    "label": "Tokyo Night",
+    "group": "curated",
+    "mode": "dark",
+    "checks": {
+      "fgOnBg": 11.47,
+      "fgOnSurface": 10.57,
+      "fgSecondaryOnSurface": 8.72,
+      "fgMutedOnSurface": 6.39,
+      "fgMutedOnBg": 6.93,
+      "onAccentOnAccent": 7.16,
+      "accentTextOnSurface": 7.5,
+      "accentTextOnBg": 8.14,
+      "successOnSurface": 8.62,
+      "infoOnSurface": 9.18,
+      "warningOnSurface": 7.88,
+      "dangerOnSurface": 5.95
+    },
+    "passAA": true
+  },
+  {
+    "key": "gruvbox",
+    "label": "Gruvbox",
+    "group": "curated",
+    "mode": "dark",
+    "checks": {
+      "fgOnBg": 11.95,
+      "fgOnSurface": 10.75,
+      "fgSecondaryOnSurface": 8.59,
+      "fgMutedOnSurface": 6.39,
+      "fgMutedOnBg": 7.11,
+      "onAccentOnAccent": 6.61,
+      "accentTextOnSurface": 8.69,
+      "accentTextOnBg": 9.67,
+      "successOnSurface": 7.14,
+      "infoOnSurface": 5.48,
+      "warningOnSurface": 8.69,
+      "dangerOnSurface": 5.49
+    },
+    "passAA": true
+  },
+  {
+    "key": "atsu-default",
+    "label": "Mommy's Default",
+    "group": "classic",
+    "mode": "dark",
+    "checks": {
+      "fgOnBg": 17.53,
+      "fgOnSurface": 16.42,
+      "fgSecondaryOnSurface": 12.21,
+      "fgMutedOnSurface": 7.04,
+      "fgMutedOnBg": 7.52,
+      "onAccentOnAccent": 6.46,
+      "accentTextOnSurface": 7.88,
+      "accentTextOnBg": 8.42,
+      "successOnSurface": 9.39,
+      "infoOnSurface": 8.42,
+      "warningOnSurface": 10.81,
+      "dangerOnSurface": 6.52
+    },
+    "passAA": true
+  },
+  {
+    "key": "christmas-noir",
+    "label": "Christmas Noir",
+    "group": "classic",
+    "mode": "dark",
+    "checks": {
+      "fgOnBg": 18.97,
+      "fgOnSurface": 17.48,
+      "fgSecondaryOnSurface": 12.32,
+      "fgMutedOnSurface": 8.03,
+      "fgMutedOnBg": 8.71,
+      "onAccentOnAccent": 4.7,
+      "accentTextOnSurface": 6.79,
+      "accentTextOnBg": 7.37,
+      "successOnSurface": 9.51,
+      "infoOnSurface": 8.54,
+      "warningOnSurface": 10.96,
+      "dangerOnSurface": 6.79
+    },
+    "passAA": true
+  },
+  {
+    "key": "obsidian-violet",
+    "label": "Obsidian Violet",
+    "group": "classic",
+    "mode": "dark",
+    "checks": {
+      "fgOnBg": 19.22,
+      "fgOnSurface": 18.36,
+      "fgSecondaryOnSurface": 13.14,
+      "fgMutedOnSurface": 7.6,
+      "fgMutedOnBg": 7.95,
+      "onAccentOnAccent": 5.06,
+      "accentTextOnSurface": 7.27,
+      "accentTextOnBg": 7.61,
+      "successOnSurface": 9.99,
+      "infoOnSurface": 7.56,
+      "warningOnSurface": 11.51,
+      "dangerOnSurface": 6.95
+    },
+    "passAA": true
+  },
+  {
+    "key": "midnight-cyan",
+    "label": "Midnight Cyan",
+    "group": "classic",
+    "mode": "dark",
+    "checks": {
+      "fgOnBg": 18.79,
+      "fgOnSurface": 17.55,
+      "fgSecondaryOnSurface": 13.32,
+      "fgMutedOnSurface": 8.06,
+      "fgMutedOnBg": 8.62,
+      "onAccentOnAccent": 10.62,
+      "accentTextOnSurface": 12.91,
+      "accentTextOnBg": 13.82,
+      "successOnSurface": 9.73,
+      "infoOnSurface": 12.91,
+      "warningOnSurface": 11.21,
+      "dangerOnSurface": 6.76
+    },
+    "passAA": true
+  },
+  {
+    "key": "crimson-noir",
+    "label": "Crimson Noir",
+    "group": "classic",
+    "mode": "dark",
+    "checks": {
+      "fgOnBg": 18.31,
+      "fgOnSurface": 17.51,
+      "fgSecondaryOnSurface": 12.62,
+      "fgMutedOnSurface": 7.73,
+      "fgMutedOnBg": 8.09,
+      "onAccentOnAccent": 4.7,
+      "accentTextOnSurface": 7.15,
+      "accentTextOnBg": 7.48,
+      "successOnSurface": 10,
+      "infoOnSurface": 7.56,
+      "warningOnSurface": 11.52,
+      "dangerOnSurface": 7.15
+    },
+    "passAA": true
+  },
+  {
+    "key": "murim-jade",
+    "label": "Murim Jade",
+    "group": "classic",
+    "mode": "dark",
+    "checks": {
+      "fgOnBg": 18.84,
+      "fgOnSurface": 17.52,
+      "fgSecondaryOnSurface": 12.15,
+      "fgMutedOnSurface": 8.01,
+      "fgMutedOnBg": 8.61,
+      "onAccentOnAccent": 7.45,
+      "accentTextOnSurface": 9.6,
+      "accentTextOnBg": 10.32,
+      "successOnSurface": 9.6,
+      "infoOnSurface": 8.62,
+      "warningOnSurface": 11.06,
+      "dangerOnSurface": 6.67
+    },
+    "passAA": true
+  },
+  {
+    "key": "solar-amber",
+    "label": "Solar Amber",
+    "group": "classic",
+    "mode": "dark",
+    "checks": {
+      "fgOnBg": 19.19,
+      "fgOnSurface": 18.14,
+      "fgSecondaryOnSurface": 12.34,
+      "fgMutedOnSurface": 8.06,
+      "fgMutedOnBg": 8.52,
+      "onAccentOnAccent": 8.8,
+      "accentTextOnSurface": 11.27,
+      "accentTextOnBg": 11.92,
+      "successOnSurface": 10.79,
+      "infoOnSurface": 7.4,
+      "warningOnSurface": 11.27,
+      "dangerOnSurface": 6.8
+    },
+    "passAA": true
+  },
+  {
+    "key": "monochrome-studio",
+    "label": "Monochrome Studio",
+    "group": "classic",
+    "mode": "dark",
+    "checks": {
+      "fgOnBg": 19.06,
+      "fgOnSurface": 17.9,
+      "fgSecondaryOnSurface": 12.64,
+      "fgMutedOnSurface": 7.29,
+      "fgMutedOnBg": 7.76,
+      "onAccentOnAccent": 15.68,
+      "accentTextOnSurface": 17,
+      "accentTextOnBg": 18.1,
+      "successOnSurface": 9.72,
+      "infoOnSurface": 8.72,
+      "warningOnSurface": 11.19,
+      "dangerOnSurface": 6.76
+    },
+    "passAA": true
+  }
+]
