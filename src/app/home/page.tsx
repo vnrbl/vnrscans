@@ -82,35 +82,55 @@ async function fetchHomeInitialData(): Promise<HomeInitialData> {
       fetchHomeCommunityData(),
     ]);
 
-    const carouselItems = (carouselRes.data ?? [])
-      .filter((item: any) => item.series)
-      .map((item: any) => {
-        const rawGenres = Array.isArray(item.series?.series_genres)
-          ? item.series.series_genres
-              .map((sg: any) => sg?.genres?.name)
-              .filter((name: unknown): name is string => typeof name === "string" && name.length > 0)
-          : [];
-        return {
-          id: item.id,
-          position: item.position,
-          headline_top: item.headline_top ?? null,
-          headline_bottom: item.headline_bottom ?? null,
-          accent_tagline: item.accent_tagline ?? null,
-          banner_url: item.banner_url ?? null,
-          series: {
-            id: item.series.id,
-            title: item.series.title,
-            slug: item.series.slug,
-            cover_url: item.series.cover_url,
-            description: item.series.description,
-            type: item.series.type,
-            status: item.series.status ?? "ongoing",
-            rating_average: item.series.rating_average ?? null,
-            chapter_count: item.series.chapter_count ?? null,
-            genres: rawGenres,
-          },
-        };
-      });
+    const rawCarousel = (carouselRes.data ?? []).filter((item: any) => item.series);
+    // Fetch each carousel series' actual lowest published chapter so "Read Series"
+    // never guesses chapter-1 and hits a missing/wrong chapter.
+    const firstChapterPairs = await Promise.all(
+      rawCarousel.map(async (item: any) => {
+        try {
+          const { data: chRows } = await supabase
+            .from("chapters")
+            .select("slug,chapter_number,scanlation_group")
+            .eq("series_id", item.series.id)
+            .eq("status", "published")
+            .order("chapter_number", { ascending: true })
+            .limit(1);
+          return [item.series.id, chRows?.[0] ?? null] as const;
+        } catch {
+          return [item.series.id, null] as const;
+        }
+      })
+    );
+    const firstChapterMap = new Map(firstChapterPairs);
+
+    const carouselItems = rawCarousel.map((item: any) => {
+      const rawGenres = Array.isArray(item.series?.series_genres)
+        ? item.series.series_genres
+            .map((sg: any) => sg?.genres?.name)
+            .filter((name: unknown): name is string => typeof name === "string" && name.length > 0)
+        : [];
+      return {
+        id: item.id,
+        position: item.position,
+        headline_top: item.headline_top ?? null,
+        headline_bottom: item.headline_bottom ?? null,
+        accent_tagline: item.accent_tagline ?? null,
+        banner_url: item.banner_url ?? null,
+        series: {
+          id: item.series.id,
+          title: item.series.title,
+          slug: item.series.slug,
+          cover_url: item.series.cover_url,
+          description: item.series.description,
+          type: item.series.type,
+          status: item.series.status ?? "ongoing",
+          rating_average: item.series.rating_average ?? null,
+          chapter_count: item.series.chapter_count ?? null,
+          genres: rawGenres,
+          first_chapter: firstChapterMap.get(item.series.id) ?? null,
+        },
+      };
+    });
 
     if (latestUpdates.length === 0 && isDemoFallbackEnabled()) {
       return { ...(getDemoHomeInitialData() as HomeInitialData), carouselItems };

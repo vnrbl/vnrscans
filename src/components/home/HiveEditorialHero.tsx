@@ -13,7 +13,7 @@ import {
 import { toast } from "sonner";
 import { useLiveSiteSettings } from "@/lib/site-settings-store";
 import { useReaderSettings } from "@/contexts/ReaderSettingsContext";
-import { IsometricDiceIcon } from "@/components/DiceRollOverlay";
+import { IsometricDiceIcon } from "@/components/IsometricDiceIcon";
 
 export interface HiveHeroSlide {
   id: string;
@@ -32,6 +32,7 @@ export interface HiveHeroSlide {
   synopsis?: string;
   type?: string;
   firstChapterSlug?: string;
+  firstChapterNumber?: number | null;
 }
 
 const SLIDE_INTERVAL_MS = 6500;
@@ -72,9 +73,25 @@ export function HiveEditorialHero({
   const desktopCardRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const mobileDeckRef = useRef<HTMLDivElement>(null);
   const mobileCardRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  // Only mount full-size hero <img> for the active slide, its immediate neighbors,
+  // and slides already visited (prevents 31+ MB download storm on initial load).
+  const visitedSlidesRef = useRef<Set<number>>(new Set([0]));
+  visitedSlidesRef.current.add(activeIdx);
 
   const safeSlides = slides.slice(0, 20);
   const count = safeSlides.length;
+
+  const shouldRenderSlideImg = (idx: number): boolean => {
+    if (count <= 1) return true;
+    const prevIdx = (activeIdx - 1 + count) % count;
+    const nextIdx = (activeIdx + 1) % count;
+    return (
+      idx === activeIdx ||
+      idx === prevIdx ||
+      idx === nextIdx ||
+      visitedSlidesRef.current.has(idx)
+    );
+  };
 
   useEffect(() => {
     if (activeIdx >= count && count > 0) {
@@ -94,7 +111,13 @@ export function HiveEditorialHero({
 
   useEffect(() => {
     if (count <= 1 || paused) return;
-    const id = window.setInterval(goNext, SLIDE_INTERVAL_MS);
+    if (typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      return;
+    }
+    const id = window.setInterval(() => {
+      if (document.hidden) return;
+      goNext();
+    }, SLIDE_INTERVAL_MS);
     return () => window.clearInterval(id);
   }, [count, paused, goNext]);
 
@@ -170,6 +193,10 @@ export function HiveEditorialHero({
   const readHref = activeSlide.firstChapterSlug
     ? `/title/${activeSlide.slug}/${activeSlide.firstChapterSlug}`
     : `/title/${activeSlide.slug}`;
+  const readLabel =
+    activeSlide.firstChapterNumber != null && activeSlide.firstChapterNumber !== 1
+      ? `Read Ch. ${activeSlide.firstChapterNumber}`
+      : "Read Series";
 
   const activeSiteName = liveSettings.siteName || "MommyScans";
   const noteParts =
@@ -230,7 +257,7 @@ export function HiveEditorialHero({
                 boxShadow: "0 8px 22px color-mix(in srgb, var(--accent-primary) 34%, transparent)",
               }}
             >
-              <span>Read Series</span>
+              <span>{readLabel}</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
             <Link
@@ -261,36 +288,51 @@ export function HiveEditorialHero({
               const src = s.bannerUrl || s.coverUrl || "/brand/mommyscans-hero.jpg?v=manhwa2k";
               const isActiveSlide = idx === activeIdx;
               const isWide = Boolean(landscapeMap[s.id]);
+              const renderImg = shouldRenderSlideImg(idx);
               return (
                 <div
                   key={s.id}
                   aria-hidden={!isActiveSlide}
                   className={`absolute inset-0 flex items-center justify-center transition-opacity duration-700 ease-out ${
-                    isActiveSlide ? "opacity-100" : "opacity-0"
+                    isActiveSlide ? "opacity-100" : "opacity-0 pointer-events-none"
                   }`}
                 >
-                  {!isWide && (
-                    <img
-                      src={src}
-                      alt=""
-                      aria-hidden="true"
-                      referrerPolicy="no-referrer"
-                      loading={idx === 0 ? "eager" : "lazy"}
-                      className="absolute inset-0 h-full w-full object-cover object-center opacity-30 blur-xl scale-105"
-                    />
+                  {renderImg && (
+                    <>
+                      {!isWide && (
+                        <img
+                          src={src}
+                          alt=""
+                          aria-hidden="true"
+                          width={600}
+                          height={900}
+                          sizes="100vw"
+                          referrerPolicy="no-referrer"
+                          loading={idx === 0 ? "eager" : "lazy"}
+                          decoding="async"
+                          fetchPriority="low"
+                          className="absolute inset-0 h-full w-full object-cover object-center opacity-30 blur-xl scale-105"
+                        />
+                      )}
+                      <img
+                        src={src}
+                        alt={isActiveSlide ? s.title : ""}
+                        width={isWide ? 1920 : 600}
+                        height={isWide ? 1080 : 900}
+                        sizes="100vw"
+                        referrerPolicy="no-referrer"
+                        onLoad={(e) => handleHeroImgLoad(s.id, e)}
+                        loading={idx === 0 ? "eager" : "lazy"}
+                        decoding="async"
+                        fetchPriority={idx === 0 ? "high" : "low"}
+                        className={
+                          isWide
+                            ? "relative h-full w-full object-cover object-center"
+                            : "relative h-full w-auto max-w-full mx-auto object-contain object-center"
+                        }
+                      />
+                    </>
                   )}
-                  <img
-                    src={src}
-                    alt={isActiveSlide ? s.title : ""}
-                    referrerPolicy="no-referrer"
-                    onLoad={(e) => handleHeroImgLoad(s.id, e)}
-                    loading={idx === 0 ? "eager" : "lazy"}
-                    className={
-                      isWide
-                        ? "relative h-full w-full object-cover object-center"
-                        : "relative h-full w-auto max-w-full mx-auto object-contain object-center"
-                    }
-                  />
                 </div>
               );
             })}
@@ -371,36 +413,51 @@ export function HiveEditorialHero({
               const src = s.bannerUrl || s.coverUrl || "/brand/mommyscans-hero.jpg?v=manhwa2k";
               const isActiveSlide = idx === activeIdx;
               const isWide = Boolean(landscapeMap[s.id]);
+              const renderImg = shouldRenderSlideImg(idx);
               return (
                 <div
                   key={s.id}
                   aria-hidden={!isActiveSlide}
                   className={`absolute inset-0 flex items-center justify-center transition-opacity duration-700 ease-out ${
-                    isActiveSlide ? "opacity-100" : "opacity-0"
+                    isActiveSlide ? "opacity-100" : "opacity-0 pointer-events-none"
                   }`}
                 >
-                  {!isWide && (
-                    <img
-                      src={src}
-                      alt=""
-                      aria-hidden="true"
-                      referrerPolicy="no-referrer"
-                      loading={idx === 0 ? "eager" : "lazy"}
-                      className="absolute inset-0 h-full w-full object-cover object-center opacity-30 blur-xl scale-105"
-                    />
+                  {renderImg && (
+                    <>
+                      {!isWide && (
+                        <img
+                          src={src}
+                          alt=""
+                          aria-hidden="true"
+                          width={600}
+                          height={900}
+                          sizes="66vw"
+                          referrerPolicy="no-referrer"
+                          loading={idx === 0 ? "eager" : "lazy"}
+                          decoding="async"
+                          fetchPriority="low"
+                          className="absolute inset-0 h-full w-full object-cover object-center opacity-30 blur-xl scale-105"
+                        />
+                      )}
+                      <img
+                        src={src}
+                        alt={isActiveSlide ? s.title : ""}
+                        width={isWide ? 1920 : 600}
+                        height={isWide ? 1080 : 900}
+                        sizes="(max-width: 1024px) 100vw, 66vw"
+                        referrerPolicy="no-referrer"
+                        onLoad={(e) => handleHeroImgLoad(s.id, e)}
+                        loading={idx === 0 ? "eager" : "lazy"}
+                        decoding="async"
+                        fetchPriority={idx === 0 ? "high" : "low"}
+                        className={
+                          isWide
+                            ? "relative h-full w-full object-cover object-center"
+                            : "relative h-full w-auto max-w-full mx-auto object-contain object-center"
+                        }
+                      />
+                    </>
                   )}
-                  <img
-                    src={src}
-                    alt={isActiveSlide ? s.title : ""}
-                    referrerPolicy="no-referrer"
-                    onLoad={(e) => handleHeroImgLoad(s.id, e)}
-                    loading={idx === 0 ? "eager" : "lazy"}
-                    className={
-                      isWide
-                        ? "relative h-full w-full object-cover object-center"
-                        : "relative h-full w-auto max-w-full mx-auto object-contain object-center"
-                    }
-                  />
                 </div>
               );
             })}
@@ -484,7 +541,7 @@ export function HiveEditorialHero({
                   boxShadow: "0 10px 26px color-mix(in srgb, var(--accent-primary) 36%, transparent)",
                 }}
               >
-                <span>Read Series</span>
+                <span>{readLabel}</span>
                 <ArrowRight className="h-4 w-4" />
               </Link>
               <Link
@@ -603,8 +660,12 @@ export function HiveEditorialHero({
                     <img
                       src={slide.coverUrl}
                       alt={slide.title}
+                      width={62}
+                      height={82}
                       referrerPolicy="no-referrer"
                       loading="lazy"
+                      decoding="async"
+                      fetchPriority="low"
                       className="w-[62px] h-[82px] shrink-0 object-cover object-top bg-black transition-transform duration-300 group-hover:scale-105"
                     />
                     <div className="flex-1 min-w-0 py-2.5 pr-3 flex flex-col justify-between">
@@ -703,8 +764,12 @@ export function HiveEditorialHero({
                   <img
                     src={slide.coverUrl}
                     alt={slide.title}
+                    width={98}
+                    height={130}
                     referrerPolicy="no-referrer"
                     loading="lazy"
+                    decoding="async"
+                    fetchPriority="low"
                     className="h-full w-full object-cover object-top"
                   />
                 </button>

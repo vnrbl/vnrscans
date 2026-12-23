@@ -43,6 +43,8 @@ import { fetchHomeCommunityData } from "@/lib/home-community";
 import { useLiveSiteSettings } from "@/lib/site-settings-store";
 import { CountryFlag, getTypeLabel } from "@/components/CountryFlag";
 import { formatTimeAgo, formatUserDateTime, getUserTimeZone } from "@/lib/date";
+import { getCleanChapterSlug } from "@/lib/chapter-utils";
+import { LazyMount } from "@/components/perf/LazyMount";
 
 const LATEST_UPDATES_CHAPTER_LIMIT = 5;
 const LATEST_UPDATES_PAGE_SIZE = 1000; // Full catalog, fetched on demand
@@ -713,9 +715,16 @@ function HomeContent({ initialData }: { initialData?: HomeInitialData }) {
               : (item.genreSlugs || ["action", "fantasy"]).map(
                   (g: string) => g.charAt(0).toUpperCase() + g.slice(1).replace(/-/g, " ")
                 );
-          const firstChapter = Array.isArray(item.chapters) && item.chapters.length > 0
-            ? item.chapters[0]?.slug
-            : undefined;
+          const realFirstCh = item.first_chapter;
+          const firstChapter = realFirstCh
+            ? getCleanChapterSlug(realFirstCh)
+            : Array.isArray(item.chapters) && item.chapters.length > 0
+              ? item.chapters[0]?.slug
+              : undefined;
+          const firstChapterNumber =
+            realFirstCh?.chapter_number != null
+              ? Number(realFirstCh.chapter_number)
+              : null;
 
           return {
             id: String(item.id || slug),
@@ -742,6 +751,7 @@ function HomeContent({ initialData }: { initialData?: HomeInitialData }) {
             synopsis: String(item.description || "").trim(),
             type: String(item.type || "manhwa"),
             firstChapterSlug: firstChapter,
+            firstChapterNumber,
           };
         });
 
@@ -803,50 +813,56 @@ function HomeContent({ initialData }: { initialData?: HomeInitialData }) {
 
       {/* Popular Manhwa Section */}
       {liveSettings.showTrendingSection && !isSectionHidden('popular') && (
-        <div className="pt-2 border-t border-white/[0.06]">
-          <div className="container mx-auto px-4 sm:px-6 md:px-8 lg:px-12 xl:px-16 pt-6">
-            <div className="flex items-center gap-2.5">
-              <span className="h-[2px] w-8 rounded-full bg-primary" />
-              <span className="editorial-eyebrow">02 / Most Read</span>
+        <LazyMount minHeight={420}>
+          <div className="pt-2 border-t border-white/[0.06]">
+            <div className="container mx-auto px-4 sm:px-6 md:px-8 lg:px-12 xl:px-16 pt-6">
+              <div className="flex items-center gap-2.5">
+                <span className="h-[2px] w-8 rounded-full bg-primary" />
+                <span className="editorial-eyebrow">02 / Most Read</span>
+              </div>
             </div>
+            <SeriesCarouselSection
+              sectionId="popular"
+              onHide={() => toggleSection('popular')}
+              title="Popular Manhwa"
+              description="Discover the most read manhwa series ranked by our community"
+              series={popular.data ?? []}
+              loading={popular.isLoading}
+            />
           </div>
-          <SeriesCarouselSection
-            sectionId="popular"
-            onHide={() => toggleSection('popular')}
-            title="Popular Manhwa"
-            description="Discover the most read manhwa series ranked by our community"
-            series={popular.data ?? []}
-            loading={popular.isLoading}
-          />
-        </div>
+        </LazyMount>
       )}
 
       {/* High Score Manhwa Section */}
       {!isSectionHidden('high-score') && (
-        <div className="pt-2 border-t border-white/[0.06]">
-          <div className="container mx-auto px-4 sm:px-6 md:px-8 lg:px-12 xl:px-16 pt-6">
-            <div className="flex items-center gap-2.5">
-              <span className="h-[2px] w-8 rounded-full bg-primary" />
-              <span className="editorial-eyebrow">03 / Top Rated</span>
+        <LazyMount minHeight={420}>
+          <div className="pt-2 border-t border-white/[0.06]">
+            <div className="container mx-auto px-4 sm:px-6 md:px-8 lg:px-12 xl:px-16 pt-6">
+              <div className="flex items-center gap-2.5">
+                <span className="h-[2px] w-8 rounded-full bg-primary" />
+                <span className="editorial-eyebrow">03 / Top Rated</span>
+              </div>
             </div>
+            <SeriesCarouselSection
+              sectionId="high-score"
+              onHide={() => toggleSection('high-score')}
+              title="High Score Manhwa"
+              description="Discover the highest rated manhwa series"
+              series={highScore.data ?? []}
+              loading={highScore.isLoading}
+            />
           </div>
-          <SeriesCarouselSection
-            sectionId="high-score"
-            onHide={() => toggleSection('high-score')}
-            title="High Score Manhwa"
-            description="Discover the highest rated manhwa series"
-            series={highScore.data ?? []}
-            loading={highScore.isLoading}
-          />
-        </div>
+        </LazyMount>
       )}
 
       {/* Latest Comments + Top Members (HiveToon-style community footer band) */}
-      <LatestCommentsSection
-        comments={community.data?.latestComments ?? []}
-        topMembers={community.data?.topMembers ?? []}
-        loading={community.isLoading}
-      />
+      <LazyMount minHeight={360}>
+        <LatestCommentsSection
+          comments={community.data?.latestComments ?? []}
+          topMembers={community.data?.topMembers ?? []}
+          loading={community.isLoading}
+        />
+      </LazyMount>
 
       {/* Show Hidden Sections Button */}
       {hiddenSections.size > 0 && (

@@ -17,6 +17,9 @@ import {
 import { toast } from "sonner";
 import { DEMO_SERIES } from "@/data/demo-catalog";
 import { isSupabaseConfigured, supabase } from "@/integrations/supabase/client";
+import { getCleanChapterSlug } from "@/lib/chapter-utils";
+import { IsometricDiceIcon } from "@/components/IsometricDiceIcon";
+export { IsometricDiceIcon };
 
 export interface DiceSeries {
   id: string;
@@ -50,51 +53,6 @@ const FILTER_CHIPS: Array<{ id: DiceFilter; label: string }> = [
   { id: "action", label: "Action" },
   { id: "fantasy", label: "Fantasy" },
 ];
-
-/**
- * Isometric two-dice icon SVG (modeled cleanly on kaynscans.com's book-pip motif).
- */
-export function IsometricDiceIcon({ className = "h-9 w-9" }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 64 64" fill="none" className={className} aria-hidden="true">
-      {/* Back die */}
-      <rect
-        x="24"
-        y="6"
-        width="32"
-        height="32"
-        rx="7"
-        fill="#E7E0D3"
-        stroke="#23262C"
-        strokeWidth="2.5"
-        transform="rotate(8 40 22)"
-      />
-      <circle cx="34" cy="15" r="2.6" fill="#3A3F4A" />
-      <circle cx="46" cy="28" r="2.6" fill="#3A3F4A" />
-      <circle cx="46" cy="16" r="2.6" fill="#3A3F4A" />
-      <circle cx="33" cy="27" r="2.6" fill="#3A3F4A" />
-      {/* Front die */}
-      <rect
-        x="7"
-        y="22"
-        width="36"
-        height="36"
-        rx="8"
-        fill="#F4EFE6"
-        stroke="#23262C"
-        strokeWidth="2.5"
-        transform="rotate(-7 25 40)"
-      />
-      {/* Open-book centerpiece pip in accent emerald/violet */}
-      <path
-        d="M19 37c2.4-1.2 4.6-.4 6 .9 1.4-1.3 3.6-2.1 6-.9v7.5c-2.4-1.1-4.6-.3-6 1-1.4-1.3-3.6-2.1-6-1V37z"
-        fill="var(--accent-hex, #10b981)"
-      />
-      <circle cx="15.5" cy="31.5" r="2.3" fill="#23262C" />
-      <circle cx="34.5" cy="49.5" r="2.3" fill="#23262C" />
-    </svg>
-  );
-}
 
 /**
  * Single ivory SVG face for the 3D CSS dice cube using open-book pip glyphs.
@@ -589,9 +547,9 @@ export function DiceRollOverlay({
  * Global Dice Roll Modal controller — mounted once in Providers.tsx.
  * Any button anywhere dispatches `window.dispatchEvent(new Event("open-dice-roll"))`.
  */
-export function GlobalDiceRollModal() {
+export function GlobalDiceRollModal({ initialOpen = false }: { initialOpen?: boolean } = {}) {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initialOpen);
   const [pool, setPool] = useState<DiceSeries[]>([]);
 
   const loadPool = useCallback(async () => {
@@ -619,7 +577,25 @@ export function GlobalDiceRollModal() {
         .limit(40);
       if (data && data.length > 0) {
         const shuffled = [...data].sort(() => Math.random() - 0.5);
-        setPool(shuffled as DiceSeries[]);
+        const firstChapters = await Promise.all(
+          shuffled.slice(0, 12).map(async (s) => {
+            const { data: ch } = await supabase
+              .from("chapters")
+              .select("slug,chapter_number,scanlation_group")
+              .eq("series_id", s.id)
+              .eq("status", "published")
+              .order("chapter_number", { ascending: true })
+              .limit(1);
+            return [s.id, ch?.[0] ? getCleanChapterSlug(ch[0]) : undefined] as const;
+          })
+        );
+        const firstMap = new Map(firstChapters);
+        setPool(
+          shuffled.map((s) => ({
+            ...s,
+            firstChapterSlug: firstMap.get(s.id),
+          })) as DiceSeries[]
+        );
         return;
       }
     } catch {}
@@ -640,13 +616,16 @@ export function GlobalDiceRollModal() {
   }, []);
 
   useEffect(() => {
+    if (initialOpen) {
+      loadPool();
+    }
     const handleOpen = () => {
       loadPool();
       setOpen(true);
     };
     window.addEventListener("open-dice-roll", handleOpen);
     return () => window.removeEventListener("open-dice-roll", handleOpen);
-  }, [loadPool]);
+  }, [loadPool, initialOpen]);
 
   return (
     <DiceRollOverlay
