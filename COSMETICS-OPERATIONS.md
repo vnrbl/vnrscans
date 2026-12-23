@@ -79,9 +79,10 @@ Expected: all 5 tables report `rowsecurity = true`, and security advisors report
 
 ## 6. Prestige Collections, Leaderboards & Seasonal Releases (Branch `feat/prestige-collections`)
 
-> **Status:** UNAPPLIED to hosted Supabase. See [docs/prestige/README.md](docs/prestige/README.md) for the full design, inventory, validation results, measurements, owner approvals and rollback steps.
+> **Status:** APPLIED to hosted Supabase on 2026-12-24: a temporary signed-in test account verified the live leaderboard, quests, collections and admin on vnrscans.com (account deleted after). The hosted project received `20261224100003_prestige.sql` and `prestige-seed.sql`; the earlier atelier migrations and seeds were already present. See [docs/prestige/README.md](docs/prestige/README.md) for the full design, inventory, validation results, measurements, owner approvals and rollback steps.
 
-- **Apply order (after approval):** `20261224100000_collectible_cosmetics_and_achievements.sql`, `20261224100001_atelier_equipment.sql`, `20261224100002_admin_full_cosmetics_access.sql`, `20261224100003_prestige.sql`, then seeds `atelier-catalog.sql`, `atelier-achievements.sql`, `prestige-seed.sql`.
+- **Apply order:** `20261224100000_collectible_cosmetics_and_achievements.sql`, `20261224100001_atelier_equipment.sql`, `20261224100002_admin_full_cosmetics_access.sql`, `20261224100003_prestige.sql`, then seeds `atelier-catalog.sql`, `atelier-achievements.sql`, `prestige-seed.sql`. Never run `supabase db push` on `rswxfmcpvvllnbzfmmdt`; run the single file with `supabase db query --remote=rswxfmcpvvllnbzfmmdt --yes -f <file>`.
+- **Production safe-update rule:** hosted PostgREST enforces the safe-update guard (`SQLSTATE 21000`), so every `UPDATE` and `DELETE` inside an RPC function needs a `WHERE` clause. A missing clause in `prestige_manage` (`refresh`) was fixed in `20261224100003_prestige.sql` and applied on 2026-12-24. Test admin refresh after any function change.
 - **Defaults:** events, store products, Top Supporters and Top Popular boards are disabled until the owner approves the proposed policies and prices. Do not enable them during migration.
 - **Admin console:** `/admin/cosmetics` -> Prestige administration. All operations need a reason and write to `cosmetic_audit_log`. Admin gifting no longer applies to prestige editions.
 - **Payments:** store checkout is Stripe test sandbox only (`PRESTIGE_SANDBOX=1`, `sk_test_` key, `whsec_` secret, loopback site URL). No live keys.

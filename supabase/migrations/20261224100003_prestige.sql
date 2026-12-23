@@ -380,7 +380,7 @@ begin
   perform public.prestige_award(target::uuid);
   perform public.prestige_refresh_distinctions();
  when 'refresh' then
-  update public.prestige_boards set refreshed=null,valid_until=null;
+  update public.prestige_boards set refreshed=null,valid_until=null where id is not null;
   perform public.prestige_refresh_distinctions();
   perform public.prestige_refresh();
  else raise exception 'Unknown operation'; end case;

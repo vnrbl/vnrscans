@@ -2,7 +2,7 @@
 
 Collectible cosmetics, prestige quests, rank sets, leaderboards, Dark Sovereign and Christmas collections, and the Christmas theme refresh.
 
-Status: committed on `feat/prestige-collections`, merged to `main`, pushed to GitHub, and deployed to the Cloudflare Worker `vnrscans` (version `33d0a722-a9ab-4536-ab6a-998d0ce11e85`). The hosted Supabase project still does not have the prestige migration or seeds, so the deployed build uses the safe fallback until they are applied. All functional verification used a disposable local Postgres 17 stack with synthetic accounts.
+Status: committed on `feat/prestige-collections`, merged to `main`, pushed to GitHub, and deployed to the Cloudflare Worker `vnrscans` (version `33d0a722-a9ab-4536-ab6a-998d0ce11e85`). On 2026-12-24 the hosted Supabase project `rswxfmcpvvllnbzfmmdt` received `supabase/migrations/20261224100003_prestige.sql` and `supabase/prestige-seed.sql` (the earlier atelier migrations and seeds were already present). Live API and signed-in browser checks on vnrscans.com passed. The fallback remains for environments without this schema.
 
 ## Deliverables
 
@@ -39,6 +39,9 @@ Figma editing access was not available. The drawings are editable vector source 
 - [x] Added admin management on `/admin/cosmetics` with audited operations, quest progress counts, board status and asset checks.
 - [x] Added local Postgres proofs, sandbox checkout test, unit tests, production build check, Chromium QA, accessibility scan, theme checks, screenshots, motion previews, measurements and this documentation.
 - [x] Added a safe fallback for a database that does not yet have the prestige migration, so older cosmetics and profile pages continue to work while new prestige features report unavailable.
+- [x] Applied `supabase/migrations/20261224100003_prestige.sql` and `supabase/prestige-seed.sql` to hosted Supabase on 2026-12-24 with single-file CLI execution, after a local pre-apply snapshot.
+- [x] Fixed a hosted-only safe-update failure: `prestige_manage` refresh now has a `WHERE` clause on its `prestige_boards` update, because Supabase's safe-update guard rejects updates without one.
+- [x] Verified the hosted deployment on vnrscans.com with a temporary signed-in account (deleted after): `/api/cosmetics/me` returns 416 catalog items (360 edition items), 35 quests and live stats; events and leaderboard APIs return 200; locked prestige equip returns 403; default equip returns 200; checkpoint returns `open`; sync-progress returns ok; a non-admin gets 403 from `/api/admin/prestige`; a temporary admin role loads the admin API and UI and refresh saves to the audit log. Leaderboard and collections pages load signed-in without unavailable errors. The existing production profile and equipped row were not changed.
 
 ## Survey of 6974bd8
 
@@ -252,7 +255,7 @@ Bundle (Next.js build output): shared First Load JS stayed 103 kB. New routes: `
 
 ## Migration plan
 
-Not applied to hosted Supabase. Use an isolated project or disposable database first. Apply in this order:
+Applied to hosted Supabase `rswxfmcpvvllnbzfmmdt` on 2026-12-24: the earlier atelier migrations and seeds were already present, and steps 4 and 7 were applied then. Use an isolated project or disposable database first for any new environment. Apply in this order:
 
 1. `supabase/migrations/20261224100000_collectible_cosmetics_and_achievements.sql`
 2. `supabase/migrations/20261224100001_atelier_equipment.sql`
@@ -264,11 +267,13 @@ Not applied to hosted Supabase. Use an isolated project or disposable database f
 
 The prestige migration is additive: it widens the rarity and eligibility checks, adds `prestige_*` tables/views/functions/triggers with RLS and service-role-only grants, extends `save_atelier_equipment` and `admin_manage_cosmetic_entitlement`, and replaces `notify pgrst, 'reload schema'`. `prestige-seed.sql` upserts the 360 catalog items and inserts 35 quest definitions with `on conflict do nothing`; it is safe to run twice (verified). Seeds do not enable events, products, supporter or popular boards.
 
-Until this migration and seed are applied, the server falls back to zero verified stats and empty prestige access. Older cosmetics, VIP items, profile pages and identity batches keep working. The leaderboard and collections pages show an honest unavailable state, reader checkpoints are ignored, and no new prestige reward can be granted. Once the migration and seed are applied, the same build enables the full system.
+In an environment without this schema, the server falls back to zero verified stats and empty prestige access. Older cosmetics, VIP items, profile pages and identity batches keep working. The leaderboard and collections pages show an honest unavailable state, reader checkpoints are ignored, and no new prestige reward can be granted. In the hosted project the migration and seed are applied, so the same build runs the full system.
 
 Before applying, snapshot catalog rows, `user_achievements`, `cosmetic_entitlements`, `user_equipped_cosmetics`, `profiles.reader_settings`, VIP subscriptions and old equipment. Confirm all 22 existing achievements keep their IDs and unlock dates. On the hosted project use single-file execution with approval, not `supabase db push` (older migrations were applied out of band).
 
 Staging smoke checks after apply: sign in with two accounts, confirm catalog count 416 and no duplicate entitlements; verify Avatar Studio save/reload; verify a locked preview writes nothing; verify VIP expiry strips active-only VIP sets; verify a non-admin gets 403 from `/api/admin/prestige`; verify supporter/popular boards return empty when disabled; confirm every `/cosmetics/svg/p-*.svg` URL returns 200.
+
+Hosted result on 2026-12-24: catalog 416 rows (360 edition items), 57 achievements (35 quests, 33 active), 5 boards (3 enabled; `supporter` and `popular` stay disabled by design), seed rows 5 boards, 2 events and 2 products. Public roles have no privileges on prestige tables or functions; service role has access. Live signed-in checks matched the list above. The Top Readers board shows its empty state because no verified reads exist yet. Checkout returns 404 because production sandbox checkout is off. Quest unlock after real verified reading was not run on production; the checkpoint `open` response, sync-progress, quest list and progress display were verified, and the unlock proof stays in the local Postgres tests. The temporary account and its rows were deleted, and the pre-apply state (1 profile, 1 equipped row) is unchanged.
 
 ## Rollback
 
@@ -281,7 +286,7 @@ Staging smoke checks after apply: sign in with two accounts, confirm catalog cou
 
 These items are intentionally disabled or unconfigured until the owner confirms them:
 
-1. **Migration and seed application** to the hosted Supabase project (four migrations and three seeds above).
+1. **Migration and seed application** — applied to the hosted Supabase project on 2026-12-24. Any new environment still needs the ordered list above.
 2. **Top Supporter policy and board enablement** — approve the settled paid membership-day policy, or specify a ranking period/qualification. Board is disabled by default.
 3. **Top Popular policy and board enablement** — approve moderated qualified likes from distinct established accounts, or specify another validated engagement rule. Board is disabled by default.
 4. **Dark Sovereign (Doomsday) launch** — confirm the USD $10.00 price for Emerald Dominion and Throne of Doom, confirm the Iron Oath mission thresholds (75 event chapters + 10 event days), and set timezone-aware event start/end dates. All three editions are disabled by default.
@@ -289,4 +294,4 @@ These items are intentionally disabled or unconfigured until the owner confirms 
 6. **Production payments** — approve a payment provider account and check Nepal merchant/payout eligibility. The current checkout is Stripe test sandbox only and needs `PRESTIGE_SANDBOX=1`, test keys, a loopback site URL, webhook endpoint and product `test_price`; live keys are not accepted by the store flow.
 7. **Rank permanence wording** — confirm that God Emperor sets are usable only while ranked and that purchased and mission sets stay owned permanently after the event.
 
-The app was deployed to Cloudflare, but no hosted database change, payment change, price change, permission change or paid service was made.
+The app is deployed to Cloudflare, and the additive hosted prestige migration and seed were applied on 2026-12-24 with a pre-apply snapshot. No payment change, price change, permission change or paid service was made.
