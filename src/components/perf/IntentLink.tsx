@@ -29,7 +29,9 @@ export const IntentLink = React.forwardRef<HTMLAnchorElement, IntentLinkProps>(
         prefetchedRef.current = true;
         try {
           router.prefetch(target);
-        } catch {}
+        } catch {
+          // Ignore prefetch failures on unstable connections
+        }
       }
     };
 

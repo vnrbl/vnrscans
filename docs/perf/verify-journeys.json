@@ -1,0 +1,97 @@
+{
+  "base": "http://localhost:3000",
+  "generatedAt": "2026-12-23T13:57:40.936Z",
+  "checks": [
+    {
+      "name": "HTTP /",
+      "pass": true,
+      "detail": "status=200"
+    },
+    {
+      "name": "HTTP /home",
+      "pass": true,
+      "detail": "status=200"
+    },
+    {
+      "name": "HTTP /browse",
+      "pass": true,
+      "detail": "status=200"
+    },
+    {
+      "name": "HTTP /title/solo-leveling",
+      "pass": true,
+      "detail": "status=200"
+    },
+    {
+      "name": "HTTP /title/solo-leveling/chapter-181",
+      "pass": true,
+      "detail": "status=200"
+    },
+    {
+      "name": "HTTP /novels",
+      "pass": true,
+      "detail": "status=200"
+    },
+    {
+      "name": "HTTP /search?q=solo",
+      "pass": true,
+      "detail": "status=200"
+    },
+    {
+      "name": "HTTP /rankings",
+      "pass": true,
+      "detail": "status=200"
+    },
+    {
+      "name": "HTTP /status",
+      "pass": true,
+      "detail": "status=200"
+    },
+    {
+      "name": "Missing chapter-1 renders 404 boundary (never ch 181)",
+      "pass": true,
+      "detail": "status=200 streamed404=true hasCh181=false"
+    },
+    {
+      "name": "POST /api/rum valid beacon -> 204",
+      "pass": true,
+      "detail": "status=204"
+    },
+    {
+      "name": "POST /api/rum rejects unknown routeGroup -> 400",
+      "pass": true,
+      "detail": "status=400"
+    },
+    {
+      "name": "Hero Read link targets real first chapter",
+      "pass": true,
+      "detail": "text=\"Read Ch. 181\" href=\"/title/solo-leveling/chapter-181-mommyscans\""
+    },
+    {
+      "name": "Hero image DOM count bounded",
+      "pass": true,
+      "detail": "{\"totalImgs\":49,\"largeHeroImgs\":6}"
+    },
+    {
+      "name": "Keyboard ArrowRight advances chapter",
+      "pass": true,
+      "detail": "http://localhost:3000/title/solo-leveling/chapter-181-mommyscans -> http://localhost:3000/title/solo-leveling/chapter-182-mommyscans"
+    },
+    {
+      "name": "Keyboard ArrowLeft goes back to prev chapter",
+      "pass": true,
+      "detail": "http://localhost:3000/title/solo-leveling/chapter-182-mommyscans -> http://localhost:3000/title/solo-leveling/chapter-181-mommyscans"
+    },
+    {
+      "name": "Browse -> Title -> Back restores page cleanly",
+      "pass": true,
+      "detail": "browse yBefore=600 yAfter=358"
+    },
+    {
+      "name": "Reader disables snowfall canvas & honors reduced motion",
+      "pass": true,
+      "detail": "canvasCount=0"
+    }
+  ],
+  "failed": 0
+}

@@ -106,7 +106,9 @@ export function WebVitalsReporter() {
       const payload = JSON.stringify({ events: queueRef.current.splice(0, 6) });
       try {
         navigator.sendBeacon?.("/api/rum", new Blob([payload], { type: "application/json" }));
-      } catch {}
+      } catch {
+        // Ignore beacon errors when blocked or unloading
+      }
     }
   });
 
@@ -118,7 +120,9 @@ export function WebVitalsReporter() {
         if (navigator.sendBeacon) {
           navigator.sendBeacon("/api/rum", new Blob([payload], { type: "application/json" }));
         }
-      } catch {}
+      } catch {
+        // Ignore beacon errors when blocked or unloading
+      }
     };
     const onVisibility = () => {
       if (document.visibilityState === "hidden") flush();
