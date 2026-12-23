@@ -16,8 +16,10 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import {
-  SITE_COLOR_THEMES,
   TEMPLATE_CONFIG,
+  getAllCuratedThemes,
+  getAllLegacyThemes,
+  migrateThemeKey,
   type SiteColorThemeKey,
   type SiteFooterVariant,
   type SiteNavbarVariant,
@@ -471,44 +473,66 @@ export default function AdminSettingsPage() {
             </div>
           </div>
 
-          <div className="space-y-3">
-            <Label className="text-sm font-semibold text-white">
+          <div className="space-y-4">
+            <Label className="text-sm font-semibold text-foreground">
               Default Site Color Theme
             </Label>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-              {Object.values(SITE_COLOR_THEMES).map((t) => {
-                const active = liveSettings.defaultColorTheme === t.key;
-                return (
-                  <button
-                    key={t.key}
-                    type="button"
-                    onClick={() => {
-                      update("defaultColorTheme", t.key as SiteColorThemeKey);
-                      updateSettings({
-                        colorTheme: t.key as SiteColorThemeKey,
-                        customAccentHex: "",
-                      });
-                      appendAdminActivity(`Set default theme to ${t.label}`);
-                      toast.success(`Applied ${t.label}`);
-                    }}
-                    className={`flex items-center justify-between rounded-xl border px-3 py-2.5 text-left text-xs transition-all cursor-pointer ${
-                      active
-                        ? "border-purple-500/70 bg-purple-500/10 text-white"
-                        : "border-white/10 bg-black/30 text-neutral-300"
-                    }`}
-                  >
-                    <span className="flex items-center gap-2 min-w-0">
-                      <span
-                        className="h-3.5 w-3.5 rounded-full border border-white/20 shrink-0"
-                        style={{ backgroundColor: t.accentHex }}
-                      />
-                      <span className="truncate font-medium">{t.label}</span>
-                    </span>
-                    {active && <Check className="h-3.5 w-3.5 shrink-0 text-purple-300" />}
-                  </button>
-                );
-              })}
-            </div>
+            {[
+              { title: "Curated Themes (10)", list: getAllCuratedThemes() },
+              { title: "Classic Themes (8)", list: getAllLegacyThemes() },
+            ].map((group) => (
+              <div key={group.title} className="space-y-2">
+                <div className="text-[11px] font-mono uppercase tracking-wider text-[var(--muted-foreground)]">
+                  {group.title}
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+                  {group.list.map((t) => {
+                    const active = migrateThemeKey(liveSettings.defaultColorTheme) === t.key;
+                    return (
+                      <button
+                        key={t.key}
+                        type="button"
+                        onClick={() => {
+                          update("defaultColorTheme", t.key as SiteColorThemeKey);
+                          updateSettings({
+                            themeMode: "custom",
+                            colorTheme: t.key as SiteColorThemeKey,
+                            customAccentHex: "",
+                          });
+                          appendAdminActivity(`Set default theme to ${t.label}`);
+                          toast.success(`Applied ${t.label}`);
+                        }}
+                        className={`flex flex-col gap-2 rounded-xl border p-2 text-left text-xs transition-all cursor-pointer ${
+                          active
+                            ? "border-[var(--accent-primary)] ring-2 ring-[var(--accent-soft)] bg-[var(--surface-2)] text-foreground"
+                            : "border-[var(--border)] bg-[var(--surface-1)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]"
+                        }`}
+                      >
+                        <div
+                          className="flex items-center justify-between rounded-md border px-2 py-1.5"
+                          style={{ backgroundColor: t.bg, borderColor: t.border }}
+                        >
+                          <span
+                            className="text-[10px] font-semibold truncate"
+                            style={{ color: t.fg }}
+                          >
+                            Aa
+                          </span>
+                          <span
+                            className="h-2.5 w-6 rounded-sm"
+                            style={{ backgroundColor: t.accentHex }}
+                          />
+                        </div>
+                        <span className="flex items-center justify-between gap-1 px-0.5">
+                          <span className="truncate font-medium">{t.label}</span>
+                          {active && <Check className="h-3.5 w-3.5 shrink-0 text-[var(--accent-text)]" />}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
           </div>
 
           <div className="pt-3 border-t border-white/10 space-y-3">

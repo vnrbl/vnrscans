@@ -7,12 +7,14 @@ import {
   ArrowDown,
   ArrowUp,
   BookOpen,
+  Check,
   Download,
   Eye,
   EyeOff,
   Filter,
   HardDrive,
   LayoutList,
+  Monitor,
   Palette,
   RotateCcw,
   Search,
@@ -23,7 +25,13 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import {
-  SITE_COLOR_THEMES,
+  READER_BACKGROUND_PRESETS,
+  getAllCuratedThemes,
+  getAllLegacyThemes,
+  getThemeDefinition,
+  migrateThemeKey,
+  type ReaderBackgroundMode,
+  type SiteColorTheme,
   type SiteColorThemeKey,
 } from "@/config/template";
 import { useReaderSettings } from "@/contexts/ReaderSettingsContext";
@@ -126,11 +134,113 @@ function SettingsConsoleInner() {
   );
   const [tagSearch, setTagSearch] = useState("");
 
-  const activeTheme =
-    SITE_COLOR_THEMES[settings.colorTheme] || SITE_COLOR_THEMES["obsidian-violet"];
+  const activeTheme = getThemeDefinition(settings.colorTheme);
   const accentHex = /^#[0-9a-fA-F]{6}$/.test(settings.customAccentHex)
     ? settings.customAccentHex
     : activeTheme.accentHex;
+  const curatedThemes = getAllCuratedThemes();
+  const legacyThemes = getAllLegacyThemes();
+  const effectiveThemeKey = migrateThemeKey(settings.colorTheme);
+
+  const renderThemePreviewCard = (t: SiteColorTheme) => {
+    const active = settings.themeMode !== "system" && effectiveThemeKey === t.key;
+    return (
+      <button
+        key={t.key}
+        type="button"
+        onClick={() => {
+          updateSettings({
+            themeMode: "custom",
+            colorTheme: t.key as SiteColorThemeKey,
+            customAccentHex: "",
+            customSecondaryHex: "",
+            customHighlightHex: "",
+          });
+          setTheme(t.mode);
+        }}
+        className={`group flex flex-col gap-2 rounded-xl border p-2.5 text-left transition-all cursor-pointer ${
+          active
+            ? "border-[var(--accent-primary)] ring-2 ring-[var(--accent-soft)] bg-[var(--surface-2)]"
+            : "border-[var(--border)] bg-[var(--surface-1)] hover:border-[var(--border-strong)]"
+        }`}
+        aria-pressed={active}
+      >
+        {/* Mini rendered UI preview */}
+        <div
+          className="rounded-lg border p-2.5 space-y-2"
+          style={{
+            backgroundColor: t.bg,
+            borderColor: t.border,
+          }}
+        >
+          <div className="flex items-center justify-between gap-1.5">
+            <span
+              className="text-[11px] font-semibold truncate"
+              style={{ color: t.fg }}
+            >
+              {t.label}
+            </span>
+            <span
+              className="rounded px-1 py-0.5 text-[9px] font-mono uppercase leading-none shrink-0"
+              style={{
+                backgroundColor: t.surfaceElevated,
+                color: t.fgMuted,
+              }}
+            >
+              {t.mode}
+            </span>
+          </div>
+
+          <div
+            className="flex items-center justify-between rounded-md px-2 py-1.5"
+            style={{ backgroundColor: t.surface }}
+          >
+            <span
+              className="text-[11px] font-medium"
+              style={{ color: t.fgSecondary }}
+            >
+              Aa Sample
+            </span>
+            <span
+              className="rounded px-2 py-0.5 text-[10px] font-semibold leading-tight"
+              style={{
+                backgroundColor: t.accentHex,
+                color: t.onAccent,
+              }}
+            >
+              Read
+            </span>
+          </div>
+
+          <div className="flex items-center justify-between pt-0.5">
+            <div className="flex items-center gap-1" aria-hidden="true">
+              {[t.accentHex, t.status.success, t.status.info, t.status.warning, t.status.danger].map(
+                (hex, idx) => (
+                  <span
+                    key={idx}
+                    className="h-2 w-2 rounded-full"
+                    style={{ backgroundColor: hex }}
+                  />
+                )
+              )}
+            </div>
+            {active && (
+              <span
+                className="inline-flex h-4 w-4 items-center justify-center rounded-full"
+                style={{ backgroundColor: t.accentHex, color: t.onAccent }}
+              >
+                <Check className="h-2.5 w-2.5" strokeWidth={3} />
+              </span>
+            )}
+          </div>
+        </div>
+
+        <span className="px-0.5 text-[11px] text-[var(--muted-foreground)] line-clamp-1">
+          {t.description}
+        </span>
+      </button>
+    );
+  };
 
   const toggleMedium = (m: "manhwa" | "manhua" | "manga" | "novel") => {
     const has = settings.enabledMediums.includes(m);
@@ -560,20 +670,36 @@ function SettingsConsoleInner() {
                     <span className="text-xs font-medium text-white">Show Progress Bar</span>
                   </div>
 
-                  <div className="flex items-center gap-2 text-xs">
-                    <span className="text-neutral-400">Reader BG:</span>
-                    {["#000000", "#0a0a10", "#141418", "#f5f5f5"].map((hex) => (
-                      <button
-                        key={hex}
-                        type="button"
-                        onClick={() => updateSettings({ readerBgColor: hex })}
-                        className={`h-6 w-6 rounded-full border cursor-pointer ${
-                          settings.readerBgColor === hex ? "border-purple-400 scale-110" : "border-white/20"
-                        }`}
-                        style={{ backgroundColor: hex }}
-                        aria-label={`Reader background ${hex}`}
-                      />
-                    ))}
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                    <span className="text-[var(--muted-foreground)] mr-1">Reader BG:</span>
+                    {(Object.keys(READER_BACKGROUND_PRESETS) as ReaderBackgroundMode[]).map((mode) => {
+                      const preset = READER_BACKGROUND_PRESETS[mode];
+                      const active = (settings.readerBgMode || "theme") === mode;
+                      return (
+                        <button
+                          key={mode}
+                          type="button"
+                          onClick={() =>
+                            updateSettings({
+                              readerBgMode: mode,
+                              readerBgColor: mode === "theme" ? "" : preset.bg,
+                            })
+                          }
+                          className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-medium cursor-pointer transition-colors ${
+                            active
+                              ? "border-[var(--accent-primary)] bg-[var(--accent-soft)] text-foreground"
+                              : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted-foreground)] hover:text-foreground"
+                          }`}
+                        >
+                          <span
+                            className="h-3 w-3 rounded-full border border-[var(--border)] shrink-0"
+                            style={{ background: mode === "theme" ? activeTheme.bg : preset.bg }}
+                            aria-hidden="true"
+                          />
+                          {preset.label}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               </div>
@@ -666,51 +792,126 @@ function SettingsConsoleInner() {
 
             {/* TAB 5: COLOR THEME & MOTION */}
             {activeTab === "appearance" && (
-              <div className="editorial-card rounded-2xl border border-white/10 bg-[var(--surface-1)]/95 p-6 space-y-6">
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                  {Object.values(SITE_COLOR_THEMES).map((t) => {
-                    const active = settings.colorTheme === t.key;
-                    return (
-                      <button
-                        key={t.key}
-                        type="button"
-                        onClick={() => {
-                          updateSettings({
-                            colorTheme: t.key as SiteColorThemeKey,
-                            customAccentHex: "",
-                          });
-                          setTheme(t.mode);
-                        }}
-                        className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-xs cursor-pointer ${
-                          active
-                            ? "border-purple-500 bg-purple-500/15 text-white"
-                            : "border-white/10 bg-black/40 text-neutral-300"
-                        }`}
-                      >
-                        <span
-                          className="h-3.5 w-3.5 rounded-full border border-white/20 shrink-0"
-                          style={{ backgroundColor: t.accentHex }}
-                        />
-                        <span className="truncate font-medium">{t.label}</span>
-                      </button>
-                    );
-                  })}
+              <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] p-5 sm:p-6 space-y-6">
+                {/* System / Auto Mode Switcher */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[var(--border)]">
+                  <div>
+                    <h2 className="text-base font-bold text-foreground">Appearance &amp; Theme</h2>
+                    <p className="text-xs text-[var(--muted-foreground)] mt-0.5">
+                      All 18 themes meet WCAG 2.2 AA (4.5:1+ contrast). Chapter artwork is never recolored by site themes.
+                    </p>
+                  </div>
+                  <div className="inline-flex rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => updateSettings({ themeMode: "system" })}
+                      className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium cursor-pointer transition-colors ${
+                        settings.themeMode === "system"
+                          ? "bg-primary text-primary-foreground"
+                          : "text-[var(--muted-foreground)] hover:text-foreground"
+                      }`}
+                    >
+                      <Monitor className="h-3.5 w-3.5" />
+                      System Auto
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => updateSettings({ themeMode: "custom" })}
+                      className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium cursor-pointer transition-colors ${
+                        settings.themeMode !== "system"
+                          ? "bg-primary text-primary-foreground"
+                          : "text-[var(--muted-foreground)] hover:text-foreground"
+                      }`}
+                    >
+                      <Palette className="h-3.5 w-3.5" />
+                      Selected Theme
+                    </button>
+                  </div>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-4 pt-3 border-t border-white/10">
+                {/* Curated 10 Themes */}
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-xs font-mono font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
+                      Curated Themes (10)
+                    </h3>
+                    {settings.themeMode === "system" && (
+                      <span className="text-[11px] text-[var(--accent-text)]">
+                        Following OS (Obsidian / Paper Light)
+                      </span>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+                    {curatedThemes.map(renderThemePreviewCard)}
+                  </div>
+                </div>
+
+                {/* Classic 8 Preserved Themes */}
+                <div className="space-y-3 pt-4 border-t border-[var(--border)]">
+                  <h3 className="text-xs font-mono font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
+                    Classic Themes (8)
+                  </h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+                    {legacyThemes.map(renderThemePreviewCard)}
+                  </div>
+                </div>
+
+                {/* Independent Reader Background */}
+                <div className="space-y-3 pt-4 border-t border-[var(--border)]">
+                  <div>
+                    <h3 className="text-xs font-mono font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
+                      Independent Reader Background
+                    </h3>
+                    <p className="text-xs text-[var(--muted-foreground)] mt-0.5">
+                      Choose a dedicated canvas behind manga/manhwa panels without changing the rest of the site.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {(Object.keys(READER_BACKGROUND_PRESETS) as ReaderBackgroundMode[]).map((mode) => {
+                      const preset = READER_BACKGROUND_PRESETS[mode];
+                      const active = (settings.readerBgMode || "theme") === mode;
+                      return (
+                        <button
+                          key={mode}
+                          type="button"
+                          onClick={() =>
+                            updateSettings({
+                              readerBgMode: mode,
+                              readerBgColor: mode === "theme" ? "" : preset.bg,
+                            })
+                          }
+                          className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium cursor-pointer transition-colors ${
+                            active
+                              ? "border-[var(--accent-primary)] bg-[var(--accent-soft)] text-foreground"
+                              : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-secondary)] hover:text-foreground"
+                          }`}
+                        >
+                          <span
+                            className="h-4 w-4 rounded-full border border-[var(--border)] shrink-0"
+                            style={{ background: mode === "theme" ? activeTheme.bg : preset.bg }}
+                            aria-hidden="true"
+                          />
+                          {preset.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-4 pt-4 border-t border-[var(--border)]">
                   <div className="flex items-center gap-3">
                     <Switch
                       checked={settings.smoothScroll}
                       onCheckedChange={(v) => updateSettings({ smoothScroll: v })}
                     />
-                    <span className="text-xs text-white">Lenis Smooth Scrolling</span>
+                    <span className="text-xs text-foreground">Smooth Scrolling</span>
                   </div>
                   <div className="flex items-center gap-3">
                     <Switch
                       checked={settings.reducedMotion}
                       onCheckedChange={(v) => updateSettings({ reducedMotion: v })}
                     />
-                    <span className="text-xs text-white">Reduced Motion</span>
+                    <span className="text-xs text-foreground">Reduced Motion</span>
                   </div>
                 </div>
               </div>

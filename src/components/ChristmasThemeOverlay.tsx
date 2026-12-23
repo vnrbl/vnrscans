@@ -167,7 +167,8 @@ export function ChristmasThemeOverlay({
   const pathname = usePathname();
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
-  const isChristmas = settings.colorTheme === "christmas-noir";
+  const isChristmas =
+    settings.themeMode !== "system" && settings.colorTheme === "christmas-noir";
   const isReader = isReaderLayoutPath(pathname);
   const showSnow =
     snowfall &&

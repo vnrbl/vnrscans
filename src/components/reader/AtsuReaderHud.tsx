@@ -22,6 +22,10 @@ import {
 import { toast } from "sonner";
 import { useVipAccess } from "@/hooks/useVipAccess";
 import {
+  READER_BACKGROUND_PRESETS,
+  type ReaderBackgroundMode,
+} from "@/config/template";
+import {
   useReaderSettings,
   resolveReaderContainerLayout,
   type ReaderSettings,
@@ -1037,37 +1041,73 @@ export function AtsuReaderHud({
                 </div>
               </section>
 
-              {/* Background Color Picker */}
+              {/* Independent Reader Background Presets */}
               <section className="space-y-2">
-                <div className="text-[10px] font-mono font-bold uppercase tracking-wider text-neutral-500">
-                  Background Color
+                <div className="text-[10px] font-mono font-bold uppercase tracking-wider text-[var(--muted-foreground)]">
+                  Reader Background
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap gap-1.5">
+                  {(Object.keys(READER_BACKGROUND_PRESETS) as ReaderBackgroundMode[]).map((mode) => {
+                    const preset = READER_BACKGROUND_PRESETS[mode];
+                    const active = (settings.readerBgMode || "theme") === mode;
+                    return (
+                      <button
+                        key={mode}
+                        type="button"
+                        onClick={() =>
+                          updateSettings({
+                            readerBgMode: mode,
+                            readerBgColor: mode === "theme" ? "" : preset.bg,
+                          })
+                        }
+                        className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-medium cursor-pointer transition-colors ${
+                          active
+                            ? "border-[var(--accent-primary)] bg-[var(--accent-soft)] text-foreground"
+                            : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted-foreground)] hover:text-foreground"
+                        }`}
+                      >
+                        <span
+                          className="h-3 w-3 rounded-full border border-[var(--border)] shrink-0"
+                          style={{ background: preset.bg }}
+                          aria-hidden="true"
+                        />
+                        {preset.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="flex items-center gap-2 pt-1">
                   {BG_SWATCHES.map((sw) => {
-                    const active = (settings.readerBgColor || "#000000").toLowerCase() === sw.hex;
+                    const active =
+                      settings.readerBgMode === "theme" &&
+                      (settings.readerBgColor || "#000000").toLowerCase() === sw.hex;
                     return (
                       <button
                         key={sw.hex}
                         type="button"
-                        onClick={() => updateSettings({ readerBgColor: sw.hex })}
+                        onClick={() =>
+                          updateSettings({ readerBgMode: "theme", readerBgColor: sw.hex })
+                        }
                         title={sw.label}
-                        className={`h-8 w-8 rounded-lg border cursor-pointer transition-transform ${
+                        className={`h-7 w-7 rounded-md border cursor-pointer transition-transform ${
                           active
-                            ? "border-purple-400 ring-2 ring-purple-500/40 scale-105"
-                            : "border-white/20"
+                            ? "border-[var(--accent-primary)] ring-2 ring-[var(--accent-soft)] scale-105"
+                            : "border-[var(--border)]"
                         }`}
                         style={{ backgroundColor: sw.hex }}
                       />
                     );
                   })}
-                  <label className="ml-auto inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-black/40 px-2 py-1 text-[11px] font-mono text-neutral-300 cursor-pointer">
+                  <label className="ml-auto inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2 py-1 text-[11px] font-mono text-[var(--text-secondary)] cursor-pointer">
                     <input
                       type="color"
                       value={settings.readerBgColor || "#000000"}
-                      onChange={(e) => updateSettings({ readerBgColor: e.target.value })}
-                      className="h-5 w-5 rounded bg-transparent cursor-pointer border-0 p-0"
+                      onChange={(e) =>
+                        updateSettings({ readerBgMode: "theme", readerBgColor: e.target.value })
+                      }
+                      className="h-4 w-4 rounded bg-transparent cursor-pointer border-0 p-0"
                     />
-                    {settings.readerBgColor || "#000000"}
+                    {settings.readerBgColor || "theme"}
                   </label>
                 </div>
               </section>

@@ -1374,7 +1374,7 @@ export default function Reader({
   return (
     <div
       ref={readerWrapperRef}
-      style={{ backgroundColor: isNovel ? undefined : (settings.readerBgColor || "#000000") }}
+      style={{ backgroundColor: isNovel ? undefined : "var(--reader-canvas-bg)" }}
       className={`min-h-screen w-full max-w-full overflow-x-clip ${
         isNovel ? "bg-background" : ""
       } ${isFullscreen && isPseudoFullscreenRef.current ? "reader-fullscreen-wrapper" : ""} ${
