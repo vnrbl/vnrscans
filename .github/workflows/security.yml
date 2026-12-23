@@ -1,0 +1,50 @@
+name: Security Checks
+
+on:
+  push:
+    branches: [main, "security/**"]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "0 6 * * 1" # Weekly Monday 06:00 UTC
+
+permissions:
+  contents: read
+
+jobs:
+  security:
+    name: Typecheck, Regression Tests, Secret & Dependency Scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies (frozen lockfile)
+        run: npm ci
+
+      - name: TypeScript typecheck
+        run: npx tsc --noEmit
+
+      - name: Security regression tests
+        run: npm run test:security
+
+      - name: Redacted secret scan (tracked files)
+        shell: bash
+        run: |
+          PATTERN='sk_live_[A-Za-z0-9]+|sk_test_[A-Za-z0-9]+|whsec_[A-Za-z0-9]+|re_[A-Za-z0-9]{20,}|sb_secret_[A-Za-z0-9_]+|ghp_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----'
+          if git grep -nE "$PATTERN" -- ':!package-lock.json' ':!.env.example' ':!*.md'; then
+            echo "::error::Potential secret pattern detected in tracked files."
+            exit 1
+          fi
+          echo "No secret patterns detected outside .env.example."
+
+      - name: Production dependency audit (report high/critical)
+        run: npm audit --omit=dev --audit-level=high || true
