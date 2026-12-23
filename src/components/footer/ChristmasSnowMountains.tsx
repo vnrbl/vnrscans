@@ -40,12 +40,12 @@ export function ChristmasSnowMountains({
       aria-hidden="true"
       className={`pointer-events-none select-none w-full overflow-hidden ${
         variant === "markopolo"
-          ? "absolute inset-x-0 bottom-0 h-[250px] sm:h-[300px] md:h-[340px] z-[2]"
-          : "absolute inset-x-0 bottom-0 h-[165px] sm:h-[205px] md:h-[235px] z-[2]"
+          ? "relative h-[185px] sm:h-[215px] md:h-[240px] z-10"
+          : "absolute inset-x-0 bottom-0 h-[165px] sm:h-[205px] md:h-[235px] z-[1]"
       }`}
     >
       {/* Restrained festive greeting tucked quietly above the snow-draped rooftops */}
-      <div className="relative z-10 flex justify-center pt-3 sm:pt-5 px-4">
+      <div className="relative z-10 flex justify-center pt-1 sm:pt-2 px-4">
         <span
           className="inline-flex items-center gap-2 rounded-full px-3.5 py-1 text-[11px] tracking-wide"
           style={{

@@ -147,11 +147,8 @@ export function MarkopoloFooter() {
         <div className="absolute inset-0 bg-gradient-to-t from-[var(--background)] via-[var(--background)]/45 to-transparent" />
       </div>
 
-      {/* Moonlit Snow-Capped Alpine Mountain Horizon (Christmas Noir theme) */}
-      <ChristmasSnowMountains variant="markopolo" />
-
       {/* 4-Column Left-Aligned Navigation Grid */}
-      <div className="relative z-10 container mx-auto px-5 sm:px-8 lg:px-12 xl:px-16 pt-36 sm:pt-48 md:pt-56 pb-14 sm:pb-16">
+      <div className="relative z-10 container mx-auto px-5 sm:px-8 lg:px-12 xl:px-16 pt-36 sm:pt-48 md:pt-56 pb-10 sm:pb-12">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-8 sm:gap-10">
           {LINK_COLUMNS.map((col) => (
             <div key={col.heading} className="space-y-3.5 text-left">
@@ -183,6 +180,9 @@ export function MarkopoloFooter() {
           ))}
         </div>
       </div>
+
+      {/* Snow-Draped Library Rooftops, Illuminated Christmas Trees & Glowing Windows */}
+      <ChristmasSnowMountains variant="markopolo" />
 
       {/* Minimal Bottom Utility Bar */}
       <div className="relative z-10 bg-[var(--background)]/90 border-t border-[var(--border-theme)]">
