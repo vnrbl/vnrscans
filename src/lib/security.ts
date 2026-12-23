@@ -1,0 +1,348 @@
+/**
+ * Shared security primitives for server routes, server actions, and isomorphic helpers.
+ * Zero external dependencies so it runs identically in Node.js and Cloudflare Workers.
+ */
+
+export const NO_STORE_HEADERS: Record<string, string> = {
+  "Cache-Control": "no-store, private",
+};
+
+const DEFAULT_PRODUCTION_SITE_URL = "https://vnrscans.com";
+const DEFAULT_ALLOWED_ORIGINS = [
+  "https://vnrscans.com",
+  "https://www.vnrscans.com",
+];
+
+/**
+ * Constant-time string comparison.
+ * Avoids early exit on mismatched characters to reduce timing side channels.
+ */
+export function timingSafeEqualStr(a: string, b: string): boolean {
+  if (typeof a !== "string" || typeof b !== "string") return false;
+  const maxLen = Math.max(a.length, b.length);
+  let diff = a.length ^ b.length;
+  for (let i = 0; i < maxLen; i++) {
+    const ca = i < a.length ? a.charCodeAt(i) : 0;
+    const cb = i < b.length ? b.charCodeAt(i) : 0;
+    diff |= ca ^ cb;
+  }
+  return diff === 0;
+}
+
+/**
+ * Extracts a bounded client IP identifier, preferring Cloudflare's authoritative header.
+ */
+export function getClientIp(req: Request): string {
+  const cfIp = req.headers.get("cf-connecting-ip")?.trim();
+  if (cfIp) return cfIp.slice(0, 64);
+
+  const realIp = req.headers.get("x-real-ip")?.trim();
+  if (realIp) return realIp.slice(0, 64);
+
+  const forwarded = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  if (forwarded) return forwarded.slice(0, 64);
+
+  return "unknown";
+}
+
+export interface RateLimiter {
+  check(key: string): { allowed: boolean; remaining: number; resetAt: number };
+  reset(key?: string): void;
+  size(): number;
+}
+
+/**
+ * Bounded sliding-window in-memory rate limiter with expired-entry eviction.
+ * Note: per-isolate in Cloudflare Workers; pair with Cloudflare WAF Rate Limiting
+ * for globally distributed enforcement.
+ */
+export function createRateLimiter(options: {
+  windowMs: number;
+  max: number;
+  maxEntries?: number;
+}): RateLimiter {
+  const { windowMs, max, maxEntries = 2000 } = options;
+  const store = new Map<string, { count: number; resetAt: number }>();
+
+  function evictExpired(now: number) {
+    for (const [k, entry] of store) {
+      if (now >= entry.resetAt) {
+        store.delete(k);
+      }
+    }
+    if (store.size >= maxEntries) {
+      const overflow = store.size - maxEntries + 1;
+      let removed = 0;
+      for (const k of store.keys()) {
+        store.delete(k);
+        removed++;
+        if (removed >= overflow) break;
+      }
+    }
+  }
+
+  return {
+    check(key: string) {
+      const now = Date.now();
+      const safeKey = String(key || "unknown").slice(0, 128);
+      const existing = store.get(safeKey);
+
+      if (!existing || now >= existing.resetAt) {
+        if (store.size >= maxEntries) {
+          evictExpired(now);
+        }
+        const entry = { count: 1, resetAt: now + windowMs };
+        store.set(safeKey, entry);
+        return { allowed: true, remaining: Math.max(0, max - 1), resetAt: entry.resetAt };
+      }
+
+      if (existing.count >= max) {
+        return { allowed: false, remaining: 0, resetAt: existing.resetAt };
+      }
+
+      existing.count += 1;
+      return {
+        allowed: true,
+        remaining: Math.max(0, max - existing.count),
+        resetAt: existing.resetAt,
+      };
+    },
+    reset(key?: string) {
+      if (key === undefined) {
+        store.clear();
+      } else {
+        store.delete(key);
+      }
+    },
+    size() {
+      return store.size;
+    },
+  };
+}
+
+/**
+ * Validates that a redirect target is a strict same-origin relative path.
+ * Blocks protocol-relative URLs (`//evil.com`), backslash tricks (`/\evil.com`),
+ * control characters, and absolute external URLs.
+ */
+export function isSafeInternalRedirect(raw: string | null | undefined): string | null {
+  if (!raw || typeof raw !== "string") return null;
+  if (/[\u0000-\u001f\u007f\\]/.test(raw)) return null;
+
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith("/") || trimmed.startsWith("//")) return null;
+
+  try {
+    const parsed = new URL(trimmed, DEFAULT_PRODUCTION_SITE_URL);
+    if (parsed.origin !== DEFAULT_PRODUCTION_SITE_URL) return null;
+    if (!parsed.pathname.startsWith("/") || parsed.pathname.startsWith("//")) return null;
+    return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+  } catch {
+    return null;
+  }
+}
+
+function normalizeOrigin(raw: string | null | undefined): string | null {
+  if (!raw || typeof raw !== "string") return null;
+  try {
+    const parsed = new URL(raw.trim());
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return null;
+    return parsed.origin;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Resolves a trusted site origin for checkout callbacks, password resets, and CSRF checks.
+ * Never reflects arbitrary attacker-supplied `Origin` headers.
+ */
+export function getAllowedSiteOrigin(req: Request): string {
+  const configured = normalizeOrigin(process.env.NEXT_PUBLIC_SITE_URL);
+  const allowlist = new Set<string>(DEFAULT_ALLOWED_ORIGINS);
+  if (configured) allowlist.add(configured);
+
+  const headerOrigin = normalizeOrigin(req.headers.get("origin"));
+  if (headerOrigin) {
+    if (allowlist.has(headerOrigin)) return headerOrigin;
+
+    if (process.env.NODE_ENV !== "production") {
+      try {
+        const parsed = new URL(headerOrigin);
+        if (
+          parsed.protocol === "http:" &&
+          (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1")
+        ) {
+          return parsed.origin;
+        }
+      } catch {
+        // Ignore invalid origin
+      }
+    }
+  }
+
+  return configured || DEFAULT_PRODUCTION_SITE_URL;
+}
+
+/**
+ * Returns true when a request carries a trusted same-site `Origin` header.
+ */
+export function isAllowedRequestOrigin(req: Request): boolean {
+  const headerOrigin = normalizeOrigin(req.headers.get("origin"));
+  if (!headerOrigin) return false;
+  return getAllowedSiteOrigin(req) === headerOrigin;
+}
+
+/**
+ * Safely serializes JSON-LD payloads for inline `<script type="application/ld+json">` tags,
+ * neutralizing `</script>` breakout sequences.
+ */
+export function safeJsonLd(data: unknown): string {
+  return JSON.stringify(data)
+    .replace(/</g, "\\u003c")
+    .replace(/>/g, "\\u003e")
+    .replace(/&/g, "\\u0026")
+    .replace(/\u2028/g, "\\u2028")
+    .replace(/\u2029/g, "\\u2029");
+}
+
+/**
+ * Strips CR, LF, and NUL characters to prevent email/HTTP header injection.
+ */
+export function sanitizeHeaderValue(value: string, maxLength = 200): string {
+  if (typeof value !== "string") return "";
+  return value.replace(/[\r\n\0]+/g, " ").trim().slice(0, maxLength);
+}
+
+/**
+ * Checks whether an object key could cause prototype pollution when copied dynamically.
+ */
+export function isSafeObjectKey(key: string): boolean {
+  return key !== "__proto__" && key !== "constructor" && key !== "prototype";
+}
+
+export interface StaffAuthSuccess {
+  ok: true;
+  userId: string;
+  email: string | null;
+  roles: string[];
+}
+
+export interface StaffAuthFailure {
+  ok: false;
+  status: number;
+  error: string;
+}
+
+export type StaffAuthResult = StaffAuthSuccess | StaffAuthFailure;
+
+export function getSupabaseServerEnv() {
+  const url = (
+    process.env.NEXT_PUBLIC_SUPABASE_URL ||
+    process.env.SUPABASE_URL ||
+    process.env.VITE_SUPABASE_URL ||
+    ""
+  ).trim();
+  const anonKey = (
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+    process.env.SUPABASE_PUBLISHABLE_KEY ||
+    process.env.SUPABASE_ANON_KEY ||
+    process.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
+    ""
+  ).trim();
+  const serviceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
+  return { url, anonKey, serviceKey };
+}
+
+/**
+ * Verifies a Bearer Supabase JWT and checks membership in `allowedRoles`.
+ * Always fails closed if Supabase env vars are missing, token is invalid, or lookup errors.
+ */
+export async function verifySupabaseStaffRequest(
+  req: Request,
+  allowedRoles: string[] = ["admin"]
+): Promise<StaffAuthResult> {
+  const { url, anonKey, serviceKey } = getSupabaseServerEnv();
+  if (!url || !anonKey) {
+    return {
+      ok: false,
+      status: 503,
+      error: "Authentication service is not configured.",
+    };
+  }
+
+  const authHeader = req.headers.get("authorization") || req.headers.get("Authorization") || "";
+  const match = authHeader.match(/^Bearer\s+(.+)$/i);
+  const token = match?.[1]?.trim();
+  if (!token) {
+    return { ok: false, status: 401, error: "Authentication required." };
+  }
+
+  try {
+    const userRes = await fetch(`${url}/auth/v1/user`, {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        apikey: anonKey,
+      },
+      signal: AbortSignal.timeout(10_000),
+    });
+
+    if (!userRes.ok) {
+      return { ok: false, status: 401, error: "Invalid or expired session." };
+    }
+
+    const user = (await userRes.json()) as { id?: string; email?: string | null };
+    if (!user?.id) {
+      return { ok: false, status: 401, error: "Invalid session user." };
+    }
+
+    // Dynamic import avoids pulling @supabase/supabase-js into lightweight bundles
+    // when only pure helpers from this module are used.
+    const { createClient } = await import("@supabase/supabase-js");
+    const roleClient = serviceKey
+      ? createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } })
+      : createClient(url, anonKey, {
+          auth: { persistSession: false, autoRefreshToken: false },
+          global: { headers: { Authorization: `Bearer ${token}` } },
+        });
+
+    const { data: roleRows, error: roleError } = await roleClient
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", user.id);
+
+    if (roleError) {
+      return { ok: false, status: 403, error: "Could not verify account permissions." };
+    }
+
+    const roles = (roleRows ?? [])
+      .map((r: { role?: unknown }) => String(r.role || ""))
+      .filter(Boolean);
+
+    if (allowedRoles.length > 0 && !roles.some((r) => allowedRoles.includes(r))) {
+      return { ok: false, status: 403, error: "Insufficient permissions." };
+    }
+
+    return {
+      ok: true,
+      userId: String(user.id),
+      email: user.email ?? null,
+      roles,
+    };
+  } catch {
+    return { ok: false, status: 503, error: "Authentication verification failed." };
+  }
+}
+
+/**
+ * Verifies a Bearer Supabase JWT for any signed-in user (no staff role requirement).
+ */
+export async function verifySupabaseBearerUser(
+  req: Request
+): Promise<{ ok: true; userId: string; email: string | null } | StaffAuthFailure> {
+  const result = await verifySupabaseStaffRequest(req, []);
+  if (!result.ok) return result;
+  return { ok: true, userId: result.userId, email: result.email };
+}
