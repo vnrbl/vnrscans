@@ -382,7 +382,7 @@ export function AchievementBadgeMedallion({
       title={`${name} (${meta.label})`}
       width={size}
       height={size}
-      loading="lazy"
+      loading="eager"
       decoding="async"
       draggable={false}
       className={cn(
