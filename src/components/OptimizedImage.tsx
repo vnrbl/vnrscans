@@ -60,7 +60,9 @@ export function OptimizedImage({
         const fav = localStorage.getItem(`fav-cover-${seriesId}`);
         favCoverCache.set(seriesId, fav);
         if (fav) return fav;
-      } catch {}
+      } catch {
+        // Storage unavailable
+      }
     }
     return src;
   });
@@ -120,7 +122,9 @@ export function OptimizedImage({
           setDisplaySrc(fav);
           return;
         }
-      } catch {}
+      } catch {
+        // Storage unavailable
+      }
     }
     setDisplaySrc(src);
   }, [src, seriesId]);

@@ -120,7 +120,9 @@ export function Navbar() {
       const root = document.documentElement;
       root.classList.remove("perf-mode", "eco-mode", "reader-turbo", "data-saver", "gpu-accel");
       ["vnr-perf-master", "vnr-perf-shaders", "vnr-perf-eco", "vnr-perf-reader-turbo", "vnr-perf-data-saver", "vnr-perf-gpu", "vnr-perf-fps-hud"].forEach((k) => localStorage.removeItem(k));
-    } catch (_) {}
+    } catch {
+      // Storage unavailable
+    }
   }, []);
 
   const { user, isGuest } = useAuth();

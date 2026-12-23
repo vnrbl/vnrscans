@@ -106,7 +106,9 @@ export function SimpleSidenav() {
       if (window.localStorage.getItem(COLLAPSED_STORAGE_KEY) === "1") {
         setCollapsed(true);
       }
-    } catch {}
+    } catch {
+      // Storage unavailable
+    }
   }, []);
 
   useEffect(() => {
@@ -202,7 +204,9 @@ export function SimpleSidenav() {
       const next = !prev;
       try {
         window.localStorage.setItem(COLLAPSED_STORAGE_KEY, next ? "1" : "0");
-      } catch {}
+      } catch {
+        // Storage unavailable
+      }
       setQuickMenuOpen(false);
       return next;
     });
