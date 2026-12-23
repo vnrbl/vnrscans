@@ -105,10 +105,20 @@ function escapeAttr(val: string): string {
     .replace(/>/g, "&gt;");
 }
 
+function stripControlAndWhitespace(input: string): string {
+  let out = "";
+  for (let i = 0; i < input.length; i++) {
+    const code = input.charCodeAt(i);
+    if (code <= 0x20 || code === 0x7f) continue;
+    out += input[i];
+  }
+  return out;
+}
+
 function sanitizeUri(rawValue: string, allowMailto: boolean): string | null {
   const decoded = decodeEntities(rawValue);
   // Strip ASCII control characters and whitespace when checking scheme
-  const compact = decoded.replace(/[\u0000-\u0020\u007f]+/g, "").toLowerCase();
+  const compact = stripControlAndWhitespace(decoded).toLowerCase();
   if (!compact) return null;
 
   if (decoded.trim().startsWith("/") && !decoded.trim().startsWith("//") && !decoded.trim().startsWith("/\\")) {

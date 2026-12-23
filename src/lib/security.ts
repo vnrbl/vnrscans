@@ -125,9 +125,17 @@ export function createRateLimiter(options: {
  * Blocks protocol-relative URLs (`//evil.com`), backslash tricks (`/\evil.com`),
  * control characters, and absolute external URLs.
  */
+function hasControlCharOrBackslash(input: string): boolean {
+  for (let i = 0; i < input.length; i++) {
+    const code = input.charCodeAt(i);
+    if (code <= 0x1f || code === 0x7f || code === 0x5c) return true;
+  }
+  return false;
+}
+
 export function isSafeInternalRedirect(raw: string | null | undefined): string | null {
   if (!raw || typeof raw !== "string") return null;
-  if (/[\u0000-\u001f\u007f\\]/.test(raw)) return null;
+  if (hasControlCharOrBackslash(raw)) return null;
 
   const trimmed = raw.trim();
   if (!trimmed.startsWith("/") || trimmed.startsWith("//")) return null;

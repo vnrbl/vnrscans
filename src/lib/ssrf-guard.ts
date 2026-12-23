@@ -173,13 +173,21 @@ function isPrivateIpv6(ip: string): boolean {
  * Validates a target URL against SSRF vulnerabilities.
  * Throws `SsrfSecurityError` if the URL targets private/internal networks or invalid protocols.
  */
+function hasControlChar(input: string): boolean {
+  for (let i = 0; i < input.length; i++) {
+    const code = input.charCodeAt(i);
+    if (code <= 0x1f || code === 0x7f) return true;
+  }
+  return false;
+}
+
 export function assertSafePublicUrl(urlString: string): URL {
   if (!urlString || typeof urlString !== "string") {
     throw new SsrfSecurityError("Invalid or missing URL");
   }
 
   const trimmed = urlString.trim();
-  if (trimmed.length > 2048 || /[\u0000-\u001f\u007f]/.test(trimmed)) {
+  if (trimmed.length > 2048 || hasControlChar(trimmed)) {
     throw new SsrfSecurityError("Malformed URL");
   }
 
