@@ -31,6 +31,7 @@ import { BrandLogo } from "@/components/BrandLogo";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
+import { isSafeInternalRedirect } from "@/lib/security";
 
 type AuthTab = "signin" | "signup";
 
@@ -139,8 +140,8 @@ export default function AuthPage() {
   const getSafeRedirect = (fallback: string) => {
     if (typeof window === "undefined") return fallback;
     try {
-      const raw = new URLSearchParams(window.location.search).get("redirect") || "";
-      if (raw.startsWith("/") && !raw.startsWith("//")) return raw;
+      const raw = new URLSearchParams(window.location.search).get("redirect");
+      return isSafeInternalRedirect(raw) ?? fallback;
     } catch {}
     return fallback;
   };
@@ -187,10 +188,17 @@ export default function AuthPage() {
       return;
     }
     toast.success("Account created! Check your email to verify — your reading progress is safe.");
-    fetch("/api/notify-signup", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, userId: user?.id, username }),
+    supabase.auth.getSession().then(({ data: sData }) => {
+      const token = sData?.session?.access_token;
+      if (!token) return;
+      fetch("/api/notify-signup", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ email, userId: user?.id, username }),
+      }).catch(() => {});
     }).catch(() => {});
     router.push("/home");
   };
@@ -263,10 +271,13 @@ export default function AuthPage() {
 
     toast.success("Check your email to verify your account");
 
-    if (data?.user) {
+    if (data?.user && data?.session?.access_token) {
       fetch("/api/notify-signup", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${data.session.access_token}`,
+        },
         body: JSON.stringify({
           email,
           userId: data.user.id,

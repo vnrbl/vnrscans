@@ -31,6 +31,7 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import type { SeriesCharacter } from "@/lib/character-fetcher";
+import { useAuth, useIsAdmin } from "@/hooks/useAuth";
 
 interface SeriesCharactersSectionProps {
   seriesId: string;
@@ -45,6 +46,9 @@ export function SeriesCharactersSection({
   seriesTitle,
 }: SeriesCharactersSectionProps) {
   const queryClient = useQueryClient();
+  const { session } = useAuth();
+  const { isAdmin, isMod, isUploader } = useIsAdmin();
+  const isStaff = isAdmin || isMod || isUploader;
 
   const [isHidden, setIsHidden] = useState<boolean>(false);
   const [selectedCharacter, setSelectedCharacter] = useState<SeriesCharacter | null>(null);
@@ -98,9 +102,13 @@ export function SeriesCharactersSection({
     setImportMessage(null);
 
     try {
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (session?.access_token) {
+        headers["Authorization"] = `Bearer ${session.access_token}`;
+      }
       const res = await fetch(`/api/series/${encodeURIComponent(seriesSlug)}/characters/fandom-import`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers,
         body: JSON.stringify({ fandomUrl: customFandomUrl.trim() }),
       });
 
@@ -149,17 +157,19 @@ export function SeriesCharactersSection({
 
         {/* Action Controls */}
         <div className="flex items-center gap-1.5">
-          {/* Fandom Custom Link Option */}
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setFandomModalOpen(true)}
-            className="text-3xs font-mono h-7 px-2 border-white/10 bg-neutral-900/60 hover:bg-neutral-800 text-neutral-400 hover:text-white rounded-lg cursor-pointer"
-            title="Link custom Fandom Wiki URL"
-          >
-            <Globe className="h-3 w-3 mr-1 text-purple-400" />
-            <span>Fandom</span>
-          </Button>
+          {/* Fandom Custom Link Option (staff only) */}
+          {isStaff && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setFandomModalOpen(true)}
+              className="text-3xs font-mono h-7 px-2 border-white/10 bg-neutral-900/60 hover:bg-neutral-800 text-neutral-400 hover:text-white rounded-lg cursor-pointer"
+              title="Link custom Fandom Wiki URL"
+            >
+              <Globe className="h-3 w-3 mr-1 text-purple-400" />
+              <span>Fandom</span>
+            </Button>
+          )}
 
           {/* Hide / Show Button */}
           <Button

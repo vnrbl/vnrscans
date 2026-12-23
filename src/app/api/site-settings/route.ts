@@ -1,8 +1,86 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
-import { TEMPLATE_CONFIG, type SiteColorThemeKey, type SiteFooterVariant, type SiteNavbarVariant } from "@/config/template";
+import { z } from "zod";
+import {
+  TEMPLATE_CONFIG,
+  type SiteColorThemeKey,
+  type SiteFooterVariant,
+  type SiteNavbarVariant,
+} from "@/config/template";
+import { NO_STORE_HEADERS, isSafeObjectKey, verifySupabaseStaffRequest } from "@/lib/security";
+import { isSafeUrl } from "@/lib/safe-url";
 
 export const dynamic = "force-dynamic";
+
+const ALLOWED_THEMES = new Set([
+  "atsu-default",
+  "christmas-noir",
+  "obsidian-violet",
+  "pure-oled",
+  "midnight-cyan",
+  "crimson-noir",
+  "murim-jade",
+  "solar-amber",
+  "monochrome-studio",
+  "clean-paper",
+]);
+
+const HexColorSchema = z
+  .string()
+  .trim()
+  .refine((v) => v === "" || /^#[0-9a-fA-F]{6}$/.test(v), "Must be empty or #RRGGBB");
+
+const SafeBrandingValue = z.union([
+  z.boolean(),
+  z.number().finite(),
+  z.string().max(500),
+  z.null(),
+]);
+
+const SiteSettingsUpdateSchema = z.object({
+  defaultColorTheme: z
+    .string()
+    .trim()
+    .refine((v) => ALLOWED_THEMES.has(v), "Unsupported color theme")
+    .optional(),
+  customAccentHex: HexColorSchema.optional(),
+  customSecondaryHex: HexColorSchema.optional(),
+  customHighlightHex: HexColorSchema.optional(),
+  navbarVariant: z.enum(["spotlight", "sidenav"]).optional(),
+  footerVariant: z.enum(["selemen", "markopolo"]).optional(),
+  branding: z.record(z.string().max(64), SafeBrandingValue).optional(),
+  features: z.record(z.string().max(64), SafeBrandingValue).optional(),
+});
+
+const URL_BRANDING_KEYS = new Set([
+  "logoUrl",
+  "heroBannerUrl",
+  "footerBgUrl",
+  "siteAmbientBgUrl",
+  "discordUrl",
+  "twitterUrl",
+  "instagramUrl",
+  "redditUrl",
+  "supportUrl",
+]);
+
+function sanitizeRecord(
+  base: Record<string, unknown>,
+  patch: Record<string, unknown> | undefined,
+  validateUrls: boolean
+): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...base };
+  if (!patch) return out;
+  const entries = Object.entries(patch).slice(0, 64);
+  for (const [k, v] of entries) {
+    if (!isSafeObjectKey(k)) continue;
+    if (validateUrls && URL_BRANDING_KEYS.has(k) && typeof v === "string" && v.trim() !== "") {
+      if (!isSafeUrl(v)) continue;
+    }
+    out[k] = v;
+  }
+  return out;
+}
 
 function getServerSupabase() {
   const url = (
@@ -108,7 +186,7 @@ export async function GET() {
       }
     );
   } catch (err) {
-    console.error("[api/site-settings] GET error:", err);
+    console.error("[api/site-settings] GET error:", err instanceof Error ? err.message : "unknown");
     return NextResponse.json({ error: "Failed to load site settings" }, { status: 500 });
   }
 }
@@ -116,44 +194,37 @@ export async function GET() {
 export async function PUT(request: NextRequest) {
   const { url, anonKey, serviceKey } = getServerSupabase();
   if (!isConfigured(url, anonKey)) {
-    return NextResponse.json({ error: "Supabase not configured" }, { status: 503 });
+    return NextResponse.json(
+      { error: "Supabase not configured" },
+      { status: 503, headers: NO_STORE_HEADERS }
+    );
   }
 
-  const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "").trim();
-  if (!token) {
-    return NextResponse.json({ error: "Authentication required" }, { status: 401 });
+  const auth = await verifySupabaseStaffRequest(request, ["admin"]);
+  if (!auth.ok) {
+    return NextResponse.json(
+      { error: auth.error },
+      { status: auth.status, headers: NO_STORE_HEADERS }
+    );
   }
 
-  const authClient = createClient(url, anonKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-  const { data: userData, error: userErr } = await authClient.auth.getUser(token);
-  if (userErr || !userData?.user) {
-    return NextResponse.json({ error: "Invalid session" }, { status: 401 });
+  const rawBody = await request.json().catch(() => null);
+  const parsed = SiteSettingsUpdateSchema.safeParse(rawBody);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: "Invalid site settings payload" },
+      { status: 400, headers: NO_STORE_HEADERS }
+    );
   }
 
+  const body = parsed.data;
+  const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "").trim() || "";
   const adminClient = serviceKey
     ? createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } })
     : createClient(url, anonKey, {
         auth: { persistSession: false, autoRefreshToken: false },
         global: { headers: { Authorization: `Bearer ${token}` } },
       });
-
-  const { data: roles, error: roleErr } = await adminClient
-    .from("user_roles")
-    .select("role")
-    .eq("user_id", userData.user.id);
-
-  if (roleErr || !(roles ?? []).some((r: { role?: string }) => r.role === "admin")) {
-    return NextResponse.json({ error: "Admin role required" }, { status: 403 });
-  }
-
-  let body: Record<string, unknown>;
-  try {
-    body = (await request.json()) as Record<string, unknown>;
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
-  }
 
   const { data: existing } = await adminClient
     .from("site_settings")
@@ -164,38 +235,27 @@ export async function PUT(request: NextRequest) {
   const payload = {
     id: "global",
     default_color_theme:
-      typeof body.defaultColorTheme === "string"
-        ? body.defaultColorTheme
-        : existing?.default_color_theme || TEMPLATE_CONFIG.defaultColorTheme,
-    custom_accent_hex:
-      typeof body.customAccentHex === "string"
-        ? body.customAccentHex
-        : existing?.custom_accent_hex || "",
-    custom_secondary_hex:
-      typeof body.customSecondaryHex === "string"
-        ? body.customSecondaryHex
-        : existing?.custom_secondary_hex || "",
-    custom_highlight_hex:
-      typeof body.customHighlightHex === "string"
-        ? body.customHighlightHex
-        : existing?.custom_highlight_hex || "",
+      body.defaultColorTheme ??
+      existing?.default_color_theme ??
+      TEMPLATE_CONFIG.defaultColorTheme,
+    custom_accent_hex: body.customAccentHex ?? existing?.custom_accent_hex ?? "",
+    custom_secondary_hex: body.customSecondaryHex ?? existing?.custom_secondary_hex ?? "",
+    custom_highlight_hex: body.customHighlightHex ?? existing?.custom_highlight_hex ?? "",
     navbar_variant:
-      body.navbarVariant === "spotlight" || body.navbarVariant === "sidenav"
-        ? body.navbarVariant
-        : existing?.navbar_variant || TEMPLATE_CONFIG.defaultNavbar,
+      body.navbarVariant ?? existing?.navbar_variant ?? TEMPLATE_CONFIG.defaultNavbar,
     footer_variant:
-      body.footerVariant === "selemen" || body.footerVariant === "markopolo"
-        ? body.footerVariant
-        : existing?.footer_variant || TEMPLATE_CONFIG.defaultFooter,
-    branding: {
-      ...((existing?.branding as Record<string, unknown>) || {}),
-      ...((body.branding as Record<string, unknown>) || {}),
-    },
-    features: {
-      ...((existing?.features as Record<string, unknown>) || {}),
-      ...((body.features as Record<string, unknown>) || {}),
-    },
-    updated_by: userData.user.id,
+      body.footerVariant ?? existing?.footer_variant ?? TEMPLATE_CONFIG.defaultFooter,
+    branding: sanitizeRecord(
+      (existing?.branding as Record<string, unknown>) || {},
+      body.branding,
+      true
+    ),
+    features: sanitizeRecord(
+      (existing?.features as Record<string, unknown>) || {},
+      body.features,
+      false
+    ),
+    updated_by: auth.userId,
     updated_at: new Date().toISOString(),
   };
 
@@ -206,20 +266,26 @@ export async function PUT(request: NextRequest) {
     .single();
 
   if (saveErr) {
-    console.error("[api/site-settings] PUT error:", saveErr);
-    return NextResponse.json({ error: saveErr.message }, { status: 500 });
+    console.error("[api/site-settings] PUT error:", saveErr.message);
+    return NextResponse.json(
+      { error: "Failed to save site settings" },
+      { status: 500, headers: NO_STORE_HEADERS }
+    );
   }
 
-  return NextResponse.json({
-    ok: true,
-    defaultColorTheme: saved.default_color_theme,
-    customAccentHex: saved.custom_accent_hex,
-    customSecondaryHex: saved.custom_secondary_hex,
-    customHighlightHex: saved.custom_highlight_hex,
-    navbarVariant: saved.navbar_variant,
-    footerVariant: saved.footer_variant,
-    branding: saved.branding,
-    features: saved.features,
-    updatedAt: saved.updated_at,
-  });
+  return NextResponse.json(
+    {
+      ok: true,
+      defaultColorTheme: saved.default_color_theme,
+      customAccentHex: saved.custom_accent_hex,
+      customSecondaryHex: saved.custom_secondary_hex,
+      customHighlightHex: saved.custom_highlight_hex,
+      navbarVariant: saved.navbar_variant,
+      footerVariant: saved.footer_variant,
+      branding: saved.branding,
+      features: saved.features,
+      updatedAt: saved.updated_at,
+    },
+    { headers: NO_STORE_HEADERS }
+  );
 }

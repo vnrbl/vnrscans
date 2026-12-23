@@ -59,7 +59,19 @@ export interface SeriesCharacter {
 const CACHE_DIR = path.join(process.cwd(), "data", "characters");
 
 function getCacheFilePath(seriesSlug: string): string {
-  return path.join(CACHE_DIR, `${seriesSlug.toLowerCase().trim()}.json`);
+  const safeSlug = String(seriesSlug || "")
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9-]/g, "");
+  if (!safeSlug) {
+    throw new Error("Invalid series slug for character cache");
+  }
+  const resolved = path.resolve(CACHE_DIR, `${safeSlug}.json`);
+  const baseDir = path.resolve(CACHE_DIR) + path.sep;
+  if (!resolved.startsWith(baseDir)) {
+    throw new Error("Invalid character cache path");
+  }
+  return resolved;
 }
 
 function readCachedCharacters(seriesSlug: string): SeriesCharacter[] | null {

@@ -32,7 +32,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: "Missing title parameter" }, { status: 400 });
     }
 
-    const cleanTitle = rawTitle.trim();
+    const cleanTitle = rawTitle.trim().slice(0, 120);
     const cacheKey = cleanTitle.toLowerCase();
 
     // Check in-memory cache
@@ -138,6 +138,10 @@ export async function GET(req: NextRequest) {
         aheadBy,
       };
 
+      if (scheduleCache.size >= 150) {
+        const oldestKey = scheduleCache.keys().next().value;
+        if (oldestKey) scheduleCache.delete(oldestKey);
+      }
       scheduleCache.set(cacheKey, { timestamp: Date.now(), data: scheduleData });
       return NextResponse.json({ success: true, data: scheduleData });
     }
@@ -196,6 +200,10 @@ export async function GET(req: NextRequest) {
             aheadBy,
           };
 
+          if (scheduleCache.size >= 150) {
+            const oldestKey = scheduleCache.keys().next().value;
+            if (oldestKey) scheduleCache.delete(oldestKey);
+          }
           scheduleCache.set(cacheKey, { timestamp: Date.now(), data: scheduleData });
           return NextResponse.json({ success: true, data: scheduleData });
         }
@@ -214,9 +222,10 @@ export async function GET(req: NextRequest) {
         aheadBy: 0,
       },
     });
-  } catch (error: any) {
+  } catch (error) {
+    console.error("[api/series/release-schedule] error:", error instanceof Error ? error.message : "unknown");
     return NextResponse.json(
-      { error: error?.message || "Failed to fetch release schedule" },
+      { error: "Failed to fetch release schedule" },
       { status: 500 }
     );
   }

@@ -1,89 +1,104 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { sendNewUserNotification } from "@/lib/email";
+import { NO_STORE_HEADERS, timingSafeEqualStr } from "@/lib/security";
 
-const WEBHOOK_SECRET = process.env.WEBHOOK_SECRET || process.env.SUPABASE_WEBHOOK_SECRET;
-const WORKER_URL = process.env.WORKER_URL || process.env.CLOUDFLARE_WORKER_URL;
-
-const NewUserPayloadSchema = z.object({
-  type: z.string().optional(),
-  table: z.string().optional(),
+const WebhookDbPayloadSchema = z.object({
+  type: z.string().max(40).optional(),
+  table: z.string().max(64).optional(),
   record: z.object({
     id: z.string().uuid(),
-    email: z.string().email().optional(),
-    raw_user_meta_data: z.record(z.any()).optional(),
-    created_at: z.string().optional(),
-    // Supabase auth.users shape when using DB webhook
-  }).passthrough(),
-  // Also support direct calls from client after signup
-  user_id: z.string().uuid().optional(),
-  email: z.string().email().optional(),
-  username: z.string().optional(),
+    email: z.string().email().max(254),
+    raw_user_meta_data: z
+      .object({
+        username: z.string().max(64).optional(),
+      })
+      .passthrough()
+      .optional(),
+    created_at: z.string().max(64).optional(),
+  }),
 });
+
+const WebhookDirectPayloadSchema = z.object({
+  user_id: z.string().uuid(),
+  email: z.string().email().max(254),
+  username: z.string().max(64).optional(),
+});
+
+const NewUserPayloadSchema = z.union([WebhookDbPayloadSchema, WebhookDirectPayloadSchema]);
 
 export async function POST(req: NextRequest) {
   try {
-    // Enforce secret verification when configured
-    if (WEBHOOK_SECRET) {
-      const incomingSecret =
-        req.headers.get("x-webhook-secret") ||
-        req.headers.get("x-supabase-webhook-secret") ||
-        "";
+    const webhookSecret = (
+      process.env.WEBHOOK_SECRET ||
+      process.env.SUPABASE_WEBHOOK_SECRET ||
+      ""
+    ).trim();
 
-      if (incomingSecret !== WEBHOOK_SECRET) {
-        return NextResponse.json({ error: "Unauthorized: Invalid or missing webhook secret" }, { status: 401 });
-      }
+    // Fail closed when webhook secret is not configured
+    if (!webhookSecret || webhookSecret.length < 16) {
+      return NextResponse.json(
+        { error: "Webhook secret is not configured" },
+        { status: 503, headers: NO_STORE_HEADERS }
+      );
     }
 
-    const body = await req.json();
-    const parsed = NewUserPayloadSchema.safeParse(body);
+    const incomingSecret = (
+      req.headers.get("x-webhook-secret") ||
+      req.headers.get("x-supabase-webhook-secret") ||
+      ""
+    ).trim();
 
+    if (!incomingSecret || !timingSafeEqualStr(incomingSecret, webhookSecret)) {
+      return NextResponse.json(
+        { error: "Unauthorized: Invalid or missing webhook secret" },
+        { status: 401, headers: NO_STORE_HEADERS }
+      );
+    }
+
+    const rawBody = await req.json().catch(() => null);
+    const parsed = NewUserPayloadSchema.safeParse(rawBody);
     if (!parsed.success) {
-      // Try to be lenient for direct calls
-      console.warn("[webhook/new-user] payload validation failed, trying fallback");
+      return NextResponse.json(
+        { error: "Invalid webhook payload" },
+        { status: 400, headers: NO_STORE_HEADERS }
+      );
     }
 
-    let email: string | undefined;
-    let userId: string | undefined;
+    let email: string;
+    let userId: string;
     let username: string | undefined;
     let createdAt: string | undefined;
 
-    const data: any = parsed.success ? parsed.data : body;
-
-    // Supabase DB Webhook format (table record)
-    if (data.record?.email) {
-      email = data.record.email;
-      userId = data.record.id;
-      username = data.record.raw_user_meta_data?.username || null;
-      createdAt = data.record.created_at;
-    }
-    // Direct call format (after client signup)
-    else if (data.email) {
-      email = data.email;
-      userId = data.user_id;
-      username = data.username;
+    if ("record" in parsed.data) {
+      email = parsed.data.record.email;
+      userId = parsed.data.record.id;
+      username = parsed.data.record.raw_user_meta_data?.username;
+      createdAt = parsed.data.record.created_at;
+    } else {
+      email = parsed.data.email;
+      userId = parsed.data.user_id;
+      username = parsed.data.username;
       createdAt = new Date().toISOString();
     }
 
-    if (!email || !userId) {
-      return NextResponse.json({ error: "Missing required fields (email, user_id)" }, { status: 400 });
-    }
-
-    // Forward to Cloudflare Worker if configured (best for reliability + rate limiting)
-    if (WORKER_URL) {
-      fetch(`${WORKER_URL.replace(/\/$/, "")}/webhook/new-user`, {
+    const workerUrl = (process.env.WORKER_URL || process.env.CLOUDFLARE_WORKER_URL || "").trim();
+    if (workerUrl) {
+      fetch(`${workerUrl.replace(/\/$/, "")}/webhook/new-user`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          ...(WEBHOOK_SECRET ? { "x-webhook-secret": WEBHOOK_SECRET } : {}),
+          "x-webhook-secret": webhookSecret,
         },
-        body: JSON.stringify({ record: { id: userId, email, raw_user_meta_data: { username }, created_at: createdAt } }),
+        body: JSON.stringify({
+          record: { id: userId, email, raw_user_meta_data: { username }, created_at: createdAt },
+        }),
+        signal: AbortSignal.timeout(8_000),
       }).catch(() => { /* non-blocking */ });
 
-      return NextResponse.json({ success: true, via: "worker" });
+      return NextResponse.json({ success: true, via: "worker" }, { headers: NO_STORE_HEADERS });
     }
 
-    // Direct fallback
     const result = await sendNewUserNotification({
       email,
       username,
@@ -92,12 +107,18 @@ export async function POST(req: NextRequest) {
     });
 
     if (!result.success) {
-      return NextResponse.json({ error: result.error }, { status: 500 });
+      return NextResponse.json(
+        { error: "Notification delivery failed" },
+        { status: 500, headers: NO_STORE_HEADERS }
+      );
     }
 
-    return NextResponse.json({ success: true });
-  } catch (err: any) {
-    console.error("[/api/webhooks/new-user] error:", err);
-    return NextResponse.json({ error: "Internal error" }, { status: 500 });
+    return NextResponse.json({ success: true }, { headers: NO_STORE_HEADERS });
+  } catch (err) {
+    console.error("[/api/webhooks/new-user] error:", err instanceof Error ? err.message : "unknown");
+    return NextResponse.json(
+      { error: "Internal error" },
+      { status: 500, headers: NO_STORE_HEADERS }
+    );
   }
 }

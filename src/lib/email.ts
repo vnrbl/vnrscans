@@ -1,5 +1,6 @@
 import { Resend } from "resend";
 import { formatAppDate } from "./date";
+import { sanitizeHeaderValue } from "./security";
 
 /**
  * Direct Resend client (used by Next.js API routes as fallback).
@@ -45,10 +46,10 @@ export async function sendEmail({ to, subject, html, text, from, replyTo }: Send
     const result = await client.emails.send({
       from: from || FROM_EMAIL,
       to: Array.isArray(to) ? to : [to],
-      subject,
+      subject: sanitizeHeaderValue(subject, 200),
       html,
       text: text || stripHtml(html),
-      ...(replyTo ? { replyTo } : {}),
+      ...(replyTo ? { replyTo: sanitizeHeaderValue(replyTo, 254) } : {}),
     });
 
     if (result.error) {
@@ -77,7 +78,7 @@ export async function sendNewUserNotification(params: {
 }) {
   const { email, username, userId, createdAt } = params;
 
-  const subject = `New user registered: ${username || email}`;
+  const subject = sanitizeHeaderValue(`New user registered: ${username || email}`, 180);
 
   const html = `
     <div style="font-family: system-ui, sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; color: #111;">
@@ -89,11 +90,11 @@ export async function sendNewUserNotification(params: {
         </tr>
         <tr>
           <td style="padding:8px 0; font-weight:600;">Email</td>
-          <td style="padding:8px 0;"><a href="mailto:${email}">${escapeHtml(email)}</a></td>
+          <td style="padding:8px 0;"><a href="mailto:${escapeHtml(email)}">${escapeHtml(email)}</a></td>
         </tr>
         <tr>
           <td style="padding:8px 0; font-weight:600;">User ID</td>
-          <td style="padding:8px 0; font-family:monospace; font-size:12px;">${userId}</td>
+          <td style="padding:8px 0; font-family:monospace; font-size:12px;">${escapeHtml(userId)}</td>
         </tr>
         <tr>
           <td style="padding:8px 0; font-weight:600;">Registered</td>
@@ -125,14 +126,14 @@ export async function sendContactFormEmail(params: {
 
   // Use inquiryType (e.g. "Support") as primary, fall back to subject
   const category = inquiryType || inquirySubject;
-  const fullSubject = `[Contact] ${category}`;
+  const fullSubject = sanitizeHeaderValue(`[Contact] ${category}`, 180);
 
   const html = `
     <div style="font-family: system-ui, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; color:#111;">
       <h2 style="margin:0 0 20px 0;">New Contact Inquiry</h2>
 
       <table style="width:100%; border-collapse:collapse; font-size:14px; margin-bottom:16px;">
-        <tr><td style="padding:6px 0; width:90px; font-weight:600;">From</td><td>${escapeHtml(name)} &lt;<a href="mailto:${email}">${escapeHtml(email)}</a>&gt;</td></tr>
+        <tr><td style="padding:6px 0; width:90px; font-weight:600;">From</td><td>${escapeHtml(name)} &lt;<a href="mailto:${escapeHtml(email)}">${escapeHtml(email)}</a>&gt;</td></tr>
         <tr><td style="padding:6px 0; font-weight:600;">Subject</td><td>${escapeHtml(inquirySubject)}</td></tr>
         ${inquiryType ? `<tr><td style="padding:6px 0; font-weight:600;">Category</td><td>${escapeHtml(inquiryType)}</td></tr>` : ""}
       </table>
@@ -143,7 +144,7 @@ export async function sendContactFormEmail(params: {
       </div>
 
       <p style="margin-top:24px; font-size:12px; color:#666;">
-        Reply directly to <a href="mailto:${email}">${escapeHtml(email)}</a>
+        Reply directly to <a href="mailto:${escapeHtml(email)}">${escapeHtml(email)}</a>
       </p>
     </div>
   `;

@@ -2,10 +2,37 @@
 
 import { z } from "zod";
 import { createClient } from "@supabase/supabase-js";
+import { getSupabaseServerEnv } from "@/lib/security";
+
+function isAllowedResetRedirect(raw: string): boolean {
+  try {
+    const parsed = new URL(raw);
+    const configured = (process.env.NEXT_PUBLIC_SITE_URL || "https://vnrscans.com").trim();
+    const allowedOrigins = new Set<string>([
+      "https://vnrscans.com",
+      "https://www.vnrscans.com",
+    ]);
+    try {
+      allowedOrigins.add(new URL(configured).origin);
+    } catch {
+      // Ignore malformed env
+    }
+    if (allowedOrigins.has(parsed.origin)) return true;
+    if (
+      process.env.NODE_ENV !== "production" &&
+      parsed.protocol === "http:" &&
+      (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1")
+    ) {
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
 
 function getAdminSupabase() {
-  const url = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL;
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const { url, serviceKey } = getSupabaseServerEnv();
 
   if (!url || !serviceKey) {
     throw new Error("Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY on server");
@@ -17,13 +44,17 @@ function getAdminSupabase() {
 }
 
 async function verifyAdmin(requestUserToken: string) {
-  const url = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL;
-  const anonKey = process.env.VITE_SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_PUBLISHABLE_KEY;
+  const { url, anonKey } = getSupabaseServerEnv();
 
   if (!url || !anonKey) throw new Error("Missing Supabase env vars");
 
-  const userClient = createClient(url, anonKey);
-  const { data: { user }, error } = await userClient.auth.getUser(requestUserToken);
+  const userClient = createClient(url, anonKey, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+  const {
+    data: { user },
+    error,
+  } = await userClient.auth.getUser(requestUserToken);
   if (error || !user) throw new Error("Unauthorized: invalid token");
 
   const admin = getAdminSupabase();
@@ -32,7 +63,7 @@ async function verifyAdmin(requestUserToken: string) {
     .select("role")
     .eq("user_id", user.id);
 
-  const isAdmin = (roles ?? []).some((r: any) => r.role === "admin");
+  const isAdmin = (roles ?? []).some((r: { role?: string }) => r.role === "admin");
   if (!isAdmin) throw new Error("Forbidden: admin role required");
 
   return user;
@@ -59,15 +90,13 @@ export async function $listUserEmails(args: {
   const wanted = new Set(validated.targetUserIds);
   const emailMap: Record<string, string> = {};
 
-  // The admin API only supports paginated listing, so page through until we've
-  // matched everyone we care about (or run out of users).
   const perPage = 1000;
   for (let page = 1; ; page++) {
     const { data: list, error } = await supabaseAdmin.auth.admin.listUsers({
       page,
       perPage,
     });
-    if (error) return { success: false as const, error: error.message };
+    if (error) return { success: false as const, error: "Failed to list users" };
 
     for (const u of list.users) {
       if (wanted.has(u.id) && u.email) emailMap[u.id] = u.email;
@@ -94,25 +123,20 @@ export async function $deleteUser(args: {
     })
     .parse(data);
 
-  // 1. Verify the caller is an admin
   const admin = await verifyAdmin(validated.accessToken);
 
-  // Prevent self-deletion
   if (admin.id === validated.targetUserId) {
     return { success: false, error: "You cannot delete your own account" };
   }
 
-  // 2. Use admin client to delete the auth user
   const supabaseAdmin = getAdminSupabase();
   const { error } = await supabaseAdmin.auth.admin.deleteUser(validated.targetUserId);
 
   if (error) {
-    return { success: false, error: error.message };
+    return { success: false, error: "Failed to delete user" };
   }
 
-  // 3. Also clean up the profile row (in case no DB trigger handles it)
   await supabaseAdmin.from("profiles").delete().eq("user_id", validated.targetUserId);
-  // Clean up user_roles
   await supabaseAdmin.from("user_roles").delete().eq("user_id", validated.targetUserId);
 
   return { success: true };
@@ -128,16 +152,18 @@ export async function $generateResetPasswordLink(args: {
   const { data } = args;
   const validated = z
     .object({
-      targetEmail: z.string().email(),
-      redirectTo: z.string().min(1),
+      targetEmail: z.string().email().max(254),
+      redirectTo: z.string().min(1).max(500),
       accessToken: z.string().min(1),
     })
     .parse(data);
 
-  // 1. Verify caller is admin
   await verifyAdmin(validated.accessToken);
 
-  // 2. Generate the recovery link via admin API
+  if (!isAllowedResetRedirect(validated.redirectTo)) {
+    return { success: false, error: "Redirect URL must belong to this site" };
+  }
+
   const supabaseAdmin = getAdminSupabase();
   const { data: linkData, error } = await supabaseAdmin.auth.admin.generateLink({
     type: "recovery",
@@ -148,7 +174,7 @@ export async function $generateResetPasswordLink(args: {
   });
 
   if (error) {
-    return { success: false, error: error.message };
+    return { success: false, error: "Failed to generate recovery link" };
   }
 
   return {
@@ -175,15 +201,12 @@ export async function $setUserBan(args: {
     })
     .parse(data);
 
-  // 1. Verify caller has admin/moderator privileges
   const adminUser = await verifyAdmin(validated.accessToken);
 
-  // Prevent self-ban
   if (adminUser.id === validated.targetUserId && validated.banned) {
     return { success: false, error: "You cannot ban your own account" };
   }
 
-  // 2. Perform authoritative update via service role
   const supabaseAdmin = getAdminSupabase();
   const { error } = await supabaseAdmin
     .from("profiles")
@@ -195,8 +218,17 @@ export async function $setUserBan(args: {
     .eq("user_id", validated.targetUserId);
 
   if (error) {
-    return { success: false, error: error.message };
+    return { success: false, error: "Failed to update ban status" };
   }
+
+  // Also enforce ban at the Supabase Auth layer so existing sessions/refreshes are blocked
+  await supabaseAdmin.auth.admin
+    .updateUserById(validated.targetUserId, {
+      ban_duration: validated.banned ? "876000h" : "none",
+    })
+    .catch((err) => {
+      console.error("[admin.actions] auth ban sync failed:", err instanceof Error ? err.message : "unknown");
+    });
 
   return { success: true };
 }

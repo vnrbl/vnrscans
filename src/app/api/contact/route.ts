@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { sendContactFormEmail } from "@/lib/email";
+import { NO_STORE_HEADERS, createRateLimiter, getClientIp } from "@/lib/security";
 
 const ContactSchema = z.object({
   name: z.string().min(1).max(100),
@@ -39,30 +40,22 @@ async function sendTelegramContactAlert(data: z.infer<typeof ContactSchema>, con
   }
 }
 
-// Simple in-memory sliding window rate limiter (max 5 requests per 10 minutes per IP)
-const rateLimitMap = new Map<string, { count: number; resetTime: number }>();
+// Bounded in-memory sliding window rate limiter (max 5 requests per 10 minutes per IP)
+const contactRateLimiter = createRateLimiter({
+  windowMs: 10 * 60 * 1000,
+  max: 5,
+  maxEntries: 2000,
+});
 
 export async function POST(req: NextRequest) {
   try {
-    const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || req.headers.get("x-real-ip") || "unknown";
-    const now = Date.now();
-    const windowMs = 10 * 60 * 1000; // 10 minutes
-    const limit = 5;
-
-    const record = rateLimitMap.get(ip);
-    if (record) {
-      if (now > record.resetTime) {
-        rateLimitMap.set(ip, { count: 1, resetTime: now + windowMs });
-      } else if (record.count >= limit) {
-        return NextResponse.json(
-          { error: "Too many requests. Please try again in a few minutes." },
-          { status: 429 }
-        );
-      } else {
-        record.count++;
-      }
-    } else {
-      rateLimitMap.set(ip, { count: 1, resetTime: now + windowMs });
+    const ip = getClientIp(req);
+    const limitCheck = contactRateLimiter.check(ip);
+    if (!limitCheck.allowed) {
+      return NextResponse.json(
+        { error: "Too many requests. Please try again in a few minutes." },
+        { status: 429, headers: NO_STORE_HEADERS }
+      );
     }
 
     const body = await req.json();
@@ -116,18 +109,21 @@ export async function POST(req: NextRequest) {
     if (!result.success) {
       console.error("[/api/contact] Direct send failed:", result.error);
       return NextResponse.json(
-        { error: result.error || "Failed to send message" },
-        { status: 500 }
+        { error: "Failed to send message" },
+        { status: 500, headers: NO_STORE_HEADERS }
       );
     }
 
     await sendTelegramContactAlert(data, contactNo);
-    return NextResponse.json({ success: true, via: "direct", id: result.id, contactNo });
-  } catch (err: any) {
-    console.error("[/api/contact] error:", err);
+    return NextResponse.json(
+      { success: true, via: "direct", id: result.id, contactNo },
+      { headers: NO_STORE_HEADERS }
+    );
+  } catch (err) {
+    console.error("[/api/contact] error:", err instanceof Error ? err.message : "unknown");
     return NextResponse.json(
       { error: "Internal server error" },
-      { status: 500 }
+      { status: 500, headers: NO_STORE_HEADERS }
     );
   }
 }

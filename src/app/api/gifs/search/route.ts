@@ -202,7 +202,7 @@ async function searchDuckDuckGo(query: string): Promise<GifItem[]> {
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
-    const rawQuery = (searchParams.get("q") || "").trim();
+    const rawQuery = (searchParams.get("q") || "").trim().slice(0, 80);
     const query = rawQuery || "anime hype";
     const cacheKey = query.toLowerCase();
 

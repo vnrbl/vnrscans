@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ARTICLES } from "@/lib/articles";
 import { buildArticlesIndexBreadcrumbLd } from "@/lib/article-schema";
+import { safeJsonLd } from "@/lib/security";
 import ArticlesDirectory from "./ArticlesDirectory";
 
 export const metadata: Metadata = {
@@ -40,7 +41,7 @@ export default function ArticlesIndexPage() {
     <div className="min-h-screen bg-background py-14 md:py-20 relative overflow-hidden">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbLd) }}
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(breadcrumbLd) }}
       />
       <div className="absolute top-[-10%] right-[-10%] h-[400px] w-[400px] rounded-full bg-violet-600/5 blur-[80px] pointer-events-none" />
 
