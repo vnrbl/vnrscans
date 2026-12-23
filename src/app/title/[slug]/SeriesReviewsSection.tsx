@@ -34,6 +34,13 @@ import { CommentAttachmentGrid } from "@/components/comments/CommentAttachmentGr
 import { MomentChip } from "@/components/moments/MomentsGrid";
 import { fetchMomentsByIds } from "@/lib/moments";
 import { formatAppDate } from "@/lib/date";
+import {
+  PRAISE_TAGS,
+  COMPLAINT_TAGS,
+  REVIEW_TAG_MAP,
+  parseReviewTags,
+  serializeReviewTags,
+} from "@/lib/review-tags";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
@@ -73,7 +80,21 @@ export function SeriesReviewsSection({
 
   const [reviewBody, setReviewBody] = useState("");
   const [selectedRating, setSelectedRating] = useState<number>(10);
+  const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [isSpoiler, setIsSpoiler] = useState(false);
+
+  const toggleReviewTag = (id: string, kind: "praise" | "complaint") => {
+    setSelectedTags((prev) => {
+      if (prev.includes(id)) return prev.filter((x) => x !== id);
+      const sameKindCount = prev.filter((x) => REVIEW_TAG_MAP.get(x)?.kind === kind).length;
+      const limit = kind === "praise" ? 3 : 2;
+      if (sameKindCount >= limit) {
+        toast.info(`Select up to ${limit} ${kind} tags`);
+        return prev;
+      }
+      return [...prev, id];
+    });
+  };
   const [attachmentUrls, setAttachmentUrls] = useState<string[]>([]);
   const [attachmentType, setAttachmentType] = useState<"image" | "gif" | null>(null);
   const [attachmentAlt, setAttachmentAlt] = useState<string | null>(null);
@@ -337,12 +358,16 @@ export function SeriesReviewsSection({
       }
 
       // 2. Insert series-level comment (chapter_id is NULL)
+      const finalBody = !parentId
+        ? serializeReviewTags(selectedTags, cleanBody || (attachType === "gif" ? "[GIF]" : "[Meme]"))
+        : cleanBody || (attachType === "gif" ? "[GIF]" : "[Meme]");
+
       const { error: commentErr } = await (supabase.from("comments") as any).insert({
         user_id: user.id,
         series_id: seriesId,
         chapter_id: null,
         parent_id: parentId,
-        content: cleanBody || (attachType === "gif" ? "[GIF]" : "[Meme]"),
+        content: finalBody,
         attachment_type: attachType,
         attachment_url: attachUrl,
         attachment_alt: attachAlt,
@@ -354,6 +379,7 @@ export function SeriesReviewsSection({
     onSuccess: (_, vars) => {
       toast.success(vars.parentId ? "Reply posted!" : "Series review posted!");
       setReviewBody("");
+      if (!vars.parentId) setSelectedTags([]);
       setAttachmentUrls([]);
       setAttachmentType(null);
       setAttachmentAlt(null);
@@ -362,6 +388,7 @@ export function SeriesReviewsSection({
       setReplyingToId(null);
       setReplyBody("");
       qc.invalidateQueries({ queryKey: ["series-reviews", seriesId] });
+      qc.invalidateQueries({ queryKey: ["reader-verdict", seriesId] });
       qc.invalidateQueries({ queryKey: ["series-review-reactions"] });
       qc.invalidateQueries({ queryKey: ["series", "detail", slug] });
     },
@@ -441,6 +468,7 @@ export function SeriesReviewsSection({
     onSuccess: () => {
       toast.success("Review deleted");
       qc.invalidateQueries({ queryKey: ["series-reviews", seriesId] });
+      qc.invalidateQueries({ queryKey: ["reader-verdict", seriesId] });
     },
   });
 
@@ -583,6 +611,56 @@ export function SeriesReviewsSection({
           rows={4}
           className="text-xs sm:text-sm resize-none bg-background/50 leading-relaxed font-light whitespace-pre-wrap focus:ring-1 focus:ring-purple-500/50"
         />
+
+        {/* Optional Praise & Complaint Tags for Reader Verdict */}
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground mr-1">
+              Praise:
+            </span>
+            {PRAISE_TAGS.map((tag) => {
+              const active = selectedTags.includes(tag.id);
+              return (
+                <button
+                  key={tag.id}
+                  type="button"
+                  disabled={!user}
+                  onClick={() => toggleReviewTag(tag.id, "praise")}
+                  className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-50 ${
+                    active
+                      ? "border-[var(--status-success)] bg-[var(--status-success)]/20 text-[var(--status-success)]"
+                      : "border-[var(--border)] bg-[var(--surface-2)]/60 text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {tag.label}
+                </button>
+              );
+            })}
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground mr-1">
+              Critique:
+            </span>
+            {COMPLAINT_TAGS.map((tag) => {
+              const active = selectedTags.includes(tag.id);
+              return (
+                <button
+                  key={tag.id}
+                  type="button"
+                  disabled={!user}
+                  onClick={() => toggleReviewTag(tag.id, "complaint")}
+                  className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-50 ${
+                    active
+                      ? "border-[var(--status-danger)] bg-[var(--status-danger)]/20 text-[var(--status-danger)]"
+                      : "border-[var(--border)] bg-[var(--surface-2)]/60 text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {tag.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
 
         {/* Hidden File Input for Review Images (Max 5) */}
         <input
@@ -790,11 +868,13 @@ export function SeriesReviewsSection({
             const replies = repliesByParent.get(review.id) || [];
             const isSpoilerRevealed = revealedSpoilers.has(review.id);
             const userRatingScore = author.userRating;
+            const parsedReview = parseReviewTags(review.content);
 
             return (
               <div
                 key={review.id}
-                className={`rounded-2xl border transition-all duration-200 p-4 sm:p-5 space-y-3 ${
+                id={`review-${review.id}`}
+                className={`rounded-2xl border transition-all duration-200 p-4 sm:p-5 space-y-3 scroll-mt-24 ${
                   review.is_pinned
                     ? "border-purple-500/40 bg-purple-950/15 shadow-sm"
                     : "border-border/40 bg-card/30"
@@ -864,8 +944,32 @@ export function SeriesReviewsSection({
                       </Button>
                     </div>
                   ) : (
-                    <div>
-                      {review.content !== "[GIF]" && review.content !== "[Meme]" && review.content}
+                    <div className="space-y-2">
+                      {parsedReview.explicit && parsedReview.tagIds.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {parsedReview.tagIds.map((tid) => {
+                            const meta = REVIEW_TAG_MAP.get(tid);
+                            if (!meta) return null;
+                            return (
+                              <span
+                                key={tid}
+                                className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                                  meta.kind === "praise"
+                                    ? "border-[var(--status-success)]/30 bg-[var(--status-success)]/10 text-[var(--status-success)]"
+                                    : "border-[var(--status-danger)]/30 bg-[var(--status-danger)]/10 text-[var(--status-danger)]"
+                                }`}
+                              >
+                                {meta.label}
+                              </span>
+                            );
+                          })}
+                        </div>
+                      )}
+                      <div>
+                        {parsedReview.cleanBody !== "[GIF]" &&
+                          parsedReview.cleanBody !== "[Meme]" &&
+                          parsedReview.cleanBody}
+                      </div>
                     </div>
                   )}
                 </div>

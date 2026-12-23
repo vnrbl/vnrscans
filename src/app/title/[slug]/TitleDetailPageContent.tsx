@@ -55,24 +55,43 @@ import { fetchSeriesBySlug } from "@/lib/series-slug";
 import { getCleanChapterSlug } from "@/lib/chapter-utils";
 
 import { TopFollowersWidget } from "@/components/series/SeriesFollowersStack";
+import { ReaderVerdictSidebar } from "@/components/series/ReaderVerdictSidebar";
 
 function SideWidgets({
   seriesId,
   slug,
+  seriesTitle,
+  seriesType,
+  genres,
   followersCount,
   seriesStatus,
   totalChapters,
   chapters,
+  onJumpToReviews,
 }: {
   seriesId: string;
   slug: string;
+  seriesTitle: string;
+  seriesType?: string | null;
+  genres: Array<{ id: string; name: string; slug: string }>;
   followersCount: number;
   seriesStatus?: string | null;
   totalChapters: number;
   chapters?: Array<{ id: string; chapter_number: number }>;
+  onJumpToReviews: (reviewId?: string) => void;
 }) {
   return (
     <aside className="space-y-4 sm:space-y-5 min-w-0">
+      {/* Reader Verdict & Featured Collections (right beside narrowed chapters table) */}
+      <ReaderVerdictSidebar
+        seriesId={seriesId}
+        slug={slug}
+        seriesTitle={seriesTitle}
+        seriesType={seriesType}
+        genres={genres}
+        onJumpToReviews={onJumpToReviews}
+      />
+
       {/* Feature 1: Share Series Feature */}
       <ShareWidget />
 
@@ -517,8 +536,8 @@ export default function TitleDetailPageContent({
           />
         </div>
 
-        {/* Main layout grid: Chapters on Left, New Side Panel on Right */}
-        <div className="mt-8 grid gap-8 xl:grid-cols-[1fr_340px]">
+        {/* Main layout grid: Narrowed Chapters on Left, Reader Verdict & Collections on Right */}
+        <div className="mt-8 grid gap-6 lg:gap-8 lg:grid-cols-[minmax(0,1fr)_328px] xl:grid-cols-[minmax(0,1fr)_356px] items-start">
           {/* Chapter list */}
           <div className="space-y-6 min-w-0">
             <ChapterList
@@ -536,10 +555,22 @@ export default function TitleDetailPageContent({
           <SideWidgets
             seriesId={s.id}
             slug={slug}
+            seriesTitle={s.title}
+            seriesType={s.type}
+            genres={genres}
             followersCount={followersCount.data ?? 0}
             seriesStatus={s.status}
             totalChapters={uniqueChapterCount || (initialChaptersData?.length ?? 0)}
             chapters={initialChaptersData || []}
+            onJumpToReviews={(reviewId) => {
+              setCommunityTab("comments");
+              window.setTimeout(() => {
+                const target = reviewId
+                  ? document.getElementById(`review-${reviewId}`) || document.getElementById("community-tabs")
+                  : document.getElementById("community-tabs");
+                target?.scrollIntoView({ behavior: "smooth", block: "center" });
+              }, 80);
+            }}
           />
         </div>
 
