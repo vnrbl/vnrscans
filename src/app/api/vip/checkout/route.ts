@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { NO_STORE_HEADERS } from "@/lib/security";
 import {
   PAYMENT_GATEWAY_CATALOG,
   type PaymentGatewayId,
@@ -237,11 +238,12 @@ export async function POST(req: Request) {
       return NextResponse.json({ ...res, gateway, mode: gwStatus.mode });
     }
 
-    return NextResponse.json({ error: "Unsupported payment gateway." }, { status: 400 });
-  } catch (err: any) {
+    return NextResponse.json({ error: "Unsupported payment gateway." }, { status: 400, headers: NO_STORE_HEADERS });
+  } catch (err) {
+    console.error("[api/vip/checkout] error:", err instanceof Error ? err.message : "unknown");
     return NextResponse.json(
-      { error: err?.message || "Failed to start checkout." },
-      { status: 500 }
+      { error: "Failed to start checkout." },
+      { status: 500, headers: NO_STORE_HEADERS }
     );
   }
 }

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { NO_STORE_HEADERS } from "@/lib/security";
 import {
   verifyEsewaResponse,
   verifyKhaltiPayment,
@@ -106,16 +107,20 @@ export async function POST(req: Request) {
     }
 
     const result = await activateVipFromStripeSession(session);
-    return NextResponse.json({
-      active: true,
-      planId: result.planId,
-      billingCycle: result.billingCycle,
-      expiresAt: result.expiresAt,
-    });
-  } catch (err: any) {
     return NextResponse.json(
-      { error: err?.message || "Failed to verify payment session." },
-      { status: 500 }
+      {
+        active: true,
+        planId: result.planId,
+        billingCycle: result.billingCycle,
+        expiresAt: result.expiresAt,
+      },
+      { headers: NO_STORE_HEADERS }
+    );
+  } catch (err) {
+    console.error("[api/vip/verify-session] error:", err instanceof Error ? err.message : "unknown");
+    return NextResponse.json(
+      { error: "Failed to verify payment session." },
+      { status: 500, headers: NO_STORE_HEADERS }
     );
   }
 }

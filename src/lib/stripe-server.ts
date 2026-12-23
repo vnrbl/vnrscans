@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { getAllowedSiteOrigin, timingSafeEqualStr } from "@/lib/security";
 
 const STRIPE_API_BASE = "https://api.stripe.com/v1";
 
@@ -23,13 +24,7 @@ export function getStripeGatewayConfig() {
 }
 
 export function getSiteOrigin(req: Request): string {
-  const configured = (process.env.NEXT_PUBLIC_SITE_URL || "").trim().replace(/\/+$/, "");
-  const headerOrigin = req.headers.get("origin")?.trim().replace(/\/+$/, "");
-  if (headerOrigin && (headerOrigin.startsWith("https://") || headerOrigin.startsWith("http://localhost"))) {
-    return headerOrigin;
-  }
-  if (configured) return configured;
-  return new URL(req.url).origin;
+  return getAllowedSiteOrigin(req);
 }
 
 export function getSupabaseAdmin() {
@@ -66,6 +61,7 @@ export async function getAuthenticatedUser(
       Authorization: `Bearer ${token}`,
       apikey: pubKey,
     },
+    signal: AbortSignal.timeout(10_000),
   });
   if (!res.ok) return null;
   const user: any = await res.json();
@@ -102,6 +98,7 @@ export async function stripeRequest<T = any>(
     method,
     headers,
     body,
+    signal: AbortSignal.timeout(15_000),
   });
 
   const data: any = await res.json().catch(() => ({}));
@@ -119,15 +116,6 @@ function hexFromBytes(buffer: ArrayBuffer): string {
     hex += bytes[i].toString(16).padStart(2, "0");
   }
   return hex;
-}
-
-function timingSafeEqualStr(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) {
-    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  }
-  return diff === 0;
 }
 
 export async function verifyStripeWebhookSignature(

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { NO_STORE_HEADERS } from "@/lib/security";
 import {
   activateVipFromGatewayOrder,
   hmacSha256Hex,
@@ -78,11 +79,12 @@ export async function POST(req: Request) {
       }
     }
 
-    return NextResponse.json({ received: true });
-  } catch (err: any) {
+    return NextResponse.json({ received: true }, { headers: NO_STORE_HEADERS });
+  } catch (err) {
+    console.error("[api/vip/webhooks/lemonsqueezy] error:", err instanceof Error ? err.message : "unknown");
     return NextResponse.json(
-      { error: err?.message || "Lemon Squeezy webhook failed." },
-      { status: 500 }
+      { error: "Lemon Squeezy webhook failed." },
+      { status: 500, headers: NO_STORE_HEADERS }
     );
   }
 }

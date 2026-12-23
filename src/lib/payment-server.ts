@@ -7,6 +7,9 @@ import {
   type PaymentGatewayId,
 } from "@/lib/payment-gateways";
 import { getStripeGatewayConfig, getSupabaseAdmin } from "@/lib/stripe-server";
+import { timingSafeEqualStr } from "@/lib/security";
+
+export { timingSafeEqualStr };
 
 export function getAllGatewaysServerStatus(): Record<PaymentGatewayId, GatewayRuntimeStatus> {
   const stripe = getStripeGatewayConfig();
@@ -81,13 +84,59 @@ export async function loadLivePaymentConfig(): Promise<PaymentConfig> {
     const { data, error } = await admin
       .from("site_settings")
       .select("payment_config")
-      .eq("id", "default")
+      .eq("id", "global")
       .maybeSingle();
     if (error || !data?.payment_config) return DEFAULT_PAYMENT_CONFIG;
     return normalizePaymentConfig(data.payment_config);
   } catch {
     return DEFAULT_PAYMENT_CONFIG;
   }
+}
+
+async function getPlanExpectedAmountCents(
+  planId: string,
+  billingCycle: "monthly" | "yearly"
+): Promise<number | null> {
+  const admin = getSupabaseAdmin();
+  const { data: plan, error } = await admin
+    .from("vip_plans")
+    .select("price_monthly_cents, price_yearly_cents, is_active")
+    .eq("id", planId)
+    .maybeSingle();
+  if (error || !plan) return null;
+  const cents =
+    billingCycle === "yearly"
+      ? Number(plan.price_yearly_cents || 0)
+      : Number(plan.price_monthly_cents || 0);
+  return Number.isFinite(cents) && cents >= 0 ? cents : null;
+}
+
+async function getCheckoutSigningSecret(fallbackSecret?: string): Promise<string> {
+  const secret = (
+    fallbackSecret ||
+    process.env.VIP_ORDER_SIGNING_SECRET ||
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    ""
+  ).trim();
+  if (!secret) {
+    throw new Error("Order signing secret is not configured.");
+  }
+  return secret;
+}
+
+export async function signCheckoutState(payload: string, secret: string): Promise<string> {
+  const hex = await hmacSha256Hex(payload, secret);
+  return hex.slice(0, 24);
+}
+
+export async function verifyCheckoutState(
+  payload: string,
+  sig: string,
+  secret: string
+): Promise<boolean> {
+  if (!payload || !sig || !secret) return false;
+  const expected = await signCheckoutState(payload, secret);
+  return timingSafeEqualStr(sig.toLowerCase(), expected.toLowerCase());
 }
 
 export async function isAdminUser(userId: string): Promise<boolean> {
@@ -179,12 +228,7 @@ export async function hmacSha256Hex(message: string, secret: string): Promise<st
     .join("");
 }
 
-export function timingSafeEqualStr(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diff === 0;
-}
+// timingSafeEqualStr re-exported at top of module
 
 /* ---------------- PayPal ---------------- */
 
@@ -205,6 +249,7 @@ export async function getPaypalAccessToken(): Promise<string> {
       "Content-Type": "application/x-www-form-urlencoded",
     },
     body: "grant_type=client_credentials",
+    signal: AbortSignal.timeout(15_000),
   });
   const data: any = await res.json().catch(() => ({}));
   if (!res.ok || !data?.access_token) {
@@ -251,6 +296,7 @@ export async function createPaypalCheckout(opts: {
         cancel_url: `${opts.origin}/vip?checkout=cancelled&gateway=paypal`,
       },
     }),
+    signal: AbortSignal.timeout(15_000),
   });
   const data: any = await res.json().catch(() => ({}));
   const approveLink = Array.isArray(data?.links)
@@ -270,6 +316,7 @@ export async function verifyPaypalOrder(orderId: string, expectedUserId: string)
       Authorization: `Bearer ${token}`,
       "Content-Type": "application/json",
     },
+    signal: AbortSignal.timeout(15_000),
   });
   const data: any = await res.json().catch(() => ({}));
   if (!res.ok) {
@@ -279,15 +326,24 @@ export async function verifyPaypalOrder(orderId: string, expectedUserId: string)
   if (status !== "COMPLETED") return { active: false, status };
 
   const unit = data?.purchase_units?.[0];
-  const custom = String(
-    unit?.payments?.captures?.[0]?.custom_id || unit?.custom_id || ""
-  ).split("|");
-  const [ownerId, planId = "supporter", cycleRaw = "monthly", amountRaw = "0"] = custom;
-  if (ownerId !== expectedUserId) {
+  const capture = unit?.payments?.captures?.[0];
+  const custom = String(capture?.custom_id || unit?.custom_id || "").split("|");
+  const [ownerId = "", planId = "", cycleRaw = "monthly"] = custom;
+  if (!ownerId || ownerId !== expectedUserId) {
     throw new Error("PayPal order does not belong to your account.");
   }
+  if (!planId) {
+    throw new Error("PayPal order missing plan identifier.");
+  }
   const billingCycle = cycleRaw === "yearly" ? "yearly" : "monthly";
-  const amountCents = Number(amountRaw) || Math.round(Number(unit?.amount?.value || 0) * 100);
+  const expectedCents = await getPlanExpectedAmountCents(planId, billingCycle);
+  if (expectedCents === null) {
+    throw new Error("Referenced VIP plan not found.");
+  }
+  const paidCents = Math.round(Number(capture?.amount?.value ?? unit?.amount?.value ?? 0) * 100);
+  if (expectedCents > 0 && paidCents < Math.floor(expectedCents * 0.95)) {
+    throw new Error("PayPal captured amount does not match plan price.");
+  }
 
   const resAct = await activateVipFromGatewayOrder({
     userId: expectedUserId,
@@ -295,7 +351,7 @@ export async function verifyPaypalOrder(orderId: string, expectedUserId: string)
     billingCycle,
     provider: "paypal",
     gatewayOrderId: orderId,
-    amountCents,
+    amountCents: paidCents,
   });
   return { active: true, planId, billingCycle, expiresAt: resAct.expiresAt };
 }
@@ -353,6 +409,7 @@ export async function createLemonSqueezyCheckout(opts: {
         },
       },
     }),
+    signal: AbortSignal.timeout(15_000),
   });
   const data: any = await res.json().catch(() => ({}));
   const url = data?.data?.attributes?.url;
@@ -384,7 +441,10 @@ export async function createKhaltiCheckout(opts: {
   if (!secretKey) throw new Error("KHALTI_SECRET_KEY is not configured.");
 
   const amountPaisa = Math.max(1000, Math.round((opts.amountCents / 100) * opts.nprRate * 100));
-  const purchaseOrderId = `vip_${opts.userId}_${opts.planId}_${opts.billingCycle}_${Date.now()}`;
+  const unsignedOrderId = `vip_${opts.userId}_${opts.planId}_${opts.billingCycle}_${Date.now()}`;
+  const signingSecret = await getCheckoutSigningSecret(secretKey);
+  const sig = await signCheckoutState(unsignedOrderId, signingSecret);
+  const purchaseOrderId = `${unsignedOrderId}_${sig}`;
 
   const res = await fetch(`${getKhaltiBase()}/epayment/initiate/`, {
     method: "POST",
@@ -400,6 +460,7 @@ export async function createKhaltiCheckout(opts: {
       purchase_order_name: `${opts.planName} (${opts.billingCycle})`,
       customer_info: opts.userEmail ? { email: opts.userEmail } : undefined,
     }),
+    signal: AbortSignal.timeout(15_000),
   });
   const data: any = await res.json().catch(() => ({}));
   if (!res.ok || !data?.payment_url) {
@@ -416,6 +477,35 @@ export async function verifyKhaltiPayment(
   const secretKey = (process.env.KHALTI_SECRET_KEY || "").trim();
   if (!secretKey) throw new Error("KHALTI_SECRET_KEY is not configured.");
 
+  if (!purchaseOrderId) {
+    throw new Error("Missing Khalti purchase order identifier.");
+  }
+
+  const orderMatch = String(purchaseOrderId).match(
+    /^(vip_([0-9a-f-]{36})_([a-z0-9-]+)_(monthly|yearly)_(\d+))_([0-9a-f]{24})$/i
+  );
+  if (!orderMatch) {
+    throw new Error("Invalid Khalti purchase order format.");
+  }
+  const [, unsignedOrderId, ownerId, planId, cycleRaw, , sig] = orderMatch;
+  const signingSecret = await getCheckoutSigningSecret(secretKey);
+  const sigValid = await verifyCheckoutState(unsignedOrderId, sig, signingSecret);
+  if (!sigValid) {
+    throw new Error("Invalid Khalti purchase order signature.");
+  }
+  if (!ownerId || ownerId !== expectedUserId) {
+    throw new Error("Khalti payment does not belong to your account.");
+  }
+
+  const billingCycle: "monthly" | "yearly" = cycleRaw === "yearly" ? "yearly" : "monthly";
+  const [expectedCents, liveCfg] = await Promise.all([
+    getPlanExpectedAmountCents(planId, billingCycle),
+    loadLivePaymentConfig(),
+  ]);
+  if (expectedCents === null) {
+    throw new Error("Referenced VIP plan not found.");
+  }
+
   const res = await fetch(`${getKhaltiBase()}/epayment/lookup/`, {
     method: "POST",
     headers: {
@@ -423,6 +513,7 @@ export async function verifyKhaltiPayment(
       "Content-Type": "application/json",
     },
     body: JSON.stringify({ pidx }),
+    signal: AbortSignal.timeout(15_000),
   });
   const data: any = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data?.detail || "Khalti lookup failed.");
@@ -430,23 +521,23 @@ export async function verifyKhaltiPayment(
     return { active: false, status: data?.status };
   }
 
-  const parts = String(purchaseOrderId || "").split("_");
-  // format: vip_<userId>_<planId>_<cycle>_<timestamp>
-  const ownerId = parts[1] || "";
-  const planId = parts[2] || "supporter";
-  const billingCycle = parts[3] === "yearly" ? "yearly" : "monthly";
-  if (ownerId && ownerId !== expectedUserId) {
-    throw new Error("Khalti payment does not belong to your account.");
+  const nprRate = Number(liveCfg.nprRate || 135);
+  const expectedMinPaisa = Math.max(
+    1000,
+    Math.floor((expectedCents / 100) * nprRate * 100 * 0.95)
+  );
+  const amountPaisa = Number(data?.total_amount || 0);
+  if (expectedCents > 0 && amountPaisa < expectedMinPaisa) {
+    throw new Error("Khalti paid amount does not match plan price.");
   }
 
-  const amountNprCents = Number(data?.total_amount || 0);
   const resAct = await activateVipFromGatewayOrder({
     userId: expectedUserId,
     planId,
     billingCycle,
     provider: "khalti",
     gatewayOrderId: pidx,
-    amountCents: Math.round(amountNprCents / 135),
+    amountCents: Math.round(amountPaisa / nprRate),
   });
   return { active: true, planId, billingCycle, expiresAt: resAct.expiresAt };
 }
@@ -497,10 +588,18 @@ export async function createEsewaCheckout(opts: {
 }
 
 export async function verifyEsewaResponse(dataB64: string, expectedUserId: string) {
+  const productCode = (process.env.ESEWA_PRODUCT_CODE || "").trim();
   const secretKey = (process.env.ESEWA_SECRET_KEY || "").trim();
-  if (!secretKey) throw new Error("ESEWA_SECRET_KEY is not configured.");
+  if (!productCode || !secretKey) {
+    throw new Error("ESEWA_PRODUCT_CODE / ESEWA_SECRET_KEY are not configured.");
+  }
 
-  const decoded = JSON.parse(atob(dataB64));
+  let decoded: Record<string, unknown>;
+  try {
+    decoded = JSON.parse(atob(dataB64)) as Record<string, unknown>;
+  } catch {
+    throw new Error("Malformed eSewa verification payload.");
+  }
   if (String(decoded?.status || "").toUpperCase() !== "COMPLETE") {
     return { active: false, status: decoded?.status };
   }
@@ -509,20 +608,54 @@ export async function verifyEsewaResponse(dataB64: string, expectedUserId: strin
     .split(",")
     .map((f) => f.trim())
     .filter(Boolean);
+  const requiredFields = [
+    "transaction_code",
+    "status",
+    "total_amount",
+    "transaction_uuid",
+    "product_code",
+  ];
+  for (const requiredField of requiredFields) {
+    if (!fields.includes(requiredField)) {
+      throw new Error(`eSewa signed_field_names missing required field: ${requiredField}`);
+    }
+  }
+
   const message = fields.map((f) => `${f}=${decoded[f]}`).join(",");
   const expectedSig = await hmacSha256Base64(message, secretKey);
   if (!timingSafeEqualStr(String(decoded?.signature || ""), expectedSig)) {
     throw new Error("Invalid eSewa signature.");
   }
 
+  if (String(decoded?.product_code || "") !== productCode) {
+    throw new Error("eSewa product code mismatch.");
+  }
+
   const txUuid = String(decoded?.transaction_uuid || "");
   // vip-<uuid (5 segments)>-<planId>-<cycle>-<ts>
   const match = txUuid.match(/^vip-([0-9a-f-]{36})-([a-z0-9_-]+)-(monthly|yearly)-(\d+)$/i);
-  const ownerId = match?.[1] || "";
-  const planId = match?.[2] || "supporter";
-  const billingCycle: "monthly" | "yearly" = match?.[3] === "yearly" ? "yearly" : "monthly";
-  if (ownerId && ownerId !== expectedUserId) {
+  if (!match) {
+    throw new Error("Invalid eSewa transaction identifier.");
+  }
+  const [, ownerId, planId, cycleRaw] = match;
+  if (!ownerId || ownerId !== expectedUserId) {
     throw new Error("eSewa transaction does not belong to your account.");
+  }
+  const billingCycle: "monthly" | "yearly" = cycleRaw === "yearly" ? "yearly" : "monthly";
+
+  const [expectedCents, liveCfg] = await Promise.all([
+    getPlanExpectedAmountCents(planId, billingCycle),
+    loadLivePaymentConfig(),
+  ]);
+  if (expectedCents === null) {
+    throw new Error("Referenced VIP plan not found.");
+  }
+
+  const nprRate = Number(liveCfg.nprRate || 135);
+  const expectedMinNpr = Math.max(10, Math.floor((expectedCents / 100) * nprRate * 0.95));
+  const totalNpr = Number(String(decoded?.total_amount || "0").replace(/,/g, ""));
+  if (expectedCents > 0 && (!Number.isFinite(totalNpr) || totalNpr < expectedMinNpr)) {
+    throw new Error("eSewa paid amount does not match plan price.");
   }
 
   const resAct = await activateVipFromGatewayOrder({
@@ -531,7 +664,7 @@ export async function verifyEsewaResponse(dataB64: string, expectedUserId: strin
     billingCycle,
     provider: "esewa",
     gatewayOrderId: String(decoded?.transaction_code || txUuid),
-    amountCents: Math.round((Number(decoded?.total_amount || 0) / 135) * 100),
+    amountCents: Math.round((totalNpr / nprRate) * 100),
   });
   return { active: true, planId, billingCycle, expiresAt: resAct.expiresAt };
 }
@@ -573,6 +706,7 @@ export async function createRazorpayCheckout(opts: {
       callback_url: `${opts.origin}/vip?checkout=success&gateway=razorpay`,
       callback_method: "get",
     }),
+    signal: AbortSignal.timeout(15_000),
   });
   const data: any = await res.json().catch(() => ({}));
   if (!res.ok || !data?.short_url) {
@@ -590,6 +724,7 @@ export async function verifyRazorpayPaymentLink(paymentLinkId: string, expectedU
     `https://api.razorpay.com/v1/payment_links/${encodeURIComponent(paymentLinkId)}`,
     {
       headers: { Authorization: `Basic ${btoa(`${keyId}:${keySecret}`)}` },
+      signal: AbortSignal.timeout(15_000),
     }
   );
   const data: any = await res.json().catch(() => ({}));
@@ -597,13 +732,25 @@ export async function verifyRazorpayPaymentLink(paymentLinkId: string, expectedU
   if (String(data?.status || "").toLowerCase() !== "paid") {
     return { active: false, status: data?.status };
   }
-  const ownerId = String(data?.notes?.user_id || "");
-  if (ownerId && ownerId !== expectedUserId) {
+  const ownerId = String(data?.notes?.user_id || "").trim();
+  if (!ownerId || ownerId !== expectedUserId) {
     throw new Error("Razorpay payment does not belong to your account.");
   }
-  const planId = String(data?.notes?.plan_id || "supporter");
+  const planId = String(data?.notes?.plan_id || "").trim();
+  if (!planId) throw new Error("Razorpay payment missing plan identifier.");
   const billingCycle = data?.notes?.billing_cycle === "yearly" ? "yearly" : "monthly";
-  const amountCents = Number(data?.notes?.usd_cents || 0);
+  const [expectedCents, liveCfg] = await Promise.all([
+    getPlanExpectedAmountCents(planId, billingCycle),
+    loadLivePaymentConfig(),
+  ]);
+  if (expectedCents === null) throw new Error("Referenced VIP plan not found.");
+
+  const inrRate = Number(liveCfg.inrRate || 84);
+  const expectedMinPaise = Math.max(100, Math.floor((expectedCents / 100) * inrRate * 100 * 0.95));
+  const amountPaise = Number(data?.amount_paid ?? data?.amount ?? 0);
+  if (expectedCents > 0 && amountPaise < expectedMinPaise) {
+    throw new Error("Razorpay paid amount does not match plan price.");
+  }
 
   const resAct = await activateVipFromGatewayOrder({
     userId: expectedUserId,
@@ -611,7 +758,7 @@ export async function verifyRazorpayPaymentLink(paymentLinkId: string, expectedU
     billingCycle,
     provider: "razorpay",
     gatewayOrderId: paymentLinkId,
-    amountCents,
+    amountCents: Math.round(amountPaise / inrRate),
   });
   return { active: true, planId, billingCycle, expiresAt: resAct.expiresAt };
 }
@@ -644,6 +791,7 @@ export async function createNowpaymentsCheckout(opts: {
       success_url: `${opts.origin}/vip?checkout=success&gateway=nowpayments`,
       cancel_url: `${opts.origin}/vip?checkout=cancelled&gateway=nowpayments`,
     }),
+    signal: AbortSignal.timeout(15_000),
   });
   const data: any = await res.json().catch(() => ({}));
   if (!res.ok || !data?.invoice_url) {
@@ -660,21 +808,30 @@ export async function verifyNowpaymentsPayment(paymentId: string, expectedUserId
     `https://api.nowpayments.io/v1/payment/${encodeURIComponent(paymentId)}`,
     {
       headers: { "x-api-key": apiKey },
+      signal: AbortSignal.timeout(15_000),
     }
   );
   const data: any = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data?.message || "NOWPayments lookup failed.");
   const status = String(data?.payment_status || "").toLowerCase();
-  const ok = status === "finished" || status === "confirmed" || status === "sending";
+  const ok = status === "finished" || status === "confirmed";
   if (!ok) return { active: false, status };
 
   const parts = String(data?.order_id || "").split("|");
-  const ownerId = parts[1] || "";
-  const planId = parts[2] || "supporter";
+  const ownerId = (parts[1] || "").trim();
+  const planId = (parts[2] || "").trim();
   const billingCycle = parts[3] === "yearly" ? "yearly" : "monthly";
-  const amountCents = Number(parts[4] || Math.round(Number(data?.price_amount || 0) * 100));
-  if (ownerId && ownerId !== expectedUserId) {
+  if (!ownerId || ownerId !== expectedUserId) {
     throw new Error("Crypto payment does not belong to your account.");
+  }
+  if (!planId) throw new Error("Crypto payment missing plan identifier.");
+
+  const expectedCents = await getPlanExpectedAmountCents(planId, billingCycle);
+  if (expectedCents === null) throw new Error("Referenced VIP plan not found.");
+
+  const paidCents = Math.round(Number(data?.price_amount || 0) * 100);
+  if (expectedCents > 0 && paidCents < Math.floor(expectedCents * 0.95)) {
+    throw new Error("Crypto payment amount does not match plan price.");
   }
 
   const resAct = await activateVipFromGatewayOrder({
@@ -683,7 +840,7 @@ export async function verifyNowpaymentsPayment(paymentId: string, expectedUserId
     billingCycle,
     provider: "nowpayments",
     gatewayOrderId: paymentId,
-    amountCents,
+    amountCents: paidCents,
   });
   return { active: true, planId, billingCycle, expiresAt: resAct.expiresAt };
 }

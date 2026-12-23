@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { NO_STORE_HEADERS } from "@/lib/security";
 import {
   getAuthenticatedUser,
   getSiteOrigin,
@@ -13,14 +14,14 @@ export async function POST(req: Request) {
   try {
     const user = await getAuthenticatedUser(req);
     if (!user) {
-      return NextResponse.json({ error: "Please sign in first." }, { status: 401 });
+      return NextResponse.json({ error: "Please sign in first." }, { status: 401, headers: NO_STORE_HEADERS });
     }
 
     const cfg = getStripeGatewayConfig();
     if (!cfg.configured) {
       return NextResponse.json(
         { error: "Stripe payment gateway is not configured." },
-        { status: 503 }
+        { status: 503, headers: NO_STORE_HEADERS }
       );
     }
 
@@ -38,7 +39,7 @@ export async function POST(req: Request) {
     if (!customerId) {
       return NextResponse.json(
         { error: "No active Stripe billing profile found for your account." },
-        { status: 404 }
+        { status: 404, headers: NO_STORE_HEADERS }
       );
     }
 
@@ -48,11 +49,12 @@ export async function POST(req: Request) {
       return_url: `${origin}/vip`,
     });
 
-    return NextResponse.json({ url: portal.url });
-  } catch (err: any) {
+    return NextResponse.json({ url: portal.url }, { headers: NO_STORE_HEADERS });
+  } catch (err) {
+    console.error("[api/vip/portal] error:", err instanceof Error ? err.message : "unknown");
     return NextResponse.json(
-      { error: err?.message || "Failed to open billing portal." },
-      { status: 500 }
+      { error: "Failed to open billing portal." },
+      { status: 500, headers: NO_STORE_HEADERS }
     );
   }
 }

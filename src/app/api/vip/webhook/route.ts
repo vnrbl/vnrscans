@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { NO_STORE_HEADERS } from "@/lib/security";
 import {
   activateVipFromStripeSession,
   getStripeGatewayConfig,
@@ -53,11 +54,12 @@ export async function POST(req: Request) {
       await syncVipFromStripeSubscription(obj);
     }
 
-    return NextResponse.json({ received: true });
-  } catch (err: any) {
+    return NextResponse.json({ received: true }, { headers: NO_STORE_HEADERS });
+  } catch (err) {
+    console.error("[api/vip/webhook] error:", err instanceof Error ? err.message : "unknown");
     return NextResponse.json(
-      { error: err?.message || "Stripe webhook handler failed." },
-      { status: 500 }
+      { error: "Stripe webhook handler failed." },
+      { status: 500, headers: NO_STORE_HEADERS }
     );
   }
 }
