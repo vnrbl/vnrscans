@@ -244,7 +244,7 @@ export function Navbar() {
                       type="button"
                       title="Add New Series"
                       aria-label="Add New Series"
-                      className="grid h-7 w-7 place-items-center rounded-lg border border-white/20 bg-white/10 text-white hover:bg-white hover:text-black transition-all duration-200 hover:scale-110 shadow-sm cursor-pointer shrink-0"
+                      className="grid h-8 w-8 place-items-center rounded-lg border border-[var(--border)] bg-[var(--surface-2)] text-foreground hover:bg-primary hover:text-primary-foreground transition-colors cursor-pointer shrink-0"
                     >
                       <Plus className="h-4 w-4 stroke-[2.5]" />
                     </button>
@@ -437,8 +437,8 @@ export function Navbar() {
                 key={l.to}
                 to={l.to}
                 onClick={() => setMenuDrawerOpen(false)}
-                className="focus-ring flex items-center gap-4 w-full px-3 py-2.5 rounded-xl text-sm font-medium text-neutral-300 hover:text-white hover:bg-neutral-800/80 transition-colors cursor-pointer"
-                activeProps={{ className: "text-white bg-neutral-800 font-bold" }}
+                className="focus-ring flex items-center gap-4 w-full px-3 py-2.5 rounded-xl text-sm font-medium text-[var(--text-secondary)] hover:text-foreground hover:bg-[var(--surface-2)] transition-colors cursor-pointer"
+                activeProps={{ className: "text-foreground bg-[var(--surface-2)] font-semibold" }}
               >
                 <l.icon className="h-5 w-5 stroke-[1.8] text-neutral-400" />
                 <span>{l.label}</span>
@@ -455,8 +455,8 @@ export function Navbar() {
               <Link
                 to="/library"
                 onClick={() => setMenuDrawerOpen(false)}
-                className="focus-ring flex items-center gap-4 w-full px-3 py-2.5 rounded-xl text-sm font-medium text-neutral-300 hover:text-white hover:bg-neutral-800/80 transition-colors cursor-pointer"
-                activeProps={{ className: "text-white bg-neutral-800 font-bold" }}
+                className="focus-ring flex items-center gap-4 w-full px-3 py-2.5 rounded-xl text-sm font-medium text-[var(--text-secondary)] hover:text-foreground hover:bg-[var(--surface-2)] transition-colors cursor-pointer"
+                activeProps={{ className: "text-foreground bg-[var(--surface-2)] font-semibold" }}
               >
                 <Library className="h-5 w-5 stroke-[1.8] text-neutral-400" />
                 <span>Bookmarks & Library</span>
@@ -467,8 +467,8 @@ export function Navbar() {
               <Link
                 to="/settings"
                 onClick={() => setMenuDrawerOpen(false)}
-                className="focus-ring flex items-center gap-4 w-full px-3 py-2.5 rounded-xl text-sm font-medium text-neutral-300 hover:text-white hover:bg-neutral-800/80 transition-colors cursor-pointer"
-                activeProps={{ className: "text-white bg-neutral-800 font-bold" }}
+                className="focus-ring flex items-center gap-4 w-full px-3 py-2.5 rounded-xl text-sm font-medium text-[var(--text-secondary)] hover:text-foreground hover:bg-[var(--surface-2)] transition-colors cursor-pointer"
+                activeProps={{ className: "text-foreground bg-[var(--surface-2)] font-semibold" }}
               >
                 <SettingsIcon className="h-5 w-5 stroke-[1.8] text-neutral-400" />
                 <span>Settings</span>
@@ -506,10 +506,10 @@ export function Navbar() {
         </div>
 
         {/* Bottom Action Button */}
-        <div className="p-2 border-t border-neutral-800/80 mt-2">
+        <div className="p-2 border-t border-[var(--border)] mt-2">
           {!user ? (
             <Button
-              className="w-full bg-red-600 hover:bg-red-700 text-white font-bold h-9 rounded-full text-xs cursor-pointer"
+              className="w-full bg-primary hover:opacity-90 text-primary-foreground font-semibold h-10 rounded-lg text-xs cursor-pointer"
               onClick={() => {
                 setMenuDrawerOpen(false);
                 navigate({ to: "/auth" });
@@ -520,7 +520,7 @@ export function Navbar() {
           ) : (
             <Button
               variant="ghost"
-              className="w-full text-xs font-medium text-neutral-400 hover:text-white hover:bg-neutral-800 h-9 justify-start px-3 rounded-xl cursor-pointer"
+              className="w-full text-xs font-medium text-[var(--muted-foreground)] hover:text-foreground hover:bg-[var(--surface-2)] h-10 justify-start px-3 rounded-lg cursor-pointer"
               onClick={() => {
                 setMenuDrawerOpen(false);
                 signOut();

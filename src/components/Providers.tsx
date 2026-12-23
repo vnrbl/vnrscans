@@ -206,7 +206,7 @@ function AppShell({ children }: { children: ReactNode }) {
             <SimpleSidenav />
           </div>
           <div className="relative z-10 flex min-w-0 flex-1 flex-col pb-[calc(5.25rem+env(safe-area-inset-bottom,0px))] lg:pb-0">
-            <main className="flex-1">{children}</main>
+            <main id="main-content" tabIndex={-1} className="flex-1 outline-none">{children}</main>
             <Footer />
           </div>
           <MobileBottomNav />
@@ -229,7 +229,7 @@ function AppShell({ children }: { children: ReactNode }) {
           <div data-nav-chrome="spotlight">
             <Navbar />
           </div>
-          <main className="flex-1 pb-[calc(5.25rem+env(safe-area-inset-bottom,0px))] lg:pb-0">
+          <main id="main-content" tabIndex={-1} className="flex-1 outline-none pb-[calc(5.25rem+env(safe-area-inset-bottom,0px))] lg:pb-0">
             {children}
           </main>
           <Footer />

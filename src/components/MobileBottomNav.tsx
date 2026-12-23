@@ -93,7 +93,7 @@ export function MobileBottomNav() {
       aria-label="Mobile navigation"
       className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom,0px))] z-40 mx-auto max-w-md lg:hidden"
     >
-      <div className="grid h-[58px] grid-cols-5 items-center rounded-full border border-white/15 bg-[#1c1c20]/90 px-2 shadow-lg shadow-black/45 backdrop-blur-xl">
+      <div className="grid h-[58px] grid-cols-5 items-center rounded-full border border-[var(--border)] bg-[var(--surface-1)]/95 px-2 shadow-lg shadow-black/25 backdrop-blur-md">
         {navItems.map((item) => {
           const Icon = item.icon;
           return (
@@ -103,15 +103,15 @@ export function MobileBottomNav() {
               aria-label={item.label}
               aria-current={item.active ? "page" : undefined}
               className={cn(
-                "mx-auto flex h-11 w-11 items-center justify-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+                "mx-auto flex h-11 w-11 items-center justify-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-text)]",
                 item.active
-                  ? "bg-white/12 text-white"
-                  : "text-neutral-400 hover:bg-white/[0.06] hover:text-white"
+                  ? "bg-[var(--accent-soft)] text-[var(--accent-text)]"
+                  : "text-[var(--muted-foreground)] hover:bg-[var(--surface-2)] hover:text-foreground"
               )}
             >
               <Icon
                 className="h-[22px] w-[22px]"
-                strokeWidth={item.active ? 2.1 : 1.75}
+                strokeWidth={item.active ? 2.15 : 1.75}
                 aria-hidden="true"
               />
             </Link>
@@ -123,14 +123,14 @@ export function MobileBottomNav() {
           href={profileHref}
           aria-label={user ? `Profile (${displayName})` : "Sign in"}
           aria-current={isProfileActive ? "page" : undefined}
-          className="mx-auto flex h-11 w-11 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          className="mx-auto flex h-11 w-11 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-text)]"
         >
           <span
             className={cn(
-              "grid h-9 w-9 place-items-center overflow-hidden rounded-full bg-neutral-800 text-[11px] font-bold text-white transition-all",
+              "grid h-9 w-9 place-items-center overflow-hidden rounded-full bg-[var(--surface-2)] text-[11px] font-semibold text-foreground transition-all",
               isProfileActive
-                ? "ring-2 ring-white ring-offset-2 ring-offset-[#1c1c20]"
-                : "ring-1 ring-white/25 hover:ring-white/60"
+                ? "ring-2 ring-[var(--accent-primary)] ring-offset-2 ring-offset-[var(--surface-1)]"
+                : "ring-1 ring-[var(--border)] hover:ring-[var(--accent-primary)]"
             )}
           >
             {user && avatarUrl ? (
@@ -144,7 +144,7 @@ export function MobileBottomNav() {
             ) : user ? (
               initials
             ) : (
-              <User className="h-4 w-4 text-neutral-300" aria-hidden="true" />
+              <User className="h-4 w-4 text-[var(--muted-foreground)]" aria-hidden="true" />
             )}
           </span>
         </Link>

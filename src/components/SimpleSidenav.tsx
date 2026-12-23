@@ -32,14 +32,16 @@ import { useAuth, useIsAdmin } from "@/hooks/useAuth";
 import { isSupabaseConfigured, supabase } from "@/integrations/supabase/client";
 import { signOutDemoAdmin } from "@/lib/demo-auth";
 import {
-  SITE_COLOR_THEMES,
   TEMPLATE_CONFIG,
+  getAllCuratedThemes,
+  getAllLegacyThemes,
+  getThemeDefinition,
+  migrateThemeKey,
   type SiteColorThemeKey,
 } from "@/config/template";
 import { useReaderSettings } from "@/contexts/ReaderSettingsContext";
 import { BrandLogo } from "@/components/BrandLogo";
 import { useLiveSiteSettings } from "@/lib/site-settings-store";
-import { DEMO_SERIES } from "@/data/demo-catalog";
 import {
   DEFAULT_AVATAR_FRAME,
   loadLocalProfilePrefs,
@@ -226,17 +228,17 @@ export function SimpleSidenav() {
     return pathname.startsWith(href);
   };
 
-  const totalChapters = DEMO_SERIES.reduce((sum, s) => sum + s.chapters.length, 0);
-
   const initials = (displayName || TEMPLATE_CONFIG.shortName)
     .slice(0, 2)
     .toUpperCase();
 
-  const activeTheme =
-    SITE_COLOR_THEMES[settings.colorTheme] || SITE_COLOR_THEMES["obsidian-violet"];
+  const activeTheme = getThemeDefinition(settings.colorTheme);
   const activeAccentHex = /^#[0-9a-fA-F]{6}$/.test(settings.customAccentHex)
     ? settings.customAccentHex
     : activeTheme.accentHex;
+  const curatedThemes = getAllCuratedThemes();
+  const legacyThemes = getAllLegacyThemes();
+  const effectiveThemeKey = migrateThemeKey(settings.colorTheme);
 
   const renderRailTooltip = (label: string, isSlim: boolean) => {
     if (!isSlim) return null;
@@ -451,26 +453,22 @@ export function SimpleSidenav() {
             </div>
           )}
 
-          {/* Indented Sub-items with Tabular Count Badges */}
+          {/* Indented Sub-items (no fake hardcoded demo counts) */}
           {!isSlim && catalogExpanded && (
             <div className="mt-1 space-y-0.5 pl-9 pr-1">
               {[
-                { label: "Manhwa", href: "/browse?type=manhwa", count: DEMO_SERIES.length },
-                { label: "Chapters", href: "/browse", count: totalChapters },
+                { label: "Manhwa", href: "/browse?type=manhwa" },
+                { label: "Manga", href: "/browse?type=manga" },
+                { label: "Manhua", href: "/browse?type=manhua" },
                 { label: "Novels", href: "/novels" },
                 { label: "Library", href: "/library" },
               ].map((sub) => (
                 <Link
                   key={sub.label}
                   href={sub.href}
-                  className="flex items-center justify-between rounded-md px-2 py-1.5 text-[13px] text-neutral-400 hover:bg-[var(--surface-1)] hover:text-white transition-colors"
+                  className="flex items-center justify-between rounded-md px-2 py-1.5 text-[13px] text-[var(--muted-foreground)] hover:bg-[var(--surface-1)] hover:text-foreground transition-colors"
                 >
                   <span className="truncate">{sub.label}</span>
-                  {sub.count !== undefined && (
-                    <span className="rounded bg-[var(--surface-2)] px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-foreground leading-none">
-                      {sub.count}
-                    </span>
-                  )}
                 </Link>
               ))}
             </div>
@@ -590,7 +588,7 @@ export function SimpleSidenav() {
                   className="absolute -right-1.5 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full px-1 text-[9px] font-mono font-bold leading-none tabular-nums"
                   style={{
                     backgroundColor: "var(--accent-primary)",
-                    color: "var(--text-on-primary)",
+                    color: "var(--primary-foreground)",
                   }}
                 >
                   {unreadCount > 9 ? "9+" : unreadCount}
@@ -605,7 +603,7 @@ export function SimpleSidenav() {
                     className="rounded-full px-1.5 py-0.5 text-[10px] font-mono font-bold leading-none tabular-nums shrink-0"
                     style={{
                       backgroundColor: "var(--accent-primary)",
-                      color: "var(--text-on-primary)",
+                      color: "var(--primary-foreground)",
                     }}
                   >
                     {unreadCount > 9 ? "9+" : unreadCount}
@@ -661,87 +659,133 @@ export function SimpleSidenav() {
               data-lenis-prevent-wheel
               data-lenis-prevent-touch
               onWheel={(e) => e.stopPropagation()}
-              className="absolute bottom-full left-0 mb-2 lg:bottom-0 lg:left-full lg:mb-0 lg:ml-2.5 z-50 w-full max-w-[15rem] lg:w-[min(16rem,calc(100vw-2.5rem))] lg:max-w-none rounded-xl border border-white/15 bg-[var(--surface-1)] p-3 shadow-2xl space-y-2.5"
+              className="absolute bottom-full left-0 mb-2 lg:bottom-0 lg:left-full lg:mb-0 lg:ml-2.5 z-50 w-full max-w-[16rem] lg:w-[min(17.5rem,calc(100vw-2.5rem))] lg:max-w-none rounded-xl border border-[var(--border)] bg-[var(--surface-1)] p-3 shadow-2xl space-y-2.5"
             >
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-neutral-300">
-                  Color Theme
+                <span className="text-[11px] font-mono font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
+                  Appearance
                 </span>
                 <button
                   type="button"
                   onClick={() => setThemePopoverOpen(false)}
-                  className="text-neutral-400 hover:text-white cursor-pointer"
+                  className="text-[var(--muted-foreground)] hover:text-foreground cursor-pointer"
                   aria-label="Close theme picker"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
               </div>
+
+              {/* System / Auto Mode Toggle */}
+              <div className="grid grid-cols-2 gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-1">
+                <button
+                  type="button"
+                  onClick={() => updateSettings({ themeMode: "system" })}
+                  className={cn(
+                    "rounded-md px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer",
+                    settings.themeMode === "system"
+                      ? "bg-primary text-primary-foreground"
+                      : "text-[var(--muted-foreground)] hover:text-foreground"
+                  )}
+                >
+                  System Auto
+                </button>
+                <button
+                  type="button"
+                  onClick={() => updateSettings({ themeMode: "custom" })}
+                  className={cn(
+                    "rounded-md px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer",
+                    settings.themeMode !== "system"
+                      ? "bg-primary text-primary-foreground"
+                      : "text-[var(--muted-foreground)] hover:text-foreground"
+                  )}
+                >
+                  Selected
+                </button>
+              </div>
+
               <div
                 data-lenis-prevent
                 data-lenis-prevent-wheel
                 data-lenis-prevent-touch
                 onWheel={(e) => e.stopPropagation()}
-                className="space-y-1 max-h-56 overflow-y-auto overscroll-contain pr-1 [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,0.24)_transparent]"
+                className="space-y-2.5 max-h-60 overflow-y-auto overscroll-contain pr-1"
               >
-                {Object.values(SITE_COLOR_THEMES).map((t) => {
-                  const active = settings.colorTheme === t.key;
-                  return (
-                    <button
-                      key={t.key}
-                      type="button"
-                      onClick={() => {
-                        updateSettings({
-                          colorTheme: t.key as SiteColorThemeKey,
-                          customAccentHex: "",
-                          customSecondaryHex: "",
-                          customHighlightHex: "",
-                        });
-                      }}
-                      className={cn(
-                        "flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition-colors cursor-pointer",
-                        active
-                          ? "bg-white/10 text-white"
-                          : "text-neutral-300 hover:bg-white/[0.05]"
-                      )}
-                    >
-                      <span className="flex items-center gap-2 min-w-0">
-                        <span className="flex -space-x-1 shrink-0" title="Primary / Secondary / Highlight">
-                          <span
-                            className="h-3 w-3 rounded-full border border-white/25"
-                            style={{ backgroundColor: t.accentHex }}
-                          />
-                          <span
-                            className="h-3 w-3 rounded-full border border-white/25"
-                            style={{ backgroundColor: t.secondaryHex }}
-                          />
-                          <span
-                            className="h-3 w-3 rounded-full border border-white/25"
-                            style={{ backgroundColor: t.highlightHex }}
-                          />
-                        </span>
-                        <span className="truncate font-medium">{t.label}</span>
-                      </span>
-                      {active && <Check className="h-3.5 w-3.5 shrink-0 text-white" />}
-                    </button>
-                  );
-                })}
+                {[
+                  { title: "Curated (10)", list: curatedThemes },
+                  { title: "Classic (8)", list: legacyThemes },
+                ].map((group) => (
+                  <div key={group.title} className="space-y-1">
+                    <div className="px-1.5 text-[10px] font-mono uppercase tracking-wider text-[var(--muted-foreground)]">
+                      {group.title}
+                    </div>
+                    {group.list.map((t) => {
+                      const active =
+                        settings.themeMode !== "system" && effectiveThemeKey === t.key;
+                      return (
+                        <button
+                          key={t.key}
+                          type="button"
+                          onClick={() => {
+                            updateSettings({
+                              themeMode: "custom",
+                              colorTheme: t.key as SiteColorThemeKey,
+                              customAccentHex: "",
+                              customSecondaryHex: "",
+                              customHighlightHex: "",
+                            });
+                          }}
+                          className={cn(
+                            "flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition-colors cursor-pointer",
+                            active
+                              ? "bg-[var(--accent-soft)] text-foreground font-semibold"
+                              : "text-[var(--text-secondary)] hover:bg-[var(--surface-2)] hover:text-foreground"
+                          )}
+                        >
+                          <span className="flex items-center gap-2 min-w-0">
+                            <span
+                              className="flex items-center gap-0.5 rounded px-1 py-0.5 border border-[var(--border)] shrink-0"
+                              style={{ backgroundColor: t.bg }}
+                              aria-hidden="true"
+                            >
+                              <span
+                                className="h-2.5 w-2.5 rounded-sm"
+                                style={{ backgroundColor: t.surfaceElevated }}
+                              />
+                              <span
+                                className="h-2.5 w-2.5 rounded-full"
+                                style={{ backgroundColor: t.accentHex }}
+                              />
+                            </span>
+                            <span className="truncate">{t.label}</span>
+                          </span>
+                          <span className="flex items-center gap-1 shrink-0">
+                            <span className="text-[9px] font-mono uppercase text-[var(--muted-foreground)]">
+                              {t.mode === "light" ? "L" : "D"}
+                            </span>
+                            {active && <Check className="h-3.5 w-3.5 text-[var(--accent-text)]" />}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ))}
               </div>
 
-              {settings.colorTheme === "christmas-noir" && (
+              {effectiveThemeKey === "christmas-noir" && settings.themeMode !== "system" && (
                 <button
                   type="button"
                   onClick={() =>
                     updateSettings({ snowfallEnabled: settings.snowfallEnabled === false })
                   }
-                  className="flex w-full items-center justify-between gap-2 rounded-lg border border-amber-400/25 bg-emerald-950/40 hover:bg-emerald-900/50 px-2.5 py-2 text-[11px] font-medium text-amber-100 cursor-pointer transition-colors"
+                  className="flex w-full items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] hover:bg-[var(--surface-3)] px-2.5 py-2 text-[11px] font-medium text-foreground cursor-pointer transition-colors"
                 >
-                  <span>❄️ Snowfall Effect</span>
+                  <span>Snowfall Effect</span>
                   <span
                     className={cn(
                       "rounded-full px-2 py-0.5 text-[10px] font-bold uppercase",
                       settings.snowfallEnabled !== false
-                        ? "bg-rose-600/80 text-white"
-                        : "bg-white/10 text-neutral-400"
+                        ? "bg-primary text-primary-foreground"
+                        : "bg-[var(--surface-3)] text-[var(--muted-foreground)]"
                     )}
                   >
                     {settings.snowfallEnabled !== false ? "On" : "Off"}
@@ -749,10 +793,10 @@ export function SimpleSidenav() {
                 </button>
               )}
 
-              <div className="pt-2 border-t border-white/10 space-y-2">
+              <div className="pt-2 border-t border-[var(--border)] space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-mono uppercase tracking-wider text-neutral-400">
-                    3-Color Triad
+                  <span className="text-[10px] font-mono uppercase tracking-wider text-[var(--muted-foreground)]">
+                    Custom Accents
                   </span>
                   {(settings.customAccentHex ||
                     settings.customSecondaryHex ||
@@ -766,14 +810,14 @@ export function SimpleSidenav() {
                           customHighlightHex: "",
                         })
                       }
-                      className="text-[10px] font-semibold text-primary hover:underline cursor-pointer"
+                      className="text-[10px] font-semibold text-[var(--accent-text)] hover:underline cursor-pointer"
                     >
                       Reset
                     </button>
                   )}
                 </div>
                 <div className="grid grid-cols-3 gap-1.5">
-                  <label className="flex flex-col items-center gap-1 rounded-lg border border-white/10 bg-black/30 p-1.5 cursor-pointer">
+                  <label className="flex flex-col items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-1.5 cursor-pointer">
                     <input
                       type="color"
                       value={activeAccentHex}
@@ -781,9 +825,9 @@ export function SimpleSidenav() {
                       className="h-5 w-8 rounded border-0 bg-transparent cursor-pointer"
                       aria-label="Primary accent color"
                     />
-                    <span className="text-[9px] font-mono text-neutral-400">Primary</span>
+                    <span className="text-[9px] font-mono text-[var(--muted-foreground)]">Primary</span>
                   </label>
-                  <label className="flex flex-col items-center gap-1 rounded-lg border border-white/10 bg-black/30 p-1.5 cursor-pointer">
+                  <label className="flex flex-col items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-1.5 cursor-pointer">
                     <input
                       type="color"
                       value={
@@ -795,9 +839,9 @@ export function SimpleSidenav() {
                       className="h-5 w-8 rounded border-0 bg-transparent cursor-pointer"
                       aria-label="Secondary accent color"
                     />
-                    <span className="text-[9px] font-mono text-neutral-400">Second</span>
+                    <span className="text-[9px] font-mono text-[var(--muted-foreground)]">Second</span>
                   </label>
-                  <label className="flex flex-col items-center gap-1 rounded-lg border border-white/10 bg-black/30 p-1.5 cursor-pointer">
+                  <label className="flex flex-col items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-1.5 cursor-pointer">
                     <input
                       type="color"
                       value={
@@ -809,10 +853,17 @@ export function SimpleSidenav() {
                       className="h-5 w-8 rounded border-0 bg-transparent cursor-pointer"
                       aria-label="Highlight accent color"
                     />
-                    <span className="text-[9px] font-mono text-neutral-400">Accent</span>
+                    <span className="text-[9px] font-mono text-[var(--muted-foreground)]">Accent</span>
                   </label>
                 </div>
               </div>
+              <Link
+                href="/settings"
+                onClick={() => setThemePopoverOpen(false)}
+                className="block rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1.5 text-center text-[11px] font-medium text-foreground hover:bg-[var(--surface-3)] transition-colors"
+              >
+                All Appearance Settings
+              </Link>
             </div>
           )}
         </div>
@@ -951,7 +1002,7 @@ export function SimpleSidenav() {
       <aside
         data-lenis-prevent
         className={cn(
-          "hidden lg:flex relative sticky top-0 h-screen shrink-0 flex-col overflow-visible border-r border-white/[0.08] bg-[var(--sidebar)] transition-[width] duration-200 z-40",
+          "hidden lg:flex relative sticky top-0 h-screen shrink-0 flex-col overflow-visible border-r border-[var(--border)] bg-[var(--sidebar)] transition-[width] duration-200 z-40",
           collapsed ? "w-[68px]" : "w-[256px]"
         )}
       >
@@ -959,13 +1010,13 @@ export function SimpleSidenav() {
       </aside>
 
       {/* Mobile Compact Header + Slide-Out Sidenav Drawer */}
-      <header className="lg:hidden sticky top-0 z-40 flex h-14 items-center justify-between border-b border-white/[0.08] bg-[var(--sidebar)] px-4 shadow-sm">
+      <header className="lg:hidden sticky top-0 z-40 flex h-14 items-center justify-between border-b border-[var(--border)] bg-[var(--sidebar)] px-4">
         <div className="flex items-center gap-2.5">
           <button
             type="button"
             onClick={() => setMobileOpen(true)}
             aria-label="Open navigation menu"
-            className="grid h-9 w-9 place-items-center rounded-lg text-neutral-300 hover:bg-white/10"
+            className="grid h-10 w-10 place-items-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--surface-2)] hover:text-foreground"
           >
             <Menu className="h-5 w-5" />
           </button>
@@ -974,19 +1025,19 @@ export function SimpleSidenav() {
           </Link>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={() => setSearchOpen(true)}
             aria-label="Search"
-            className="grid h-9 w-9 place-items-center rounded-lg text-neutral-300 hover:bg-white/10"
+            className="grid h-10 w-10 place-items-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--surface-2)] hover:text-foreground"
           >
             <Search className="h-4.5 w-4.5" />
           </button>
           <Link
             href="/notifications"
             aria-label="Notifications"
-            className="relative grid h-9 w-9 place-items-center rounded-lg text-neutral-300 hover:bg-white/10"
+            className="relative grid h-10 w-10 place-items-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--surface-2)] hover:text-foreground"
           >
             <Bell className="h-4.5 w-4.5" />
             {unreadCount > 0 && (
@@ -994,7 +1045,7 @@ export function SimpleSidenav() {
                 className="absolute right-0.5 top-0.5 grid h-4 min-w-4 place-items-center rounded-full px-1 text-[9px] font-mono font-bold leading-none tabular-nums"
                 style={{
                   backgroundColor: "var(--accent-primary)",
-                  color: "var(--text-on-primary)",
+                  color: "var(--primary-foreground)",
                 }}
               >
                 {unreadCount > 9 ? "9+" : unreadCount}
@@ -1003,7 +1054,7 @@ export function SimpleSidenav() {
           </Link>
           <Link
             href={user ? "/profile" : "/auth"}
-            className="grid h-8 w-8 place-items-center overflow-hidden rounded-full border border-white/15 bg-purple-700/40 text-[11px] font-bold text-white"
+            className="grid h-9 w-9 place-items-center overflow-hidden rounded-full border border-[var(--border)] bg-primary text-[11px] font-bold text-primary-foreground"
           >
             {avatarUrl ? (
               <AvatarMedia src={avatarUrl} alt={displayName} framing={avatarFrame} className="h-full w-full object-cover" />

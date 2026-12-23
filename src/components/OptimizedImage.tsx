@@ -105,8 +105,9 @@ export function OptimizedImage({
     };
   }, [priority, isVideo]);
 
-  // Update displaySrc if src or seriesId prop changes
+  // Update displaySrc and clear previous error if src or seriesId prop changes
   useEffect(() => {
+    setError(false);
     if (seriesId && typeof window !== "undefined") {
       if (favCoverCache.has(seriesId)) {
         setDisplaySrc(favCoverCache.get(seriesId) ?? src);
@@ -150,9 +151,16 @@ export function OptimizedImage({
     return (
       <div
         ref={containerRef}
-        className={`flex items-center justify-center bg-secondary text-muted-foreground ${fallbackClassName || className}`}
+        role="img"
+        aria-label={alt || "Artwork unavailable"}
+        className={`flex flex-col items-center justify-center gap-2 bg-[var(--surface-2)] text-[var(--muted-foreground)] px-3 text-center ${fallbackClassName || className}`}
       >
-        <BookOpen className="h-10 w-10" />
+        <BookOpen className="h-7 w-7 opacity-45" aria-hidden="true" />
+        {alt && (
+          <span className="line-clamp-2 text-[11px] font-medium leading-tight opacity-65">
+            {alt}
+          </span>
+        )}
       </div>
     );
   }

@@ -27,22 +27,20 @@ export default function CookieConsentBanner() {
       role="dialog"
       aria-modal="false"
       aria-label="Cookie consent"
-      className="fixed bottom-4 left-4 right-4 z-[100] sm:right-auto sm:max-w-md animate-in fade-in slide-in-from-bottom-4 duration-500"
+      className="fixed bottom-[calc(5.15rem+env(safe-area-inset-bottom,0px))] left-3 right-3 z-[60] sm:left-auto sm:right-4 sm:max-w-sm lg:bottom-4 lg:right-4 animate-in fade-in slide-in-from-bottom-3 duration-300"
     >
-      <div className="rounded-xl border border-border/60 bg-[var(--surface-1)]/92 backdrop-blur-xl shadow-2xl shadow-black/60 p-4 sm:p-5">
-        <div className="flex items-start gap-3">
-          <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-primary">
-            <Cookie className="h-5 w-5" aria-hidden="true" />
+      <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-1)]/96 backdrop-blur-md shadow-xl p-3.5 sm:p-4">
+        <div className="flex items-start gap-2.5">
+          <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent-text)]">
+            <Cookie className="h-4 w-4" aria-hidden="true" />
           </div>
           <div className="min-w-0">
-            <p className="text-sm font-semibold text-foreground">We use cookies</p>
-            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-              vnrscans uses a single preference cookie to remember your reader
-              settings — font, theme, text size — across visits. No tracking, no
-              ads, no third parties. Read our{" "}
+            <p className="text-xs font-semibold text-foreground">Preference cookies</p>
+            <p className="mt-0.5 text-[11px] leading-relaxed text-[var(--muted-foreground)]">
+              We store your reader &amp; theme settings locally — no ads or third-party tracking.{" "}
               <Link
                 href="/privacy"
-                className="focus-ring underline underline-offset-2 hover:text-primary rounded-sm"
+                className="underline underline-offset-2 text-foreground hover:text-[var(--accent-text)]"
               >
                 Privacy Policy
               </Link>
@@ -50,18 +48,18 @@ export default function CookieConsentBanner() {
             </p>
           </div>
         </div>
-        <div className="mt-4 flex items-center gap-2">
+        <div className="mt-3 flex items-center gap-2">
           <button
             type="button"
             onClick={() => setCookieConsent("accepted")}
-            className="focus-ring flex-1 rounded-lg bg-primary px-4 py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90"
+            className="flex-1 min-h-[40px] rounded-lg bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90"
           >
-            Accept cookies
+            Accept
           </button>
           <button
             type="button"
             onClick={() => setCookieConsent("rejected")}
-            className="focus-ring flex-1 rounded-lg border border-border bg-secondary/50 px-4 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-secondary"
+            className="flex-1 min-h-[40px] rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3.5 py-2 text-xs font-medium text-foreground transition-colors hover:bg-[var(--surface-3)]"
           >
             Reject
           </button>

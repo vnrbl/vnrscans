@@ -13,6 +13,7 @@ import {
 import { toast } from "sonner";
 import { useLiveSiteSettings } from "@/lib/site-settings-store";
 import { useReaderSettings } from "@/contexts/ReaderSettingsContext";
+import { SITE_COLOR_THEMES, migrateThemeKey } from "@/config/template";
 import { IsometricDiceIcon } from "@/components/IsometricDiceIcon";
 
 export interface HiveHeroSlide {
@@ -37,26 +38,27 @@ export interface HiveHeroSlide {
 
 const SLIDE_INTERVAL_MS = 6500;
 const DISPLAY_FONT = {
-  fontFamily: "var(--font-montserrat), var(--font-inter), sans-serif",
-} as const;
-const SCRIPT_FONT = {
-  fontFamily: "var(--font-caveat), cursive",
+  fontFamily: "var(--font-display)",
 } as const;
 
 export function HiveEditorialHero({
   slides,
-  studioNote,
 }: {
   slides: HiveHeroSlide[];
   studioNote?: string;
 }) {
   const liveSettings = useLiveSiteSettings();
   const { settings } = useReaderSettings();
-  const isLight = settings.colorTheme === "clean-paper";
+  const resolvedTheme =
+    settings.themeMode === "system" && typeof window !== "undefined"
+      ? window.matchMedia?.("(prefers-color-scheme: dark)")?.matches
+        ? "obsidian"
+        : "paper-light"
+      : migrateThemeKey(settings.colorTheme, "obsidian");
+  const isLight = SITE_COLOR_THEMES[resolvedTheme]?.mode === "light";
 
   const [activeIdx, setActiveIdx] = useState(0);
   const [paused, setPaused] = useState(false);
-  const [typedTagline, setTypedTagline] = useState("");
   const [landscapeMap, setLandscapeMap] = useState<Record<string, boolean>>({});
 
   const handleHeroImgLoad = useCallback(
@@ -122,38 +124,7 @@ export function HiveEditorialHero({
   }, [count, paused, goNext]);
 
   const activeSlide = safeSlides[activeIdx] || safeSlides[0];
-  const activeSlideId = activeSlide?.id || "";
   const fullTagline = activeSlide?.accentTagline || "";
-
-  // Smooth typewriter motion on the accent tagline (respects prefers-reduced-motion)
-  useEffect(() => {
-    if (!activeSlideId) return;
-    if (typeof window === "undefined") {
-      setTypedTagline(fullTagline);
-      return;
-    }
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduced || !fullTagline) {
-      setTypedTagline(fullTagline);
-      return;
-    }
-    setTypedTagline("");
-    let i = 0;
-    let intervalId: number | undefined;
-    const startTimeout = window.setTimeout(() => {
-      intervalId = window.setInterval(() => {
-        i += 1;
-        setTypedTagline(fullTagline.slice(0, i));
-        if (i >= fullTagline.length && intervalId !== undefined) {
-          window.clearInterval(intervalId);
-        }
-      }, 34);
-    }, 110);
-    return () => {
-      window.clearTimeout(startTimeout);
-      if (intervalId !== undefined) window.clearInterval(intervalId);
-    };
-  }, [activeSlideId, fullTagline]);
 
   // Center active card HORIZONTALLY inside whichever deck track is visible (never hijack vertical scroll)
   useEffect(() => {
@@ -187,7 +158,7 @@ export function HiveEditorialHero({
   if (count === 0 || !activeSlide) return null;
 
   const primaryAccent = "var(--accent-primary)";
-  const secondaryAccent = "var(--accent-secondary)";
+  const secondaryAccent = "var(--accent-text)";
   const formattedIdx = String(activeIdx + 1).padStart(2, "0");
   const formattedTotal = String(count).padStart(2, "0");
   const readHref = activeSlide.firstChapterSlug
@@ -198,21 +169,9 @@ export function HiveEditorialHero({
       ? `Read Ch. ${activeSlide.firstChapterNumber}`
       : "Read Series";
 
-  const activeSiteName = liveSettings.siteName || "MommyScans";
-  const noteParts =
-    studioNote && studioNote.trim()
-      ? studioNote
-          .split(",")
-          .map((part) => part.trim())
-          .filter(Boolean)
-      : [
-          activeSiteName,
-          /mommy/i.test(activeSiteName) ? "Spoils You Daily" : "Finest Scans Daily",
-        ];
-
   const featuredGlassBg = isLight
-    ? "linear-gradient(155deg, color-mix(in srgb, var(--accent-secondary) 24%, rgba(255,255,255,0.82)), color-mix(in srgb, var(--accent-secondary) 12%, rgba(244,245,248,0.88)))"
-    : "linear-gradient(155deg, color-mix(in srgb, var(--accent-secondary) 32%, rgba(16,18,22,0.62)), color-mix(in srgb, var(--accent-secondary) 16%, rgba(12,14,18,0.74)))";
+    ? "var(--surface-1)"
+    : "color-mix(in srgb, var(--surface-1) 86%, transparent)";
 
   return (
     <section
@@ -236,26 +195,17 @@ export function HiveEditorialHero({
           </h1>
 
           <div
-            aria-label={fullTagline}
-            className="text-[clamp(1.15rem,5vw,1.55rem)] font-extrabold uppercase tracking-[0.01em] min-h-[1.3em]"
+            className="text-[clamp(1.05rem,4.4vw,1.35rem)] font-semibold uppercase tracking-[0.04em] min-h-[1.3em]"
             style={{ ...DISPLAY_FONT, color: secondaryAccent }}
           >
-            <span>{typedTagline}</span>
-            <span
-              aria-hidden="true"
-              className="inline-block w-[0.11em] h-[0.88em] ml-1 align-[-0.06em] animate-pulse"
-              style={{ backgroundColor: secondaryAccent }}
-            />
+            {fullTagline}
           </div>
 
           <div className="flex items-center gap-2.5 pt-1.5">
             <Link
               href={readHref}
-              className="theme-preserve-white inline-flex h-[42px] items-center gap-2.5 rounded-full px-5 text-xs font-bold text-white transition-all hover:brightness-110 active:scale-[0.98]"
-              style={{
-                backgroundColor: primaryAccent,
-                boxShadow: "0 8px 22px color-mix(in srgb, var(--accent-primary) 34%, transparent)",
-              }}
+              className="inline-flex h-[44px] items-center gap-2 rounded-lg px-5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 active:scale-[0.98]"
+              style={{ backgroundColor: primaryAccent }}
             >
               <span>{readLabel}</span>
               <ArrowRight className="h-3.5 w-3.5" />
@@ -474,45 +424,14 @@ export function HiveEditorialHero({
           }}
         />
 
-        {/* Tilted Handwritten Studio Signature Note */}
-        <div
-          aria-hidden="true"
-          className="hidden xl:block absolute right-10 top-12 z-20 -rotate-6 select-none pointer-events-none text-right"
-        >
-          <div
-            style={SCRIPT_FONT}
-            className={`text-[1.9rem] leading-[1.02] font-bold drop-shadow-[0_2px_10px_rgba(0,0,0,0.6)] ${
-              isLight ? "text-foreground/85" : "text-white"
-            }`}
-          >
-            <span className="block">{noteParts[0] || activeSiteName}</span>
-            <span className="block">
-              {noteParts[1] ||
-                (/mommy/i.test(activeSiteName) ? "Spoils You Daily" : "Finest Scans Daily")}
-            </span>
-          </div>
-          <svg
-            viewBox="0 0 150 14"
-            fill="none"
-            className={`ml-auto mt-0.5 w-32 ${isLight ? "text-foreground/60" : "text-white/85"}`}
-          >
-            <path
-              d="M4 10C42 3 98 2 146 7"
-              stroke="currentColor"
-              strokeWidth="2.2"
-              strokeLinecap="round"
-            />
-          </svg>
-        </div>
-
         {/* Inner aligned content wrapper */}
         <div className="relative z-10 w-full max-w-[1680px] mx-auto px-6 lg:px-10 py-14 flex items-end justify-between gap-10">
-          {/* Clean Left Copy Column (No metadata clutter, no synopsis) */}
-          <div className="w-full max-w-[58%] space-y-5 self-center">
+          {/* Clean Left Copy Column (Editorial Barlow Condensed hierarchy) */}
+          <div className="w-full max-w-[58%] space-y-4 self-center">
             <h1
               style={DISPLAY_FONT}
-              className={`text-[clamp(3.6rem,5.8vw,5.6rem)] font-black uppercase leading-[0.94] tracking-[-0.02em] ${
-                isLight ? "text-foreground" : "text-white drop-shadow-[0_6px_28px_rgba(0,0,0,0.55)]"
+              className={`text-[clamp(3.4rem,5.4vw,5.2rem)] font-bold uppercase leading-[0.94] tracking-[0.01em] ${
+                isLight ? "text-foreground" : "text-white"
               }`}
             >
               <span className="block">{activeSlide.headlineTop}</span>
@@ -520,39 +439,56 @@ export function HiveEditorialHero({
             </h1>
 
             <div
-              aria-label={fullTagline}
-              className="text-[clamp(1.65rem,2.7vw,2.55rem)] font-extrabold uppercase tracking-[0.01em] min-h-[1.3em]"
+              className="text-[clamp(1.25rem,2vw,1.75rem)] font-semibold uppercase tracking-[0.04em]"
               style={{ ...DISPLAY_FONT, color: secondaryAccent }}
             >
-              <span>{typedTagline}</span>
-              <span
-                aria-hidden="true"
-                className="inline-block w-[0.11em] h-[0.88em] ml-1.5 align-[-0.06em] animate-pulse"
-                style={{ backgroundColor: secondaryAccent }}
-              />
+              {fullTagline}
             </div>
 
-            <div className="flex items-center gap-3.5 pt-2">
+            {activeSlide.genres.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                {activeSlide.genres.slice(0, 4).map((g) => (
+                  <span
+                    key={g}
+                    className={`rounded-md border px-2 py-0.5 text-[11px] font-medium ${
+                      isLight
+                        ? "border-[var(--border)] bg-[var(--surface-1)] text-[var(--text-secondary)]"
+                        : "border-white/15 bg-black/35 text-white/85"
+                    }`}
+                  >
+                    {g}
+                  </span>
+                ))}
+                {activeSlide.chapterCount > 0 && (
+                  <span
+                    className={`text-xs tabular-nums ${
+                      isLight ? "text-[var(--muted-foreground)]" : "text-white/75"
+                    }`}
+                  >
+                    {activeSlide.chapterCount} Chs
+                  </span>
+                )}
+              </div>
+            )}
+
+            <div className="flex items-center gap-3 pt-2">
               <Link
                 href={readHref}
-                className="theme-preserve-white inline-flex h-[46px] items-center gap-3 rounded-full px-7 text-sm font-bold text-white transition-all hover:brightness-110 active:scale-[0.98]"
-                style={{
-                  backgroundColor: primaryAccent,
-                  boxShadow: "0 10px 26px color-mix(in srgb, var(--accent-primary) 36%, transparent)",
-                }}
+                className="inline-flex h-[46px] items-center gap-2.5 rounded-lg px-6 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 active:scale-[0.98]"
+                style={{ backgroundColor: primaryAccent }}
               >
                 <span>{readLabel}</span>
                 <ArrowRight className="h-4 w-4" />
               </Link>
               <Link
                 href={`/title/${activeSlide.slug}`}
-                className={`inline-flex h-[46px] items-center rounded-full border px-7 text-sm font-semibold transition-colors ${
+                className={`inline-flex h-[46px] items-center rounded-lg border px-6 text-sm font-medium transition-colors ${
                   isLight
-                    ? "border-black/15 bg-transparent hover:bg-black/[0.06] text-foreground"
-                    : "border-white/15 bg-transparent hover:bg-white/[0.06] text-white"
+                    ? "border-[var(--border)] bg-[var(--surface-1)] hover:bg-[var(--surface-2)] text-foreground"
+                    : "border-white/20 bg-black/25 hover:bg-white/10 text-white"
                 }`}
               >
-                Explore Series
+                Series Info
               </Link>
             </div>
           </div>
