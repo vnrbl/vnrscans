@@ -786,7 +786,7 @@ export function SimpleSidenav() {
                 ))}
               </div>
 
-              {effectiveThemeKey === "christmas-noir" && settings.themeMode !== "system" && (
+              {effectiveThemeKey.startsWith("christmas-") && settings.themeMode !== "system" && (
                 <button
                   type="button"
                   onClick={() =>

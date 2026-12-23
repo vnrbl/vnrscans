@@ -1,60 +1,252 @@
+.christmas-overlay-root {
+  pointer-events: none;
+}
+
 .solstice {
   position: fixed;
   inset: 0 0 auto;
-  height: 14px;
+  height: 24px;
   pointer-events: none;
-  background: url(/cosmetics/garland.svg) center top/360px auto repeat-x;
-  z-index: 10;
+  background: url(/cosmetics/garland.svg) center top/420px auto repeat-x;
+  z-index: 44;
   overflow: hidden;
 }
 .solstice i {
   position: absolute;
-  left: 14%;
-  top: 4px;
+  left: 12%;
+  top: 5px;
   width: 4px;
   aspect-ratio: 1;
   border-radius: 50%;
   background: #fff3c1;
-  box-shadow: 0 0 4px #ffe78e;
+  box-shadow: 0 0 6px #ffe78e;
 }
 .solstice i:nth-child(2) {
-  left: 82%;
-  animation-delay: -2s;
+  left: 31%;
+  animation-delay: -1.3s;
 }
-.solstice i:last-child {
-  left: 68%;
+.solstice i:nth-child(3) {
+  left: 52%;
+  animation-delay: -2.4s;
 }
+.solstice i:nth-child(4) {
+  left: 73%;
+  animation-delay: -0.8s;
+}
+.solstice i:nth-child(5) {
+  left: 89%;
+  animation-delay: -1.9s;
+}
+
+/* ─── GPU-Composited 3-Depth Crystalline Snowfall ─── */
+.christmas-snowfall {
+  --snow-crystal: #e6f4ff;
+  --snow-crystal-gold: #fde68a;
+  --snow-core: #ffffff;
+  --snow-mote-bg: radial-gradient(
+    circle,
+    rgba(255, 255, 255, 0.95) 0%,
+    rgba(186, 230, 253, 0.62) 52%,
+    rgba(186, 230, 253, 0) 100%
+  );
+  --snow-filter: drop-shadow(0 0 3px rgba(186, 230, 253, 0.42));
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 45;
+  contain: layout style paint;
+}
+
+/* High-visibility frosty slate-glacier palette on warm candlelit Christmas Ivory */
+html[data-color-theme="christmas-ivory"] .christmas-snowfall,
+.christmas-snowfall[data-christmas-variant="christmas-ivory"] {
+  --snow-crystal: #2c6e91;
+  --snow-crystal-gold: #9a6b16;
+  --snow-core: #ffffff;
+  --snow-mote-bg: radial-gradient(
+    circle,
+    rgba(44, 110, 145, 0.82) 0%,
+    rgba(92, 152, 184, 0.42) 55%,
+    rgba(92, 152, 184, 0) 100%
+  );
+  --snow-filter: drop-shadow(0 1px 2px rgba(16, 47, 39, 0.18));
+}
+
+.christmas-flake {
+  position: absolute;
+  top: -36px;
+  display: block;
+  color: var(--snow-crystal);
+  filter: var(--snow-filter);
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+.christmas-flake[data-gold="true"] {
+  color: var(--snow-crystal-gold);
+}
+
+.christmas-flake-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.christmas-flake-mote {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 9999px;
+  background: var(--snow-mote-bg);
+}
+
+/* Keep mobile airy and lightweight (24 active flakes instead of 36) */
+@media (max-width: 640px) {
+  .christmas-flake:nth-child(3n) {
+    display: none;
+  }
+}
+
+/* Hide snowfall entirely when user or OS prefers reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .christmas-snowfall {
+    display: none;
+  }
+}
+html[data-reduced-motion="true"] .christmas-snowfall {
+  display: none;
+}
+
 @media (prefers-reduced-motion: no-preference) {
-  html:not([data-reduced-motion]) .solstice i {
+  html:not([data-reduced-motion="true"]) .solstice i {
     animation: winter-wick 3.4s ease-in-out alternate infinite;
   }
-  html:not([data-reduced-motion]) .solstice[data-drift="true"] i:last-child {
-    animation: winter-drift 9s infinite;
+
+  html:not([data-reduced-motion="true"]) .christmas-flake {
+    animation-timing-function: linear;
+    animation-iteration-count: infinite;
   }
-  .solstice[data-paused] i {
+
+  html:not([data-reduced-motion="true"]) .christmas-flake[data-path="a"] {
+    animation-name: christmas-snow-drift-a;
+  }
+  html:not([data-reduced-motion="true"]) .christmas-flake[data-path="b"] {
+    animation-name: christmas-snow-drift-b;
+  }
+  html:not([data-reduced-motion="true"]) .christmas-flake[data-path="c"] {
+    animation-name: christmas-snow-drift-c;
+  }
+  html:not([data-reduced-motion="true"]) .christmas-flake[data-path="d"] {
+    animation-name: christmas-snow-drift-d;
+  }
+
+  .christmas-overlay-root[data-paused] .solstice i,
+  .christmas-overlay-root[data-paused] .christmas-flake {
     animation-play-state: paused !important;
   }
 }
+
 @keyframes winter-wick {
   to {
-    opacity: 0.18;
-    transform: scale(0.7);
+    opacity: 0.22;
+    transform: scale(0.72);
   }
 }
-@keyframes winter-drift {
-  0%,
-  65% {
+
+/* Composite-only keyframes (transform + opacity only, 0 layout / 0 paint per frame) */
+@keyframes christmas-snow-drift-a {
+  0% {
     opacity: 0;
-    transform: translate(-12px, -5px);
+    transform: translate3d(0px, -4vh, 0) rotate(0deg);
   }
-  78% {
-    opacity: 0.78;
+  8% {
+    opacity: 0.92;
+  }
+  50% {
+    opacity: 0.88;
+    transform: translate3d(36px, 54vh, 0) rotate(180deg);
+  }
+  92% {
+    opacity: 0.82;
   }
   100% {
     opacity: 0;
-    transform: translate(3px, 12px);
+    transform: translate3d(14px, 112vh, 0) rotate(360deg);
   }
 }
+
+@keyframes christmas-snow-drift-b {
+  0% {
+    opacity: 0;
+    transform: translate3d(0px, -4vh, 0) rotate(0deg);
+  }
+  8% {
+    opacity: 0.86;
+  }
+  50% {
+    opacity: 0.82;
+    transform: translate3d(-34px, 54vh, 0) rotate(-180deg);
+  }
+  92% {
+    opacity: 0.76;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-12px, 112vh, 0) rotate(-360deg);
+  }
+}
+
+@keyframes christmas-snow-drift-c {
+  0% {
+    opacity: 0;
+    transform: translate3d(0px, -4vh, 0) rotate(0deg);
+  }
+  10% {
+    opacity: 0.78;
+  }
+  36% {
+    transform: translate3d(24px, 38vh, 0) rotate(105deg);
+  }
+  72% {
+    opacity: 0.74;
+    transform: translate3d(-20px, 78vh, 0) rotate(210deg);
+  }
+  92% {
+    opacity: 0.68;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(8px, 112vh, 0) rotate(300deg);
+  }
+}
+
+@keyframes christmas-snow-drift-d {
+  0% {
+    opacity: 0;
+    transform: translate3d(0px, -4vh, 0) rotate(0deg);
+  }
+  10% {
+    opacity: 0.75;
+  }
+  36% {
+    transform: translate3d(-22px, 38vh, 0) rotate(-100deg);
+  }
+  72% {
+    opacity: 0.7;
+    transform: translate3d(24px, 78vh, 0) rotate(-205deg);
+  }
+  92% {
+    opacity: 0.64;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-8px, 112vh, 0) rotate(-295deg);
+  }
+}
+
 html[data-color-theme^="christmas-"] :is(.cabinet, .atelier) {
   --gilt: var(--accent-highlight);
 }

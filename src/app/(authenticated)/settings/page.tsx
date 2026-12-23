@@ -908,6 +908,13 @@ function SettingsConsoleInner() {
                   </div>
                   <div className="flex items-center gap-3">
                     <Switch
+                      checked={settings.snowfallEnabled !== false}
+                      onCheckedChange={(v) => updateSettings({ snowfallEnabled: v })}
+                    />
+                    <span className="text-xs text-foreground">Christmas Snowfall</span>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <Switch
                       checked={settings.reducedMotion}
                       onCheckedChange={(v) => updateSettings({ reducedMotion: v })}
                     />
