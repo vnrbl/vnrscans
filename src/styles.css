@@ -1,9 +1,30 @@
 /* Novel fonts (Lora, Roboto, JetBrains Mono) are self-hosted via next/font in app/layout.tsx.
-   Only OpenDyslexic remains on CDN (not available via next/font). */
-@import url('https://fonts.cdnfonts.com/css/open-dyslexic');
+   Removed render-blocking OpenDyslexic CDN @import; local OpenDyslexic installs are still used when present. */
 @import "tailwindcss" source(none);
 @source "../src";
 @import "tw-animate-css";
+
+/* Accessible skip link (keyboard-only visible) */
+.skip-link {
+  position: fixed;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 99999;
+  padding: 0.625rem 1rem;
+  border-radius: 0.5rem;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+  transform: translateY(-200%);
+  transition: transform 140ms ease;
+}
+.skip-link:focus-visible {
+  transform: translateY(0);
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
+}
 
 /* Novel Font Classes */
 .font-novel-default {
@@ -306,16 +327,7 @@
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);
-
-    /*
-     * SpaceX: pure solid black — no gradient noise.
-     * Any atmospheric effect comes from the full-bleed imagery itself.
-     * We add only an imperceptible top-center purple radial to keep
-     * the site identifiable as vnrscans, not a pure SpaceX clone.
-     */
-    background-image:
-      radial-gradient(ellipse 68% 40% at 18% -6%, color-mix(in srgb, var(--accent-primary) 11%, transparent), transparent 62%),
-      radial-gradient(ellipse 52% 36% at 88% 4%, color-mix(in srgb, var(--accent-highlight) 6%, transparent), transparent 58%);
+    background-image: none;
 
     /*
      * SpaceX typography:
@@ -376,14 +388,22 @@
 
 
 
-  /* ── Scrollbars (minimal — SpaceX doesn't style chrome) ────────────────── */
-  ::-webkit-scrollbar        { width: 6px; height: 6px; }
-  ::-webkit-scrollbar-track  { background: transparent; }
-  ::-webkit-scrollbar-thumb  {
-    background: oklch(0.28 0.003 270 / 0.60);
-    border-radius: 9999px;
+  /* ── Focus-visible keyboard ring synced to active theme ─────────────────── */
+  :focus-visible {
+    outline: 2px solid var(--accent-text, var(--accent-primary));
+    outline-offset: 2px;
   }
-  ::-webkit-scrollbar-thumb:hover { background: oklch(0.55 0.003 270 / 0.90); }
+
+  /* ── Scrollbars (Firefox/modern Chrome standard + WebKit fallback) ──────── */
+  @supports not (scrollbar-color: auto) {
+    ::-webkit-scrollbar        { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track  { background: transparent; }
+    ::-webkit-scrollbar-thumb  {
+      background: color-mix(in srgb, var(--border-strong, var(--border)) 85%, transparent);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover { background: var(--accent-primary); }
+  }
 
   /* ── Utility classes ──────────────────────────────────────────────────────── */
   .scrollbar-hide {
@@ -1518,34 +1538,47 @@ html[data-nav-variant="sidenav"] [data-nav-chrome="spotlight"] {
 }
 
 /* ───────────────────────────────────────────────────────────────────────────
- *  GLOBAL 3-COLOR THEME SYNC (60 / 30 / 10) + ZERO-ESCAPE PALETTE REMAP
- *  Dynamically binds ALL decorative Tailwind color families & neutral surface
- *  ramps to the active theme's 3-color triad + canvas/ink tokens so literally
- *  every element reacts instantaneously with zero leftover hardcoded colors.
+ *  GLOBAL SEMANTIC THEME TOKENS (18-theme WCAG 2.2 AA architecture)
+ *  Single source of truth for canvas, surfaces, ink, brand accents, and
+ *  distinct semantic statuses (success, info, warning, danger).
  * ─────────────────────────────────────────────────────────────────────────── */
 :root {
-  --bg-canvas: #050b09;
-  --accent-primary: #e11d48;
-  --accent-secondary: #10b981;
-  --accent-highlight: #fbbf24;
-  --accent-soft: color-mix(in srgb, var(--accent-primary) 16%, transparent);
-  --accent-border: color-mix(in srgb, var(--accent-primary) 45%, transparent);
-  --accent-glow: color-mix(in srgb, var(--accent-primary) 32%, transparent);
-  --accent-secondary-soft: color-mix(in srgb, var(--accent-secondary) 16%, transparent);
-  --accent-secondary-border: color-mix(in srgb, var(--accent-secondary) 42%, transparent);
-  --accent-secondary-glow: color-mix(in srgb, var(--accent-secondary) 28%, transparent);
-  --accent-highlight-soft: color-mix(in srgb, var(--accent-highlight) 16%, transparent);
-  --accent-highlight-border: color-mix(in srgb, var(--accent-highlight) 42%, transparent);
-  --accent-highlight-glow: color-mix(in srgb, var(--accent-highlight) 28%, transparent);
-  --surface-1: #0c1714;
-  --surface-2: #12211d;
-  --surface-3: #1b2f29;
-  --surface-elevated: #12211d;
+  --bg-canvas: #0D0E11;
+  --accent-primary: #C93A28;
+  --accent-text: #F2705C;
+  --accent-secondary: #4F8EF7;
+  --accent-highlight: #EAB308;
+  --status-success: #34D399;
+  --status-info: #60A5FA;
+  --status-warning: #FBBF24;
+  --status-danger: #F87171;
+  --reader-canvas-bg: #0D0E11;
+  --divider: #20242D;
+  --accent-soft: color-mix(in srgb, var(--accent-primary) 14%, transparent);
+  --accent-border: color-mix(in srgb, var(--accent-primary) 42%, transparent);
+  --accent-glow: color-mix(in srgb, var(--accent-primary) 24%, transparent);
+  --accent-secondary-soft: color-mix(in srgb, var(--accent-secondary) 14%, transparent);
+  --accent-secondary-border: color-mix(in srgb, var(--accent-secondary) 40%, transparent);
+  --accent-secondary-glow: color-mix(in srgb, var(--accent-secondary) 22%, transparent);
+  --accent-highlight-soft: color-mix(in srgb, var(--accent-highlight) 14%, transparent);
+  --accent-highlight-border: color-mix(in srgb, var(--accent-highlight) 40%, transparent);
+  --accent-highlight-glow: color-mix(in srgb, var(--accent-highlight) 22%, transparent);
+  --surface-1: #14161B;
+  --surface-2: #1C1F26;
+  --surface-3: #252932;
+  --surface-elevated: #1C1F26;
   --border-subtle: rgba(255, 255, 255, 0.07);
-  --border-default: rgba(251, 191, 36, 0.16);
-  --border-strong: color-mix(in srgb, var(--accent-primary) 38%, rgba(255, 255, 255, 0.2));
-  --text-primary: #f8fafc;
-  --text-muted: #9db0a9;
+  --border-default: #2A2F3A;
+  --border-strong: color-mix(in srgb, var(--accent-primary) 38%, rgba(255, 255, 255, 0.22));
+  --text-primary: #F2F3F5;
+  --text-secondary: #C8CDD8;
+  --text-muted: #969DAB;
+}
+
+/* Reader artwork isolation: theme switches NEVER recolor/tint chapter artwork */
+.reader-page-container img {
+  color-scheme: normal;
+  filter: none;
 }
 
 html[data-color-theme] {
@@ -1576,90 +1609,92 @@ html[data-color-theme] {
   --color-sidebar-accent: var(--sidebar-accent);
   --color-sidebar-border: var(--sidebar-border);
 
-  /* Primary accent ramp: purple, violet, fuchsia, pink, rose, red -> --accent-primary */
+  /* Brand primary ramp (legacy purple/violet/fuchsia/pink utilities follow active theme) */
   --color-purple-50:  color-mix(in srgb, var(--accent-primary) 14%, #ffffff);
   --color-purple-100: color-mix(in srgb, var(--accent-primary) 26%, #ffffff);
   --color-purple-200: color-mix(in srgb, var(--accent-primary) 42%, #ffffff);
   --color-purple-300: color-mix(in srgb, var(--accent-primary) 64%, #ffffff);
-  --color-purple-400: color-mix(in srgb, var(--accent-primary) 82%, #ffffff);
+  --color-purple-400: var(--accent-text);
   --color-purple-500: var(--accent-primary);
-  --color-purple-600: color-mix(in srgb, var(--accent-primary) 88%, #000000);
-  --color-purple-700: color-mix(in srgb, var(--accent-primary) 72%, #000000);
-  --color-purple-800: color-mix(in srgb, var(--accent-primary) 54%, #000000);
-  --color-purple-900: color-mix(in srgb, var(--accent-primary) 36%, #000000);
+  --color-purple-600: var(--accent-primary);
+  --color-purple-700: color-mix(in srgb, var(--accent-primary) 78%, #000000);
+  --color-purple-800: color-mix(in srgb, var(--accent-primary) 58%, #000000);
+  --color-purple-900: color-mix(in srgb, var(--accent-primary) 38%, #000000);
   --color-purple-950: color-mix(in srgb, var(--accent-primary) 22%, #000000);
 
   --color-violet-50:  color-mix(in srgb, var(--accent-primary) 14%, #ffffff);
   --color-violet-100: color-mix(in srgb, var(--accent-primary) 26%, #ffffff);
   --color-violet-200: color-mix(in srgb, var(--accent-primary) 42%, #ffffff);
   --color-violet-300: color-mix(in srgb, var(--accent-primary) 64%, #ffffff);
-  --color-violet-400: color-mix(in srgb, var(--accent-primary) 82%, #ffffff);
+  --color-violet-400: var(--accent-text);
   --color-violet-500: var(--accent-primary);
-  --color-violet-600: color-mix(in srgb, var(--accent-primary) 88%, #000000);
-  --color-violet-700: color-mix(in srgb, var(--accent-primary) 72%, #000000);
-  --color-violet-800: color-mix(in srgb, var(--accent-primary) 54%, #000000);
-  --color-violet-900: color-mix(in srgb, var(--accent-primary) 36%, #000000);
+  --color-violet-600: var(--accent-primary);
+  --color-violet-700: color-mix(in srgb, var(--accent-primary) 78%, #000000);
+  --color-violet-800: color-mix(in srgb, var(--accent-primary) 58%, #000000);
+  --color-violet-900: color-mix(in srgb, var(--accent-primary) 38%, #000000);
   --color-violet-950: color-mix(in srgb, var(--accent-primary) 22%, #000000);
 
   --color-fuchsia-100: color-mix(in srgb, var(--accent-primary) 26%, #ffffff);
   --color-fuchsia-200: color-mix(in srgb, var(--accent-primary) 44%, #ffffff);
   --color-fuchsia-300: color-mix(in srgb, var(--accent-primary) 66%, #ffffff);
-  --color-fuchsia-400: color-mix(in srgb, var(--accent-primary) 84%, #ffffff);
+  --color-fuchsia-400: var(--accent-text);
   --color-fuchsia-500: var(--accent-primary);
-  --color-fuchsia-600: color-mix(in srgb, var(--accent-primary) 86%, #000000);
-  --color-fuchsia-700: color-mix(in srgb, var(--accent-primary) 70%, #000000);
+  --color-fuchsia-600: var(--accent-primary);
+  --color-fuchsia-700: color-mix(in srgb, var(--accent-primary) 74%, #000000);
   --color-fuchsia-900: color-mix(in srgb, var(--accent-primary) 34%, #000000);
   --color-fuchsia-950: color-mix(in srgb, var(--accent-primary) 20%, #000000);
 
   --color-pink-100: color-mix(in srgb, var(--accent-primary) 24%, #ffffff);
   --color-pink-200: color-mix(in srgb, var(--accent-primary) 42%, #ffffff);
   --color-pink-300: color-mix(in srgb, var(--accent-primary) 64%, #ffffff);
-  --color-pink-400: color-mix(in srgb, var(--accent-primary) 82%, #ffffff);
+  --color-pink-400: var(--accent-text);
   --color-pink-500: var(--accent-primary);
-  --color-pink-600: color-mix(in srgb, var(--accent-primary) 88%, #000000);
-  --color-pink-700: color-mix(in srgb, var(--accent-primary) 72%, #000000);
+  --color-pink-600: var(--accent-primary);
+  --color-pink-700: color-mix(in srgb, var(--accent-primary) 74%, #000000);
   --color-pink-900: color-mix(in srgb, var(--accent-primary) 34%, #000000);
   --color-pink-950: color-mix(in srgb, var(--accent-primary) 20%, #000000);
 
-  --color-rose-100: color-mix(in srgb, var(--accent-primary) 24%, #ffffff);
-  --color-rose-200: color-mix(in srgb, var(--accent-primary) 42%, #ffffff);
-  --color-rose-300: color-mix(in srgb, var(--accent-primary) 64%, #ffffff);
-  --color-rose-400: color-mix(in srgb, var(--accent-primary) 82%, #ffffff);
-  --color-rose-500: var(--accent-primary);
-  --color-rose-600: color-mix(in srgb, var(--accent-primary) 88%, #000000);
-  --color-rose-700: color-mix(in srgb, var(--accent-primary) 72%, #000000);
-  --color-rose-900: color-mix(in srgb, var(--accent-primary) 36%, #000000);
-  --color-rose-950: color-mix(in srgb, var(--accent-primary) 22%, #000000);
+  /* Semantic DANGER ramp (kept distinct from brand primary for WCAG clarity) */
+  --color-rose-100: color-mix(in srgb, var(--status-danger) 24%, #ffffff);
+  --color-rose-200: color-mix(in srgb, var(--status-danger) 42%, #ffffff);
+  --color-rose-300: color-mix(in srgb, var(--status-danger) 64%, #ffffff);
+  --color-rose-400: var(--status-danger);
+  --color-rose-500: var(--status-danger);
+  --color-rose-600: color-mix(in srgb, var(--status-danger) 88%, #000000);
+  --color-rose-700: color-mix(in srgb, var(--status-danger) 72%, #000000);
+  --color-rose-900: color-mix(in srgb, var(--status-danger) 36%, #000000);
+  --color-rose-950: color-mix(in srgb, var(--status-danger) 22%, #000000);
 
-  --color-red-200: color-mix(in srgb, var(--accent-primary) 42%, #ffffff);
-  --color-red-300: color-mix(in srgb, var(--accent-primary) 64%, #ffffff);
-  --color-red-400: color-mix(in srgb, var(--accent-primary) 82%, #ffffff);
-  --color-red-500: var(--accent-primary);
-  --color-red-600: color-mix(in srgb, var(--accent-primary) 88%, #000000);
-  --color-red-700: color-mix(in srgb, var(--accent-primary) 72%, #000000);
-  --color-red-900: color-mix(in srgb, var(--accent-primary) 36%, #000000);
-  --color-red-950: color-mix(in srgb, var(--accent-primary) 22%, #000000);
+  --color-red-200: color-mix(in srgb, var(--status-danger) 42%, #ffffff);
+  --color-red-300: color-mix(in srgb, var(--status-danger) 64%, #ffffff);
+  --color-red-400: var(--status-danger);
+  --color-red-500: var(--status-danger);
+  --color-red-600: color-mix(in srgb, var(--status-danger) 88%, #000000);
+  --color-red-700: color-mix(in srgb, var(--status-danger) 72%, #000000);
+  --color-red-900: color-mix(in srgb, var(--status-danger) 36%, #000000);
+  --color-red-950: color-mix(in srgb, var(--status-danger) 22%, #000000);
 
-  /* Secondary accent ramp: emerald, green, teal, cyan, sky, blue, indigo -> --accent-secondary */
-  --color-emerald-200: color-mix(in srgb, var(--accent-secondary) 42%, #ffffff);
-  --color-emerald-300: color-mix(in srgb, var(--accent-secondary) 64%, #ffffff);
-  --color-emerald-400: color-mix(in srgb, var(--accent-secondary) 82%, #ffffff);
-  --color-emerald-500: var(--accent-secondary);
-  --color-emerald-600: color-mix(in srgb, var(--accent-secondary) 88%, #000000);
-  --color-emerald-700: color-mix(in srgb, var(--accent-secondary) 72%, #000000);
-  --color-emerald-800: color-mix(in srgb, var(--accent-secondary) 54%, #000000);
-  --color-emerald-900: color-mix(in srgb, var(--accent-secondary) 36%, #000000);
-  --color-emerald-950: color-mix(in srgb, var(--accent-secondary) 22%, #000000);
+  /* Semantic SUCCESS ramp (emerald/green kept distinct from brand secondary) */
+  --color-emerald-200: color-mix(in srgb, var(--status-success) 42%, #ffffff);
+  --color-emerald-300: color-mix(in srgb, var(--status-success) 64%, #ffffff);
+  --color-emerald-400: var(--status-success);
+  --color-emerald-500: var(--status-success);
+  --color-emerald-600: color-mix(in srgb, var(--status-success) 88%, #000000);
+  --color-emerald-700: color-mix(in srgb, var(--status-success) 72%, #000000);
+  --color-emerald-800: color-mix(in srgb, var(--status-success) 54%, #000000);
+  --color-emerald-900: color-mix(in srgb, var(--status-success) 36%, #000000);
+  --color-emerald-950: color-mix(in srgb, var(--status-success) 22%, #000000);
 
-  --color-green-200: color-mix(in srgb, var(--accent-secondary) 42%, #ffffff);
-  --color-green-300: color-mix(in srgb, var(--accent-secondary) 64%, #ffffff);
-  --color-green-400: color-mix(in srgb, var(--accent-secondary) 82%, #ffffff);
-  --color-green-500: var(--accent-secondary);
-  --color-green-600: color-mix(in srgb, var(--accent-secondary) 88%, #000000);
-  --color-green-700: color-mix(in srgb, var(--accent-secondary) 72%, #000000);
-  --color-green-900: color-mix(in srgb, var(--accent-secondary) 36%, #000000);
-  --color-green-950: color-mix(in srgb, var(--accent-secondary) 22%, #000000);
+  --color-green-200: color-mix(in srgb, var(--status-success) 42%, #ffffff);
+  --color-green-300: color-mix(in srgb, var(--status-success) 64%, #ffffff);
+  --color-green-400: var(--status-success);
+  --color-green-500: var(--status-success);
+  --color-green-600: color-mix(in srgb, var(--status-success) 88%, #000000);
+  --color-green-700: color-mix(in srgb, var(--status-success) 72%, #000000);
+  --color-green-900: color-mix(in srgb, var(--status-success) 36%, #000000);
+  --color-green-950: color-mix(in srgb, var(--status-success) 22%, #000000);
 
+  /* Brand secondary ramp: teal, cyan, indigo */
   --color-teal-200: color-mix(in srgb, var(--accent-secondary) 42%, #ffffff);
   --color-teal-300: color-mix(in srgb, var(--accent-secondary) 64%, #ffffff);
   --color-teal-400: color-mix(in srgb, var(--accent-secondary) 82%, #ffffff);
@@ -1678,23 +1713,24 @@ html[data-color-theme] {
   --color-cyan-900: color-mix(in srgb, var(--accent-secondary) 36%, #000000);
   --color-cyan-950: color-mix(in srgb, var(--accent-secondary) 22%, #000000);
 
-  --color-sky-200: color-mix(in srgb, var(--accent-secondary) 42%, #ffffff);
-  --color-sky-300: color-mix(in srgb, var(--accent-secondary) 64%, #ffffff);
-  --color-sky-400: color-mix(in srgb, var(--accent-secondary) 82%, #ffffff);
-  --color-sky-500: var(--accent-secondary);
-  --color-sky-600: color-mix(in srgb, var(--accent-secondary) 88%, #000000);
-  --color-sky-700: color-mix(in srgb, var(--accent-secondary) 72%, #000000);
-  --color-sky-900: color-mix(in srgb, var(--accent-secondary) 36%, #000000);
-  --color-sky-950: color-mix(in srgb, var(--accent-secondary) 22%, #000000);
+  /* Semantic INFO ramp: sky, blue */
+  --color-sky-200: color-mix(in srgb, var(--status-info) 42%, #ffffff);
+  --color-sky-300: color-mix(in srgb, var(--status-info) 64%, #ffffff);
+  --color-sky-400: var(--status-info);
+  --color-sky-500: var(--status-info);
+  --color-sky-600: color-mix(in srgb, var(--status-info) 88%, #000000);
+  --color-sky-700: color-mix(in srgb, var(--status-info) 72%, #000000);
+  --color-sky-900: color-mix(in srgb, var(--status-info) 36%, #000000);
+  --color-sky-950: color-mix(in srgb, var(--status-info) 22%, #000000);
 
-  --color-blue-200: color-mix(in srgb, var(--accent-secondary) 42%, #ffffff);
-  --color-blue-300: color-mix(in srgb, var(--accent-secondary) 64%, #ffffff);
-  --color-blue-400: color-mix(in srgb, var(--accent-secondary) 82%, #ffffff);
-  --color-blue-500: var(--accent-secondary);
-  --color-blue-600: color-mix(in srgb, var(--accent-secondary) 88%, #000000);
-  --color-blue-700: color-mix(in srgb, var(--accent-secondary) 72%, #000000);
-  --color-blue-900: color-mix(in srgb, var(--accent-secondary) 36%, #000000);
-  --color-blue-950: color-mix(in srgb, var(--accent-secondary) 22%, #000000);
+  --color-blue-200: color-mix(in srgb, var(--status-info) 42%, #ffffff);
+  --color-blue-300: color-mix(in srgb, var(--status-info) 64%, #ffffff);
+  --color-blue-400: var(--status-info);
+  --color-blue-500: var(--status-info);
+  --color-blue-600: color-mix(in srgb, var(--status-info) 88%, #000000);
+  --color-blue-700: color-mix(in srgb, var(--status-info) 72%, #000000);
+  --color-blue-900: color-mix(in srgb, var(--status-info) 36%, #000000);
+  --color-blue-950: color-mix(in srgb, var(--status-info) 22%, #000000);
 
   --color-indigo-200: color-mix(in srgb, var(--accent-secondary) 42%, #ffffff);
   --color-indigo-300: color-mix(in srgb, var(--accent-secondary) 64%, #ffffff);
@@ -1705,26 +1741,26 @@ html[data-color-theme] {
   --color-indigo-900: color-mix(in srgb, var(--accent-secondary) 36%, #000000);
   --color-indigo-950: color-mix(in srgb, var(--accent-secondary) 22%, #000000);
 
-  /* Highlight accent ramp: amber, yellow, orange -> --accent-highlight */
-  --color-amber-100: color-mix(in srgb, var(--accent-highlight) 28%, #ffffff);
-  --color-amber-200: color-mix(in srgb, var(--accent-highlight) 44%, #ffffff);
-  --color-amber-300: color-mix(in srgb, var(--accent-highlight) 66%, #ffffff);
-  --color-amber-400: color-mix(in srgb, var(--accent-highlight) 84%, #ffffff);
-  --color-amber-500: var(--accent-highlight);
-  --color-amber-600: color-mix(in srgb, var(--accent-highlight) 86%, #000000);
-  --color-amber-700: color-mix(in srgb, var(--accent-highlight) 70%, #000000);
-  --color-amber-900: color-mix(in srgb, var(--accent-highlight) 34%, #000000);
-  --color-amber-950: color-mix(in srgb, var(--accent-highlight) 20%, #000000);
+  /* Semantic WARNING ramp: amber, yellow; highlight: orange */
+  --color-amber-100: color-mix(in srgb, var(--status-warning) 28%, #ffffff);
+  --color-amber-200: color-mix(in srgb, var(--status-warning) 44%, #ffffff);
+  --color-amber-300: color-mix(in srgb, var(--status-warning) 66%, #ffffff);
+  --color-amber-400: var(--status-warning);
+  --color-amber-500: var(--status-warning);
+  --color-amber-600: color-mix(in srgb, var(--status-warning) 86%, #000000);
+  --color-amber-700: color-mix(in srgb, var(--status-warning) 70%, #000000);
+  --color-amber-900: color-mix(in srgb, var(--status-warning) 34%, #000000);
+  --color-amber-950: color-mix(in srgb, var(--status-warning) 20%, #000000);
 
-  --color-yellow-100: color-mix(in srgb, var(--accent-highlight) 28%, #ffffff);
-  --color-yellow-200: color-mix(in srgb, var(--accent-highlight) 44%, #ffffff);
-  --color-yellow-300: color-mix(in srgb, var(--accent-highlight) 66%, #ffffff);
-  --color-yellow-400: color-mix(in srgb, var(--accent-highlight) 84%, #ffffff);
-  --color-yellow-500: var(--accent-highlight);
-  --color-yellow-600: color-mix(in srgb, var(--accent-highlight) 86%, #000000);
-  --color-yellow-700: color-mix(in srgb, var(--accent-highlight) 70%, #000000);
-  --color-yellow-900: color-mix(in srgb, var(--accent-highlight) 34%, #000000);
-  --color-yellow-950: color-mix(in srgb, var(--accent-highlight) 20%, #000000);
+  --color-yellow-100: color-mix(in srgb, var(--status-warning) 28%, #ffffff);
+  --color-yellow-200: color-mix(in srgb, var(--status-warning) 44%, #ffffff);
+  --color-yellow-300: color-mix(in srgb, var(--status-warning) 66%, #ffffff);
+  --color-yellow-400: var(--status-warning);
+  --color-yellow-500: var(--status-warning);
+  --color-yellow-600: color-mix(in srgb, var(--status-warning) 86%, #000000);
+  --color-yellow-700: color-mix(in srgb, var(--status-warning) 70%, #000000);
+  --color-yellow-900: color-mix(in srgb, var(--status-warning) 34%, #000000);
+  --color-yellow-950: color-mix(in srgb, var(--status-warning) 20%, #000000);
 
   --color-orange-200: color-mix(in srgb, var(--accent-highlight) 44%, #ffffff);
   --color-orange-300: color-mix(in srgb, var(--accent-highlight) 66%, #ffffff);
@@ -1736,9 +1772,8 @@ html[data-color-theme] {
   --color-orange-950: color-mix(in srgb, var(--accent-highlight) 20%, #000000);
 }
 
-/* Dark theme neutral surface tinting: every neutral/zinc/slate/gray/stone panel
-   and border automatically absorbs the active dark theme's base canvas hue. */
-html[data-color-theme]:not([data-color-theme="clean-paper"]) {
+/* Dark theme neutral surface tinting: applies to all dark themes */
+html[data-theme-mode="dark"] {
   --color-neutral-950: color-mix(in srgb, var(--background) 88%, var(--surface-1));
   --color-neutral-900: var(--surface-1);
   --color-neutral-800: color-mix(in srgb, var(--surface-2) 86%, var(--foreground));
@@ -1767,13 +1802,13 @@ html[data-color-theme]:not([data-color-theme="clean-paper"]) {
 
 /* Global themed selection & slim custom scrollbars */
 ::selection {
-  background: color-mix(in srgb, var(--accent-primary) 42%, transparent);
-  color: #ffffff;
+  background: color-mix(in srgb, var(--accent-primary) 38%, transparent);
+  color: var(--foreground);
 }
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--accent-primary) 38%, rgba(255, 255, 255, 0.16)) transparent;
+  scrollbar-color: color-mix(in srgb, var(--border-strong, var(--border)) 82%, transparent) transparent;
 }
 
 /* Clean flat-surface craft (no colored neon/glow box shadows) */
@@ -1812,209 +1847,202 @@ html[data-color-theme="atsu-default"] body {
   }
 }
 
-/* Clean Paper (Light Mode) full-contrast parity — keyed strictly on data-color-theme */
-html[data-color-theme="clean-paper"] {
-  --background: #f4f5f8;
-  --bg-canvas: #f4f5f8;
-  --surface-1: #ffffff;
-  --surface-2: #eceff5;
-  --surface-3: #e2e8f0;
-  --surface-elevated: #eceff5;
-  --surface-theme: #ffffff;
-  --card: #ffffff;
-  --popover: #ffffff;
-  --sidebar: #eaedf3;
-  --foreground: #0f172a;
-  --card-foreground: #0f172a;
-  --popover-foreground: #0f172a;
-  --muted: #e2e8f0;
-  --muted-foreground: #475569;
-  --secondary: #e2e8f0;
-  --secondary-foreground: #1e293b;
-  --border: rgba(15, 23, 42, 0.12);
+/* Light Mode (Paper Light, Manga Sepia, Catppuccin Latte) full-contrast parity.
+   Driven purely by the semantic tokens written by applyGlobalAppearance() + pre-paint script. */
+html[data-theme-mode="light"] {
+  --color-surface-1: var(--surface-1);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-card: var(--card);
+  --color-popover: var(--popover);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--surface-2);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-secondary: var(--surface-2);
+  --color-secondary-foreground: var(--text-secondary);
+  --color-border: var(--border);
 
-  --color-surface-1: #ffffff;
-  --color-surface-2: #eceff5;
-  --color-surface-3: #e2e8f0;
-  --color-card: #ffffff;
-  --color-popover: #ffffff;
-  --color-background: #f4f5f8;
-  --color-foreground: #0f172a;
-  --color-muted: #e2e8f0;
-  --color-muted-foreground: #475569;
-  --color-secondary: #e2e8f0;
-  --color-secondary-foreground: #1e293b;
-  --color-border: rgba(15, 23, 42, 0.12);
+  --color-neutral-950: var(--background);
+  --color-neutral-900: var(--surface-1);
+  --color-neutral-800: var(--surface-2);
+  --color-neutral-700: var(--surface-3);
+  --color-neutral-600: var(--muted-foreground);
+  --color-neutral-500: var(--muted-foreground);
+  --color-neutral-400: var(--text-secondary);
+  --color-neutral-300: var(--text-secondary);
+  --color-neutral-200: var(--foreground);
+  --color-neutral-100: var(--foreground);
 
-  --color-neutral-950: #f4f5f8;
-  --color-neutral-900: #ffffff;
-  --color-neutral-800: #e2e8f0;
-  --color-neutral-700: #cbd5e1;
-  --color-neutral-600: #64748b;
-  --color-neutral-500: #475569;
-  --color-neutral-400: #334155;
-  --color-neutral-300: #1e293b;
-  --color-neutral-200: #0f172a;
-  --color-neutral-100: #0f172a;
+  --color-zinc-950: var(--background);
+  --color-zinc-900: var(--surface-1);
+  --color-zinc-800: var(--surface-2);
+  --color-zinc-700: var(--surface-3);
+  --color-zinc-400: var(--text-secondary);
+  --color-zinc-300: var(--text-secondary);
 
-  --color-zinc-950: #f4f5f8;
-  --color-zinc-900: #ffffff;
-  --color-zinc-800: #e2e8f0;
-  --color-zinc-700: #cbd5e1;
-  --color-zinc-400: #334155;
-  --color-zinc-300: #1e293b;
+  --color-slate-950: var(--background);
+  --color-slate-900: var(--surface-1);
+  --color-slate-800: var(--surface-2);
+  --color-slate-700: var(--surface-3);
 
-  --color-slate-950: #f4f5f8;
-  --color-slate-900: #ffffff;
-  --color-slate-800: #e2e8f0;
-  --color-slate-700: #cbd5e1;
+  --color-gray-950: var(--background);
+  --color-gray-900: var(--surface-1);
+  --color-gray-800: var(--surface-2);
+  --color-gray-700: var(--surface-3);
 
-  --color-gray-950: #f4f5f8;
-  --color-gray-900: #ffffff;
-  --color-gray-800: #e2e8f0;
-  --color-gray-700: #cbd5e1;
-
-  --color-stone-950: #f4f5f8;
-  --color-stone-900: #ffffff;
-  --color-stone-800: #e2e8f0;
-  --color-stone-700: #cbd5e1;
+  --color-stone-950: var(--background);
+  --color-stone-900: var(--surface-1);
+  --color-stone-800: var(--surface-2);
+  --color-stone-700: var(--surface-3);
 }
 
-html[data-color-theme="clean-paper"] body {
+html[data-theme-mode="light"] body {
   background-color: var(--background);
   color: var(--foreground);
 }
 
-html[data-color-theme="clean-paper"] .editorial-eyebrow {
-  color: rgba(15, 23, 42, 0.68);
+html[data-theme-mode="light"] .editorial-eyebrow {
+  color: var(--muted-foreground);
 }
 
-html[data-color-theme="clean-paper"] ::selection {
-  background: color-mix(in srgb, var(--accent-primary) 28%, transparent);
-  color: #0f172a;
+html[data-theme-mode="light"] ::selection {
+  background: color-mix(in srgb, var(--accent-primary) 24%, transparent);
+  color: var(--foreground);
 }
 
-html[data-color-theme="clean-paper"] .glass-panel,
-html[data-color-theme="clean-paper"] .glass-card,
-html[data-color-theme="clean-paper"] .bento-surface,
-html[data-color-theme="clean-paper"] .editorial-card {
-  background: rgba(255, 255, 255, 0.94);
-  border-color: rgba(15, 23, 42, 0.12);
-  color: #0f172a;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    0 10px 26px rgba(15, 23, 42, 0.08);
+html[data-theme-mode="light"] .glass-panel,
+html[data-theme-mode="light"] .glass-card,
+html[data-theme-mode="light"] .bento-surface,
+html[data-theme-mode="light"] .editorial-card {
+  background: var(--surface-1);
+  border-color: var(--border);
+  color: var(--foreground);
+  box-shadow: 0 1px 2px rgba(24, 25, 29, 0.05);
 }
 
-html[data-color-theme="clean-paper"] .editorial-card:hover,
-html[data-color-theme="clean-paper"] .glass-card:hover,
-html[data-color-theme="clean-paper"] .bento-surface:hover {
-  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
+html[data-theme-mode="light"] .editorial-card:hover,
+html[data-theme-mode="light"] .glass-card:hover,
+html[data-theme-mode="light"] .bento-surface:hover {
+  box-shadow: 0 6px 16px rgba(24, 25, 29, 0.07);
 }
 
-html[data-color-theme="clean-paper"] aside[class*="border-r"] {
+html[data-theme-mode="light"] aside[class*="border-r"] {
   background-color: var(--sidebar) !important;
-  border-color: rgba(15, 23, 42, 0.1) !important;
+  border-color: var(--border) !important;
 }
 
-html[data-color-theme="clean-paper"] .bg-black {
+html[data-theme-mode="light"] .bg-black {
   background-color: var(--background);
 }
 
-html[data-color-theme="clean-paper"] [class*="border-white/"] {
-  border-color: rgba(15, 23, 42, 0.12);
+html[data-theme-mode="light"] [class*="border-white/"] {
+  border-color: var(--border);
 }
 
-html[data-color-theme="clean-paper"] [class*="bg-white/["] {
-  background-color: rgba(15, 23, 42, 0.04);
+html[data-theme-mode="light"] [class*="bg-white/["] {
+  background-color: var(--border-subtle);
 }
 
-html[data-color-theme="clean-paper"] .text-white {
-  color: #0f172a;
+html[data-theme-mode="light"] .text-white {
+  color: var(--foreground);
 }
 
-html[data-color-theme="clean-paper"] .text-neutral-300,
-html[data-color-theme="clean-paper"] .text-neutral-400 {
-  color: #334155;
+html[data-theme-mode="light"] .text-neutral-300,
+html[data-theme-mode="light"] .text-neutral-400 {
+  color: var(--text-secondary);
 }
 
-html[data-color-theme="clean-paper"] .text-neutral-500 {
-  color: #475569;
+html[data-theme-mode="light"] .text-neutral-500 {
+  color: var(--muted-foreground);
 }
 
-/* Keep crisp white text on solid primary/secondary/accent buttons */
-html[data-color-theme="clean-paper"] button.bg-primary,
-html[data-color-theme="clean-paper"] a.bg-primary,
-html[data-color-theme="clean-paper"] .bg-primary,
-html[data-color-theme="clean-paper"] [class*="bg-primary"] .text-white,
-html[data-color-theme="clean-paper"] button.bg-purple-600,
-html[data-color-theme="clean-paper"] a.bg-purple-600,
-html[data-color-theme="clean-paper"] .bg-purple-600 .text-white,
-html[data-color-theme="clean-paper"] button.bg-emerald-600,
-html[data-color-theme="clean-paper"] a.bg-emerald-600,
-html[data-color-theme="clean-paper"] .bg-emerald-600 .text-white {
+/* Keep crisp on-accent ink on solid primary/accent buttons */
+html[data-theme-mode="light"] button.bg-primary,
+html[data-theme-mode="light"] a.bg-primary,
+html[data-theme-mode="light"] .bg-primary,
+html[data-theme-mode="light"] [class*="bg-primary"] .text-white,
+html[data-theme-mode="light"] button.bg-purple-600,
+html[data-theme-mode="light"] a.bg-purple-600,
+html[data-theme-mode="light"] .bg-purple-600 .text-white {
+  color: var(--primary-foreground);
+}
+
+html[data-theme-mode="light"] button.bg-emerald-600,
+html[data-theme-mode="light"] a.bg-emerald-600,
+html[data-theme-mode="light"] .bg-emerald-600 .text-white {
   color: #ffffff;
 }
 
-/* Preserve crisp light typography inside intentionally dark-scrim hero overlays */
-html[data-color-theme="clean-paper"] .theme-preserve-white,
-html[data-color-theme="clean-paper"] .theme-preserve-white h1,
-html[data-color-theme="clean-paper"] .theme-preserve-white h2,
-html[data-color-theme="clean-paper"] .theme-preserve-white h3,
-html[data-color-theme="clean-paper"] .theme-preserve-white a.text-white,
-html[data-color-theme="clean-paper"] .theme-preserve-white div.text-white,
-html[data-color-theme="clean-paper"] .theme-preserve-white span.text-white,
-html[data-color-theme="clean-paper"] .theme-preserve-white .text-white,
-html[data-color-theme="clean-paper"] .theme-preserve-white [class*="text-white/"] {
+/* Preserve crisp light typography inside intentionally dark-scrim hero/artwork overlays */
+html[data-theme-mode="light"] .theme-preserve-white,
+html[data-theme-mode="light"] .theme-preserve-white h1,
+html[data-theme-mode="light"] .theme-preserve-white h2,
+html[data-theme-mode="light"] .theme-preserve-white h3,
+html[data-theme-mode="light"] .theme-preserve-white a.text-white,
+html[data-theme-mode="light"] .theme-preserve-white div.text-white,
+html[data-theme-mode="light"] .theme-preserve-white span.text-white,
+html[data-theme-mode="light"] .theme-preserve-white .text-white,
+html[data-theme-mode="light"] .theme-preserve-white [class*="text-white/"] {
   color: #f8fafc !important;
 }
 
-html[data-color-theme="clean-paper"] .theme-preserve-white .text-neutral-200,
-html[data-color-theme="clean-paper"] .theme-preserve-white .text-neutral-300,
-html[data-color-theme="clean-paper"] .theme-preserve-white p.text-neutral-300,
-html[data-color-theme="clean-paper"] .theme-preserve-white [class*="text-neutral-200"],
-html[data-color-theme="clean-paper"] .theme-preserve-white [class*="text-neutral-300"] {
+html[data-theme-mode="light"] .theme-preserve-white .text-neutral-200,
+html[data-theme-mode="light"] .theme-preserve-white .text-neutral-300,
+html[data-theme-mode="light"] .theme-preserve-white p.text-neutral-300,
+html[data-theme-mode="light"] .theme-preserve-white [class*="text-neutral-200"],
+html[data-theme-mode="light"] .theme-preserve-white [class*="text-neutral-300"] {
   color: #e2e8f0 !important;
 }
 
-html[data-color-theme="clean-paper"] .theme-preserve-white .text-neutral-400,
-html[data-color-theme="clean-paper"] .theme-preserve-white [class*="text-neutral-400"] {
+html[data-theme-mode="light"] .theme-preserve-white .text-neutral-400,
+html[data-theme-mode="light"] .theme-preserve-white [class*="text-neutral-400"] {
   color: #cbd5e1 !important;
 }
 
-html[data-color-theme="clean-paper"] .theme-preserve-white [class*="border-white/"] {
+html[data-theme-mode="light"] .theme-preserve-white [class*="border-white/"] {
   border-color: rgba(255, 255, 255, 0.24) !important;
 }
 
-html[data-color-theme="clean-paper"] .theme-preserve-white [class*="bg-white/["],
-html[data-color-theme="clean-paper"] .theme-preserve-white [class*="bg-black/"] {
-  background-color: rgba(6, 6, 10, 0.56) !important;
+html[data-theme-mode="light"] .theme-preserve-white [class*="bg-white/["],
+html[data-theme-mode="light"] .theme-preserve-white [class*="bg-black/"] {
+  background-color: rgba(12, 13, 18, 0.56) !important;
 }
 
-/* Ensure series cover bottom-scrim overlay titles stay crisp */
-html[data-color-theme="clean-paper"] .aspect-\[2\/3\] .text-white,
-html[data-color-theme="clean-paper"] .aspect-\[3\/4\] .text-white,
-html[data-color-theme="clean-paper"] .group .bg-gradient-to-t .text-white,
-html[data-color-theme="clean-paper"] [class*="from-black"] .text-white {
+/* Ensure series cover bottom-scrim overlay titles stay crisp on light themes */
+html[data-theme-mode="light"] .aspect-\[2\/3\] .text-white,
+html[data-theme-mode="light"] .aspect-\[3\/4\] .text-white,
+html[data-theme-mode="light"] .group .bg-gradient-to-t .text-white,
+html[data-theme-mode="light"] [class*="from-black"] .text-white {
   color: #f8fafc !important;
 }
 
-html[data-color-theme="clean-paper"] [class*="text-neutral-300/"] {
-  color: #475569;
+html[data-theme-mode="light"] [class*="text-neutral-300/"] {
+  color: var(--muted-foreground);
 }
 
-html[data-color-theme="clean-paper"] span.rounded.bg-\[var\(--surface-2\)\] {
-  background-color: rgba(15, 23, 42, 0.08) !important;
-  color: #0f172a !important;
+html[data-theme-mode="light"] span.rounded.bg-\[var\(--surface-2\)\] {
+  background-color: var(--surface-3) !important;
+  color: var(--foreground) !important;
 }
 
 /* Keep Light Mode footer crisp and legible */
-html[data-color-theme="clean-paper"] footer {
+html[data-theme-mode="light"] footer {
   background-color: var(--surface-1);
-  color: #334155;
+  color: var(--text-secondary);
 }
-html[data-color-theme="clean-paper"] footer [class*="opacity-50"] {
+html[data-theme-mode="light"] footer [class*="opacity-50"] {
   opacity: 0.14;
+}
+
+/* Explicit user reduced-motion toggle parity */
+html[data-reduced-motion="true"] *,
+html[data-reduced-motion="true"] *::before,
+html[data-reduced-motion="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
 }
 
 /* ───────────────────────────────────────────────────────────────────────────
