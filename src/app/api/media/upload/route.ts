@@ -10,6 +10,7 @@ import {
   sanitizeMediaPrefix,
 } from "@/lib/media";
 import { getMediaBucket } from "@/lib/r2-server";
+import { NO_STORE_HEADERS } from "@/lib/security";
 
 export const dynamic = "force-dynamic";
 
@@ -123,7 +124,7 @@ export async function POST(request: NextRequest) {
   if (!prefix) {
     return NextResponse.json(
       { error: "Invalid or missing media prefix" },
-      { status: 400 }
+      { status: 400, headers: NO_STORE_HEADERS }
     );
   }
 
@@ -132,7 +133,7 @@ export async function POST(request: NextRequest) {
   if (!auth.ok) {
     return NextResponse.json(
       { error: auth.error, ...(auth.code ? { code: auth.code } : {}) },
-      { status: auth.status }
+      { status: auth.status, headers: NO_STORE_HEADERS }
     );
   }
 
@@ -149,36 +150,36 @@ export async function POST(request: NextRequest) {
   try {
     form = await request.formData();
   } catch {
-    return NextResponse.json({ error: "Expected multipart/form-data" }, { status: 400 });
+    return NextResponse.json({ error: "Expected multipart/form-data" }, { status: 400, headers: NO_STORE_HEADERS });
   }
 
   const file = form.get("file");
   if (!file || typeof file === "string") {
-    return NextResponse.json({ error: "Missing `file` field" }, { status: 400 });
+    return NextResponse.json({ error: "Missing `file` field" }, { status: 400, headers: NO_STORE_HEADERS });
   }
 
   const blob = file as File;
   if (blob.size <= 0) {
-    return NextResponse.json({ error: "Empty file" }, { status: 400 });
+    return NextResponse.json({ error: "Empty file" }, { status: 400, headers: NO_STORE_HEADERS });
   }
   if (blob.size > MAX_MEDIA_BYTES) {
     return NextResponse.json(
       { error: `File too large (max ${Math.round(MAX_MEDIA_BYTES / (1024 * 1024))} MB)` },
-      { status: 413 }
+      { status: 413, headers: NO_STORE_HEADERS }
     );
   }
 
   const buffer = await blob.arrayBuffer();
   const mime = detectMediaMime(blob.name || "", blob.type || "", new Uint8Array(buffer));
-  if (!isAllowedMediaMime(mime, finalPrefix)) {
+  if (!mime || !isAllowedMediaMime(mime, finalPrefix)) {
     return NextResponse.json(
       { error: "Unsupported media type. Allowed: JPEG, JFIF, PNG, WebP, AVIF, GIF (and MP4/WebM for profile media)." },
-      { status: 415 }
+      { status: 415, headers: NO_STORE_HEADERS }
     );
   }
   const ext = extensionForMime(mime);
   if (!ext) {
-    return NextResponse.json({ error: "Unsupported media type" }, { status: 415 });
+    return NextResponse.json({ error: "Unsupported media type" }, { status: 415, headers: NO_STORE_HEADERS });
   }
 
   const key = `${finalPrefix}/${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${ext}`;
@@ -201,7 +202,7 @@ export async function POST(request: NextRequest) {
       });
     } catch (err) {
       console.error("[media/upload] R2 put failed:", err);
-      return NextResponse.json({ error: "Failed to store media in R2" }, { status: 500 });
+      return NextResponse.json({ error: "Failed to store media in R2" }, { status: 500, headers: NO_STORE_HEADERS });
     }
   } else if (!(await uploadViaWorker(key, buffer, canonicalMime))) {
     return NextResponse.json(
@@ -209,15 +210,18 @@ export async function POST(request: NextRequest) {
         error: "Media storage is not configured (missing R2 MEDIA binding)",
         code: "MEDIA_STORAGE_UNAVAILABLE",
       },
-      { status: 503 }
+      { status: 503, headers: NO_STORE_HEADERS }
     );
   }
 
-  return NextResponse.json({
-    success: true,
-    key,
-    url: mediaPublicUrl(key),
-    contentType: canonicalMime,
-    size: blob.size,
-  });
+  return NextResponse.json(
+    {
+      success: true,
+      key,
+      url: mediaPublicUrl(key),
+      contentType: canonicalMime,
+      size: blob.size,
+    },
+    { headers: NO_STORE_HEADERS }
+  );
 }

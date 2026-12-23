@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import {
+  SAFE_SERVED_MEDIA_MIME_TYPES,
   inferContentTypeFromKey,
   validateMediaKey,
 } from "@/lib/media";
@@ -19,12 +20,21 @@ function buildHeaders(opts: {
   etag?: string;
   size?: number;
 }): Headers {
+  const normalizedType = (opts.contentType || "").split(";")[0].trim().toLowerCase();
+  const safeContentType = SAFE_SERVED_MEDIA_MIME_TYPES.has(normalizedType)
+    ? normalizedType
+    : "application/octet-stream";
+
   const headers = new Headers();
-  headers.set("Content-Type", opts.contentType);
+  headers.set("Content-Type", safeContentType);
   headers.set("Cache-Control", IMMUTABLE_CACHE);
   headers.set("X-Content-Type-Options", "nosniff");
+  headers.set("Content-Security-Policy", "default-src 'none'; sandbox");
   headers.set("Access-Control-Allow-Origin", "*");
   headers.set("Cross-Origin-Resource-Policy", "cross-origin");
+  if (safeContentType === "application/octet-stream") {
+    headers.set("Content-Disposition", "attachment");
+  }
   if (opts.etag) headers.set("ETag", opts.etag);
   if (typeof opts.size === "number" && opts.size >= 0) {
     headers.set("Content-Length", String(opts.size));
