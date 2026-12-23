@@ -357,11 +357,15 @@ export async function loadUserCosmeticsState(userId: string): Promise<FullUserCo
       : {}),
   };
 
+  const roles = (rolesRes.data ?? []).map((r: { role: string }) => r.role);
+  const isAdmin = roles.includes("admin");
+
   const eligibilityCtx: EligibilityContext = {
     unlockedAchievementSlugs,
     explicitEntitlementIds,
     revokedEntitlementIds,
     activeVipTier,
+    isAdmin,
   };
 
   const { sanitized, strippedIds } = sanitizeEquippedForEligibility(
@@ -396,7 +400,7 @@ export async function loadUserCosmeticsState(userId: string): Promise<FullUserCo
     strippedOnLoad: strippedIds,
     catalog,
     achievements,
-    roles: (rolesRes.data ?? []).map((r: { role: string }) => r.role),
+    roles,
   };
 }
 
@@ -407,6 +411,7 @@ export async function saveEquippedCosmetics(
   { ok: true; equipped: EquippedCosmeticsState } | { ok: false; status: number; error: string }
 > {
   const current = await loadUserCosmeticsState(userId);
+  const isAdmin = current.roles.includes("admin");
   for (const [slot, key] of Object.entries(SLOT_FIELD)) {
     const id = next[key];
     if (!id) continue;
@@ -420,7 +425,7 @@ export async function saveEquippedCosmetics(
     const badge = current.catalog.some(
       (i) => i.id === id && i.slot === "achievement_badge" && i.eligible,
     );
-    if (!badge && !current.achievements.some((a) => a.definition.slug === id && a.unlocked))
+    if (!badge && !isAdmin && !current.achievements.some((a) => a.definition.slug === id && a.unlocked))
       return { ok: false, status: 403, error: "Badge not earned." };
   }
 

@@ -107,3 +107,30 @@ test("Revoked entitlements override achievement or VIP eligibility", () => {
   });
   assert.equal(res.eligible, false);
 });
+
+test("Server-verified admins have all active cosmetics unlocked while non-admins stay gated", () => {
+  const adminCtx = {
+    unlockedAchievementSlugs: new Set<string>(),
+    explicitEntitlementIds: new Set<string>(),
+    activeVipTier: null,
+    isAdmin: true,
+  };
+  const nonAdminCtx = { ...adminCtx, isAdmin: false };
+
+  for (const item of COSMETIC_CATALOG.filter((c) => c.isActive)) {
+    const adminRes = evaluateCosmeticEligibility(item, adminCtx);
+    assert.equal(adminRes.eligible, true, `Admin must have ${item.id} unlocked`);
+  }
+
+  const founderFrame = COSMETIC_MAP.get("frame-vip-sovereign-archive")!;
+  assert.equal(evaluateCosmeticEligibility(founderFrame, nonAdminCtx).eligible, false);
+
+  const equipped = {
+    ...DEFAULT_EQUIPPED_COSMETICS,
+    profileFrameId: "frame-vip-sovereign-archive",
+    featuredBadgeIds: ["eternal-reader"],
+  };
+  assert.equal(sanitizeEquippedForEligibility(equipped, adminCtx).strippedIds.length, 0);
+  assert.equal(sanitizeEquippedForEligibility(equipped, nonAdminCtx).strippedIds.length, 1);
+  assert.deepEqual(sanitizeEquippedForEligibility(equipped, nonAdminCtx).sanitized.featuredBadgeIds, []);
+});

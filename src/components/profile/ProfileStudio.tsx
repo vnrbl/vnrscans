@@ -83,7 +83,7 @@ function tryItem(o: EquippedCosmeticsState, i: CosmeticItem, remove = false) {
   const rest = o.featuredBadgeIds.filter((id) => id !== i.id);
   return { ...o, featuredBadgeIds: remove ? rest : [...rest, i.id] };
 }
-function achievementItem(a: EvaluatedAchievement): EnrichedCosmetic {
+function achievementItem(a: EvaluatedAchievement, isAdmin = false): EnrichedCosmetic {
   const d = a.definition;
   return {
     id: d.slug,
@@ -102,13 +102,15 @@ function achievementItem(a: EvaluatedAchievement): EnrichedCosmetic {
     unlockHint: d.isLegacy ? "Historical awards only" : d.description,
     isActive: true,
     version: d.ruleVersion,
-    eligible: a.unlocked,
-    reason: d.isLegacy
-      ? "legacy"
-      : d.catalogStatus === "future_catalog"
-        ? "retired"
-        : "achievement",
-    source: "achievement",
+    eligible: a.unlocked || isAdmin,
+    reason: isAdmin && !a.unlocked
+      ? "owned_grant"
+      : d.isLegacy
+        ? "legacy"
+        : d.catalogStatus === "future_catalog"
+          ? "retired"
+          : "achievement",
+    source: isAdmin && !a.unlocked ? "admin_grant" : "achievement",
   };
 }
 export function ProfileStudio({
@@ -292,7 +294,8 @@ export function ProfileStudio({
         )}
       </div>
     );
-  const inventory = [...data.catalog, ...data.achievements.map(achievementItem)];
+  const isAdmin = data.roles.includes("admin");
+  const inventory = [...data.catalog, ...data.achievements.map((a) => achievementItem(a, isAdmin))];
   const dirty = JSON.stringify(draft) !== JSON.stringify(savedSnapshot);
   const blocked =
     inventory.some((i) => wearing(draft, i) && !i.eligible) ||
@@ -586,7 +589,7 @@ export function ProfileStudio({
           </button>
         </footer>
       </div>
-      <dialog ref={sheet} aria-labelledby="item-heading" onClose={() => select(undefined)}>
+      <dialog ref={sheet} data-lenis-prevent aria-labelledby="item-heading" onClose={() => select(undefined)}>
         {selected && (
           <>
             <header>

@@ -517,16 +517,16 @@ body:has(.atelier, .folio-cover) [data-holiday-art] {
   font-size: clamp(15px, 1.85cqw, 20px);
 }
 @container studio (min-width:721px) {
+  .atelier-stage {
+    position: sticky;
+    top: 72px;
+  }
   .atelier-browser {
-    max-height: clamp(705px, 90dvh, 1040px);
-    overflow: auto;
-    scrollbar-width: thin;
-    padding-inline: 3px 10px;
-    overscroll-behavior: contain;
+    padding-inline: 3px 4px;
   }
   .atelier-browser nav {
     position: sticky;
-    top: 0;
+    top: 64px;
     z-index: 5;
     background: var(--background);
   }

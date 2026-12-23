@@ -19,7 +19,7 @@ export async function GET(req: NextRequest) {
   if (!parsed.success) return NextResponse.json({}, { status: 400, headers: NO_STORE_HEADERS });
   const ids = parsed.data;
   const db = supabaseAdmin as any;
-  const [profiles, equipment, grants, awards, catalog] = await Promise.all([
+  const [profiles, equipment, grants, awards, catalog, adminRoles] = await Promise.all([
     supabaseAdmin
       .from("profiles")
       .select("user_id,show_achievements,is_vip,vip_tier,vip_expires_at")
@@ -35,11 +35,13 @@ export async function GET(req: NextRequest) {
       .select("user_id,achievement_type,achievements(slug)")
       .in("user_id", ids),
     db.from("cosmetic_catalog").select("id").eq("is_active", true),
+    supabaseAdmin.from("user_roles").select("user_id").eq("role", "admin").in("user_id", ids),
   ]);
   if ([profiles, equipment, grants, awards, catalog].some((r) => r.error))
     return NextResponse.json({}, { status: 503, headers: NO_STORE_HEADERS });
   const result: Record<string, EquippedCosmeticsState> = {};
   const active = new Set(catalog.data.map((r: { id: string }) => r.id));
+  const adminIds = new Set((adminRoles.data ?? []).map((r: { user_id: string }) => r.user_id));
   for (const p of profiles.data ?? []) {
     const id = p.user_id;
     const row = equipment.data.find((r: { user_id: string }) => r.user_id === id);
@@ -74,7 +76,7 @@ export async function GET(req: NextRequest) {
           p.show_achievements === false || row.hide_optional_badges
             ? []
             : row.featured_badge_ids.filter(
-                (k: string) => active.has(k) || unlockedAchievementSlugs.has(k),
+                (k: string) => active.has(k) || adminIds.has(id) || unlockedAchievementSlugs.has(k),
               ),
         hideOptionalBadges: false,
       },
@@ -82,6 +84,7 @@ export async function GET(req: NextRequest) {
         unlockedAchievementSlugs,
         explicitEntitlementIds,
         revokedEntitlementIds,
+        isAdmin: adminIds.has(id),
         activeVipTier:
           p.is_vip && (!p.vip_expires_at || Date.parse(p.vip_expires_at) > Date.now())
             ? normalizeVipTier(p.vip_tier)
