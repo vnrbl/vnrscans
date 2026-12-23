@@ -2,7 +2,7 @@
 
 Collectible cosmetics, prestige quests, rank sets, leaderboards, Dark Sovereign and Christmas collections, and the Christmas theme refresh.
 
-Branch: `feat/prestige-collections` (not merged, not pushed). Nothing in this change is applied to the hosted Supabase project or deployed to production. All verification used a disposable local Postgres 17 stack with synthetic accounts.
+Status: committed on `feat/prestige-collections`, merged to `main`, pushed to GitHub, and deployed to the Cloudflare Worker `vnrscans` (version `33d0a722-a9ab-4536-ab6a-998d0ce11e85`). The hosted Supabase project still does not have the prestige migration or seeds, so the deployed build uses the safe fallback until they are applied. All functional verification used a disposable local Postgres 17 stack with synthetic accounts.
 
 ## Deliverables
 
@@ -289,4 +289,4 @@ These items are intentionally disabled or unconfigured until the owner confirms 
 6. **Production payments** — approve a payment provider account and check Nepal merchant/payout eligibility. The current checkout is Stripe test sandbox only and needs `PRESTIGE_SANDBOX=1`, test keys, a loopback site URL, webhook endpoint and product `test_price`; live keys are not accepted by the store flow.
 7. **Rank permanence wording** — confirm that God Emperor sets are usable only while ranked and that purchased and mission sets stay owned permanently after the event.
 
-No production deployment, hosted database change, payment change, price change, permission change or paid service was made.
+The app was deployed to Cloudflare, but no hosted database change, payment change, price change, permission change or paid service was made.
