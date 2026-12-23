@@ -1245,9 +1245,9 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
               { id: "activity", label: "Activity", icon: Activity },
               { id: "lists", label: "My Lists", count: lists.length, icon: List },
               { id: "moments", label: "Moments", icon: Sparkles },
-              { id: "badges", label: "Badges", count: outfit?.featuredBadgeIds.length ?? 0, icon: Award },
+              { id: "badges", label: "Badges & Decorations", count: outfit?.featuredBadgeIds.length ?? 0, icon: Award },
               ...(!publicPreview
-                ? [{ id: "customize" as ProfileTab, label: "Profile Studio", icon: SlidersHorizontal }]
+                ? [{ id: "customize" as ProfileTab, label: "Customize", icon: SlidersHorizontal }]
                 : []),
             ] as Array<{
               id: ProfileTab;
@@ -1586,7 +1586,7 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
           </div>
         )}
 
-        {(activeTab==="customize"||activeTab==="badges")&&<ProfileStudio bannerStyle={bannerMediaStyle} bannerVideo={resolvedBanner.isVideo} avatarShape={avatarShape} presetTitle={prefs.readerTitle} key={activeTab} initialTab={activeTab==="badges"?"achievement_badge":"avatar_decoration"} displayName={displayName} username={username} avatarUrl={prefs.avatarUrl} framing={avatarFrame} bannerUrl={resolvedBanner.src||undefined}/>}
+        {activeTab==="badges"&&<ProfileStudio bannerStyle={bannerMediaStyle} bannerVideo={resolvedBanner.isVideo} avatarShape={avatarShape} presetTitle={prefs.readerTitle} key="badges-studio" initialTab="avatar_decoration" displayName={displayName} username={username} avatarUrl={prefs.avatarUrl} framing={avatarFrame} bannerUrl={resolvedBanner.src||undefined}/>}
         {activeTab==="customize"&&(<div className="space-y-6">
           <div className="editorial-card rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] p-5 sm:p-6 space-y-5">
             {/* Profile Picture Upload & Framing Card */}

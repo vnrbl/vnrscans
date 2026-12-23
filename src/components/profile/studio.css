@@ -70,16 +70,17 @@ html[data-theme-mode="light"] .atelier {
 }
 .atelier-body {
   display: grid;
-  grid-template-rows: max-content max-content 1fr;
-  grid-template-columns: minmax(305px, 34%) minmax(0, 1fr);
-  gap: 16px 30px;
+  grid-template-columns: minmax(290px, 340px) minmax(0, 1fr);
+  gap: 20px 28px;
   align-items: start;
 }
 .atelier-stage {
-  grid-area: 1/1;
   min-width: 0;
-  padding: 0 10px;
+  padding: 0 4px;
   position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 .atelier-stage .folio-cover > .folio-name {
   font-size: 20px;
@@ -87,15 +88,14 @@ html[data-theme-mode="light"] .atelier {
   margin-inline: -10px;
 }
 .atelier-label {
-  margin-bottom: 10px;
+  margin-bottom: 2px;
   font-weight: 600;
 }
 .atelier-browser {
-  grid-area: 1/2/4;
   min-width: 0;
 }
 .atelier-rows {
-  margin: 20px 0 13px;
+  margin: 4px 0 0;
 }
 .atelier-rows summary {
   padding-bottom: 9px;
@@ -266,21 +266,48 @@ html[data-theme-mode="light"] .atelier {
   margin: 0 7px 1px 1px;
 }
 .atelier footer {
-  position: sticky;
-  bottom: 8px;
-  z-index: 6;
-  gap: 3px;
+  position: static;
+  z-index: 2;
+  gap: 4px;
   justify-content: flex-end;
-  padding: 9px;
+  flex-wrap: wrap;
+  padding: 9px 10px;
   background: var(--board);
   border: 1px solid var(--border);
   border-radius: 14px;
   box-shadow: 0 7px 18px #0001;
 }
-.atelier-body > footer {
-  grid-area: 2/1;
-  align-self: start;
-  top: 72px;
+.atelier-stage > footer {
+  margin-top: 2px;
+}
+.atelier-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 16px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--board);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--quiet);
+}
+.atelier-pager-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.atelier-pager button {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--foreground);
+}
+.atelier-pager button:hover {
+  border-color: var(--gilt);
+  color: var(--gilt);
 }
 .atelier footer span {
   margin-right: auto;
@@ -350,31 +377,33 @@ body:has(.atelier dialog[open]) {
 body:has(.atelier, .folio-cover) [data-holiday-art] {
   display: none;
 }
-@container studio (max-width:940px) {
+@container studio (max-width:960px) {
+  .atelier-body {
+    grid-template-columns: minmax(260px, 310px) minmax(0, 1fr);
+    column-gap: 18px;
+  }
   .atelier-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .atelier-body {
-    column-gap: 18px;
-  }
 }
-@container studio (max-width:720px) {
+@container studio (max-width:780px) {
   .atelier-body {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 16px;
     align-items: stretch;
   }
   .atelier-stage {
     position: static;
-    width: min(100%, 430px);
-    margin: auto;
+    width: min(100%, 440px);
+    margin-inline: auto;
+    padding: 0;
   }
   .atelier h2 {
-    font-size: 25px;
+    font-size: 24px;
   }
   .atelier > header {
-    padding-bottom: 0;
+    padding-bottom: 4px;
   }
   .atelier-stage .folio-scene {
     height: 94px;
@@ -392,7 +421,7 @@ body:has(.atelier, .folio-cover) [data-holiday-art] {
     font-size: 18px;
   }
   .atelier-stage .atelier-rows {
-    margin: 14px 0 0;
+    margin: 4px 0 0;
   }
   .atelier-stage .atelier-rows > div .folio-face {
     width: 32px !important;
@@ -400,28 +429,16 @@ body:has(.atelier, .folio-cover) [data-holiday-art] {
     margin-top: 0;
   }
   .atelier-browser {
-    display: contents;
-  }
-  .atelier-browser nav {
-    order: 1;
-  }
-  .atelier-body > footer {
-    order: 2;
     width: 100%;
-    position: sticky;
-    top: 64px;
-    bottom: auto;
-    margin: 0;
+    padding: 0;
   }
   .atelier-tools {
-    order: 3;
-    margin: 0;
-    gap: 5px;
+    margin: 12px 0;
+    gap: 6px;
   }
-  .atelier-grid,
-  .atelier-browser > p {
-    order: 4;
-    gap: 9px;
+  .atelier-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
   }
   .exhibit-copy {
     padding: 10px;
@@ -433,16 +450,16 @@ body:has(.atelier, .folio-cover) [data-holiday-art] {
     font-size: 11px;
   }
   .exhibit-art {
-    height: 144px;
+    height: 140px;
     font-size: 12px;
   }
   .exhibit-art > .folio-face {
-    width: 74px !important;
-    height: 74px !important;
+    width: 70px !important;
+    height: 70px !important;
   }
   .atelier footer button:not(.exhibit),
   .atelier-tools select {
-    padding-inline: 7px;
+    padding-inline: 8px;
     font-size: 12px;
   }
 }
@@ -516,18 +533,16 @@ body:has(.atelier, .folio-cover) [data-holiday-art] {
 .exhibit-art > .folio-title {
   font-size: clamp(15px, 1.85cqw, 20px);
 }
-@container studio (min-width:721px) {
+@container studio (min-width:781px) {
   .atelier-stage {
     position: sticky;
-    top: 72px;
+    top: 16px;
   }
   .atelier-browser {
-    padding-inline: 3px 4px;
+    padding-inline: 2px;
   }
   .atelier-browser nav {
-    position: sticky;
-    top: 64px;
-    z-index: 5;
-    background: var(--background);
+    position: static;
+    background: transparent;
   }
 }

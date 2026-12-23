@@ -58,6 +58,8 @@ interface StudioApiPayload {
   roles: string[];
 }
 
+const PAGE_SIZE = 6;
+
 const sections = {
   avatar_decoration: "Avatars",
   profile_frame: "Frames",
@@ -144,6 +146,7 @@ export function ProfileStudio({
   const [filter, setFilter] = useState("");
   const [rarity, setRarity] = useState("");
   const [filters, setFilters] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [selected, select] = useState<EnrichedCosmetic>();
   const [setMode, showSet] = useState(false);
   const [mode, setTone] = useState<"dark" | "light">("dark");
@@ -158,6 +161,9 @@ export function ProfileStudio({
   useEffect(() => {
     if (document.documentElement.dataset.themeMode === "light") setTone("light");
   }, []);
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+  }, [tab, search, collection, filter, rarity, order]);
   const loadState = async () => {
     setLoading(true);
     try {
@@ -341,6 +347,8 @@ export function ProfileStudio({
             : Number(a.collection === "Default") - Number(b.collection === "Default") ||
               a.collection.localeCompare(b.collection),
     );
+  const visibleItems = items.slice(0, visibleCount);
+  const remainingCount = Math.max(0, items.length - visibleItems.length);
   const status = (i: EnrichedCosmetic) =>
     wearing(savedSnapshot, i)
       ? "Equipped"
@@ -440,6 +448,29 @@ export function ProfileStudio({
             />{" "}
             Hide featured badges
           </label>
+          <footer>
+            <span role="status">
+              {blocked ? "Preview only" : dirty ? "Unsaved changes" : "Saved look"}
+            </span>
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => setDraft({ ...defaults, hideOptionalBadges: draft.hideOptionalBadges })}
+            >
+              Reset
+            </button>
+            <button type="button" disabled={!dirty || saving} onClick={() => setDraft(savedSnapshot)}>
+              Cancel
+            </button>
+            <button
+              className="studio-primary"
+              type="button"
+              disabled={saving || syncing || !dirty || blocked}
+              onClick={handleSave}
+            >
+              {saving ? "Saving…" : "Apply"}
+            </button>
+          </footer>
         </div>
         <div className="atelier-browser">
           <nav aria-label="Cosmetic categories">
@@ -517,7 +548,7 @@ export function ProfileStudio({
             </div>
           )}
           <div className="atelier-grid">
-            {items.map((i) => (
+            {visibleItems.map((i) => (
               <button
                 type="button"
                 className="exhibit"
@@ -564,30 +595,32 @@ export function ProfileStudio({
               </button>
             </p>
           )}
+          {items.length > PAGE_SIZE && (
+            <div className="atelier-pager">
+              <span>
+                Showing {visibleItems.length} of {items.length}
+              </span>
+              <div className="atelier-pager-actions">
+                {remainingCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
+                  >
+                    Show {Math.min(PAGE_SIZE, remainingCount)} more ({remainingCount} left)
+                  </button>
+                )}
+                {visibleCount > PAGE_SIZE && (
+                  <button
+                    type="button"
+                    onClick={() => setVisibleCount(PAGE_SIZE)}
+                  >
+                    Show less
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
         </div>
-        <footer>
-          <span role="status">
-            {blocked ? "Preview only" : dirty ? "Unsaved changes" : "Saved look"}
-          </span>
-          <button
-            type="button"
-            disabled={saving}
-            onClick={() => setDraft({ ...defaults, hideOptionalBadges: draft.hideOptionalBadges })}
-          >
-            Reset
-          </button>
-          <button type="button" disabled={!dirty || saving} onClick={() => setDraft(savedSnapshot)}>
-            Cancel
-          </button>
-          <button
-            className="studio-primary"
-            type="button"
-            disabled={saving || syncing || !dirty || blocked}
-            onClick={handleSave}
-          >
-            {saving ? "Saving…" : "Apply"}
-          </button>
-        </footer>
       </div>
       <dialog ref={sheet} data-lenis-prevent aria-labelledby="item-heading" onClose={() => select(undefined)}>
         {selected && (
