@@ -30,6 +30,15 @@ import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
 import { isSupabaseConfigured, supabase } from "@/integrations/supabase/client";
 import { AvatarMedia } from "@/components/profile/AvatarMedia";
+import {
+  AvatarWithDecoration,
+  CosmeticTagChip,
+  CosmeticTitleLine,
+  ProfileFrameShell,
+  StaffRoleChip,
+  StyledDisplayName,
+} from "@/components/cosmetics/CosmeticArt";
+import type { EquippedCosmeticsState } from "@/lib/cosmetics/catalog";
 import { SocialLinksDisplay } from "@/components/profile/SocialLinks";
 import { AtsuBadgePill } from "@/components/profile/AtsuBadgesView";
 import { PublicProfileMoments } from "@/components/moments/PublicProfileMoments";
@@ -252,6 +261,25 @@ export default function UserProfileContent({ username }: { username: string }) {
     staleTime: 60_000,
   });
 
+  const cosmeticsQ = useQuery({
+    queryKey: ["public-cosmetics", profile?.user_id],
+    queryFn: async (): Promise<{
+      equipped: EquippedCosmeticsState | null;
+      roles: string[];
+    }> => {
+      if (!profile?.user_id) return { equipped: null, roles: [] };
+      const res = await fetch(`/api/cosmetics/public/${profile.user_id}`);
+      if (!res.ok) return { equipped: null, roles: [] };
+      const json = (await res.json()) as {
+        equipped?: EquippedCosmeticsState;
+        roles?: string[];
+      };
+      return { equipped: json.equipped ?? null, roles: json.roles ?? [] };
+    },
+    enabled: Boolean(profile?.user_id && !isPrivate),
+    staleTime: 60_000,
+  });
+
   const statsQ = useQuery({
     queryKey: ["public-profile-stats-v2", profile?.user_id],
     queryFn: async () => {
@@ -460,7 +488,12 @@ export default function UserProfileContent({ username }: { username: string }) {
 
   return (
     <div className="container mx-auto max-w-6xl px-3 sm:px-6 lg:px-8 py-5 sm:py-8 space-y-5">
-      {/* ─── Modern Discord + atsu.moe Profile Hero Card ─── */}
+      {/* ─── Collectible-Framed Discord + atsu.moe Profile Hero Card ─── */}
+      <ProfileFrameShell
+        frameId={cosmeticsQ.data?.equipped?.profileFrameId}
+        effectId={cosmeticsQ.data?.equipped?.profileEffectId}
+        className="rounded-3xl"
+      >
       <div className="overflow-hidden rounded-3xl border border-[var(--border-subtle)] bg-[var(--surface-1)]">
         {/* Banner Media */}
         <div className="relative h-44 sm:h-56 md:h-64 w-full overflow-hidden bg-[var(--surface-2)]">
@@ -524,38 +557,50 @@ export default function UserProfileContent({ username }: { username: string }) {
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div className="flex items-end gap-4 min-w-0">
               <div className="relative shrink-0">
-                <div
-                  className={`h-24 w-24 sm:h-28 sm:w-28 overflow-hidden bg-[var(--surface-2)] ring-4 ring-[var(--surface-1)] shadow-xl ${avatarShapeClass}`}
+                <AvatarWithDecoration
+                  decorationId={cosmeticsQ.data?.equipped?.avatarDecorationId}
+                  size={104}
                 >
-                  <AvatarMedia
-                    src={profile.avatar_url}
-                    alt={displayName}
-                    framing={avatarFrame}
-                    className="h-full w-full object-cover"
-                    fallback={
-                      <span
-                        className="grid h-full w-full place-items-center text-3xl font-black"
-                        style={{
-                          backgroundColor: "color-mix(in srgb, var(--accent-primary) 22%, var(--surface-2))",
-                          color: "var(--accent-primary)",
-                        }}
-                      >
-                        {(displayName.charAt(0) || "?").toUpperCase()}
-                      </span>
-                    }
-                  />
-                </div>
-                <span className="absolute bottom-1 right-1 grid h-6 w-6 place-items-center rounded-full bg-[var(--surface-1)]">
+                  <div
+                    className={`h-full w-full overflow-hidden bg-[var(--surface-2)] ring-4 ring-[var(--surface-1)] shadow-xl ${avatarShapeClass}`}
+                  >
+                    <AvatarMedia
+                      src={profile.avatar_url}
+                      alt={displayName}
+                      framing={avatarFrame}
+                      className="h-full w-full object-cover"
+                      fallback={
+                        <span
+                          className="grid h-full w-full place-items-center text-3xl font-black"
+                          style={{
+                            backgroundColor: "color-mix(in srgb, var(--accent-primary) 22%, var(--surface-2))",
+                            color: "var(--accent-primary)",
+                          }}
+                        >
+                          {(displayName.charAt(0) || "?").toUpperCase()}
+                        </span>
+                      }
+                    />
+                  </div>
+                </AvatarWithDecoration>
+                <span className="absolute bottom-1 right-1 z-30 grid h-6 w-6 place-items-center rounded-full bg-[var(--surface-1)]">
                   <PresenceDot status={presence} />
                 </span>
               </div>
 
               <div className="min-w-0 pb-1 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="text-xl sm:text-2xl font-black tracking-tight text-foreground truncate">
-                    {displayName}
+                  <h1 className="text-xl sm:text-2xl font-black tracking-tight truncate">
+                    <StyledDisplayName
+                      name={displayName}
+                      styleId={cosmeticsQ.data?.equipped?.nameStyleId}
+                    />
                   </h1>
-                  {profile.is_vip && (
+                  {cosmeticsQ.data?.roles?.map((r) => (
+                    <StaffRoleChip key={r} role={r} />
+                  ))}
+                  <CosmeticTagChip tagId={cosmeticsQ.data?.equipped?.tagId} />
+                  {profile.is_vip && !cosmeticsQ.data?.equipped?.tagId && (
                     <span
                       className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-mono font-bold uppercase"
                       style={{
@@ -571,7 +616,9 @@ export default function UserProfileContent({ username }: { username: string }) {
                       Suspended
                     </span>
                   )}
-                  {profile.reader_title && (
+                  {cosmeticsQ.data?.equipped?.titleId ? (
+                    <CosmeticTitleLine titleId={cosmeticsQ.data.equipped.titleId} />
+                  ) : profile.reader_title ? (
                     <span
                       className="rounded-full px-2.5 py-0.5 text-[10px] font-semibold"
                       style={{
@@ -581,7 +628,7 @@ export default function UserProfileContent({ username }: { username: string }) {
                     >
                       {profile.reader_title}
                     </span>
-                  )}
+                  ) : null}
                 </div>
                 <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground font-mono">
                   <span>@{handle}</span>
@@ -663,6 +710,7 @@ export default function UserProfileContent({ username }: { username: string }) {
           )}
         </div>
       </div>
+      </ProfileFrameShell>
 
       {/* Private Profile Gate */}
       {isPrivate ? (

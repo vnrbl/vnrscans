@@ -447,6 +447,15 @@ export function SimpleSidenav() {
               )}
               {isAdmin && (
                 <Link
+                  href="/admin/cosmetics"
+                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-neutral-200 hover:bg-[var(--surface-2)] hover:text-white transition-colors"
+                >
+                  <Palette className="h-3.5 w-3.5 text-purple-400" />
+                  Cosmetics Studio
+                </Link>
+              )}
+              {isAdmin && (
+                <Link
                   href="/admin/team"
                   className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-neutral-200 hover:bg-[var(--surface-2)] hover:text-white transition-colors"
                 >

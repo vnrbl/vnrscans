@@ -105,6 +105,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { saveAdminProfile } from "@/lib/admin-profile-store";
 import { ProfileMomentsContent } from "@/components/moments/ProfileMomentsContent";
+import { ProfileStudio } from "@/components/profile/ProfileStudio";
 
 type ProfileTab = "overview" | "bookmarks" | "history" | "activity" | "lists" | "badges" | "moments" | "customize";
 type BookmarkStatus = "all" | "reading" | "completed" | "plan_to_read" | "paused" | "dropped";
@@ -121,43 +122,18 @@ interface ReaderList {
 
 const LISTS_STORAGE_KEY = "mommyscans_reader_lists_v1";
 
-const DEFAULT_LISTS: ReaderList[] = [
-  {
-    id: "list-top-picks",
-    title: "Peak Manhwa & Action",
-    emoji: "🔥",
-    description: "My highest-rated bingeable series on MommyScans.",
-    seriesSlugs: DEMO_SERIES.slice(0, 5).map((s) => s.slug),
-    views: 1240,
-    likes: 86,
-  },
-  {
-    id: "list-night-reads",
-    title: "Late-Night Favorites",
-    emoji: "🌙",
-    description: "Atmospheric fantasy & regression reads.",
-    seriesSlugs: DEMO_SERIES.slice(1, 5).concat(DEMO_SERIES.slice(0, 1)).map((s) => s.slug),
-    views: 682,
-    likes: 41,
-  },
-];
+const DEFAULT_LISTS: ReaderList[] = [];
 
-const GENRE_AFFINITY = [
-  { label: "Action", pct: 88, color: "var(--accent-primary)" },
-  { label: "Fantasy", pct: 76, color: "var(--accent-secondary)" },
-  { label: "Regression", pct: 64, color: "var(--accent-highlight)" },
-  { label: "Adventure", pct: 52, color: "var(--accent-secondary)" },
-  { label: "Comedy", pct: 39, color: "var(--accent-primary)" },
-];
+const GENRE_AFFINITY: Array<{ label: string; pct: number; color: string }> = [];
 
 const WEEK_DAYS = [
-  { label: "M", active: true },
-  { label: "T", active: true },
-  { label: "W", active: true },
-  { label: "T", active: true },
-  { label: "F", active: true },
-  { label: "S", active: true },
-  { label: "S", active: true },
+  { label: "M", active: false },
+  { label: "T", active: false },
+  { label: "W", active: false },
+  { label: "T", active: false },
+  { label: "F", active: false },
+  { label: "S", active: false },
+  { label: "S", active: false },
 ];
 
 const ACTIVITY_FEED = [
@@ -1806,9 +1782,16 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
           </div>
         )}
 
-        {/* TAB 5: CUSTOMIZE */}
+        {/* TAB 5: CUSTOMIZE — Collectible Profile Studio + Avatar/Banner Controls */}
         {activeTab === "customize" && (
-          <div className="editorial-card rounded-2xl border border-white/10 bg-[var(--surface-1)]/90 p-5 sm:p-6 space-y-5">
+          <div className="space-y-6">
+            <ProfileStudio
+              displayName={displayName}
+              username={userHandle}
+              avatarUrl={prefs.avatarUrl || null}
+            />
+
+          <div className="editorial-card rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] p-5 sm:p-6 space-y-5">
             {/* Profile Picture Upload & Framing Card */}
             <div className="flex flex-col sm:flex-row sm:items-center gap-4 rounded-2xl border border-[var(--border-theme)] bg-[var(--surface-2)]/40 p-4">
               <div
@@ -2317,6 +2300,7 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
             >
               {savingProfile ? "Saving..." : "Save Profile Settings"}
             </Button>
+          </div>
           </div>
         )}
       </div>

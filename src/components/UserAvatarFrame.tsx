@@ -2,6 +2,8 @@
 
 import React from "react";
 import { Crown, Sparkles, Flame } from "lucide-react";
+import { COSMETIC_MAP } from "@/lib/cosmetics/catalog";
+import { AvatarWithDecoration } from "@/components/cosmetics/CosmeticArt";
 
 export interface UserAvatarFrameProps {
   avatarUrl?: string | null;
@@ -24,6 +26,32 @@ export function UserAvatarFrame({
   const accent = accentColor || "#8B5CF6";
   const borderWidth = frame === "creator" ? 2.5 : 2;
   const innerSize = Math.max(16, size - borderWidth * 2);
+  const [imgError, setImgError] = React.useState(false);
+
+  // Handcrafted SVG collectible avatar decorations take precedence (zero neon spin clutter)
+  if (COSMETIC_MAP.has(frame) && frame !== "deco-none") {
+    return (
+      <AvatarWithDecoration decorationId={frame} size={size} className={className} staticOnly={size <= 40}>
+        {avatarUrl && !imgError ? (
+          <img
+            src={avatarUrl}
+            alt={username || "User"}
+            width={size}
+            height={size}
+            className="h-full w-full object-cover rounded-full"
+            loading="lazy"
+            decoding="async"
+            referrerPolicy="no-referrer"
+            onError={() => setImgError(true)}
+          />
+        ) : (
+          <div className="h-full w-full flex items-center justify-center rounded-full bg-[var(--surface-2)] text-[10px] font-bold text-foreground">
+            {username?.charAt(0)?.toUpperCase() || "?"}
+          </div>
+        )}
+      </AvatarWithDecoration>
+    );
+  }
 
   const getFrameGradient = () => {
     switch (frame) {
@@ -118,8 +146,6 @@ export function UserAvatarFrame({
       : frame === "glitch"
       ? "1.2s"
       : "3s";
-
-  const [imgError, setImgError] = React.useState(false);
 
   return (
     <div

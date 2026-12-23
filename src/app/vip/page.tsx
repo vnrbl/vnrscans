@@ -39,6 +39,8 @@ import {
 } from "@/lib/vip";
 import { formatAppDate } from "@/lib/date";
 import { Button } from "@/components/ui/button";
+import { VIP_TIER_META, type VipTierId } from "@/lib/cosmetics/catalog";
+import { AchievementBadgeMedallion, AvatarWithDecoration } from "@/components/cosmetics/CosmeticArt";
 
 interface MultiGatewayStatusResponse {
   paymentConfig: PaymentConfig;
@@ -707,6 +709,97 @@ export default function VipPage() {
         <span>Instant automatic verification</span>
         <span>Zero manual receipt pasting</span>
       </div>
+
+      {/* Exclusive VIP Collectible Collections Preview (preserves real DB tier names & pricing) */}
+      <section className="space-y-4">
+        <div className="space-y-1">
+          <h2 className="text-xl font-bold text-foreground">
+            Exclusive VIP Collectible Collections
+          </h2>
+          <p className="text-xs text-muted-foreground">
+            Each active membership tier unlocks its own handcrafted vector avatar decoration, nameplate, tag, title, and crest — active while your membership is valid. VIP never grants staff privileges or skips achievements.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {(
+            [
+              {
+                tier: "supporter" as VipTierId,
+                deco: "deco-vip-jade-insignia",
+                badge: "/cosmetics/svg/badge-vip-jade.svg",
+                tag: "SUPPORTER",
+                title: "Archive Supporter",
+              },
+              {
+                tier: "empress" as VipTierId,
+                deco: "deco-vip-crimson-regent",
+                badge: "/cosmetics/svg/badge-vip-crimson.svg",
+                tag: "EMPRESS",
+                title: "Crimson Regent",
+              },
+              {
+                tier: "founder" as VipTierId,
+                deco: "deco-vip-sovereign-archive",
+                badge: "/cosmetics/svg/badge-vip-sovereign.svg",
+                tag: "ROYAL FOUNDER",
+                title: "Sovereign of the Archive",
+              },
+            ]
+          ).map((c) => {
+            const meta = VIP_TIER_META[c.tier];
+            return (
+              <div
+                key={c.tier}
+                className="rounded-2xl border bg-[var(--surface-1)] p-5 space-y-3"
+                style={{ borderColor: meta.accent }}
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <AvatarWithDecoration decorationId={c.deco} size={60}>
+                    <div className="flex h-full w-full items-center justify-center bg-[var(--surface-2)] text-xs font-bold text-foreground">
+                      VS
+                    </div>
+                  </AvatarWithDecoration>
+                  <AchievementBadgeMedallion
+                    rarity={c.tier === "founder" ? "legendary" : c.tier === "empress" ? "epic" : "rare"}
+                    name={meta.collectionName}
+                    svgOverride={c.badge}
+                    size={44}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <div className="text-[10px] font-mono font-bold uppercase tracking-wider" style={{ color: meta.accent }}>
+                    {meta.dbName}
+                  </div>
+                  <div className="text-base font-bold text-foreground">{meta.collectionName}</div>
+                  <p className="text-xs text-muted-foreground leading-relaxed">{meta.description}</p>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5 pt-1 text-[10px] font-mono">
+                  <span
+                    className="rounded border px-1.5 py-0.5 font-semibold"
+                    style={{ borderColor: meta.accent, color: "var(--foreground)" }}
+                  >
+                    {c.tag}
+                  </span>
+                  <span className="text-muted-foreground">{c.title}</span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="flex items-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-4 py-3 text-xs">
+          <AchievementBadgeMedallion
+            rarity="uncommon"
+            name="Archive Patron Seal"
+            svgOverride="/cosmetics/svg/badge-vip-patron-seal.svg"
+            size={30}
+          />
+          <span className="text-muted-foreground">
+            <strong className="text-foreground">Shared Archive Patron Seal:</strong> included across all three active VIP tiers while subscribed.
+          </span>
+        </div>
+      </section>
 
       {/* Key VIP Perks Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
