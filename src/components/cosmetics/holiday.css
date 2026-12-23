@@ -1,55 +1,146 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+ * Luxurious Christmas Manga Library Theme System (christmas-noir & christmas-ivory)
+ * Palette:
+ *   Midnight Pine:  #0B201A   Deep Evergreen: #103C2F
+ *   Cranberry Red:  #A52639   Champagne Gold: #D9B674   Warm Ivory: #F7F0E2
+ * Strict Rule: Dim-only borders (zero bright/neon borders or hover outlines).
+ * ──────────────────────────────────────────────────────────────────────────── */
+
+/* Gentle theme-switch surface crossfade when entering Christmas themes */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-color-theme^="christmas-"] body {
+    transition: background-color 260ms ease, color 220ms ease;
+  }
+}
+
+/* Subtle warm parchment grain on Christmas themes */
+html[data-color-theme="christmas-noir"] body {
+  background-image:
+    radial-gradient(ellipse 65% 42% at 50% 0%, rgba(16, 60, 47, 0.42), transparent 72%),
+    radial-gradient(circle 420px at 88% 12%, rgba(165, 38, 57, 0.08), transparent 70%);
+}
+html[data-color-theme="christmas-ivory"] body {
+  background-image:
+    radial-gradient(ellipse 70% 40% at 50% 0%, rgba(217, 182, 116, 0.16), transparent 72%),
+    radial-gradient(circle 420px at 12% 10%, rgba(16, 60, 47, 0.05), transparent 70%);
+}
+
 .christmas-overlay-root {
+  --xmas-tree-near: #103c2f;
+  --xmas-tree-far: #0d2e24;
+  --xmas-tree-trim: rgba(217, 182, 116, 0.28);
+  --xmas-tree-snow: #f7f0e2;
   pointer-events: none;
 }
 
+html[data-color-theme="christmas-ivory"] .christmas-overlay-root,
+.christmas-overlay-root[data-christmas-variant="christmas-ivory"] {
+  --xmas-tree-near: #164b3b;
+  --xmas-tree-far: #246350;
+  --xmas-tree-trim: rgba(138, 100, 33, 0.34);
+  --xmas-tree-snow: #ffffff;
+}
+
+/* ─── Ambient Background Christmas Trees (Left & Right Lower Horizon) ─── */
+.christmas-bg-trees {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  overflow: hidden;
+}
+
+.christmas-bg-tree {
+  position: absolute;
+  bottom: -8px;
+  width: clamp(140px, 16vw, 225px);
+  height: auto;
+  opacity: 0.22;
+}
+
+html[data-color-theme="christmas-ivory"] .christmas-bg-tree {
+  opacity: 0.14;
+}
+
+.christmas-bg-tree-left {
+  left: -14px;
+}
+
+.christmas-bg-tree-right {
+  right: -14px;
+}
+
+@media (max-width: 768px) {
+  .christmas-bg-tree {
+    width: 120px;
+    opacity: 0.13;
+  }
+}
+
+/* ─── Top Evergreen Garland & Asynchronous Warm Fairy Lights ─── */
 .solstice {
   position: fixed;
   inset: 0 0 auto;
-  height: 24px;
+  height: 22px;
   pointer-events: none;
   background: url(/cosmetics/garland.svg) center top/420px auto repeat-x;
-  z-index: 44;
-  overflow: hidden;
+  z-index: 46;
+  overflow: visible;
 }
-.solstice i {
+
+.christmas-fairy-bulb {
   position: absolute;
-  left: 12%;
-  top: 5px;
-  width: 4px;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: #fff3c1;
-  box-shadow: 0 0 6px #ffe78e;
+  width: 4.5px;
+  height: 4.5px;
+  border-radius: 9999px;
+  opacity: 0.85;
+  filter: drop-shadow(0 0 4px rgba(255, 232, 163, 0.65));
+  will-change: transform, opacity;
 }
-.solstice i:nth-child(2) {
-  left: 31%;
-  animation-delay: -1.3s;
+
+/* ─── Top Hanging Antique Champagne-Gold Bells ─── */
+.christmas-hanging-bells {
+  position: fixed;
+  inset: 0 0 auto;
+  height: 0;
+  z-index: 47;
+  pointer-events: none;
 }
-.solstice i:nth-child(3) {
-  left: 52%;
-  animation-delay: -2.4s;
+
+.christmas-bell-charm {
+  position: absolute;
+  top: 0;
+  margin-left: -16px;
+  transform-origin: 50% 0%;
+  pointer-events: auto;
+  cursor: pointer;
+  will-change: transform;
 }
-.solstice i:nth-child(4) {
-  left: 73%;
-  animation-delay: -0.8s;
+
+.christmas-bell-svg {
+  display: block;
+  transform-origin: 50% 0%;
+  filter: drop-shadow(0 3px 6px rgba(8, 22, 18, 0.36));
 }
-.solstice i:nth-child(5) {
-  left: 89%;
-  animation-delay: -1.9s;
+
+@media (max-width: 640px) {
+  .christmas-bell-desktop {
+    display: none;
+  }
 }
 
 /* ─── GPU-Composited 3-Depth Crystalline Snowfall ─── */
 .christmas-snowfall {
-  --snow-crystal: #e6f4ff;
-  --snow-crystal-gold: #fde68a;
+  --snow-crystal: #f7f0e2;
+  --snow-crystal-gold: #d9b674;
   --snow-core: #ffffff;
   --snow-mote-bg: radial-gradient(
     circle,
-    rgba(255, 255, 255, 0.95) 0%,
-    rgba(186, 230, 253, 0.62) 52%,
-    rgba(186, 230, 253, 0) 100%
+    rgba(247, 240, 226, 0.94) 0%,
+    rgba(217, 182, 116, 0.42) 55%,
+    rgba(217, 182, 116, 0) 100%
   );
-  --snow-filter: drop-shadow(0 0 3px rgba(186, 230, 253, 0.42));
+  --snow-filter: drop-shadow(0 0 2px rgba(247, 240, 226, 0.32));
   position: fixed;
   inset: 0;
   width: 100%;
@@ -60,19 +151,18 @@
   contain: layout style paint;
 }
 
-/* High-visibility frosty slate-glacier palette on warm candlelit Christmas Ivory */
 html[data-color-theme="christmas-ivory"] .christmas-snowfall,
 .christmas-snowfall[data-christmas-variant="christmas-ivory"] {
-  --snow-crystal: #2c6e91;
+  --snow-crystal: #1f5c4a;
   --snow-crystal-gold: #9a6b16;
   --snow-core: #ffffff;
   --snow-mote-bg: radial-gradient(
     circle,
-    rgba(44, 110, 145, 0.82) 0%,
-    rgba(92, 152, 184, 0.42) 55%,
-    rgba(92, 152, 184, 0) 100%
+    rgba(31, 92, 74, 0.72) 0%,
+    rgba(138, 100, 33, 0.32) 55%,
+    rgba(138, 100, 33, 0) 100%
   );
-  --snow-filter: drop-shadow(0 1px 2px rgba(16, 47, 39, 0.18));
+  --snow-filter: drop-shadow(0 1px 1.5px rgba(11, 32, 26, 0.14));
 }
 
 .christmas-flake {
@@ -103,14 +193,12 @@ html[data-color-theme="christmas-ivory"] .christmas-snowfall,
   background: var(--snow-mote-bg);
 }
 
-/* Keep mobile airy and lightweight (24 active flakes instead of 36) */
 @media (max-width: 640px) {
   .christmas-flake:nth-child(3n) {
     display: none;
   }
 }
 
-/* Hide snowfall entirely when user or OS prefers reduced motion */
 @media (prefers-reduced-motion: reduce) {
   .christmas-snowfall {
     display: none;
@@ -121,8 +209,19 @@ html[data-reduced-motion="true"] .christmas-snowfall {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  html:not([data-reduced-motion="true"]) .solstice i {
-    animation: winter-wick 3.4s ease-in-out alternate infinite;
+  html:not([data-reduced-motion="true"]) .christmas-fairy-bulb {
+    animation-name: winter-wick;
+    animation-timing-function: ease-in-out;
+    animation-direction: alternate;
+    animation-iteration-count: infinite;
+  }
+
+  html:not([data-reduced-motion="true"]) .christmas-bell-svg {
+    animation: christmas-bell-idle 5.6s ease-in-out infinite;
+  }
+
+  html:not([data-reduced-motion="true"]) .christmas-bell-charm:hover .christmas-bell-svg {
+    animation: christmas-bell-swing 1.15s cubic-bezier(0.22, 1, 0.36, 1) 1;
   }
 
   html:not([data-reduced-motion="true"]) .christmas-flake {
@@ -143,34 +242,69 @@ html[data-reduced-motion="true"] .christmas-snowfall {
     animation-name: christmas-snow-drift-d;
   }
 
-  .christmas-overlay-root[data-paused] .solstice i,
+  .christmas-overlay-root[data-paused] .christmas-fairy-bulb,
+  .christmas-overlay-root[data-paused] .christmas-bell-svg,
   .christmas-overlay-root[data-paused] .christmas-flake {
     animation-play-state: paused !important;
   }
 }
 
 @keyframes winter-wick {
-  to {
-    opacity: 0.22;
-    transform: scale(0.72);
+  0% {
+    opacity: 0.28;
+    transform: scale(0.76);
+  }
+  100% {
+    opacity: 0.96;
+    transform: scale(1.12);
   }
 }
 
-/* Composite-only keyframes (transform + opacity only, 0 layout / 0 paint per frame) */
+@keyframes christmas-bell-idle {
+  0%,
+  100% {
+    transform: rotate(-2.2deg);
+  }
+  50% {
+    transform: rotate(2.2deg);
+  }
+}
+
+@keyframes christmas-bell-swing {
+  0% {
+    transform: rotate(0deg);
+  }
+  20% {
+    transform: rotate(12deg);
+  }
+  42% {
+    transform: rotate(-9.5deg);
+  }
+  64% {
+    transform: rotate(6deg);
+  }
+  82% {
+    transform: rotate(-3deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
 @keyframes christmas-snow-drift-a {
   0% {
     opacity: 0;
     transform: translate3d(0px, -4vh, 0) rotate(0deg);
   }
   8% {
-    opacity: 0.92;
+    opacity: 0.9;
   }
   50% {
-    opacity: 0.88;
+    opacity: 0.85;
     transform: translate3d(36px, 54vh, 0) rotate(180deg);
   }
   92% {
-    opacity: 0.82;
+    opacity: 0.78;
   }
   100% {
     opacity: 0;
@@ -184,14 +318,14 @@ html[data-reduced-motion="true"] .christmas-snowfall {
     transform: translate3d(0px, -4vh, 0) rotate(0deg);
   }
   8% {
-    opacity: 0.86;
+    opacity: 0.85;
   }
   50% {
-    opacity: 0.82;
+    opacity: 0.8;
     transform: translate3d(-34px, 54vh, 0) rotate(-180deg);
   }
   92% {
-    opacity: 0.76;
+    opacity: 0.74;
   }
   100% {
     opacity: 0;
@@ -205,17 +339,17 @@ html[data-reduced-motion="true"] .christmas-snowfall {
     transform: translate3d(0px, -4vh, 0) rotate(0deg);
   }
   10% {
-    opacity: 0.78;
+    opacity: 0.76;
   }
   36% {
     transform: translate3d(24px, 38vh, 0) rotate(105deg);
   }
   72% {
-    opacity: 0.74;
+    opacity: 0.72;
     transform: translate3d(-20px, 78vh, 0) rotate(210deg);
   }
   92% {
-    opacity: 0.68;
+    opacity: 0.66;
   }
   100% {
     opacity: 0;
@@ -229,21 +363,199 @@ html[data-reduced-motion="true"] .christmas-snowfall {
     transform: translate3d(0px, -4vh, 0) rotate(0deg);
   }
   10% {
-    opacity: 0.75;
+    opacity: 0.74;
   }
   36% {
     transform: translate3d(-22px, 38vh, 0) rotate(-100deg);
   }
   72% {
-    opacity: 0.7;
+    opacity: 0.68;
     transform: translate3d(24px, 78vh, 0) rotate(-205deg);
   }
   92% {
-    opacity: 0.64;
+    opacity: 0.62;
   }
   100% {
     opacity: 0;
     transform: translate3d(-8px, 112vh, 0) rotate(-295deg);
+  }
+}
+
+/* ─── Snow Cap & Frost Shimmer on SPECIAL / PRIMARY CTA Buttons ONLY ─── */
+html[data-color-theme^="christmas-"]
+  :is(button, a):is(.bg-primary, .christmas-special-btn, [data-christmas-cta="true"]):not(
+    [role="switch"]
+  ):not([data-no-snow]):not(.w-8):not(.w-9):not(.h-7) {
+  position: relative;
+  overflow: visible;
+  border-color: rgba(217, 182, 116, 0.16) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(247, 240, 226, 0.34),
+    0 6px 16px -6px rgba(8, 22, 18, 0.5);
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms ease;
+}
+
+/* Sculpted SVG snowdrift cap resting cleanly along the button top rim */
+html[data-color-theme^="christmas-"]
+  :is(button, a):is(.bg-primary, .christmas-special-btn, [data-christmas-cta="true"]):not(
+    [role="switch"]
+  ):not([data-no-snow]):not(.w-8):not(.w-9):not(.h-7)::before {
+  content: "";
+  position: absolute;
+  top: -3.5px;
+  left: 8px;
+  right: 8px;
+  height: 7px;
+  pointer-events: none;
+  z-index: 2;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 10' preserveAspectRatio='none'%3E%3Cpath d='M0 6 C8 1, 18 1, 28 4.5 C38 7.5, 48 0.5, 62 3.5 C76 6.5, 86 1, 98 4 C108 6.5, 115 2, 120 5.5 L120 8 C110 9.5, 96 6.5, 84 8.5 C70 10, 56 6.5, 42 8.5 C26 10, 12 7, 0 8 Z' fill='%23F7F0E2'/%3E%3Cpath d='M2 5 C12 1.5, 22 2, 30 4.5 C42 7, 50 1.5, 63 3.5 C77 6, 87 1.8, 99 4.2 C108 6, 115 2.8, 119 5' stroke='%23FFFFFF' stroke-width='1.1' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-size: 96px 7px;
+  background-repeat: repeat-x;
+  filter: drop-shadow(0 1px 1px rgba(11, 32, 26, 0.28));
+}
+
+/* Tiny frost crystals appearing above special button on hover */
+html[data-color-theme^="christmas-"]
+  :is(button, a):is(.bg-primary, .christmas-special-btn, [data-christmas-cta="true"]):not(
+    [role="switch"]
+  ):not([data-no-snow]):not(.w-8):not(.w-9):not(.h-7)::after {
+  content: "✦ ❄ ✦";
+  position: absolute;
+  top: -13px;
+  right: 12px;
+  font-size: 8px;
+  letter-spacing: 2px;
+  color: #d9b674;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate3d(0, 4px, 0) scale(0.85);
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html[data-color-theme^="christmas-"]:not([data-reduced-motion="true"])
+    :is(button, a):is(.bg-primary, .christmas-special-btn, [data-christmas-cta="true"]):not(
+      [role="switch"]
+    ):not([data-no-snow]):not(.w-8):not(.w-9):not(.h-7):is(:hover, :focus-visible) {
+    transform: translate3d(0, -1.5px, 0);
+  }
+  html[data-color-theme^="christmas-"]:not([data-reduced-motion="true"])
+    :is(button, a):is(.bg-primary, .christmas-special-btn, [data-christmas-cta="true"]):not(
+      [role="switch"]
+    ):not([data-no-snow]):not(.w-8):not(.w-9):not(.h-7):is(:hover, :focus-visible)::after {
+    opacity: 0.92;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+/* ─── Dim-Only Surface & Card Borders (Never Bright or Glowing) ─── */
+html[data-color-theme="christmas-noir"]
+  :is(
+    .editorial-card,
+    .bento-surface,
+    .glass-card,
+    [role="dialog"],
+    dialog,
+    .atelier .exhibit,
+    [role="menu"],
+    [role="listbox"],
+    .series-christmas-card
+  ) {
+  border-color: rgba(217, 182, 116, 0.08) !important;
+  background-color: var(--surface-1);
+}
+
+html[data-color-theme="christmas-ivory"]
+  :is(
+    .editorial-card,
+    .bento-surface,
+    .glass-card,
+    [role="dialog"],
+    dialog,
+    .atelier .exhibit,
+    [role="menu"],
+    [role="listbox"],
+    .series-christmas-card
+  ) {
+  border-color: rgba(16, 60, 47, 0.09) !important;
+  background-color: var(--surface-1);
+}
+
+html[data-color-theme="christmas-noir"]
+  :is(.editorial-card, .bento-surface, .glass-card, .series-christmas-card):hover {
+  border-color: rgba(217, 182, 116, 0.12) !important;
+}
+
+html[data-color-theme="christmas-ivory"]
+  :is(.editorial-card, .bento-surface, .glass-card, .series-christmas-card):hover {
+  border-color: rgba(16, 60, 47, 0.13) !important;
+}
+
+html[data-color-theme^="christmas-"] :is(input, select, textarea, [role="tooltip"]) {
+  border-color: var(--border);
+  accent-color: var(--accent);
+}
+
+html[data-color-theme="christmas-noir"] :is(aside, footer, [data-nav-chrome]) {
+  --border: rgba(217, 182, 116, 0.08);
+  border-color: rgba(217, 182, 116, 0.08);
+}
+
+html[data-color-theme="christmas-ivory"] :is(aside, footer, [data-nav-chrome]) {
+  --border: rgba(16, 60, 47, 0.09);
+  border-color: rgba(16, 60, 47, 0.09);
+}
+
+html[data-color-theme^="christmas-"] :is(aside, footer) {
+  background-image: linear-gradient(145deg, var(--accent-secondary-soft), transparent 46%);
+}
+
+/* Surrounding Reader HUD Festive Trim (Chapter artwork stays 100% untouched) */
+html[data-color-theme="christmas-noir"] :is([data-reader-hud], [data-reader-overlay]) {
+  border-color: rgba(217, 182, 116, 0.1) !important;
+}
+html[data-color-theme="christmas-ivory"] :is([data-reader-hud], [data-reader-overlay]) {
+  border-color: rgba(16, 60, 47, 0.11) !important;
+}
+
+/* Santa Hat on Site Logo, Manga Card Ribbons & Ornament Loader (Christmas Themes Only) */
+html[data-color-theme^="christmas-"] .christmas-logo-hat {
+  display: block;
+}
+html[data-color-theme^="christmas-"] .xmas-card-ribbon {
+  display: block;
+  transform-origin: 50% 0%;
+}
+html[data-color-theme^="christmas-"] .xmas-card-star {
+  display: inline;
+}
+html[data-color-theme^="christmas-"] .xmas-hide-default-loader {
+  display: none;
+}
+html[data-color-theme^="christmas-"] .xmas-ornament-loader {
+  display: block;
+  transform-origin: 24px 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html[data-color-theme^="christmas-"]:not([data-reduced-motion="true"])
+    .series-christmas-card:hover
+    .xmas-card-ribbon {
+    animation: christmas-bell-swing 0.9s cubic-bezier(0.22, 1, 0.36, 1) 1;
+  }
+  html[data-color-theme^="christmas-"]:not([data-reduced-motion="true"])
+    .xmas-ornament-loader {
+    animation: christmas-bell-idle 3.2s ease-in-out infinite;
+  }
+  html[data-color-theme^="christmas-"]:not([data-reduced-motion="true"])
+    .xmas-ornament-snowflake {
+    animation: xmas-snowflake-spin 7s linear infinite;
+  }
+}
+
+@keyframes xmas-snowflake-spin {
+  to {
+    transform: rotate(360deg);
   }
 }
 
@@ -259,44 +571,20 @@ html[data-color-theme^="christmas-"] .winter-bough {
   content: "";
   display: block;
   width: 100%;
-  height: 52px;
-  background: url(/cosmetics/garland.svg) center top/480px auto repeat-x;
+  height: 46px;
+  background: url(/cosmetics/garland.svg) center top/460px auto repeat-x;
   pointer-events: none;
 }
-html[data-color-theme^="christmas-"]
-  :is(
-    .editorial-card,
-    .bento-surface,
-    .glass-card,
-    [role="dialog"],
-    dialog,
-    .atelier .exhibit,
-    [role="menu"],
-    [role="listbox"]
-  ) {
-  border-color: color-mix(in srgb, var(--border) 68%, #d6ac61);
-  background-color: var(--surface-1);
-}
-html[data-color-theme^="christmas-"] :is(input, select, textarea, [role="tooltip"]) {
-  border-color: var(--border);
-  accent-color: var(--accent);
-}
-html[data-color-theme^="christmas-"] :is(aside, footer, [data-nav-chrome]) {
-  --border: color-mix(in srgb, var(--border-theme) 65%, #c99e53);
-}
-html[data-color-theme^="christmas-"] :is(aside, footer) {
-  background-image: linear-gradient(140deg, var(--accent-secondary-soft), transparent 45%);
-}
+
 html[data-color-theme^="christmas-"] .folio-cover[data-tone="dark"] {
-  --folio: #0d241e;
-  --foil: #fff6dd;
+  --folio: #0b201a;
+  --foil: #f7f0e2;
 }
 html[data-color-theme^="christmas-"] .folio-cover[data-tone="light"] {
-  --folio: #faf4e5;
-  --foil: #133729;
+  --folio: #f7f0e2;
+  --foil: #103c2f;
 }
 
 body:has(.cabinet, .atelier, .winter-bough) .solstice {
-  background-image: none;
-  top: 3px;
+  background-image: url(/cosmetics/garland.svg);
 }

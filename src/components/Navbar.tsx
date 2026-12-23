@@ -142,6 +142,7 @@ export function Navbar() {
     { to: "/browse", label: "Browse", icon: BookOpen },
     { to: "/rankings", label: "Rankings", icon: Trophy },
     { to: "/leaderboard", label: "Leaderboard", icon: Crown },
+    { to: "/christmas", label: "Winter Event", icon: Sparkles },
     { to: "/recommendations", label: "For You", icon: Sparkles },
     { to: "/novels", label: "Novels", icon: BookOpen },
     { to: "/articles", label: "Articles", icon: Newspaper },
@@ -151,10 +152,10 @@ export function Navbar() {
     { label: "Home", href: "/home" },
     { label: "Browse", href: "/browse" },
     { label: "Rankings", href: "/rankings" },
+    { label: "Winter Event", href: "/christmas" },
     { label: "Novels", href: "/novels" },
     { label: "Leaderboard", href: "/leaderboard" },
     { label: "VIP", href: "/vip" },
-    { label: "Articles", href: "/articles" },
   ];
 
 

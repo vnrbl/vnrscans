@@ -17,13 +17,14 @@ type Series = {
 
 export const SeriesCard = memo(function SeriesCard({ s, rank }: { s: Series; rank?: number }) {
   const rating = s.rating_average ? Number(s.rating_average) : 0;
+  const showFestiveRibbon = rank !== undefined && rank <= 10;
 
   return (
     <Link
       to="/title/$slug"
       params={{ slug: s.slug }}
       title={s.title}
-      className="group block rounded-lg overflow-hidden border border-[var(--border)] bg-[var(--surface-1)] transition-transform duration-200 ease-out hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-text)]"
+      className="series-christmas-card group block rounded-lg overflow-hidden border border-[var(--border)] bg-[var(--surface-1)] transition-transform duration-200 ease-out hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-text)]"
     >
       <div className={`${TITLE_COVER_CLASS} relative overflow-hidden bg-[var(--surface-2)]`}>
         <OptimizedImage
@@ -32,6 +33,26 @@ export const SeriesCard = memo(function SeriesCard({ s, rank }: { s: Series; ran
           seriesId={s.id}
           className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03]"
         />
+
+        {/* Miniature cranberry-and-gold bookmark ribbon on featured titles (Christmas themes only via CSS) */}
+        {showFestiveRibbon && (
+          <svg
+            viewBox="0 0 18 26"
+            width="15"
+            height="22"
+            fill="none"
+            aria-hidden="true"
+            className="xmas-card-ribbon pointer-events-none absolute top-0 left-9 z-10 hidden"
+          >
+            <path
+              d="M1 0 H17 V24 L9 18.5 L1 24 Z"
+              fill="#A52639"
+              stroke="#D9B674"
+              strokeWidth="1.1"
+            />
+            <circle cx="9" cy="9" r="2" fill="#D9B674" />
+          </svg>
+        )}
 
         {/* Subtle bottom scrim solely for rating legibility over artwork */}
         {rating > 0 && (
@@ -48,7 +69,10 @@ export const SeriesCard = memo(function SeriesCard({ s, rank }: { s: Series; ran
         )}
 
         <div className={rank !== undefined ? "absolute right-2 top-2" : "absolute left-2 top-2"}>
-          <span className="theme-preserve-white inline-flex items-center rounded bg-black/75 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white leading-none">
+          <span className="xmas-card-badge theme-preserve-white inline-flex items-center gap-1 rounded bg-black/75 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white leading-none">
+            <span aria-hidden="true" className="xmas-card-star hidden text-[#D9B674]">
+              ✦
+            </span>
             {s.type}
           </span>
         </div>
@@ -91,7 +115,7 @@ export const SeriesCard = memo(function SeriesCard({ s, rank }: { s: Series; ran
 
 export function SeriesCardSkeleton() {
   return (
-    <div className="rounded-lg overflow-hidden border border-[var(--border)] bg-[var(--surface-1)]">
+    <div className="series-christmas-card rounded-lg overflow-hidden border border-[var(--border)] bg-[var(--surface-1)]">
       <div className={`${TITLE_COVER_CLASS} bg-[var(--surface-2)] animate-pulse`} />
       <div className="p-2.5 space-y-2">
         <div className="h-3.5 w-3/4 rounded bg-[var(--surface-2)] animate-pulse" />

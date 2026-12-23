@@ -27,7 +27,7 @@ export function StaffRoleChip({ role, className }: { role: string; className?: s
 
 export type MaterialFinish = "gold" | "silver" | "crimson" | "jade" | "astral" | "divine";
 
-const GOLD_HEX_RE = /^#(d4a64a|c99a3f|c69a42|f6df9c|f6d281|f4d793|e9bd67|b79149|bd9c5e|e5bc72|efd084|ffe0a6|f0ce7a|fceab3|d3a058|ee9654|e4ba71|e6bd84|efc694)/i;
+const GOLD_HEX_RE = /^#(d9b674|d4a64a|c99a3f|c69a42|f6df9c|f6d281|f4d793|e9bd67|b79149|bd9c5e|e5bc72|efd084|ffe0a6|f0ce7a|fceab3|d3a058|ee9654|e4ba71|e6bd84|efc694)/i;
 
 export function getMaterialFinish(item?: CosmeticItem | null): MaterialFinish | undefined {
   if (!item || item.eligibilityType === "default") return undefined;

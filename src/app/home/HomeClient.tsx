@@ -30,6 +30,14 @@ const HomeHeroCarousel = dynamic(
     ),
   }
 );
+
+const ChristmasLibraryBanner = dynamic(
+  () =>
+    import("@/components/christmas/ChristmasLibraryBanner").then(
+      (m) => m.ChristmasLibraryBanner
+    ),
+  { ssr: false }
+);
 import { OptimizedImage } from "@/components/OptimizedImage";
 import { useReaderSettings } from "@/contexts/ReaderSettingsContext";
 import { BrandLogo } from "@/components/BrandLogo";
@@ -757,7 +765,13 @@ function HomeContent({ initialData }: { initialData?: HomeInitialData }) {
           };
         });
 
-        return <><div aria-hidden className="winter-bough"/><HiveEditorialHero slides={heroSlides} /></>;
+        return (
+          <>
+            <div aria-hidden className="winter-bough" />
+            <HiveEditorialHero slides={heroSlides} />
+            <ChristmasLibraryBanner />
+          </>
+        );
       })()}
 
       {user && (

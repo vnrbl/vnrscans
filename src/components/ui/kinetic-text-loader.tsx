@@ -115,7 +115,28 @@ export function PageKineticLoader({
   className?: string;
 }) {
   return (
-    <div className={cn("min-h-[50vh] sm:min-h-[65vh] w-full flex items-center justify-center p-4", className)}>
+    <div className={cn("min-h-[50vh] sm:min-h-[65vh] w-full flex flex-col items-center justify-center gap-4 p-4", className)}>
+      {/* Festive swinging brass ornament + rotating snowflake (Christmas themes only via CSS) */}
+      <svg
+        viewBox="0 0 48 54"
+        width="44"
+        height="50"
+        fill="none"
+        aria-hidden="true"
+        className="xmas-ornament-loader hidden"
+      >
+        <line x1="24" y1="0" x2="24" y2="9" stroke="#D9B674" strokeWidth="1.4" />
+        <rect x="20" y="8" width="8" height="4" rx="1" fill="#D9B674" />
+        <circle cx="24" cy="30" r="18" fill="#103C2F" stroke="#D9B674" strokeWidth="1.4" />
+        <g className="xmas-ornament-snowflake" style={{ transformOrigin: "24px 30px" }}>
+          <g stroke="#F7F0E2" strokeWidth="1.35" strokeLinecap="round">
+            <line x1="24" y1="18" x2="24" y2="42" />
+            <line x1="13.6" y1="24" x2="34.4" y2="36" />
+            <line x1="34.4" y1="24" x2="13.6" y2="36" />
+          </g>
+          <circle cx="24" cy="30" r="2.2" fill="#D9B674" />
+        </g>
+      </svg>
       <KineticTextLoader text={text} size="md" />
     </div>
   );

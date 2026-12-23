@@ -27,6 +27,10 @@ const buttonVariants = cva(
           "bg-secondary text-secondary-foreground shadow-sm hover:bg-secondary/80",
         ghost: "hover:bg-accent hover:text-accent-foreground",
         link: "text-primary underline-offset-4 hover:underline",
+        evergreen:
+          "christmas-special-btn bg-[#103C2F] text-[#F7F0E2] border border-[#D9B674]/20 shadow-[inset_0_1px_0_rgba(217,182,116,0.34)] hover:bg-[#154C3C]",
+        cranberry:
+          "christmas-special-btn bg-[#A52639] text-[#F7F0E2] border border-[#D9B674]/20 shadow-[inset_0_1px_0_rgba(247,240,226,0.32)] hover:bg-[#B82B40]",
         liquid:
           "border-none bg-transparent p-0 text-white rounded-full shadow-[0_10px_30px_-5px_var(--accent-glow)] hover:shadow-[0_15px_35px_-4px_var(--accent-glow)]",
         animated:

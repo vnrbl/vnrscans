@@ -279,7 +279,7 @@ export function AtsuReaderHud({
           className="fixed top-0 left-0 right-0 h-[2px] z-[60] pointer-events-none bg-white/[0.04]"
         >
           <div
-            className="h-full bg-purple-500 shadow-[0_0_8px_var(--accent-glow)] transition-[width] duration-150 ease-out"
+            className="h-full bg-primary transition-[width] duration-150 ease-out"
             style={{ width: `${computedPct}%` }}
           />
         </div>

@@ -292,9 +292,14 @@ function applyGlobalAppearance(settings: ReaderSettings) {
   const isLightMode = themeDef.mode === "light";
 
   // 60% — Base Canvas, Surface Ladder, Ink & Border Tokens
-  const borderStrong = isLightMode
-    ? "rgba(24,25,29,0.24)"
-    : `color-mix(in srgb, ${primaryHex} 38%, rgba(255,255,255,0.22))`;
+  const isChristmasTheme = resolvedKey.startsWith("christmas-");
+  const borderStrong = isChristmasTheme
+    ? isLightMode
+      ? "rgba(16,60,47,0.15)"
+      : "rgba(217,182,116,0.14)"
+    : isLightMode
+      ? "rgba(24,25,29,0.24)"
+      : `color-mix(in srgb, ${primaryHex} 38%, rgba(255,255,255,0.22))`;
 
   root.style.setProperty("--bg-canvas", themeDef.bg);
   root.style.setProperty("--background", themeDef.bg);

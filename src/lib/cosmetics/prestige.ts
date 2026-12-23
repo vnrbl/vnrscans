@@ -157,8 +157,16 @@ const designs: Partial<Record<CosmeticRarity, Design[]>> = {
     ["Emerald Dominion", "Mantle", "16b884", "e5bc72", "drape", "purchase"],
     ["Throne of Doom", "Bastion", "30865b", "d8e1e2", "summon", "purchase"],
     ["Winter Wish", "Snow", "95dbff", "dfebff", "split", { eventChapters: 25, eventDays: 5 }],
-    ["Holly & Gold", "Holly", "ce3347", "efd084", "sway", { eventChapters: 40, eventDays: 8 }],
+    ["Holly & Gold", "Holly", "a52639", "d9b674", "sway", { eventChapters: 40, eventDays: 8 }],
     ["Midnight Noel", "Candle", "6689c4", "ffe0a6", "kindle", { eventChapters: 65, eventDays: 12 }],
+    [
+      "Christmas Sovereign",
+      "YuleCrown",
+      "103c2f",
+      "d9b674",
+      "ascend",
+      { eventChapters: 90, eventDays: 14 },
+    ],
   ],
 };
 const slots: Record<CosmeticSlot, string> = {

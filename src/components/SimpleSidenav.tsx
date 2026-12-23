@@ -56,6 +56,13 @@ import {
   SidenavNotificationsPanel,
   useSidenavNotifications,
 } from "@/components/notifications/SidenavNotificationsPopover";
+import {
+  FestiveAchievementIcon,
+  FestiveBellIcon,
+  FestiveBookmarkIcon,
+  FestiveShopCrownIcon,
+  FestiveWinterEventIcon,
+} from "@/components/christmas/SeasonalIcons";
 import { cn } from "@/lib/utils";
 
 const NavbarSearch = lazy(() =>
@@ -244,6 +251,8 @@ export function SimpleSidenav() {
   const curatedThemes = getAllCuratedThemes();
   const legacyThemes = getAllLegacyThemes();
   const effectiveThemeKey = migrateThemeKey(settings.colorTheme);
+  const isChristmasNav =
+    settings.themeMode !== "system" && effectiveThemeKey.startsWith("christmas-");
 
   const renderRailTooltip = (label: string, isSlim: boolean) => {
     if (!isSlim) return null;
@@ -333,7 +342,16 @@ export function SimpleSidenav() {
         {[
           { label: "Home", href: "/home", icon: Home },
           { label: "Browse", href: "/browse", icon: Compass, ext: true },
-          { label: "Rankings", href: "/rankings", icon: Trophy },
+          {
+            label: "Rankings",
+            href: "/rankings",
+            icon: isChristmasNav ? FestiveAchievementIcon : Trophy,
+          },
+          {
+            label: "Winter Event",
+            href: "/christmas",
+            icon: FestiveWinterEventIcon,
+          },
         ].map((item) => {
           const active = isActive(item.href);
           return (
@@ -390,7 +408,11 @@ export function SimpleSidenav() {
                 isSlim && "justify-center"
               )}
             >
-              <BookOpen className="h-[18px] w-[18px] shrink-0 stroke-[1.65]" />
+              {isChristmasNav ? (
+                <FestiveBookmarkIcon className="h-[18px] w-[18px] shrink-0" />
+              ) : (
+                <BookOpen className="h-[18px] w-[18px] shrink-0 stroke-[1.65]" />
+              )}
               {!isSlim && <span className="truncate">Catalog</span>}
             </button>
 
@@ -597,7 +619,11 @@ export function SimpleSidenav() {
             aria-label="Notifications and messages"
           >
             <span className="relative inline-flex shrink-0">
-              <Bell className="h-[18px] w-[18px] stroke-[1.65]" />
+              {isChristmasNav ? (
+                <FestiveBellIcon className="h-[18px] w-[18px]" />
+              ) : (
+                <Bell className="h-[18px] w-[18px] stroke-[1.65]" />
+              )}
               {isSlim && unreadCount > 0 && (
                 <span
                   className="absolute -right-1.5 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full px-1 text-[9px] font-mono font-bold leading-none tabular-nums"
@@ -884,7 +910,11 @@ export function SimpleSidenav() {
         </div>
 
         {[
-          { label: "VIP", href: "/vip", icon: Crown },
+          {
+            label: "VIP",
+            href: "/vip",
+            icon: isChristmasNav ? FestiveShopCrownIcon : Crown,
+          },
           { label: "Support", href: "/contact", icon: LifeBuoy },
           { label: "Settings", href: "/settings", icon: Settings },
         ].map((item) => {
