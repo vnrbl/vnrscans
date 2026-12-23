@@ -30,7 +30,6 @@ export async function GET(req: NextRequest) {
     db
       .from("cosmetic_entitlements")
       .select("user_id,cosmetic_id,status,grant_source,expires_at")
-      .not("cosmetic_id", "like", "p-%")
       .in("user_id", ids),
     db
       .from("user_achievements")
@@ -86,8 +85,7 @@ export async function GET(req: NextRequest) {
             ? []
             : row.featured_badge_ids.filter(
                 (k: string) =>
-                  active.has(k) ||
-                  (!k.startsWith("p-") && (adminIds.has(id) || unlockedAchievementSlugs.has(k))),
+                  active.has(k) || adminIds.has(id) || unlockedAchievementSlugs.has(k),
               ),
         hideOptionalBadges: false,
       },

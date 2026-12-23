@@ -37,6 +37,7 @@ import {
   CosmeticTagChip,
   BadgeRow,
   collectionOutfit,
+  getMaterialFinish,
 } from "@/components/cosmetics/CosmeticArt";
 import {useReaderSettings} from "@/contexts/ReaderSettingsContext";
 import {QuestProgress} from "@/components/cosmetics/QuestProgress";
@@ -574,6 +575,7 @@ export function ProfileStudio({
                 <span
                   aria-hidden="true"
                   className="exhibit-art"
+                  data-finish={getMaterialFinish(i)}
                   data-tone={mode}
                   style={{ "--dye": i.accentColor } as React.CSSProperties}
                 >

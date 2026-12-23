@@ -25,12 +25,64 @@ export function StaffRoleChip({ role, className }: { role: string; className?: s
   );
 }
 
+export type MaterialFinish = "gold" | "silver" | "crimson" | "jade" | "astral" | "divine";
+
+const GOLD_HEX_RE = /^#(d4a64a|c99a3f|c69a42|f6df9c|f6d281|f4d793|e9bd67|b79149|bd9c5e|e5bc72|efd084|ffe0a6|f0ce7a|fceab3|d3a058|ee9654|e4ba71|e6bd84|efc694)/i;
+
+export function getMaterialFinish(item?: CosmeticItem | null): MaterialFinish | undefined {
+  if (!item || item.eligibilityType === "default") return undefined;
+  const hay = `${item.id} ${item.collection} ${item.name}`.toLowerCase();
+  const colors = `${item.accentColor || ""} ${item.secondaryColor || ""}`;
+
+  if (
+    /sovereign|founder|gilded|eternal[\s-]archive|supreme[\s-]god|holly|saffron|emerald[\s-]dominion|timekeeper|midnight[\s-]noel|lantern|copper/.test(
+      hay,
+    ) ||
+    GOLD_HEX_RE.test(item.accentColor || "")
+  ) {
+    return "gold";
+  }
+  if (item.rarity === "divine" || /divine|celestial|primordial|heavenly|aurora/.test(hay)) {
+    return "divine";
+  }
+  if (/crimson|empress|regent|ruby|eternal[\s-]god|ember|sabre/.test(hay)) {
+    return "crimson";
+  }
+  if (/jade|supporter|emerald|ascendant[\s-]god|reed|cedar|pearl|sunken|iron[\s-]oath/.test(hay)) {
+    return "jade";
+  }
+  if (
+    GOLD_HEX_RE.test(colors) ||
+    item.rarity === "god_emperor" ||
+    item.rarity === "legendary"
+  ) {
+    return "gold";
+  }
+  if (/astral|abyssal|violet|storm|owl|eclipse|void|lotus/.test(hay) || item.rarity === "epic" || item.rarity === "mythic") {
+    return "astral";
+  }
+  return "silver";
+}
+
+function getLegacyFinish(decorationId?: string | null): MaterialFinish | undefined {
+  if (!decorationId) return undefined;
+  if (/^(gold|bronze)$/.test(decorationId)) return "gold";
+  if (/^(divine|creator)$/.test(decorationId)) return "divine";
+  if (/^(fire|asura|sakura)$/.test(decorationId)) return "crimson";
+  if (/^(qi|neon)$/.test(decorationId)) return "jade";
+  if (/^(cyber|abyss|glitch|shadow|system)$/.test(decorationId)) return "astral";
+  if (/^(silver|platinum|iron)$/.test(decorationId)) return "silver";
+  return undefined;
+}
+
 export function AchievementBadgeMedallion({
   rarity,
   name,
   svgOverride,
   size = 32,
   locked = false,
+  finish,
+  live = false,
   className,
 }: {
   rarity: CosmeticRarity;
@@ -38,6 +90,8 @@ export function AchievementBadgeMedallion({
   svgOverride?: string | null;
   size?: number;
   locked?: boolean;
+  finish?: MaterialFinish;
+  live?: boolean;
   className?: string;
 }) {
   const meta = RARITY_META[rarity] || RARITY_META.common;
@@ -46,20 +100,38 @@ export function AchievementBadgeMedallion({
     size <= 34 && asset.startsWith("/cosmetics/svg/")
       ? asset.replace(".svg", "-compact.svg")
       : asset;
+  const resolvedFinish =
+    finish ||
+    (rarity === "legendary" || rarity === "god_emperor"
+      ? "gold"
+      : rarity === "divine"
+        ? "divine"
+        : rarity === "mythic"
+          ? "crimson"
+          : rarity === "epic"
+            ? "astral"
+            : undefined);
 
   return (
-    <img
-      src={src}
-      alt={name}
-      title={`${name} (${meta.label})`}
-      width={size}
-      height={size}
-      loading="eager"
-      decoding="async"
-      draggable={false}
-      className={cn("shrink-0 select-none transition-opacity", locked && "opacity-85", className)}
+    <span
+      className={cn("folio-medal-wrap", className)}
+      data-finish={!locked ? resolvedFinish : undefined}
+      data-live={!locked && live ? "true" : undefined}
       style={{ width: size, height: size }}
-    />
+    >
+      <img
+        src={src}
+        alt={name}
+        title={`${name} (${meta.label})`}
+        width={size}
+        height={size}
+        loading="eager"
+        decoding="async"
+        draggable={false}
+        className={cn("shrink-0 select-none transition-opacity", locked && "opacity-85")}
+        style={{ width: size, height: size }}
+      />
+    </span>
   );
 }
 
@@ -118,8 +190,15 @@ export function AvatarWithDecoration({
   const src = legacy
     ? "/cosmetics/svg/archive-" + decorationId + (size <= 48 ? "-compact" : "") + ".svg"
     : asset(item, size <= 48);
+  const finish = getMaterialFinish(item) || (legacy ? getLegacyFinish(decorationId) : undefined);
+  const isLive = Boolean(src && finish && !staticOnly && size >= 56);
   return (
-    <span className={cn("folio-face", className)} style={{ width: size, height: size }}>
+    <span
+      className={cn("folio-face", className)}
+      data-finish={finish}
+      data-live={isLive ? "true" : undefined}
+      style={{ width: size, height: size }}
+    >
       <span className={cn("folio-mask", !src && "folio-unframed")}>{children}</span>
       {src && (
         <img
@@ -127,9 +206,10 @@ export function AvatarWithDecoration({
           src={src}
           alt=""
           decoding="async"
-          className={item?.animated && !staticOnly && size > 48 ? "folio-enter" : ""}
+          className={cn("folio-halo-art", item?.animated && !staticOnly && size > 48 && "folio-enter")}
         />
       )}
+      {isLive && <span aria-hidden="true" className="folio-halo-sheen" />}
     </span>
   );
 }
@@ -200,14 +280,25 @@ export function ProfileFrameShell({
     [frame?.assetSvg, fx?.assetSvg, featured && featured.id].filter(Boolean).join(":"),
     compact || staticOnly,
   );
+  const finish =
+    getMaterialFinish(frame) || getMaterialFinish(fx) || getMaterialFinish(featured || undefined);
+  const isLive = Boolean(finish && !compact && !staticOnly);
   return (
-    <div ref={ref} className={cn("folio-shell", compact && "folio-mini", className)}>
+    <div
+      ref={ref}
+      className={cn("folio-shell", compact && "folio-mini", className)}
+      data-finish={finish}
+      data-live={isLive ? "true" : undefined}
+    >
       {children}
       <span
         aria-hidden
         className="folio-fittings"
+        data-finish={finish}
+        data-live={isLive ? "true" : undefined}
         style={{ borderColor: frame?.assetSvg ? frame.accentColor : "transparent" }}
       >
+        {frame?.assetSvg && isLive && <span aria-hidden="true" className="folio-frame-sheen" />}
         {frame?.assetSvg && (
           <>
             {[0, 1, 2, 3].map((n) => (
@@ -257,7 +348,9 @@ export function NameplateBanner({
   compact?: boolean;
   mode?: Mode;
 }) {
-  const src = asset(itemFor(nameplateId, "nameplate"), compact);
+  const plateItem = itemFor(nameplateId, "nameplate");
+  const src = asset(plateItem, compact);
+  const finish = getMaterialFinish(plateItem);
   return (
     <span
       className={cn(
@@ -266,6 +359,8 @@ export function NameplateBanner({
         src && compact && "folio-narrow",
         className,
       )}
+      data-finish={src ? finish : undefined}
+      data-live={src && !compact ? "true" : undefined}
       data-tone={src ? "dark" : mode}
       style={src ? { borderImageSource: "url(" + src + ")" } : undefined}
     >
@@ -287,11 +382,14 @@ export function StyledDisplayName({
   compact?: boolean;
 }) {
   const item = itemFor(styleId, "name_style"),
-    style = item?.nameStyle;
+    style = item?.nameStyle,
+    finish = getMaterialFinish(item);
   return (
     <span
       className={cn("folio-letter", className)}
       data-font={style?.fontClass}
+      data-finish={finish}
+      data-live={finish && !compact ? "true" : undefined}
       data-tone={mode}
       style={{ "--night": style?.colorDark, "--day": style?.colorLight } as React.CSSProperties}
     >
@@ -327,8 +425,9 @@ export function CosmeticTagChip({
   className?: string;
 }) {
   const i = itemFor(tagId, "tag");
+  const finish = getMaterialFinish(i);
   return i ? (
-    <span className={cn("folio-tag", className)}>
+    <span className={cn("folio-tag", className)} data-finish={finish} data-live="true">
       <img alt="" src={asset(i, true)} />
       {i.rank ? (labels?.[i.rank] ?? "Rank #" + i.rank) : i.displayLabel}
     </span>
@@ -344,8 +443,9 @@ export function CosmeticTitleLine({
   className?: string;
 }) {
   const i = itemFor(titleId, "title");
+  const finish = getMaterialFinish(i);
   return i ? (
-    <span className={cn("folio-title", className)}>
+    <span className={cn("folio-title", className)} data-finish={finish} data-live="true">
       <img alt="" src={asset(i)} />
       {i.rank ? (labels?.[i.rank] ?? "Rank #" + i.rank) : i.displayLabel}
       <img alt="" src={asset(i)} />
@@ -357,9 +457,10 @@ export function BadgeRow({ outfit, size = 36 }: { outfit?: Outfit; size?: number
   return (
     <span className="folio-pins">
       {outfit.featuredBadgeIds.map((id) => {
+        const catItem = COSMETIC_MAP.get(id);
         const i =
           itemFor(id, "achievement_badge") || ACHIEVEMENT_CATALOG.find((a) => a.slug === id);
-        const place = COSMETIC_MAP.get(id)?.rank;
+        const place = catItem?.rank;
         const rankLabel = place && outfit.rankLabels?.[place];
         return i ? (
           <span key={id} className="folio-insignia">
@@ -367,10 +468,12 @@ export function BadgeRow({ outfit, size = 36 }: { outfit?: Outfit; size?: number
               key={id}
               rarity={i.rarity}
               name={rankLabel || i.name}
+              finish={getMaterialFinish(catItem)}
+              live={size >= 30}
               svgOverride={
                 "slug" in i && !COSMETIC_MAP.has(id)
                   ? "/cosmetics/svg/achievement-" + i.slug + ".svg"
-                  : COSMETIC_MAP.get(id)?.assetSvg
+                  : catItem?.assetSvg
               }
               size={size}
             />

@@ -108,7 +108,7 @@ test("Revoked entitlements override achievement or VIP eligibility", () => {
   assert.equal(res.eligible, false);
 });
 
-test("Admins retain archive access but prestige needs independent proof", () => {
+test("Server-verified admins have 100% of active cosmetics unlocked including paid & prestige sets", () => {
   const adminCtx = {
     unlockedAchievementSlugs: new Set<string>(),
     explicitEntitlementIds: new Set<string>(),
@@ -119,15 +119,20 @@ test("Admins retain archive access but prestige needs independent proof", () => 
 
   for (const item of COSMETIC_CATALOG.filter((c) => c.isActive)) {
     const adminRes = evaluateCosmeticEligibility(item, adminCtx);
-    assert.equal(adminRes.eligible, !item.edition, `Unexpected admin access for ${item.id}`);
+    assert.equal(adminRes.eligible, true, `Expected admin access for ${item.id}`);
   }
+
+  const paidFrame = COSMETIC_MAP.get("p-emerald-dominion-profile_frame")!;
+  assert.ok(paidFrame, "Paid prestige frame must exist");
+  assert.equal(evaluateCosmeticEligibility(paidFrame, adminCtx).eligible, true);
+  assert.equal(evaluateCosmeticEligibility(paidFrame, nonAdminCtx).eligible, false);
 
   const founderFrame = COSMETIC_MAP.get("frame-vip-sovereign-archive")!;
   assert.equal(evaluateCosmeticEligibility(founderFrame, nonAdminCtx).eligible, false);
 
   const equipped = {
     ...DEFAULT_EQUIPPED_COSMETICS,
-    profileFrameId: "frame-vip-sovereign-archive",
+    profileFrameId: "p-emerald-dominion-profile_frame",
     featuredBadgeIds: ["eternal-reader"],
   };
   assert.equal(sanitizeEquippedForEligibility(equipped, adminCtx).strippedIds.length, 0);

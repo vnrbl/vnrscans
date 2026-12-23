@@ -80,15 +80,31 @@ export function useReveal(signature: string, identity: string, disabled: boolean
               [
                 { opacity: 1, transform: "none" },
                 {
-                  opacity: 0.88,
-                  transform: "translateY(" + (i % 2 ? 1 : -1) * 1.6 + "px) scale(1.012)",
+                  opacity: 0.94,
+                  transform: "translateY(" + (i % 2 ? 1 : -1) * 2.8 + "px) scale(1.026)",
                 },
                 { opacity: 1, transform: "none" },
               ],
               {
                 iterations: Infinity,
                 delay: duration + i * 64,
-                duration: 6000 + (seed % 3000),
+                duration: 4400 + (seed % 2200),
+                easing: "ease-in-out",
+              },
+            ),
+          );
+        if (target.matches(".folio-face > img"))
+          animations.push(
+            target.animate(
+              [
+                { transform: "none" },
+                { transform: "scale(1.022) rotate(" + (seed % 2 ? 1.1 : -1.1) + "deg)" },
+                { transform: "none" },
+              ],
+              {
+                iterations: Infinity,
+                delay: duration + 120,
+                duration: 5200 + (seed % 1800),
                 easing: "ease-in-out",
               },
             ),

@@ -197,6 +197,8 @@ html[data-theme-mode="light"] .atelier {
   flex-direction: column;
 }
 .exhibit-art {
+  position: relative;
+  overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -212,6 +214,39 @@ html[data-theme-mode="light"] .atelier {
   color: var(--foil);
   padding: 15px 8px 6px;
   font-size: 14px;
+}
+.exhibit-art[data-finish]::after {
+  content: "";
+  position: absolute;
+  inset: -20% -60%;
+  pointer-events: none;
+  background: linear-gradient(
+    112deg,
+    transparent 38%,
+    var(--sheen-edge, rgba(255, 255, 255, 0.14)) 45%,
+    var(--sheen-core, rgba(255, 250, 224, 0.82)) 50%,
+    var(--sheen-mid, rgba(246, 208, 114, 0.44)) 54%,
+    transparent 62%
+  );
+  mix-blend-mode: screen;
+  opacity: 0;
+  transform: translate3d(-85%, 0, 0);
+  transition: transform 0.85s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+}
+.exhibit-art > * {
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-reduced-motion="true"]) .exhibit:is(:hover, :focus-visible) .exhibit-art[data-finish]::after {
+    opacity: 0.9;
+    transform: translate3d(85%, 0, 0);
+  }
+  html:not([data-reduced-motion="true"]) .exhibit:is(:hover, :focus-visible) .exhibit-art > * {
+    transform: translateY(-2px) scale(1.035);
+  }
+  html:not([data-reduced-motion="true"]) .exhibit[data-selected="true"] .exhibit-art[data-finish]::after {
+    animation: metallic-plate-sweep 5.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
 }
 .exhibit-art > .folio-face {
   filter: drop-shadow(0 6px 7px #08091944);

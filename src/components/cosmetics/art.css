@@ -405,3 +405,352 @@ html[data-theme-mode="light"] .folio-plate .folio-letter[data-font] {
   border: 1px solid var(--border);
   border-radius: 8px;
 }
+
+/* ─────────────────────────────────────────────────────────────────────────────
+ * Material-Aware 24K Gold & Metallic Specular Sheen System (GPU Composite-Only)
+ * ───────────────────────────────────────────────────────────────────────────── */
+[data-finish="gold"] {
+  --sheen-core: rgba(255, 251, 228, 0.92);
+  --sheen-mid: rgba(246, 208, 114, 0.58);
+  --sheen-edge: rgba(212, 166, 74, 0.22);
+  --sheen-aura: rgba(235, 188, 88, 0.26);
+}
+[data-finish="divine"] {
+  --sheen-core: rgba(255, 254, 245, 0.95);
+  --sheen-mid: rgba(164, 238, 224, 0.58);
+  --sheen-edge: rgba(196, 181, 253, 0.3);
+  --sheen-aura: rgba(147, 228, 216, 0.28);
+}
+[data-finish="crimson"] {
+  --sheen-core: rgba(255, 241, 242, 0.9);
+  --sheen-mid: rgba(253, 164, 175, 0.54);
+  --sheen-edge: rgba(225, 29, 72, 0.24);
+  --sheen-aura: rgba(244, 63, 94, 0.22);
+}
+[data-finish="jade"] {
+  --sheen-core: rgba(254, 249, 226, 0.88);
+  --sheen-mid: rgba(110, 231, 183, 0.5);
+  --sheen-edge: rgba(215, 178, 123, 0.26);
+  --sheen-aura: rgba(52, 211, 153, 0.2);
+}
+[data-finish="astral"] {
+  --sheen-core: rgba(248, 250, 255, 0.9);
+  --sheen-mid: rgba(199, 210, 254, 0.54);
+  --sheen-edge: rgba(250, 224, 150, 0.24);
+  --sheen-aura: rgba(129, 140, 248, 0.22);
+}
+[data-finish="silver"] {
+  --sheen-core: rgba(255, 255, 255, 0.88);
+  --sheen-mid: rgba(226, 232, 240, 0.48);
+  --sheen-edge: rgba(148, 163, 184, 0.2);
+  --sheen-aura: rgba(226, 232, 240, 0.16);
+}
+
+/* Subtle metallic rim luster on sculpted hardware */
+.folio-fittings[data-finish] img,
+.folio-face[data-finish][data-live="true"] > .folio-halo-art {
+  filter: drop-shadow(0 2px 6px var(--sheen-aura, transparent));
+}
+
+/* 1. Profile Frame Rim & Bevel Specular Sweep */
+.folio-frame-sheen {
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 5;
+  /* Mask restricts the metallic reflection strictly to the outer 18px frame bevel & crest zone */
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  padding: 18px;
+}
+.folio-frame-sheen::after {
+  content: "";
+  position: absolute;
+  inset: -40% -80%;
+  background: linear-gradient(
+    112deg,
+    transparent 38%,
+    var(--sheen-edge) 44%,
+    var(--sheen-mid) 48%,
+    var(--sheen-core) 50%,
+    var(--sheen-mid) 52%,
+    transparent 56%,
+    var(--sheen-core) 58.5%,
+    transparent 63%
+  );
+  transform: translate3d(-65%, 0, 0);
+  will-change: transform;
+}
+
+/* 2. Avatar Ring / Winged Crest Annular Specular Glint (never touches center face!) */
+.folio-halo-sheen {
+  position: absolute;
+  inset: -24%;
+  pointer-events: none;
+  z-index: 3;
+  border-radius: 50%;
+  overflow: hidden;
+  -webkit-mask-image: radial-gradient(
+    closest-side,
+    transparent 49%,
+    rgba(0, 0, 0, 0.92) 55%,
+    #000 76%,
+    transparent 93%
+  );
+  mask-image: radial-gradient(
+    closest-side,
+    transparent 49%,
+    rgba(0, 0, 0, 0.92) 55%,
+    #000 76%,
+    transparent 93%
+  );
+  mix-blend-mode: screen;
+}
+.folio-halo-sheen::after {
+  content: "";
+  position: absolute;
+  inset: -30%;
+  background: linear-gradient(
+    118deg,
+    transparent 36%,
+    var(--sheen-edge) 44%,
+    var(--sheen-core) 50%,
+    var(--sheen-mid) 54%,
+    transparent 62%
+  );
+  transform: translate3d(-85%, -15%, 0);
+  will-change: transform;
+}
+
+/* 3. Nameplate Foil Sweep */
+.folio-plate[data-finish][data-live="true"] {
+  position: relative;
+  overflow: hidden;
+}
+.folio-plate[data-finish][data-live="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    108deg,
+    transparent 32%,
+    var(--sheen-edge) 45%,
+    var(--sheen-core) 50%,
+    var(--sheen-mid) 54%,
+    transparent 66%
+  );
+  mix-blend-mode: screen;
+  opacity: 0.72;
+  transform: translate3d(-135%, 0, 0);
+  will-change: transform;
+}
+
+/* 4. Burnished 24K Gold & Metallic Display Name Foil */
+.folio-letter[data-finish="gold"][data-live="true"] bdi {
+  background-image: linear-gradient(
+    100deg,
+    #d6a74a 0%,
+    #f9e5a1 28%,
+    #fffdf0 46%,
+    #cfa03f 64%,
+    #f8df95 85%,
+    #d6a74a 100%
+  );
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 1px 6px rgba(212, 166, 74, 0.25));
+}
+html[data-theme-mode="light"] .folio-letter[data-finish="gold"][data-live="true"]:not(.folio-plate *) bdi,
+[data-tone="light"] .folio-letter[data-finish="gold"][data-live="true"]:not(.folio-plate *) bdi {
+  background-image: linear-gradient(
+    100deg,
+    #7c5310 0%,
+    #b78223 30%,
+    #d8a43a 50%,
+    #855912 72%,
+    #b78223 100%
+  );
+  filter: none;
+}
+.folio-letter[data-finish="divine"][data-live="true"] bdi {
+  background-image: linear-gradient(
+    100deg,
+    #9cefe0 0%,
+    #ffffff 36%,
+    #d3c4ff 66%,
+    #9cefe0 100%
+  );
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+html[data-theme-mode="light"] .folio-letter[data-finish="divine"][data-live="true"]:not(.folio-plate *) bdi,
+[data-tone="light"] .folio-letter[data-finish="divine"][data-live="true"]:not(.folio-plate *) bdi {
+  background-image: linear-gradient(100deg, #155e63 0%, #4f46e5 50%, #155e63 100%);
+}
+
+/* 5. Tag Chip & Medallion Metallic Glint */
+.folio-tag[data-finish][data-live="true"],
+.folio-medal-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.folio-tag[data-finish][data-live="true"] {
+  border-radius: 6px;
+}
+.folio-medal-wrap {
+  border-radius: 50%;
+  flex: none;
+}
+.folio-tag[data-finish][data-live="true"]::after,
+.folio-medal-wrap[data-finish][data-live="true"]::after {
+  content: "";
+  position: absolute;
+  inset: -15%;
+  pointer-events: none;
+  background: linear-gradient(
+    115deg,
+    transparent 34%,
+    var(--sheen-mid) 47%,
+    var(--sheen-core) 50%,
+    transparent 62%
+  );
+  mix-blend-mode: screen;
+  transform: translate3d(-140%, 0, 0);
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-reduced-motion="true"]) .folio-frame-sheen::after {
+    animation: metallic-frame-sweep 5.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+  html:not([data-reduced-motion="true"]) .folio-halo-sheen::after {
+    animation: metallic-halo-sweep 4.6s cubic-bezier(0.22, 1, 0.36, 1) 0.4s infinite;
+  }
+  html:not([data-reduced-motion="true"]) .folio-plate[data-finish][data-live="true"]::after {
+    animation: metallic-plate-sweep 5.4s cubic-bezier(0.22, 1, 0.36, 1) 0.9s infinite;
+  }
+  html:not([data-reduced-motion="true"]) .folio-letter[data-finish="gold"][data-live="true"] bdi,
+  html:not([data-reduced-motion="true"]) .folio-letter[data-finish="divine"][data-live="true"] bdi {
+    animation: metallic-text-foil 4.8s ease-in-out infinite;
+  }
+  html:not([data-reduced-motion="true"]) .folio-tag[data-finish][data-live="true"]::after,
+  html:not([data-reduced-motion="true"]) .folio-medal-wrap[data-finish][data-live="true"]::after {
+    animation: metallic-plate-sweep 6s cubic-bezier(0.22, 1, 0.36, 1) 1.4s infinite;
+  }
+  html:not([data-reduced-motion="true"]) .folio-title[data-finish][data-live="true"] img:first-child {
+    animation: filigree-pulse-left 4.2s ease-in-out infinite;
+  }
+  html:not([data-reduced-motion="true"]) .folio-title[data-finish][data-live="true"] img:last-child {
+    animation: filigree-pulse-right 4.2s ease-in-out infinite;
+  }
+}
+
+@keyframes metallic-frame-sweep {
+  0%,
+  12% {
+    transform: translate3d(-65%, 0, 0);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.95;
+  }
+  52% {
+    transform: translate3d(65%, 0, 0);
+    opacity: 0.95;
+  }
+  60%,
+  100% {
+    transform: translate3d(68%, 0, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes metallic-halo-sweep {
+  0%,
+  18% {
+    transform: translate3d(-85%, -15%, 0);
+    opacity: 0;
+  }
+  26% {
+    opacity: 0.95;
+  }
+  58% {
+    transform: translate3d(85%, 15%, 0);
+    opacity: 0.9;
+  }
+  66%,
+  100% {
+    transform: translate3d(90%, 18%, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes metallic-plate-sweep {
+  0%,
+  24% {
+    transform: translate3d(-140%, 0, 0);
+    opacity: 0;
+  }
+  32% {
+    opacity: 0.85;
+  }
+  64% {
+    transform: translate3d(145%, 0, 0);
+    opacity: 0.85;
+  }
+  72%,
+  100% {
+    transform: translate3d(150%, 0, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes metallic-text-foil {
+  0%,
+  100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+@keyframes filigree-pulse-left {
+  0%,
+  100% {
+    transform: translateX(0) scale(1);
+    opacity: 0.9;
+  }
+  50% {
+    transform: translateX(-1.5px) scale(1.06);
+    opacity: 1;
+  }
+}
+
+@keyframes filigree-pulse-right {
+  0%,
+  100% {
+    transform: translateX(0) scale(1);
+    opacity: 0.9;
+  }
+  50% {
+    transform: translateX(1.5px) scale(1.06);
+    opacity: 1;
+  }
+}

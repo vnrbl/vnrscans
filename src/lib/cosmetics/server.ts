@@ -357,7 +357,7 @@ export async function saveEquippedCosmetics(
     );
     if (
       !badge &&
-      (!isAdmin || !ACHIEVEMENT_CATALOG.some((a) => a.slug === id)) &&
+      !isAdmin &&
       !current.achievements.some((a) => a.definition.slug === id && a.unlocked)
     )
       return { ok: false, status: 403, error: "Badge not earned." };
