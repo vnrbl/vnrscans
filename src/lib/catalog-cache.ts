@@ -98,127 +98,75 @@ async function loadChapterFullData(seriesSlug: string, chapterSlug: string) {
   }
 
   let chapter: any = null;
+  let siblingsPreloaded: any[] | null = null;
 
-  // 2. If series is resolved, look up chapter within that series
+  // 2. If series is resolved, look up chapter strictly within that series.
+  //    Never use substring ilike (%chapter-1% would match chapter-181) or
+  //    cross-series global fallbacks (could serve another series' chapter).
   if (series) {
-    // 2a. Match exact series_id and chapter slug (use limit(1) to avoid PGRST116)
-    const { data: chExact } = await supabase
-      .from("chapters")
-      .select(`
-        *,
-        series:series_id (
-          id,
-          slug,
-          title,
-          cover_url,
-          type,
-          description
-        )
-      `)
-      .eq("series_id", series.id)
-      .eq("slug", chapterSlug)
-      .limit(1);
+    const chSelect = `
+      *,
+      series:series_id (
+        id,
+        slug,
+        title,
+        cover_url,
+        type,
+        description
+      )
+    `;
 
-    if (chExact && chExact.length > 0) {
-      chapter = chExact[0];
-    } else {
-      // 2b. Try partial slug match within series
-      const { data: chPartial } = await supabase
+    const match =
+      chapterSlug.match(/chapter[_-]?([0-9]+(?:\.[0-9]+)?)/i) ||
+      chapterSlug.match(/^([0-9]+(?:\.[0-9]+)?)$/);
+    const parsedNum = match ? parseFloat(match[1]) : null;
+
+    const [exactRes, numRes, siblingsRes] = await Promise.all([
+      supabase
         .from("chapters")
-        .select(`
-          *,
-          series:series_id (
-            id,
-            slug,
-            title,
-            cover_url,
-            type,
-            description
-          )
-        `)
+        .select(chSelect)
         .eq("series_id", series.id)
-        .ilike("slug", `%${chapterSlug}%`)
-        .limit(1);
-
-      if (chPartial && chPartial.length > 0) {
-        chapter = chPartial[0];
-      } else {
-        // 2c. Try chapter number match within series
-        const match =
-          chapterSlug.match(/chapter[_-]?([0-9]+(?:\.[0-9]+)?)/i) ||
-          chapterSlug.match(/^([0-9]+(?:\.[0-9]+)?)$/);
-        if (match) {
-          const num = parseFloat(match[1]);
-          const { data: chByNum } = await supabase
+        .eq("slug", chapterSlug)
+        .limit(1),
+      parsedNum != null && !Number.isNaN(parsedNum)
+        ? supabase
             .from("chapters")
-            .select(`
-              *,
-              series:series_id (
-                id,
-                slug,
-                title,
-                cover_url,
-                type,
-                description
-              )
-            `)
+            .select(chSelect)
             .eq("series_id", series.id)
-            .eq("chapter_number", num)
+            .eq("chapter_number", parsedNum)
             .order("created_at", { ascending: false })
-            .limit(1);
+            .limit(1)
+        : Promise.resolve({ data: null }),
+      supabase
+        .from("chapters")
+        .select("id,slug,chapter_number,title,scanlation_group")
+        .eq("series_id", series.id)
+        .in("status", ["published", "scheduled"])
+        .order("chapter_number", { ascending: true }),
+    ]);
 
-          if (chByNum && chByNum.length > 0) {
-            chapter = chByNum[0];
-          }
-        }
-      }
-    }
-  }
+    siblingsPreloaded = siblingsRes.data ?? [];
 
-  // 3. Global fallback if series was not found or chapter wasn't found in series
-  if (!chapter) {
-    const { data: chGlobal } = await supabase
-      .from("chapters")
-      .select(`
-        *,
-        series:series_id (
-          id,
-          slug,
-          title,
-          cover_url,
-          type,
-          description
-        )
-      `)
-      .eq("slug", chapterSlug)
-      .limit(1);
-
-    if (chGlobal && chGlobal.length > 0) {
-      chapter = chGlobal[0];
+    if (exactRes.data && exactRes.data.length > 0) {
+      chapter = exactRes.data[0];
+    } else if (numRes.data && numRes.data.length > 0) {
+      chapter = numRes.data[0];
     }
   }
 
   if (!chapter) return null;
 
-  // In parallel, fetch chapter pages and sibling chapters for instant navigation
-  const [pagesRes, siblingsRes] = await Promise.all([
-    supabase
-      .from("chapter_pages")
-      .select("id,page_number,image_url")
-      .eq("chapter_id", chapter.id)
-      .order("page_number"),
-    supabase
-      .from("chapters")
-      .select("id,slug,chapter_number,title,scanlation_group")
-      .eq("series_id", chapter.series_id)
-      .in("status", ["published", "scheduled"])
-      .order("chapter_number", { ascending: true }),
-  ]);
+  // Fetch chapter pages with exact intrinsic dimensions for zero-CLS rendering
+  const pagesRes = await supabase
+    .from("chapter_pages")
+    .select("id,page_number,image_url,width,height")
+    .eq("chapter_id", chapter.id)
+    .order("page_number");
 
   return {
     chapter,
     pages: pagesRes.data ?? [],
-    siblings: siblingsRes.data ?? [],
+    siblings: siblingsPreloaded ?? [],
   };
 }
 
