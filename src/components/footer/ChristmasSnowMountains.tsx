@@ -30,13 +30,28 @@ export function ChristmasSnowMountains({
           "linear-gradient(180deg, transparent 0%, rgba(0,0,0,0.4) 18%, #000 48%, #000 100%)",
       }}
     >
-      <img
-        src="/brand/christmas-snow-mountains-ai.jpg?v=ai1"
-        alt=""
-        loading="lazy"
-        decoding="async"
-        className="h-full w-full object-cover object-[center_64%] opacity-90 contrast-105 brightness-95"
-      />
+      <picture>
+        <source
+          type="image/avif"
+          srcSet="/brand/opt/christmas-snow-mountains-960.avif 960w, /brand/opt/christmas-snow-mountains-1920.avif 1920w"
+          sizes="100vw"
+        />
+        <source
+          type="image/webp"
+          srcSet="/brand/opt/christmas-snow-mountains-960.webp 960w, /brand/opt/christmas-snow-mountains-1920.webp 1920w"
+          sizes="100vw"
+        />
+        <img
+          src="/brand/opt/christmas-snow-mountains-960.webp"
+          width={1920}
+          height={800}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          fetchPriority="low"
+          className="h-full w-full object-cover object-[center_64%] opacity-90 contrast-105 brightness-95"
+        />
+      </picture>
       {/* Subtle twilight canopy + seamless bottom obsidian base blend */}
       <div
         className="absolute inset-0"

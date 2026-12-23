@@ -81,7 +81,23 @@ export function MarkopoloFooter() {
       >
         <div className="flex items-center gap-3 sm:gap-5 px-4 whitespace-nowrap">
           <img
-            src={liveSettings.logoUrl || "/brand/logo-crest.png?v=crimson1"}
+            src={
+              !liveSettings.logoUrl || liveSettings.logoUrl.startsWith("/brand/logo-crest.png")
+                ? "/brand/opt/logo-crest-192.webp"
+                : liveSettings.logoUrl
+            }
+            srcSet={
+              !liveSettings.logoUrl ||
+              liveSettings.logoUrl.startsWith("/brand/logo-crest.png") ||
+              liveSettings.logoUrl.startsWith("/brand/opt/logo-crest-")
+                ? "/brand/opt/logo-crest-96.webp 96w, /brand/opt/logo-crest-192.webp 192w, /brand/opt/logo-crest-384.webp 384w"
+                : undefined
+            }
+            sizes="(max-width: 640px) 48px, 96px"
+            width={96}
+            height={96}
+            loading="lazy"
+            decoding="async"
             alt=""
             className="h-[clamp(2.4rem,6.8vw,6rem)] w-[clamp(2.4rem,6.8vw,6rem)] rounded-full object-cover opacity-45 shrink-0 ring-1 ring-primary/30"
             style={{ filter: "drop-shadow(0 0 24px var(--accent-glow))" }}
@@ -98,7 +114,24 @@ export function MarkopoloFooter() {
         className="pointer-events-none absolute inset-0 z-0"
       >
         <img
-          src={liveSettings.footerBgUrl || "/brand/mommyscans-footer-bg.jpg?v=manhwa2k"}
+          src={
+            !liveSettings.footerBgUrl || liveSettings.footerBgUrl.startsWith("/brand/mommyscans-footer-bg.jpg")
+              ? "/brand/opt/mommyscans-footer-bg-960.webp"
+              : liveSettings.footerBgUrl
+          }
+          srcSet={
+            !liveSettings.footerBgUrl ||
+            liveSettings.footerBgUrl.startsWith("/brand/mommyscans-footer-bg.jpg") ||
+            liveSettings.footerBgUrl.startsWith("/brand/opt/mommyscans-footer-bg-")
+              ? "/brand/opt/mommyscans-footer-bg-960.webp 960w, /brand/opt/mommyscans-footer-bg-1920.webp 1920w"
+              : undefined
+          }
+          sizes="100vw"
+          width={1920}
+          height={1080}
+          loading="lazy"
+          decoding="async"
+          fetchPriority="low"
           alt=""
           className="h-full w-full object-cover object-top opacity-50 contrast-110 brightness-90"
         />

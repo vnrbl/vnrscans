@@ -66,10 +66,10 @@ export const DEFAULT_LIVE_SITE_SETTINGS: LiveSiteSettings = {
   dmcaEmail: TEMPLATE_CONFIG.dmcaEmail,
   discordUrl: TEMPLATE_CONFIG.socials.discord || "https://discord.com",
   twitterUrl: TEMPLATE_CONFIG.socials.twitter || "https://x.com",
-  logoUrl: "/brand/logo-crest.png?v=crimson1",
+  logoUrl: "/brand/opt/logo-crest-192.webp",
   heroBannerUrl: "/brand/mommyscans-hero.jpg?v=manhwa2k",
-  footerBgUrl: "/brand/mommyscans-footer-bg.jpg?v=manhwa2k",
-  siteAmbientBgUrl: "/brand/mommyscans-footer-bg.jpg?v=manhwa2k",
+  footerBgUrl: "/brand/opt/mommyscans-footer-bg-960.webp",
+  siteAmbientBgUrl: "/brand/opt/mommyscans-footer-bg-960.webp",
   enableAmbientBg: true,
   seoTitle: `${TEMPLATE_CONFIG.siteName} — ${TEMPLATE_CONFIG.tagline}`,
 
@@ -116,12 +116,12 @@ export function getLiveSiteSettings(): LiveSiteSettings {
     const footerBgUrl =
       !parsed.footerBgUrl ||
       parsed.footerBgUrl.startsWith("/brand/mommyscans-footer-bg.jpg")
-        ? "/brand/mommyscans-footer-bg.jpg?v=manhwa2k"
+        ? "/brand/opt/mommyscans-footer-bg-960.webp"
         : parsed.footerBgUrl;
     const siteAmbientBgUrl =
       !parsed.siteAmbientBgUrl ||
       parsed.siteAmbientBgUrl.startsWith("/brand/mommyscans-footer-bg.jpg")
-        ? "/brand/mommyscans-footer-bg.jpg?v=manhwa2k"
+        ? "/brand/opt/mommyscans-footer-bg-960.webp"
         : parsed.siteAmbientBgUrl;
     const siteName =
       !parsed.siteName?.trim() || /^scanforge$/i.test(parsed.siteName.trim())

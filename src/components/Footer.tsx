@@ -68,7 +68,24 @@ function SelemenFooter() {
       {/* ─── Band 1: Atmospheric Banner & Bottom-Aligned 3-Column Nav ─── */}
       <div className="relative h-[200px] sm:h-[240px] md:h-[280px] w-full overflow-hidden bg-[var(--background)]">
         <img
-          src={liveSettings.footerBgUrl || "/brand/mommyscans-footer-bg.jpg?v=manhwa2k"}
+          src={
+            !liveSettings.footerBgUrl || liveSettings.footerBgUrl.startsWith("/brand/mommyscans-footer-bg.jpg")
+              ? "/brand/opt/mommyscans-footer-bg-960.webp"
+              : liveSettings.footerBgUrl
+          }
+          srcSet={
+            !liveSettings.footerBgUrl ||
+            liveSettings.footerBgUrl.startsWith("/brand/mommyscans-footer-bg.jpg") ||
+            liveSettings.footerBgUrl.startsWith("/brand/opt/mommyscans-footer-bg-")
+              ? "/brand/opt/mommyscans-footer-bg-960.webp 960w, /brand/opt/mommyscans-footer-bg-1920.webp 1920w"
+              : undefined
+          }
+          sizes="100vw"
+          width={1920}
+          height={1080}
+          loading="lazy"
+          decoding="async"
+          fetchPriority="low"
           alt=""
           aria-hidden="true"
           className="h-full w-full object-cover object-top contrast-110 opacity-50 scale-105"

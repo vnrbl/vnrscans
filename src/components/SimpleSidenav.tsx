@@ -265,7 +265,22 @@ export function SimpleSidenav() {
           title={liveSettings.siteName}
         >
           <img
-            src={liveSettings.logoUrl || "/brand/logo-crest.png?v=crimson1"}
+            src={
+              !liveSettings.logoUrl || liveSettings.logoUrl.startsWith("/brand/logo-crest.png")
+                ? "/brand/opt/logo-crest-96.webp"
+                : liveSettings.logoUrl
+            }
+            srcSet={
+              !liveSettings.logoUrl ||
+              liveSettings.logoUrl.startsWith("/brand/logo-crest.png") ||
+              liveSettings.logoUrl.startsWith("/brand/opt/logo-crest-")
+                ? "/brand/opt/logo-crest-96.webp 96w, /brand/opt/logo-crest-192.webp 192w"
+                : undefined
+            }
+            sizes="32px"
+            width={32}
+            height={32}
+            decoding="async"
             alt={liveSettings.siteName}
             className="h-8 w-8 shrink-0 rounded-full object-cover ring-1 ring-white/15 transition-transform duration-200 group-hover:scale-105"
           />

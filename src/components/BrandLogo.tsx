@@ -14,7 +14,17 @@ const SIZE_CLASSES: Record<LogoSize, string> = {
   xl: "h-14 w-14 sm:h-16 sm:w-16",
 };
 
-export const DEFAULT_LOGO_CREST_URL = "/brand/logo-crest.png?v=crimson1";
+export const DEFAULT_LOGO_CREST_URL = "/brand/opt/logo-crest-192.webp";
+const DEFAULT_LOGO_SRCSET =
+  "/brand/opt/logo-crest-96.webp 96w, /brand/opt/logo-crest-192.webp 192w, /brand/opt/logo-crest-384.webp 384w";
+
+const SIZE_PX: Record<LogoSize, number> = {
+  xs: 24,
+  sm: 32,
+  md: 36,
+  lg: 48,
+  xl: 64,
+};
 
 interface BrandLogoProps {
   size?: LogoSize;
@@ -32,7 +42,13 @@ export function BrandLogo({
   imgClassName,
 }: BrandLogoProps) {
   const liveSettings = useLiveSiteSettings();
-  const src = liveSettings.logoUrl?.trim() || DEFAULT_LOGO_CREST_URL;
+  const rawLogo = liveSettings.logoUrl?.trim();
+  const isDefaultLogo =
+    !rawLogo ||
+    rawLogo.startsWith("/brand/logo-crest.png") ||
+    rawLogo.startsWith("/brand/opt/logo-crest-");
+  const src = isDefaultLogo ? DEFAULT_LOGO_CREST_URL : rawLogo;
+  const px = SIZE_PX[size];
   const name = liveSettings.siteName || "MommyScans";
 
   // Split "MommyScans" into white "MOMMY" + violet "SCANS" when matching default branding
@@ -42,6 +58,11 @@ export function BrandLogo({
     <span className={cn("inline-flex items-center gap-2.5 shrink-0", className)}>
       <img
         src={src}
+        srcSet={isDefaultLogo ? DEFAULT_LOGO_SRCSET : undefined}
+        sizes={isDefaultLogo ? `${px}px` : undefined}
+        width={px}
+        height={px}
+        decoding="async"
         alt={`${name} crest logo`}
         className={cn(
           SIZE_CLASSES[size],

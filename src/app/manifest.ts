@@ -16,13 +16,13 @@ export default function manifest(): MetadataRoute.Manifest {
     background_color: "#050508",
     icons: [
       {
-        src: "/web-app-manifest-192x192.png?v=crimson1",
+        src: "/brand/opt/web-app-manifest-192x192.png",
         sizes: "192x192",
         type: "image/png",
         purpose: "any",
       },
       {
-        src: "/web-app-manifest-192x192.png?v=crimson1",
+        src: "/brand/opt/web-app-manifest-192x192.png",
         sizes: "192x192",
         type: "image/png",
         purpose: "maskable",
