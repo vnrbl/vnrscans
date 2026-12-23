@@ -1,5 +1,4 @@
 import { useEffect, useRef } from "react";
-
 const strokes: Record<string, string> = {
   trace: "scaleX(.04) translateY(2px)",
   glide: "translateX(-20px) rotate(-8deg)",
@@ -25,39 +24,42 @@ const strokes: Record<string, string> = {
   summon: "translateY(16px) scaleX(.1)",
   kindle: "scale(.7,.12) translateY(15px)",
 };
-
 export function useReveal(signature: string, identity: string, disabled: boolean) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = ref.current;
-    if (!el || !window.IntersectionObserver) return;
-
-    const saveData = Boolean(
-      (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData,
-    );
+    if (
+      disabled ||
+      !el ||
+      !identity ||
+      !window.IntersectionObserver ||
+      (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData
+    )
+      return;
     const reduce = matchMedia("(prefers-reduced-motion: reduce)");
     const animations: Animation[] = [];
-    let visible = true;
-    let playedEntrance = false;
-
+    let visible = false;
     const stop = () => animations.splice(0).forEach((a) => a.cancel());
-
-    const syncState = () => {
-      const reduced =
-        saveData || reduce.matches || document.documentElement.dataset.reducedMotion === "true";
-      el.toggleAttribute("data-offscreen", !visible || document.hidden || reduced);
-
-      if (disabled || !identity || reduced) {
+    const update = () => {
+      if (reduce.matches || document.documentElement.dataset.reducedMotion === "true") {
         stop();
         return;
       }
-      if (!visible || document.hidden) return;
-      if (playedEntrance) return;
-      playedEntrance = true;
-
+      if (!visible || document.hidden) {
+        animations.forEach((a) => {
+          if (a.playState === "running") a.pause();
+        });
+        return;
+      }
+      if (animations.length) {
+        animations.forEach((a) => {
+          if (a.playState === "paused") a.play();
+        });
+        return;
+      }
       const seed = Array.from(identity).reduce((a, b) => a + b.charCodeAt(0), 0);
       const start = strokes[signature] || strokes.engrave;
-      const duration = 560 + (seed % 260);
+      const duration = 620 + (seed % 320);
       const targets = el.querySelectorAll<HTMLElement>(
         ":scope > .folio-fittings > img,:scope > :not(.folio-fittings) .folio-face > img,:scope > :not(.folio-fittings) :is(.folio-tag,.folio-title,.folio-pins,.folio-plate,.folio-letter[data-font])",
       );
@@ -66,40 +68,66 @@ export function useReveal(signature: string, identity: string, disabled: boolean
         animations.push(
           target.animate(
             [
-              { opacity: 0, transform: isCrest ? start : "scale(.86) translateY(4px)" },
+              { opacity: 0, transform: isCrest ? start : "scale(.84) translateY(4px)" },
               { opacity: 1, transform: "none" },
             ],
-            {
-              duration,
-              delay: i * 38,
-              easing: "cubic-bezier(.2,.72,.25,1)",
-              fill: "backwards",
-            },
+            { duration, delay: i * 44, easing: "cubic-bezier(.2,.72,.25,1)", fill: "backwards" },
           ),
         );
+        if (target.matches(".folio-end,.folio-crown"))
+          animations.push(
+            target.animate(
+              [
+                { opacity: 1, transform: "none" },
+                {
+                  opacity: 0.94,
+                  transform: "translateY(" + (i % 2 ? 1 : -1) * 2.8 + "px) scale(1.026)",
+                },
+                { opacity: 1, transform: "none" },
+              ],
+              {
+                iterations: Infinity,
+                delay: duration + i * 64,
+                duration: 4400 + (seed % 2200),
+                easing: "ease-in-out",
+              },
+            ),
+          );
+        if (target.matches(".folio-face > img"))
+          animations.push(
+            target.animate(
+              [
+                { transform: "none" },
+                { transform: "scale(1.022) rotate(" + (seed % 2 ? 1.1 : -1.1) + "deg)" },
+                { transform: "none" },
+              ],
+              {
+                iterations: Infinity,
+                delay: duration + 120,
+                duration: 5200 + (seed % 1800),
+                easing: "ease-in-out",
+              },
+            ),
+          );
       });
     };
-
     const observer = new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting;
-      syncState();
+      update();
     });
     observer.observe(el);
-
-    const prefs = new MutationObserver(syncState);
+    const prefs = new MutationObserver(update);
     prefs.observe(document.documentElement, {
       attributes: true,
       attributeFilter: ["data-reduced-motion"],
     });
-    reduce.addEventListener("change", syncState);
-    document.addEventListener("visibilitychange", syncState);
-
+    reduce.addEventListener("change", update);
+    document.addEventListener("visibilitychange", update);
     return () => {
       observer.disconnect();
       prefs.disconnect();
-      reduce.removeEventListener("change", syncState);
-      document.removeEventListener("visibilitychange", syncState);
-      el.removeAttribute("data-offscreen");
+      reduce.removeEventListener("change", update);
+      document.removeEventListener("visibilitychange", update);
       stop();
     };
   }, [signature, identity, disabled]);

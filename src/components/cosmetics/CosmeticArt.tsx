@@ -29,17 +29,6 @@ export type MaterialFinish = "gold" | "silver" | "crimson" | "jade" | "astral" |
 
 const GOLD_HEX_RE = /^#(d4a64a|c99a3f|c69a42|f6df9c|f6d281|f4d793|e9bd67|b79149|bd9c5e|e5bc72|efd084|ffe0a6|f0ce7a|fceab3|d3a058|ee9654|e4ba71|e6bd84|efc694)/i;
 
-function getAuraHex(item?: CosmeticItem | null): string | undefined {
-  const hex = item?.accentColor?.trim();
-  if (!hex || !/^#[0-9a-f]{6}$/i.test(hex)) return undefined;
-  const r = parseInt(hex.slice(1, 3), 16);
-  const g = parseInt(hex.slice(3, 5), 16);
-  const b = parseInt(hex.slice(5, 7), 16);
-  const lum = (r * 299 + g * 587 + b * 114) / 1000;
-  // Avoid dark charcoal accent colors dampening the luminous glow aura
-  return lum >= 52 ? hex : undefined;
-}
-
 export function getMaterialFinish(item?: CosmeticItem | null): MaterialFinish | undefined {
   if (!item || item.eligibilityType === "default") return undefined;
   const hay = `${item.id} ${item.collection} ${item.name}`.toLowerCase();
@@ -202,20 +191,13 @@ export function AvatarWithDecoration({
     ? "/cosmetics/svg/archive-" + decorationId + (size <= 48 ? "-compact" : "") + ".svg"
     : asset(item, size <= 48);
   const finish = getMaterialFinish(item) || (legacy ? getLegacyFinish(decorationId) : undefined);
-  const auraHex = getAuraHex(item);
   const isLive = Boolean(src && finish && !staticOnly && size >= 56);
   return (
     <span
       className={cn("folio-face", className)}
       data-finish={finish}
       data-live={isLive ? "true" : undefined}
-      style={
-        {
-          width: size,
-          height: size,
-          ...(auraHex ? { "--item-aura": auraHex } : {}),
-        } as React.CSSProperties
-      }
+      style={{ width: size, height: size }}
     >
       <span className={cn("folio-mask", !src && "folio-unframed")}>{children}</span>
       {src && (
@@ -239,13 +221,7 @@ export function Portrait({
   displayName,
   framing,
   staticOnly,
-  mediaStaticOnly,
-}: Identity & {
-  size: number;
-  decorationId?: string | null;
-  staticOnly?: boolean;
-  mediaStaticOnly?: boolean;
-}) {
+}: Identity & { size: number; decorationId?: string | null; staticOnly?: boolean }) {
   const fallback = <img alt="" src="/cosmetics/fox.svg" />;
   return (
     <AvatarWithDecoration
@@ -256,7 +232,7 @@ export function Portrait({
     >
       {avatarUrl ? (
         <AvatarMedia
-          staticOnly={staticOnly || mediaStaticOnly}
+          staticOnly={staticOnly}
           alt={displayName}
           src={avatarUrl}
           fallback={fallback}
@@ -306,15 +282,13 @@ export function ProfileFrameShell({
   );
   const finish =
     getMaterialFinish(frame) || getMaterialFinish(fx) || getMaterialFinish(featured || undefined);
-  const auraHex = getAuraHex(frame) || getAuraHex(fx) || getAuraHex(featured || undefined);
-  const isLive = Boolean(finish && !staticOnly);
+  const isLive = Boolean(finish && !compact && !staticOnly);
   return (
     <div
       ref={ref}
       className={cn("folio-shell", compact && "folio-mini", className)}
       data-finish={finish}
       data-live={isLive ? "true" : undefined}
-      style={auraHex ? ({ "--item-aura": auraHex } as React.CSSProperties) : undefined}
     >
       {children}
       <span
@@ -322,12 +296,7 @@ export function ProfileFrameShell({
         className="folio-fittings"
         data-finish={finish}
         data-live={isLive ? "true" : undefined}
-        style={
-          {
-            borderColor: frame?.assetSvg ? frame.accentColor : "transparent",
-            ...(auraHex ? { "--item-aura": auraHex } : {}),
-          } as React.CSSProperties
-        }
+        style={{ borderColor: frame?.assetSvg ? frame.accentColor : "transparent" }}
       >
         {frame?.assetSvg && isLive && <span aria-hidden="true" className="folio-frame-sheen" />}
         {frame?.assetSvg && (
@@ -382,7 +351,6 @@ export function NameplateBanner({
   const plateItem = itemFor(nameplateId, "nameplate");
   const src = asset(plateItem, compact);
   const finish = getMaterialFinish(plateItem);
-  const auraHex = getAuraHex(plateItem);
   return (
     <span
       className={cn(
@@ -394,14 +362,7 @@ export function NameplateBanner({
       data-finish={src ? finish : undefined}
       data-live={src && !compact ? "true" : undefined}
       data-tone={src ? "dark" : mode}
-      style={
-        src
-          ? ({
-              borderImageSource: "url(" + src + ")",
-              ...(auraHex ? { "--item-aura": auraHex } : {}),
-            } as React.CSSProperties)
-          : undefined
-      }
+      style={src ? { borderImageSource: "url(" + src + ")" } : undefined}
     >
       {children}
     </span>
@@ -422,8 +383,7 @@ export function StyledDisplayName({
 }) {
   const item = itemFor(styleId, "name_style"),
     style = item?.nameStyle,
-    finish = getMaterialFinish(item),
-    auraHex = getAuraHex(item);
+    finish = getMaterialFinish(item);
   return (
     <span
       className={cn("folio-letter", className)}
@@ -431,13 +391,7 @@ export function StyledDisplayName({
       data-finish={finish}
       data-live={finish && !compact ? "true" : undefined}
       data-tone={mode}
-      style={
-        {
-          "--night": style?.colorDark,
-          "--day": style?.colorLight,
-          ...(auraHex ? { "--item-aura": auraHex } : {}),
-        } as React.CSSProperties
-      }
+      style={{ "--night": style?.colorDark, "--day": style?.colorLight } as React.CSSProperties}
     >
       {item?.assetSvg && <img alt="" src={asset(item, compact)} />}
       <bdi title={name}>{name}</bdi>
@@ -472,14 +426,8 @@ export function CosmeticTagChip({
 }) {
   const i = itemFor(tagId, "tag");
   const finish = getMaterialFinish(i);
-  const auraHex = getAuraHex(i);
   return i ? (
-    <span
-      className={cn("folio-tag", className)}
-      data-finish={finish}
-      data-live="true"
-      style={auraHex ? ({ "--item-aura": auraHex } as React.CSSProperties) : undefined}
-    >
+    <span className={cn("folio-tag", className)} data-finish={finish} data-live="true">
       <img alt="" src={asset(i, true)} />
       {i.rank ? (labels?.[i.rank] ?? "Rank #" + i.rank) : i.displayLabel}
     </span>
@@ -496,14 +444,8 @@ export function CosmeticTitleLine({
 }) {
   const i = itemFor(titleId, "title");
   const finish = getMaterialFinish(i);
-  const auraHex = getAuraHex(i);
   return i ? (
-    <span
-      className={cn("folio-title", className)}
-      data-finish={finish}
-      data-live="true"
-      style={auraHex ? ({ "--item-aura": auraHex } as React.CSSProperties) : undefined}
-    >
+    <span className={cn("folio-title", className)} data-finish={finish} data-live="true">
       <img alt="" src={asset(i)} />
       {i.rank ? (labels?.[i.rank] ?? "Rank #" + i.rank) : i.displayLabel}
       <img alt="" src={asset(i)} />
@@ -614,10 +556,7 @@ export function CosmeticThumbnailPreview({
   avatarShape,
   framing,
 }: { item: CosmeticItem } & Partial<Identity>) {
-  const me = { displayName, avatarUrl, avatarShape, framing, mediaStaticOnly: true };
-  const finish = getMaterialFinish(item);
-  const auraHex = getAuraHex(item);
-  const auraStyle = auraHex ? ({ "--item-aura": auraHex } as React.CSSProperties) : undefined;
+  const me = { displayName, avatarUrl, avatarShape, framing, staticOnly: true };
   switch (item.slot) {
     case "avatar_decoration":
       return <Portrait {...me} size={86} decorationId={item.id} />;
@@ -625,22 +564,17 @@ export function CosmeticThumbnailPreview({
     case "profile_frame":
       if (item.slot === "profile_effect" && item.assetSvg)
         return (
-          <div
-            className="folio-proof"
-            data-finish={finish}
-            data-live={finish ? "true" : undefined}
-            style={auraStyle}
-          >
-            <Portrait {...me} size={55} staticOnly />
+          <div className="folio-proof">
+            <Portrait {...me} size={55} />
             <bdi>{displayName}</bdi>
             <img alt="" src={item.assetSvg} />
           </div>
         );
       return (
-        <ProfileFrameShell frameId={item.id} compact>
+        <ProfileFrameShell frameId={item.id} effectId={item.id} compact staticOnly>
           <div className="folio-sample" data-tone={mode}>
             <CoverScene bannerUrl={bannerUrl} bannerVideo={bannerVideo} bannerStyle={bannerStyle} />
-            <Portrait {...me} size={38} staticOnly />
+            <Portrait {...me} size={38} />
             <bdi>{displayName}</bdi>
           </div>
         </ProfileFrameShell>
@@ -659,12 +593,7 @@ export function CosmeticThumbnailPreview({
       return <CosmeticTitleLine titleId={item.id} />;
     case "tag":
       return (
-        <span
-          className="folio-token"
-          data-finish={finish}
-          data-live={finish ? "true" : undefined}
-          style={auraStyle}
-        >
+        <span className="folio-token">
           <img src={item.assetSvg} alt="" />
           {item.displayLabel}
         </span>
@@ -674,8 +603,6 @@ export function CosmeticThumbnailPreview({
         <AchievementBadgeMedallion
           rarity={item.rarity}
           name={item.name}
-          finish={finish}
-          live
           svgOverride={item.assetSvg}
           size={96}
         />
