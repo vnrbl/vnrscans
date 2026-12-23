@@ -233,8 +233,8 @@ export default function Reader({
       raf = requestAnimationFrame(() => {
         const doc = document.documentElement;
         const maxScroll = Math.max(1, doc.scrollHeight - window.innerHeight);
-        const pct = Math.max(0, Math.min(100, (window.scrollY / maxScroll) * 100));
-        setScrollPercent(pct);
+        const pct = Math.round(Math.max(0, Math.min(100, (window.scrollY / maxScroll) * 100)));
+        setScrollPercent((prev) => (prev === pct ? prev : pct));
       });
     };
     window.addEventListener("scroll", handleScroll, { passive: true });
@@ -245,18 +245,13 @@ export default function Reader({
     };
   }, [chapterSlug]);
 
-  // Live auto-scroll driven by atsu.moe settings (creep / jump)
+  // Live auto-scroll driven by atsu.moe settings (creep via delta-timed rAF / jump)
   useEffect(() => {
     if (settings.autoScrollMode === "off" || settings.readingMode !== "webtoon") return;
+    if (typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      return;
+    }
     const speed = Math.max(10, Math.min(100, settings.autoScrollSpeed || 50));
-    const timer =
-      settings.autoScrollMode === "creep"
-        ? window.setInterval(() => {
-            window.scrollBy({ top: Math.max(0.8, speed / 22), behavior: "auto" });
-          }, 16)
-        : window.setInterval(() => {
-            window.scrollBy({ top: Math.round(window.innerHeight * 0.72), behavior: "smooth" });
-          }, Math.max(1200, 5200 - speed * 38));
 
     const stopOnUserInput = () => updateSettings({ autoScrollMode: "off" });
     const stopOnEsc = (e: KeyboardEvent) => {
@@ -265,6 +260,49 @@ export default function Reader({
     window.addEventListener("wheel", stopOnUserInput, { passive: true });
     window.addEventListener("touchmove", stopOnUserInput, { passive: true });
     window.addEventListener("keydown", stopOnEsc);
+
+    if (settings.autoScrollMode === "creep") {
+      const pxPerMs = speed / 22 / 16;
+      let rafId = 0;
+      let lastTime = performance.now();
+      let stopped = false;
+
+      const step = (now: number) => {
+        if (stopped || document.hidden) {
+          lastTime = now;
+          return;
+        }
+        const dt = Math.min(64, Math.max(0, now - lastTime));
+        lastTime = now;
+        window.scrollBy({ top: pxPerMs * dt, behavior: "auto" });
+        rafId = window.requestAnimationFrame(step);
+      };
+
+      const onVisibility = () => {
+        if (document.hidden) {
+          window.cancelAnimationFrame(rafId);
+        } else if (!stopped) {
+          lastTime = performance.now();
+          rafId = window.requestAnimationFrame(step);
+        }
+      };
+
+      rafId = window.requestAnimationFrame(step);
+      document.addEventListener("visibilitychange", onVisibility);
+      return () => {
+        stopped = true;
+        window.cancelAnimationFrame(rafId);
+        document.removeEventListener("visibilitychange", onVisibility);
+        window.removeEventListener("wheel", stopOnUserInput);
+        window.removeEventListener("touchmove", stopOnUserInput);
+        window.removeEventListener("keydown", stopOnEsc);
+      };
+    }
+
+    const timer = window.setInterval(() => {
+      if (document.hidden) return;
+      window.scrollBy({ top: Math.round(window.innerHeight * 0.72), behavior: "smooth" });
+    }, Math.max(1200, 5200 - speed * 38));
 
     return () => {
       window.clearInterval(timer);
@@ -392,7 +430,7 @@ export default function Reader({
       }
       const { data, error } = await supabase
         .from("chapter_pages")
-        .select("id,page_number,image_url")
+        .select("id,page_number,image_url,width,height")
         .eq("chapter_id", chapterQ.data.id)
         .order("page_number");
       if (error) throw error;
@@ -586,17 +624,26 @@ export default function Reader({
     // Immediately record chapter visit
     updateProgress();
 
-    let progressTimeout: NodeJS.Timeout;
+    let progressTimeout: NodeJS.Timeout | undefined;
     const handleProgressUpdate = () => {
-      clearTimeout(progressTimeout);
-      progressTimeout = setTimeout(updateProgress, 300);
+      if (progressTimeout) clearTimeout(progressTimeout);
+      progressTimeout = setTimeout(updateProgress, 3000);
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        if (progressTimeout) clearTimeout(progressTimeout);
+        updateProgress();
+      }
     };
 
     window.addEventListener("scroll", handleProgressUpdate, { passive: true });
+    document.addEventListener("visibilitychange", handleVisibilityChange);
 
     return () => {
-      clearTimeout(progressTimeout);
+      if (progressTimeout) clearTimeout(progressTimeout);
       window.removeEventListener("scroll", handleProgressUpdate);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
       // Final progress update when leaving
       updateProgress();
     };
@@ -723,8 +770,15 @@ export default function Reader({
 
 
   useEffect(() => {
-    if (!chapterQ.data?.id) return;
-    supabase.rpc("increment_chapter_view", { _chapter_id: chapterQ.data.id }).then(({ error }) => {
+    const chId = chapterQ.data?.id;
+    if (!chId) return;
+    // Count each chapter view at most once per browser session
+    const sessionKey = `vnr_viewed_ch_${chId}`;
+    try {
+      if (sessionStorage.getItem(sessionKey)) return;
+      sessionStorage.setItem(sessionKey, "1");
+    } catch {}
+    supabase.rpc("increment_chapter_view", { _chapter_id: chId }).then(({ error }) => {
       if (error) {
         console.error("Failed to increment chapter view", error);
         return;
@@ -810,28 +864,34 @@ export default function Reader({
     return Array.from(map.values()).sort((a, b) => a.chapter_number - b.chapter_number);
   }, [siblingsQ.data, chapterSlug, activeScanlationGroup]);
 
-  // Prefetch next chapter route bundle + top 4 images on idle (zero scroll listeners)
+  // Defer next-chapter metadata + first-page image prefetch until near end of reading,
+  // respecting Save-Data and slow connections.
   const prefetchedNextRef = useRef<string | null>(null);
+  const pageCount = pagesQ.data?.length ?? 0;
+  const nearEndOfChapter =
+    pageCount > 0 && activePageIndex >= Math.max(0, pageCount - 3);
   useEffect(() => {
     if (!next || !chapterQ.data?.series?.id) return;
-
-    // Prefetch Next.js page route bundle for instant transition
     const cleanNextSlug = getCleanChapterSlug(next);
+
+    if (!nearEndOfChapter) return;
+
+    // Prefetch Next.js page route bundle when reader nears chapter end
     try {
       router.prefetch(`/title/${seriesSlug}/${cleanNextSlug}`);
     } catch {}
 
     if (prefetchedNextRef.current === cleanNextSlug) return;
 
+    let cancelled = false;
     const triggerPrefetch = () => {
-      if (prefetchedNextRef.current === cleanNextSlug) return;
+      if (cancelled || prefetchedNextRef.current === cleanNextSlug) return;
       prefetchedNextRef.current = cleanNextSlug;
 
       const nextChapterSlug = cleanNextSlug;
       const seriesData = chapterQ.data?.series;
       if (!seriesData) return;
 
-      // Prefetch next chapter metadata
       qc.prefetchQuery({
         queryKey: ["chapter", titleSlug, nextChapterSlug],
         queryFn: async () => {
@@ -845,27 +905,36 @@ export default function Reader({
           if (error) throw error;
           if (!data) throw new Error("Next chapter not found");
 
-          // Side effect: also prefetch next chapter's pages if it is an image type!
           if (data.chapter_type === "image") {
             qc.prefetchQuery({
               queryKey: ["pages", data.id],
               queryFn: async () => {
                 const { data: pageData, error: pageError } = await supabase
                   .from("chapter_pages")
-                  .select("id,page_number,image_url")
+                  .select("id,page_number,image_url,width,height")
                   .eq("chapter_id", data.id)
                   .order("page_number");
                 if (pageError) throw pageError;
 
-                // 🚀 Zero-Wait Smart Image Preloader:
-                // Preload top 4 images into browser image cache so next chapter paints in 0ms!
-                if (pageData && typeof window !== "undefined") {
-                  pageData.slice(0, 4).forEach((p) => {
-                    if (p.image_url) {
-                      const img = new window.Image();
-                      img.src = p.image_url;
-                    }
-                  });
+                // Prefetch ONLY the first page image, skipping on Save-Data / slow networks
+                const conn =
+                  typeof navigator !== "undefined"
+                    ? (navigator as unknown as { connection?: { saveData?: boolean; effectiveType?: string } }).connection
+                    : undefined;
+                const skipImgPrefetch =
+                  Boolean(conn?.saveData) ||
+                  conn?.effectiveType === "slow-2g" ||
+                  conn?.effectiveType === "2g" ||
+                  conn?.effectiveType === "3g";
+
+                if (!cancelled && !skipImgPrefetch && pageData?.[0]?.image_url && typeof window !== "undefined") {
+                  const firstUrl = resolveChapterImageUrl(pageData[0].image_url);
+                  if (firstUrl) {
+                    const img = new window.Image();
+                    (img as HTMLImageElement & { fetchPriority?: string }).fetchPriority = "low";
+                    img.decoding = "async";
+                    img.src = firstUrl;
+                  }
                 }
 
                 return pageData ?? [];
@@ -878,20 +947,20 @@ export default function Reader({
       });
     };
 
-    // Use requestIdleCallback / fallback timer to avoid competing with visible image loading
     const idleId =
       typeof window !== "undefined" && "requestIdleCallback" in window
-        ? (window as any).requestIdleCallback(triggerPrefetch, { timeout: 3500 })
-        : setTimeout(triggerPrefetch, 2000);
+        ? (window as unknown as { requestIdleCallback: (cb: () => void, opts: { timeout: number }) => number }).requestIdleCallback(triggerPrefetch, { timeout: 2500 })
+        : setTimeout(triggerPrefetch, 1200);
 
     return () => {
+      cancelled = true;
       if (typeof window !== "undefined" && "cancelIdleCallback" in window && typeof idleId === "number") {
-        (window as any).cancelIdleCallback(idleId);
+        (window as unknown as { cancelIdleCallback: (id: number) => void }).cancelIdleCallback(idleId);
       } else {
-        clearTimeout(idleId as any);
+        clearTimeout(idleId as ReturnType<typeof setTimeout>);
       }
     };
-  }, [next, chapterQ.data, titleSlug, seriesSlug, qc, router]);
+  }, [nearEndOfChapter, next, chapterQ.data, titleSlug, seriesSlug, qc, router]);
 
   // Keyboard navigation (Arrow keys for PC)
   useEffect(() => {
@@ -2197,6 +2266,23 @@ function ScheduledChapterUnlockView({
   );
 }
 
+// Adaptive bounded lookahead window (~2–4 panels ahead, smaller on constrained devices/networks)
+function getReaderLookahead(): string {
+  if (typeof navigator === "undefined") return "1200px 0px 2400px 0px";
+  const nav = navigator as unknown as {
+    connection?: { saveData?: boolean; effectiveType?: string };
+    deviceMemory?: number;
+  };
+  const eff = nav.connection?.effectiveType;
+  if (nav.connection?.saveData || eff === "slow-2g" || eff === "2g" || eff === "3g") {
+    return "600px 0px 1200px 0px";
+  }
+  if (typeof nav.deviceMemory === "number" && nav.deviceMemory <= 2) {
+    return "800px 0px 1600px 0px";
+  }
+  return "1200px 0px 2400px 0px";
+}
+
 // Shared high-performance virtual memory manager for 50-300+ image chapters
 let sharedReaderPageObserver: IntersectionObserver | null = null;
 const readerPageCallbacks = new WeakMap<Element, (inRange: boolean) => void>();
@@ -2211,19 +2297,19 @@ function getSharedReaderPageObserver(): IntersectionObserver | null {
           if (cb) cb(entry.isIntersecting);
         }
       },
-      // 2500px top/bottom buffer (~3-4 screens) ensures zero blank space during rapid scrolling
-      // while allowing distant offscreen bitmaps (>2500px away) to release decoded memory
-      { rootMargin: "2500px 0px 2500px 0px" }
+      { rootMargin: getReaderLookahead() }
     );
   }
   return sharedReaderPageObserver;
 }
 
-interface ChapterPageItemProps {
+export interface ChapterPageItemProps {
   page: {
     id: string;
     image_url: string;
     page_number: number;
+    width?: number | null;
+    height?: number | null;
   };
   index: number;
   seriesTitle?: string;
@@ -2232,7 +2318,7 @@ interface ChapterPageItemProps {
   highlightOffset?: number | null;
 }
 
-const ChapterPageItem = memo(function ChapterPageItem({
+export const ChapterPageItem = memo(function ChapterPageItem({
   page,
   index,
   seriesTitle,
@@ -2310,24 +2396,53 @@ const ChapterPageItem = memo(function ChapterPageItem({
   }, []);
 
   const isVideo = isVideoUrl(page.image_url);
+  const w = typeof page.width === "number" && page.width > 0 ? page.width : 0;
+  const h = typeof page.height === "number" && page.height > 0 ? page.height : 0;
+  const hasDims = w > 0 && h > 0;
+  const imgLoading: "eager" | "lazy" = isPriority || index <= 2 ? "eager" : "lazy";
+  const imgFetchPriority: "high" | "auto" | "low" =
+    index === 0 ? "high" : isPriority || index <= 2 ? "auto" : "low";
 
   return (
     <div
       ref={containerRef}
       id={`chapter-page-${index}`}
       data-page-index={index}
-      className={`relative scroll-mt-14 reader-page-container w-full max-w-full overflow-hidden transition-[min-height] duration-200 ${
-        isLoading && !hasError ? "min-h-[420px] sm:min-h-[600px] bg-secondary/30" : "min-h-0"
-      }`}
-      style={{
-        contentVisibility: "auto",
-        containIntrinsicSize: "auto 800px",
-      }}
+      className={
+        hasDims
+          ? `relative scroll-mt-14 reader-page-container w-full max-w-full overflow-hidden ${
+              isLoading && !hasError ? "bg-secondary/30" : ""
+            }`
+          : `relative scroll-mt-14 reader-page-container w-full max-w-full overflow-hidden transition-[min-height] duration-200 ${
+              isLoading && !hasError ? "min-h-[420px] sm:min-h-[600px] bg-secondary/30" : "min-h-0"
+            }`
+      }
+      style={
+        hasDims
+          ? {
+              aspectRatio: `${w} / ${h}`,
+              contentVisibility: "auto",
+            }
+          : {
+              contentVisibility: "auto",
+              containIntrinsicSize: "auto 800px",
+            }
+      }
     >
       {!isInRange ? (
-        <div className="w-full min-h-[420px] sm:min-h-[600px] bg-secondary/20" />
+        <div
+          className={
+            hasDims
+              ? "w-full h-full bg-secondary/20"
+              : "w-full min-h-[420px] sm:min-h-[600px] bg-secondary/20"
+          }
+        />
       ) : hasError ? (
-        <div className="mx-auto flex aspect-[2/3] w-full flex-col items-center justify-center rounded-lg border-2 border-dashed border-border bg-secondary/50 text-center">
+        <div
+          className={`mx-auto flex w-full flex-col items-center justify-center rounded-lg border-2 border-dashed border-border bg-secondary/50 text-center ${
+            hasDims ? "h-full" : "aspect-[2/3]"
+          }`}
+        >
           <div className="rounded-full bg-destructive/20 p-4 text-destructive">
             <svg className="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path
@@ -2379,12 +2494,18 @@ const ChapterPageItem = memo(function ChapterPageItem({
               data-page-id={page.id}
               data-moment-page-number={page.page_number}
               src={imgSrc}
+              width={hasDims ? w : undefined}
+              height={hasDims ? h : undefined}
               alt={`${seriesTitle || "Manga"} Chapter ${chapterNumber} Page ${page.page_number} - vnrscans`}
-              loading={isPriority ? "eager" : "lazy"}
+              loading={imgLoading}
               decoding="async"
-              fetchPriority={isPriority ? "high" : "auto"}
+              fetchPriority={imgFetchPriority}
               draggable={false}
-              className="mx-auto block w-full max-w-full h-auto object-contain transition-opacity duration-200 select-none"
+              className={
+                hasDims
+                  ? "mx-auto block w-full h-full max-w-full object-contain transition-opacity duration-200 select-none"
+                  : "mx-auto block w-full max-w-full h-auto object-contain transition-opacity duration-200 select-none"
+              }
               referrerPolicy="no-referrer"
               style={{
                 opacity: isLoading ? 0.2 : 1,
@@ -2663,34 +2784,8 @@ function ImageView({
     onActivePageChange?.(0);
   }, [chapterId]);
 
-  // Track visible page index during vertical scroll for the floating progress pill
-  useEffect(() => {
-    if (isPagedMode || !pages || pages.length === 0 || !onActivePageChange) return;
-    let ticking = false;
-    const onScroll = () => {
-      if (ticking) return;
-      ticking = true;
-      requestAnimationFrame(() => {
-        const midY = window.innerHeight * 0.4;
-        let closest = 0;
-        let minDist = Infinity;
-        for (let i = 0; i < pages.length; i++) {
-          const el = document.getElementById(`chapter-page-${i}`);
-          if (!el) continue;
-          const rect = el.getBoundingClientRect();
-          const dist = Math.abs(rect.top - midY);
-          if (dist < minDist) {
-            minDist = dist;
-            closest = i;
-          }
-        }
-        onActivePageChange(closest);
-        ticking = false;
-      });
-    };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, [isPagedMode, pages, onActivePageChange]);
+  // Active page tracking is handled by the mid-viewport IntersectionObserver below
+  // (zero per-scroll getBoundingClientRect loops or layout thrashing).
 
   // Keyboard ArrowLeft / ArrowRight navigation in paged mode
   useEffect(() => {
@@ -2820,6 +2915,16 @@ function ImageView({
   useEffect(() => {
     if (!pages?.length || typeof window === "undefined" || typeof IntersectionObserver === "undefined") return;
 
+    const conn =
+      typeof navigator !== "undefined"
+        ? (navigator as unknown as { connection?: { saveData?: boolean; effectiveType?: string } }).connection
+        : undefined;
+    const allowLookahead =
+      !conn?.saveData &&
+      conn?.effectiveType !== "slow-2g" &&
+      conn?.effectiveType !== "2g" &&
+      conn?.effectiveType !== "3g";
+
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
@@ -2829,12 +2934,17 @@ function ImageView({
               const idx = parseInt(idxStr, 10);
               if (!isNaN(idx)) {
                 activePageRef.current = idx;
-                // Proactive predictive preloading: preload next 2 pages ahead of reading direction
-                if (pages) {
+                if (!isPagedMode && onActivePageChange) {
+                  onActivePageChange(idx);
+                }
+                // Bounded predictive preloading: next 2 panels only on healthy connections
+                if (allowLookahead && pages) {
                   for (let offset = 1; offset <= 2; offset++) {
                     const nextPg = pages[idx + offset];
                     if (nextPg?.image_url && !isVideoUrl(nextPg.image_url)) {
                       const img = new window.Image();
+                      (img as HTMLImageElement & { fetchPriority?: string }).fetchPriority = "low";
+                      img.decoding = "async";
                       img.src = nextPg.image_url;
                     }
                   }
@@ -2856,7 +2966,7 @@ function ImageView({
     }
 
     return () => observer.disconnect();
-  }, [pages]);
+  }, [pages, isPagedMode, onActivePageChange]);
 
   // Track scroll position and save reading progress throttled without forced reflows
   useEffect(() => {
@@ -3600,8 +3710,8 @@ function NovelView({
       const scrollTop = window.pageYOffset || document.documentElement.scrollTop;
       const scrollHeight = document.documentElement.scrollHeight - window.innerHeight;
       const scrollRatio = scrollHeight > 0 ? scrollTop / scrollHeight : 0;
-      const progress = scrollHeight > 0 ? (scrollTop / scrollHeight) * 100 : 0;
-      setScrollProgress(progress);
+      const progress = scrollHeight > 0 ? Math.round((scrollTop / scrollHeight) * 100) : 0;
+      setScrollProgress((prev) => (prev === progress ? prev : progress));
 
       saveChapterReadingPosition({
         chapterId,
@@ -3702,19 +3812,26 @@ function NovelView({
     return () => cancelAnimationFrame(rafId);
   }, [settings.autoScroll, settings.autoScrollSpeed]);
 
-  // Auto Next upon reaching bottom
+  // Auto Next upon reaching bottom (rAF throttled)
   useEffect(() => {
     if (!settings.autoNext || !hasNext) return;
+    let raf = 0;
     const checkBottom = () => {
-      if (
-        window.innerHeight + window.scrollY >=
-        document.documentElement.scrollHeight - 60
-      ) {
-        onNext();
-      }
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        if (
+          window.innerHeight + window.scrollY >=
+          document.documentElement.scrollHeight - 60
+        ) {
+          onNext();
+        }
+      });
     };
     window.addEventListener("scroll", checkBottom, { passive: true });
-    return () => window.removeEventListener("scroll", checkBottom);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("scroll", checkBottom);
+    };
   }, [settings.autoNext, hasNext, onNext]);
 
   // Word count calculation
