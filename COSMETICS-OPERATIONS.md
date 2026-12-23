@@ -50,8 +50,13 @@
 > **CRITICAL:** Never run `npx supabase db push` against `rswxfmcpvvllnbzfmmdt` because 36 older migrations are already applied out-of-band. Always execute the single additive migration file with `db query`.
 
 ```powershell
-# 1. Apply the single additive migration file (requires explicit approval)
+# 1. Apply the additive migration files in order (requires explicit approval)
 npx supabase db query --remote=rswxfmcpvvllnbzfmmdt --yes -f supabase/migrations/20261224100000_collectible_cosmetics_and_achievements.sql
+npx supabase db query --remote=rswxfmcpvvllnbzfmmdt --yes -f supabase/migrations/20261224100001_atelier_equipment.sql
+
+# 1b. Seed the cosmetic catalogue and the 22 achievement definitions (idempotent)
+npx supabase db query --remote=rswxfmcpvvllnbzfmmdt --yes -f supabase/atelier-catalog.sql
+npx supabase db query --remote=rswxfmcpvvllnbzfmmdt --yes -f supabase/atelier-achievements.sql
 
 # 2. Verify tables, RLS, and advisors immediately after
 npx supabase db query --remote=rswxfmcpvvllnbzfmmdt "SELECT tablename, rowsecurity FROM pg_tables WHERE schemaname='public' AND tablename IN ('cosmetic_catalog','cosmetic_entitlements','user_equipped_cosmetics','cosmetic_audit_log','user_progression_stats') ORDER BY tablename;"

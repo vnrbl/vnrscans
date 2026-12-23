@@ -290,6 +290,10 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
   const [activeTab, setActiveTab] = useState<ProfileTab>(initialTab);
   const [bmFilter, setBmFilter] = useState<BookmarkStatus>("all");
   const [prefs, setPrefs] = useState<LocalProfilePrefs>(() => loadLocalProfilePrefs());
+  const prefsRef = useRef(prefs);
+  useEffect(() => {
+    prefsRef.current = prefs;
+  }, [prefs]);
   const [dbUsername, setDbUsername] = useState("");
   const [usernameInput, setUsernameInput] = useState("");
   const [usernameChangedAt, setUsernameChangedAt] = useState<string | null>(null);
@@ -471,7 +475,8 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
               .filter((slug): slug is string => Boolean(slug))
           : [];
 
-      setPrefs((prev) => {
+      {
+        const prev = prefsRef.current;
         const next: LocalProfilePrefs = {
           ...prev,
           displayName: data.display_name || prev.displayName,
@@ -502,9 +507,9 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
           anilistUsername: data.social_anilist || "",
           websiteUrl: data.social_website || "",
         };
+        setPrefs(next);
         saveLocalProfilePrefs(next);
-        return next;
-      });
+      }
       // Mirror live Reader Profile into Admin Staff Profile cache
       saveAdminProfile({
         staffAlias: data.display_name || data.username || "Group Lead",

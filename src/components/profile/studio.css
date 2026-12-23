@@ -81,6 +81,11 @@ html[data-theme-mode="light"] .atelier {
   padding: 0 10px;
   position: relative;
 }
+.atelier-stage .folio-cover > .folio-name {
+  font-size: 20px;
+  max-width: calc(100% + 20px);
+  margin-inline: -10px;
+}
 .atelier-label {
   margin-bottom: 10px;
   font-weight: 600;
@@ -97,7 +102,8 @@ html[data-theme-mode="light"] .atelier {
 }
 .atelier-rows > div {
   display: flex;
-  gap: 13px;
+  flex-wrap: wrap;
+  gap: 6px 10px;
   align-items: center;
   background: var(--folio);
   color: var(--foil);

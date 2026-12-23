@@ -18,7 +18,7 @@ async function run() {
  create function auth.uid() returns uuid language sql stable as $$ select current_setting('test.uid',true)::uuid $$;
  create function public.has_role(uuid,text) returns boolean language sql as $$select $1='${a}'::uuid and $2='admin'$$;
  create table profiles(user_id uuid primary key,profile_visibility text default 'private',reading_streak int default 0,reader_settings jsonb default '{"zoom":2}',reader_title text,avatar_frame text,equipped_badge_ids text[],is_vip boolean default false,vip_tier text,vip_expires_at timestamptz);
- create table achievements(id uuid primary key default gen_random_uuid(),name text,rarity text,is_active boolean default true);
+ create table achievements(id uuid primary key default gen_random_uuid(),name text,description text,category text,rarity text,is_active boolean default true);
  create table user_achievements(user_id uuid,achievement_id uuid,achievement_type varchar(50),unlocked_at timestamptz default now(),unique(user_id,achievement_type));
  create table reading_history(id int,user_id uuid,series_id int,chapter_id int,progress int,updated_at timestamptz);
  create table chapters(id int,series_id int,chapter_number numeric,status text);
@@ -30,14 +30,15 @@ async function run() {
       "supabase/migrations/20261224100000_collectible_cosmetics_and_achievements.sql",
       "supabase/migrations/20261224100001_atelier_equipment.sql",
       "supabase/atelier-catalog.sql",
+      "supabase/atelier-achievements.sql",
       "supabase/atelier-catalog.sql",
+      "supabase/atelier-achievements.sql",
     ])
       await db.exec(fs.readFileSync(file, "utf8"));
-    for (const d of ACHIEVEMENT_CATALOG)
-      await db.query(
-        "insert into achievements(slug,name,rarity,is_legacy,catalog_status,rule_version,reward_cosmetic_ids) values($1,$2,$3,$4,$5,$6,$7)",
-        [d.slug, d.name, d.rarity, d.isLegacy, d.catalogStatus, d.ruleVersion, d.rewardCosmeticIds],
-      );
+    assert.equal(
+      (await db.query("select count(*) n from achievements")).rows[0].n,
+      ACHIEVEMENT_CATALOG.length,
+    );
     await db.exec(`grant all on all tables in schema public to service_role;grant select on all tables in schema public to authenticated;grant usage on schema auth to authenticated;
  set role service_role;`);
     const read = async (sql) => (await db.query(sql)).rows[0];
