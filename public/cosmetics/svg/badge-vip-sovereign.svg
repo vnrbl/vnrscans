@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48" fill="none">
+  <defs>
+    <linearGradient id="sGold2" x1="4" y1="4" x2="44" y2="44" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FCEAB3"/>
+      <stop offset="35%" stop-color="#C99A3F"/>
+      <stop offset="70%" stop-color="#6B4D18"/>
+      <stop offset="100%" stop-color="#F0CE7A"/>
+    </linearGradient>
+  </defs>
+  <!-- Royal Founder Sovereign Crest -->
+  <path d="M24 2L32 9L43 9L40 20L45 30L35 37L24 46L13 37L3 30L8 20L5 9L16 9L24 2Z" fill="#0F0E0C" stroke="url(#sGold2)" stroke-width="2.2" stroke-linejoin="round"/>
+  <path d="M14 27L16 17L21 21L24 12L27 21L32 17L34 27H14Z" fill="url(#sGold2)" stroke="#241908" stroke-width="0.9" stroke-linejoin="round"/>
+  <rect x="14" y="29" width="20" height="3.2" rx="1" fill="url(#sGold2)"/>
+  <circle cx="24" cy="21" r="2.2" fill="#9F1239" stroke="#FCEAB3" stroke-width="0.7"/>
+</svg>

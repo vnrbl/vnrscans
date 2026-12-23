@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160" fill="none">
+  <defs>
+    <linearGradient id="sovGold" x1="12" y1="8" x2="148" y2="152" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FCEAB3"/>
+      <stop offset="22%" stop-color="#D4A64A"/>
+      <stop offset="48%" stop-color="#6B4D18"/>
+      <stop offset="74%" stop-color="#F0CE7A"/>
+      <stop offset="100%" stop-color="#8C6621"/>
+    </linearGradient>
+    <linearGradient id="sovObsidian" x1="16" y1="16" x2="144" y2="144" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#292622"/>
+      <stop offset="50%" stop-color="#0A0A0C"/>
+      <stop offset="100%" stop-color="#1E1A12"/>
+    </linearGradient>
+    <linearGradient id="sovRuby" x1="74" y1="4" x2="86" y2="18" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FB7185"/>
+      <stop offset="55%" stop-color="#9F1239"/>
+      <stop offset="100%" stop-color="#4C0519"/>
+    </linearGradient>
+  </defs>
+  <!-- Tier 3: Royal Founder — Sovereign of the Archive (obsidian + antique gold centerpiece) -->
+  <circle cx="80" cy="80" r="65.5" stroke="url(#sovObsidian)" stroke-width="7.5"/>
+  <circle cx="80" cy="80" r="61.6" stroke="url(#sovGold)" stroke-width="1.8"/>
+  <circle cx="80" cy="80" r="69.2" stroke="url(#sovGold)" stroke-width="2"/>
+  <circle cx="80" cy="80" r="72.5" stroke="url(#sovGold)" stroke-opacity="0.38" stroke-width="0.9" stroke-dasharray="6 4"/>
+  <!-- Corner filigree arcs -->
+  <path d="M27 42C36 25 53 15 72 12" stroke="#FCEAB3" stroke-opacity="0.55" stroke-width="1"/>
+  <path d="M133 42C124 25 107 15 88 12" stroke="#FCEAB3" stroke-opacity="0.55" stroke-width="1"/>
+  <!-- Sovereign winged crown crest -->
+  <path d="M46 21C55 12 63 10 68 4L74 13L80 1L86 13L92 4C97 10 105 12 114 21C103 17.5 91 17 80 20C69 17 57 17.5 46 21Z" fill="url(#sovGold)" stroke="#241908" stroke-width="1"/>
+  <path d="M80 6.5L83.5 12L80 16.5L76.5 12Z" fill="url(#sovRuby)" stroke="#FCEAB3" stroke-width="0.7"/>
+  <circle cx="65.5" cy="12" r="1.7" fill="#FFF7D6"/>
+  <circle cx="94.5" cy="12" r="1.7" fill="#FFF7D6"/>
+  <!-- Sculpted filigree shoulder wings -->
+  <path d="M14 55C4 62 1 73 4 80C1 87 4 98 14 105L18 96C11 89 11 71 18 64Z" fill="url(#sovGold)" stroke="#241908" stroke-width="0.9"/>
+  <path d="M146 55C156 62 159 73 156 80C159 87 156 98 146 105L142 96C149 89 149 71 142 64Z" fill="url(#sovGold)" stroke="#241908" stroke-width="0.9"/>
+  <!-- Fine engraved rib lines on wings -->
+  <path d="M6 72L14 75M6 88L14 85M154 72L146 75M154 88L146 85" stroke="#241908" stroke-opacity="0.65" stroke-width="0.8"/>
+  <!-- Bottom sovereign keystone emblem -->
+  <path d="M63 142L80 158L97 142L87 137L80 142L73 137Z" fill="url(#sovObsidian)" stroke="url(#sovGold)" stroke-width="1.6"/>
+  <path d="M80 141L84 147L80 153L76 147Z" fill="url(#sovGold)"/>
+  <circle cx="80" cy="147" r="1.4" fill="#FFF7D6"/>
+  <!-- Engraved corner studs -->
+  <circle cx="31" cy="31" r="2.6" fill="url(#sovGold)" stroke="#241908" stroke-width="0.8"/>
+  <circle cx="129" cy="31" r="2.6" fill="url(#sovGold)" stroke="#241908" stroke-width="0.8"/>
+  <circle cx="31" cy="129" r="2.6" fill="url(#sovGold)" stroke="#241908" stroke-width="0.8"/>
+  <circle cx="129" cy="129" r="2.6" fill="url(#sovGold)" stroke="#241908" stroke-width="0.8"/>
+</svg>

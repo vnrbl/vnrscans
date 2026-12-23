@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160" fill="none">
+  <defs>
+    <linearGradient id="inkMetal" x1="16" y1="12" x2="144" y2="148" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#E4E4E7"/>
+      <stop offset="35%" stop-color="#71717A"/>
+      <stop offset="68%" stop-color="#27272A"/>
+      <stop offset="100%" stop-color="#D4D4D8"/>
+    </linearGradient>
+    <linearGradient id="inkWash" x1="20" y1="130" x2="138" y2="28" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#18181B"/>
+      <stop offset="50%" stop-color="#52525B"/>
+      <stop offset="100%" stop-color="#A1A1AA" stop-opacity="0.7"/>
+    </linearGradient>
+  </defs>
+  <circle cx="80" cy="80" r="65" stroke="url(#inkMetal)" stroke-width="2.5"/>
+  <circle cx="80" cy="80" r="60" stroke="#A1A1AA" stroke-opacity="0.45" stroke-width="0.9" stroke-dasharray="10 4 2 4"/>
+  <!-- Calligraphic sumi-e brush sweep -->
+  <path d="M22 52C31 24 62 11 94 16C116 19 135 33 142 54C132 39 114 27 92 24C64 20 38 30 22 52Z" fill="url(#inkWash)"/>
+  <path d="M138 108C129 136 98 149 66 144C44 141 25 127 18 106C28 121 46 133 68 136C96 140 122 130 138 108Z" fill="url(#inkWash)"/>
+  <!-- Paper-cut diamond notches at cardinal points -->
+  <path d="M80 7L84 15L80 23L76 15Z" fill="#E4E4E7" stroke="#27272A" stroke-width="1"/>
+  <path d="M80 137L84 145L80 153L76 145Z" fill="#E4E4E7" stroke="#27272A" stroke-width="1"/>
+  <path d="M7 80L15 76L23 80L15 84Z" fill="#27272A" stroke="#D4D4D8" stroke-width="1"/>
+  <path d="M137 80L145 76L153 80L145 84Z" fill="#27272A" stroke="#D4D4D8" stroke-width="1"/>
+  <!-- Fine ink flecks outside avatar edge -->
+  <circle cx="29" cy="31" r="2.2" fill="#D4D4D8"/>
+  <circle cx="22" cy="39" r="1.2" fill="#71717A"/>
+  <circle cx="131" cy="129" r="2.2" fill="#D4D4D8"/>
+  <circle cx="138" cy="121" r="1.2" fill="#71717A"/>
+</svg>

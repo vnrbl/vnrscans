@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160" fill="none">
+  <defs>
+    <linearGradient id="moonSilver" x1="20" y1="16" x2="140" y2="144" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F1F5F9"/>
+      <stop offset="38%" stop-color="#94A3B8"/>
+      <stop offset="72%" stop-color="#334155"/>
+      <stop offset="100%" stop-color="#CBD5E1"/>
+    </linearGradient>
+    <linearGradient id="nightBlue" x1="80" y1="10" x2="80" y2="150" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1E3A5F"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+  </defs>
+  <circle cx="80" cy="80" r="65" stroke="url(#moonSilver)" stroke-width="3.2"/>
+  <circle cx="80" cy="80" r="61.5" stroke="#60A5FA" stroke-opacity="0.4" stroke-width="0.9"/>
+  <circle cx="80" cy="80" r="69" stroke="url(#moonSilver)" stroke-opacity="0.45" stroke-width="0.8" stroke-dasharray="2 5"/>
+  <!-- Top crescent moon crest -->
+  <circle cx="80" cy="14" r="9" fill="url(#nightBlue)" stroke="url(#moonSilver)" stroke-width="1.2"/>
+  <path d="M82.5 8.5A6.5 6.5 0 1 0 82.5 19.5A5.1 5.1 0 1 1 82.5 8.5Z" fill="#E2E8F0"/>
+  <!-- Side lunar phase medallions -->
+  <circle cx="15" cy="80" r="4.5" fill="url(#nightBlue)" stroke="url(#moonSilver)" stroke-width="1"/>
+  <path d="M15 76.2A3.8 3.8 0 0 1 15 83.8Z" fill="#CBD5E1"/>
+  <circle cx="145" cy="80" r="4.5" fill="url(#nightBlue)" stroke="url(#moonSilver)" stroke-width="1"/>
+  <path d="M145 76.2A3.8 3.8 0 0 0 145 83.8Z" fill="#CBD5E1"/>
+  <!-- Bottom compass point -->
+  <path d="M80 141L83.5 148L80 155L76.5 148Z" fill="#E2E8F0" stroke="#334155" stroke-width="0.8"/>
+  <path d="M40 132A65 65 0 0 0 65 144" stroke="#93C5FD" stroke-opacity="0.55" stroke-width="1.2" stroke-linecap="round"/>
+  <path d="M120 132A65 65 0 0 1 95 144" stroke="#93C5FD" stroke-opacity="0.55" stroke-width="1.2" stroke-linecap="round"/>
+</svg>

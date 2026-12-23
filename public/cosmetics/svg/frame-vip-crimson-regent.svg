@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="280" viewBox="0 0 400 280" fill="none">
+  <defs>
+    <linearGradient id="fRegSilver" x1="0" y1="0" x2="400" y2="280" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#DCE1E8"/>
+      <stop offset="35%" stop-color="#6B7280"/>
+      <stop offset="70%" stop-color="#272B33"/>
+      <stop offset="100%" stop-color="#B8C0CC"/>
+    </linearGradient>
+    <linearGradient id="fRegCrim" x1="0" y1="0" x2="400" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4A0B14"/>
+      <stop offset="50%" stop-color="#E11D48"/>
+      <stop offset="100%" stop-color="#4A0B14"/>
+    </linearGradient>
+  </defs>
+  <rect x="3" y="3" width="394" height="274" rx="14" stroke="url(#fRegSilver)" stroke-width="3.2"/>
+  <rect x="8.5" y="8.5" width="383" height="263" rx="10" stroke="url(#fRegCrim)" stroke-width="1.5"/>
+  <!-- Engraved gothic silver corners -->
+  <path d="M5 42V14C5 9 9 5 14 5H42L33 13H16C14.3 13 13 14.3 13 16V33L5 42Z" fill="url(#fRegSilver)"/>
+  <path d="M395 42V14C395 9 391 5 386 5H358L367 13H384C385.7 13 387 14.3 387 16V33L395 42Z" fill="url(#fRegSilver)"/>
+  <path d="M5 238V266C5 271 9 275 14 275H42L33 267H16C14.3 267 13 265.7 13 264V247L5 238Z" fill="url(#fRegSilver)"/>
+  <path d="M395 238V266C395 271 391 275 386 275H358L367 267H384C385.7 267 387 265.7 387 264V247L395 238Z" fill="url(#fRegSilver)"/>
+  <!-- Center top crimson seal -->
+  <path d="M188 4L200 13L212 4L200 1L188 4Z" fill="#9F1239" stroke="#DCE1E8" stroke-width="0.9"/>
+</svg>

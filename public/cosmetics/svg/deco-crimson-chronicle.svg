@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160" fill="none">
+  <defs>
+    <linearGradient id="steel" x1="15" y1="15" x2="145" y2="145" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#B6BCC6"/>
+      <stop offset="35%" stop-color="#4A505B"/>
+      <stop offset="68%" stop-color="#23262D"/>
+      <stop offset="100%" stop-color="#9CA3AF"/>
+    </linearGradient>
+    <linearGradient id="wax" x1="66" y1="126" x2="94" y2="154" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#C93A28"/>
+      <stop offset="55%" stop-color="#8B1E1A"/>
+      <stop offset="100%" stop-color="#4D0F0D"/>
+    </linearGradient>
+  </defs>
+  <circle cx="80" cy="80" r="65" stroke="url(#steel)" stroke-width="4.5"/>
+  <circle cx="80" cy="80" r="61.5" stroke="#991B1B" stroke-width="1.1"/>
+  <circle cx="80" cy="80" r="68.5" stroke="#525866" stroke-width="1"/>
+  <!-- Engraved steel flourishes -->
+  <path d="M80 9L88 18L80 22L72 18Z" fill="url(#steel)" stroke="#E5E7EB" stroke-opacity="0.45" stroke-width="0.8"/>
+  <path d="M40 24C48 19 58 17 68 17M120 24C112 19 102 17 92 17" stroke="#991B1B" stroke-width="1.6" stroke-linecap="round"/>
+  <path d="M16 74L10 80L16 86M144 74L150 80L144 86" stroke="url(#steel)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Ribbon tails behind bottom wax seal -->
+  <path d="M72 142L62 156L72 153L76 157L79 144Z" fill="#7F1D1D"/>
+  <path d="M88 142L98 156L88 153L84 157L81 144Z" fill="#7F1D1D"/>
+  <!-- Red wax seal -->
+  <path d="M80 129C84 128 89 130 91 134C94 136 94 141 91 144C89 148 84 151 80 150C76 151 71 148 69 144C66 141 66 136 69 134C71 130 76 128 80 129Z" fill="url(#wax)" stroke="#E17C70" stroke-opacity="0.5" stroke-width="0.9"/>
+  <circle cx="80" cy="139.5" r="6.2" stroke="#F1C7B8" stroke-opacity="0.65" stroke-width="0.9"/>
+  <path d="M80 135.5L81.5 138.5L84.5 139.5L81.5 140.5L80 143.5L78.5 140.5L75.5 139.5L78.5 138.5Z" fill="#F1C7B8" fill-opacity="0.85"/>
+</svg>

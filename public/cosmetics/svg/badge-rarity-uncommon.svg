@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48" fill="none">
+  <defs>
+    <linearGradient id="uncJade" x1="8" y1="6" x2="40" y2="42" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#84C7B2"/>
+      <stop offset="100%" stop-color="#1E5F4E"/>
+    </linearGradient>
+  </defs>
+  <!-- Uncommon: Beveled Jade Hexagon -->
+  <path d="M24 4L41 14V34L24 44L7 34V14L24 4Z" fill="#132520" stroke="url(#uncJade)" stroke-width="2.2"/>
+  <path d="M24 10L36 17V31L24 38L12 31V17L24 10Z" stroke="#5FA892" stroke-opacity="0.55" stroke-width="1"/>
+  <path d="M16 20C19 18.5 22 19 24 21C26 19 29 18.5 32 20V30C29 28.8 26 29 24 31C22 29 19 28.8 16 30V20Z" stroke="#A7E3D0" stroke-width="1.6" stroke-linejoin="round"/>
+</svg>

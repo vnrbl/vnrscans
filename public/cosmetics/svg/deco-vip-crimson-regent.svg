@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160" fill="none">
+  <defs>
+    <linearGradient id="darkSilver" x1="12" y1="12" x2="148" y2="148" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#D7DCE3"/>
+      <stop offset="30%" stop-color="#6B7280"/>
+      <stop offset="65%" stop-color="#272B33"/>
+      <stop offset="100%" stop-color="#B8C0CC"/>
+    </linearGradient>
+    <linearGradient id="regentCrimson" x1="18" y1="142" x2="142" y2="18" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4A0B14"/>
+      <stop offset="45%" stop-color="#9F1239"/>
+      <stop offset="80%" stop-color="#E11D48"/>
+      <stop offset="100%" stop-color="#7F1D1D"/>
+    </linearGradient>
+  </defs>
+  <!-- Tier 2: Empress Patron — Crimson Regent (engraved blackened silver & crimson) -->
+  <circle cx="80" cy="80" r="65.5" stroke="url(#regentCrimson)" stroke-width="5.5"/>
+  <circle cx="80" cy="80" r="62" stroke="url(#darkSilver)" stroke-width="1.7"/>
+  <circle cx="80" cy="80" r="69" stroke="url(#darkSilver)" stroke-width="1.8"/>
+  <!-- Engraved outer brackets -->
+  <path d="M24 38C36 21 56 11 80 11C104 11 124 21 136 38" stroke="url(#darkSilver)" stroke-opacity="0.7" stroke-width="1.2"/>
+  <path d="M24 122C36 139 56 149 80 149C104 149 124 139 136 122" stroke="url(#darkSilver)" stroke-opacity="0.7" stroke-width="1.2"/>
+  <!-- Regent diadem crest -->
+  <path d="M58 17L67 8L74 13L80 3L86 13L93 8L102 17C94 14.5 66 14.5 58 17Z" fill="url(#darkSilver)" stroke="#1E2026" stroke-width="0.9"/>
+  <path d="M80 7.5L83 12.5L80 16.5L77 12.5Z" fill="#E11D48" stroke="#FECDD3" stroke-opacity="0.55" stroke-width="0.6"/>
+  <!-- Side gothic lancet clasps -->
+  <path d="M12 63L5 80L12 97L17 89L14 80L17 71Z" fill="url(#darkSilver)" stroke="#1E2026" stroke-width="0.9"/>
+  <path d="M148 63L155 80L148 97L143 89L146 80L143 71Z" fill="url(#darkSilver)" stroke="#1E2026" stroke-width="0.9"/>
+  <!-- Bottom crimson cabochon pendant -->
+  <path d="M70 142L80 155L90 142L80 138Z" fill="url(#regentCrimson)" stroke="url(#darkSilver)" stroke-width="1.3"/>
+  <circle cx="80" cy="144.5" r="2.2" fill="#FDA4AF"/>
+</svg>

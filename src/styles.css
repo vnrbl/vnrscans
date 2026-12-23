@@ -2045,6 +2045,26 @@ html[data-reduced-motion="true"] *::after {
   scroll-behavior: auto !important;
 }
 
+/* Collectible cosmetic restrained entrance keyframes (transform/opacity only) */
+@keyframes cosmeticSheenOnce {
+  0% { transform: translateX(-140%) skewX(-12deg); opacity: 0; }
+  20% { opacity: 0.24; }
+  80% { opacity: 0.16; }
+  100% { transform: translateX(420%) skewX(-12deg); opacity: 0; }
+}
+
+@keyframes cosmeticUnfurlOnce {
+  0% { transform: scaleX(0); opacity: 0; }
+  40% { transform: scaleX(1); opacity: 0.9; }
+  100% { transform: scaleX(1); opacity: 0.35; }
+}
+
+@keyframes cosmeticFadePulseOnce {
+  0% { opacity: 0; }
+  35% { opacity: 1; }
+  100% { opacity: 0.25; }
+}
+
 /* ───────────────────────────────────────────────────────────────────────────
  *  AUTH PAGE: Composite-only tilted drifting cover wall (KaynScans-inspired)
  * ─────────────────────────────────────────────────────────────────────────── */

@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="280" viewBox="0 0 400 280" fill="none">
+  <defs>
+    <linearGradient id="fSovGold" x1="0" y1="0" x2="400" y2="280" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FCEAB3"/>
+      <stop offset="28%" stop-color="#D4A64A"/>
+      <stop offset="56%" stop-color="#6B4D18"/>
+      <stop offset="84%" stop-color="#F0CE7A"/>
+      <stop offset="100%" stop-color="#8C6621"/>
+    </linearGradient>
+    <linearGradient id="fSovObs" x1="0" y1="0" x2="400" y2="280" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#292622"/>
+      <stop offset="50%" stop-color="#0A0A0C"/>
+      <stop offset="100%" stop-color="#1E1A12"/>
+    </linearGradient>
+  </defs>
+  <!-- Royal Founder Sovereign full-profile architectural frame -->
+  <rect x="3.5" y="3.5" width="393" height="273" rx="14" stroke="url(#fSovObs)" stroke-width="6"/>
+  <rect x="2.5" y="2.5" width="395" height="275" rx="14.5" stroke="url(#fSovGold)" stroke-width="2.2"/>
+  <rect x="9.5" y="9.5" width="381" height="261" rx="9.5" stroke="url(#fSovGold)" stroke-opacity="0.7" stroke-width="1"/>
+  <!-- Sculpted antique gold corner clasps -->
+  <path d="M3 46V13C3 7.5 7.5 3 13 3H46L37 12H16C13.8 12 12 13.8 12 16V37L3 46Z" fill="url(#fSovGold)" stroke="#241908" stroke-width="0.9"/>
+  <path d="M397 46V13C397 7.5 392.5 3 387 3H354L363 12H384C386.2 12 388 13.8 388 16V37L397 46Z" fill="url(#fSovGold)" stroke="#241908" stroke-width="0.9"/>
+  <path d="M3 234V267C3 272.5 7.5 277 13 277H46L37 268H16C13.8 268 12 266.2 12 264V243L3 234Z" fill="url(#fSovGold)" stroke="#241908" stroke-width="0.9"/>
+  <path d="M397 234V267C397 272.5 392.5 277 387 277H354L363 268H384C386.2 268 388 266.2 388 264V243L397 234Z" fill="url(#fSovGold)" stroke="#241908" stroke-width="0.9"/>
+  <!-- Top & bottom inlaid sovereign crests -->
+  <path d="M174 3L186 11L200 1L214 11L226 3L218 14H182L174 3Z" fill="url(#fSovGold)" stroke="#241908" stroke-width="0.9"/>
+  <circle cx="200" cy="8.5" r="2.2" fill="#9F1239" stroke="#FCEAB3" stroke-width="0.7"/>
+  <path d="M184 276L200 267L216 276L200 279L184 276Z" fill="url(#fSovGold)" stroke="#241908" stroke-width="0.8"/>
+</svg>

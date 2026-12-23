@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48" fill="none">
+  <defs>
+    <linearGradient id="legGold" x1="4" y1="4" x2="44" y2="44" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FCEAB3"/>
+      <stop offset="38%" stop-color="#C99A3F"/>
+      <stop offset="72%" stop-color="#6B4D18"/>
+      <stop offset="100%" stop-color="#E8C670"/>
+    </linearGradient>
+  </defs>
+  <!-- Legendary: Engraved Antique-Gold Sun Seal -->
+  <path d="M24 2L29.5 9L38 6.5L39 15.5L46.5 21L41 28L43.5 36.5L34.5 38L29.5 45.5L24 42L18.5 45.5L13.5 38L4.5 36.5L7 28L1.5 21L9 15.5L10 6.5L18.5 9L24 2Z" fill="#17130C" stroke="url(#legGold)" stroke-width="2" stroke-linejoin="round"/>
+  <circle cx="24" cy="24" r="11" stroke="url(#legGold)" stroke-width="1.5"/>
+  <path d="M24 15L26.5 21.5L33 24L26.5 26.5L24 33L21.5 26.5L15 24L21.5 21.5L24 15Z" fill="url(#legGold)"/>
+</svg>

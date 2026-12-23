@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="280" viewBox="0 0 400 280" fill="none">
+  <defs>
+    <linearGradient id="fJade" x1="0" y1="0" x2="400" y2="280" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#84C7B2"/>
+      <stop offset="50%" stop-color="#2D7D69"/>
+      <stop offset="100%" stop-color="#17453A"/>
+    </linearGradient>
+    <linearGradient id="fBronze" x1="0" y1="280" x2="400" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7A5630"/>
+      <stop offset="50%" stop-color="#DEC090"/>
+      <stop offset="100%" stop-color="#8C6239"/>
+    </linearGradient>
+  </defs>
+  <rect x="3" y="3" width="394" height="274" rx="14" stroke="url(#fJade)" stroke-width="2.8"/>
+  <rect x="8" y="8" width="384" height="264" rx="10" stroke="url(#fBronze)" stroke-width="1"/>
+  <!-- Carved manuscript corner knots -->
+  <path d="M6 28H22V12H12C8.7 12 6 14.7 6 18V28Z" fill="#17453A" stroke="url(#fBronze)" stroke-width="1.2"/>
+  <path d="M394 28H378V12H388C391.3 12 394 14.7 394 18V28Z" fill="#17453A" stroke="url(#fBronze)" stroke-width="1.2"/>
+  <path d="M6 252H22V268H12C8.7 268 6 265.3 6 262V252Z" fill="#17453A" stroke="url(#fBronze)" stroke-width="1.2"/>
+  <path d="M394 252H378V268H388C391.3 268 394 265.3 394 262V252Z" fill="#17453A" stroke="url(#fBronze)" stroke-width="1.2"/>
+</svg>

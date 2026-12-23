@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48" fill="none">
+  <defs>
+    <linearGradient id="jGem" x1="8" y1="6" x2="40" y2="42" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#84C7B2"/>
+      <stop offset="45%" stop-color="#2D7D69"/>
+      <stop offset="100%" stop-color="#133B31"/>
+    </linearGradient>
+    <linearGradient id="jBronze" x1="6" y1="42" x2="42" y2="6" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#75522D"/>
+      <stop offset="50%" stop-color="#DEC090"/>
+      <stop offset="100%" stop-color="#8D6538"/>
+    </linearGradient>
+  </defs>
+  <path d="M24 4L41 15V33L24 44L7 33V15L24 4Z" fill="url(#jGem)" stroke="url(#jBronze)" stroke-width="2.4"/>
+  <path d="M24 9L36 16.5V31.5L24 39L12 31.5V16.5L24 9Z" stroke="#E5C89B" stroke-opacity="0.55" stroke-width="1"/>
+  <path d="M24 15L29 24L24 33L19 24Z" fill="#E5C89B" fill-opacity="0.9"/>
+  <path d="M24 18.5L26.5 24L24 29.5L21.5 24Z" fill="#17453A"/>
+</svg>

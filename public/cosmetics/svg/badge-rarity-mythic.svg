@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48" fill="none">
+  <defs>
+    <linearGradient id="mythGold" x1="4" y1="4" x2="44" y2="44" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFF2CC"/>
+      <stop offset="30%" stop-color="#D4A64A"/>
+      <stop offset="65%" stop-color="#784C14"/>
+      <stop offset="100%" stop-color="#F6DF9C"/>
+    </linearGradient>
+    <linearGradient id="mythCore" x1="16" y1="12" x2="32" y2="36" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FB7185"/>
+      <stop offset="55%" stop-color="#9F1239"/>
+      <stop offset="100%" stop-color="#3B0764"/>
+    </linearGradient>
+  </defs>
+  <!-- Mythic: Sovereign Archive Artifact Crest -->
+  <path d="M24 1L30 10L41 5L39 17L47 24L39 31L41 43L30 38L24 47L18 38L7 43L9 31L1 24L9 17L7 5L18 10L24 1Z" fill="#0E0B0A" stroke="url(#mythGold)" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M24 9L34 24L24 39L14 24L24 9Z" fill="url(#mythCore)" stroke="url(#mythGold)" stroke-width="1.4"/>
+  <path d="M24 15L27 24L24 33L21 24L24 15Z" fill="#FFF2CC"/>
+  <circle cx="24" cy="24" r="2.2" fill="#4C0519"/>
+</svg>

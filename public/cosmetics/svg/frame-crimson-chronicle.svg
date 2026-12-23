@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="280" viewBox="0 0 400 280" fill="none">
+  <defs>
+    <linearGradient id="fSteel" x1="0" y1="0" x2="400" y2="280" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#B6BCC6"/>
+      <stop offset="50%" stop-color="#3F4552"/>
+      <stop offset="100%" stop-color="#9CA3AF"/>
+    </linearGradient>
+  </defs>
+  <rect x="3" y="3" width="394" height="274" rx="14" stroke="url(#fSteel)" stroke-width="2.6"/>
+  <rect x="8" y="8" width="384" height="264" rx="10" stroke="#991B1B" stroke-width="1.2"/>
+  <path d="M180 4H220L212 11H188L180 4Z" fill="#8B1E1A" stroke="#D1D5DB" stroke-opacity="0.5" stroke-width="0.9"/>
+  <path d="M12 36L12 14L36 14" stroke="#E5E7EB" stroke-width="1.8" stroke-linecap="square"/>
+  <path d="M388 36L388 14L364 14" stroke="#E5E7EB" stroke-width="1.8" stroke-linecap="square"/>
+  <path d="M12 244L12 266L36 266" stroke="#E5E7EB" stroke-width="1.8" stroke-linecap="square"/>
+  <path d="M388 244L388 266L364 266" stroke="#E5E7EB" stroke-width="1.8" stroke-linecap="square"/>
+</svg>

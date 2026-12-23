@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160" fill="none">
+  <defs>
+    <linearGradient id="jadeRim" x1="18" y1="14" x2="142" y2="146" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#84C7B2"/>
+      <stop offset="30%" stop-color="#2D7D69"/>
+      <stop offset="68%" stop-color="#17453A"/>
+      <stop offset="100%" stop-color="#6EB09C"/>
+    </linearGradient>
+    <linearGradient id="bronzeTrim" x1="16" y1="144" x2="144" y2="16" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#8A6238"/>
+      <stop offset="45%" stop-color="#D7B27B"/>
+      <stop offset="75%" stop-color="#6E4C28"/>
+      <stop offset="100%" stop-color="#E7C898"/>
+    </linearGradient>
+  </defs>
+  <circle cx="80" cy="80" r="65" stroke="url(#jadeRim)" stroke-width="5"/>
+  <circle cx="80" cy="80" r="62" stroke="url(#bronzeTrim)" stroke-width="1.2"/>
+  <circle cx="80" cy="80" r="68" stroke="url(#bronzeTrim)" stroke-width="1.2"/>
+  <!-- Carved manuscript corner knots -->
+  <path d="M80 6L87 14L80 22L73 14Z" fill="#2D7D69" stroke="url(#bronzeTrim)" stroke-width="1.4"/>
+  <circle cx="80" cy="14" r="2" fill="#E7C898"/>
+  <path d="M80 138L87 146L80 154L73 146Z" fill="#17453A" stroke="url(#bronzeTrim)" stroke-width="1.4"/>
+  <!-- Bamboo / scroll clasps left and right -->
+  <path d="M12 68C14 74 14 86 12 92L19 90C20 84 20 76 19 70Z" fill="url(#bronzeTrim)"/>
+  <path d="M148 68C146 74 146 86 148 92L141 90C140 84 140 76 141 70Z" fill="url(#bronzeTrim)"/>
+  <!-- Engraved jade arc fillets -->
+  <path d="M36 28A65 65 0 0 1 64 16" stroke="#C5ECE0" stroke-width="1.1" stroke-linecap="round"/>
+  <path d="M124 132A65 65 0 0 1 96 144" stroke="#C5ECE0" stroke-width="1.1" stroke-linecap="round"/>
+  <path d="M34 130C28 124 23 116 20 108" stroke="url(#bronzeTrim)" stroke-width="1.5" stroke-linecap="round"/>
+  <path d="M126 30C132 36 137 44 140 52" stroke="url(#bronzeTrim)" stroke-width="1.5" stroke-linecap="round"/>
+</svg>
