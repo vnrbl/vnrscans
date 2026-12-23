@@ -16,6 +16,7 @@ test("Every collectible SVG asset is sanitized, valid, and has zero executable c
     assert.doesNotMatch(content, /<foreignObject/i, `${file} contains <foreignObject>`);
     assert.doesNotMatch(content, /\bon[a-z]+\s*=/i, `${file} contains inline event handler`);
     assert.doesNotMatch(content, /javascript:/i, `${file} contains javascript: URI`);
-    assert.doesNotMatch(content, /https?:\/\//i, `${file} contains external URL`);
+    const withoutXmlns = content.replace(/xmlns="http:\/\/www\.w3\.org\/2000\/svg"/g, "");
+    assert.doesNotMatch(withoutXmlns, /https?:\/\//i, `${file} contains external URL`);
   }
 });

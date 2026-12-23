@@ -548,7 +548,7 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
         .update(patch as any)
         .eq("user_id", user.id);
       if (error) console.warn("[DiscordAtsuProfile] sync skipped:", error.message);
-    } catch {}
+    } catch { /* ignore */ }
   };
 
   const avatarFrame: MediaFraming = prefs.avatarFrame || DEFAULT_AVATAR_FRAME;
@@ -723,7 +723,7 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
     try {
       const saved = window.localStorage.getItem(LISTS_STORAGE_KEY);
       if (saved) setLists(JSON.parse(saved));
-    } catch {}
+    } catch { /* ignore */ }
     const sync = () => setPrefs(loadLocalProfilePrefs());
     const syncBadges = () => setEquippedBadgeIds(loadEquippedBadgeIds());
     window.addEventListener(PROFILE_SYNC_EVENT, sync);
@@ -860,7 +860,7 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
     setLists(next);
     try {
       window.localStorage.setItem(LISTS_STORAGE_KEY, JSON.stringify(next));
-    } catch {}
+    } catch { /* ignore */ }
   };
 
   const handleCreateList = () => {
@@ -1787,7 +1787,7 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
           <div className="space-y-6">
             <ProfileStudio
               displayName={displayName}
-              username={userHandle}
+              username={username}
               avatarUrl={prefs.avatarUrl || null}
             />
 

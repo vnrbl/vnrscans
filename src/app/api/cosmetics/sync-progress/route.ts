@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { NO_STORE_HEADERS, checkRateLimit, getClientIp } from "@/lib/security";
+import { NO_STORE_HEADERS, createRateLimiter, getClientIp } from "@/lib/security";
 import { authenticateBearerUser, loadUserCosmeticsState } from "@/lib/cosmetics/server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 export const dynamic = "force-dynamic";
+
+const syncLimiter = createRateLimiter({ windowMs: 60_000, max: 10 });
 
 export async function POST(req: NextRequest) {
   const auth = await authenticateBearerUser(req);
@@ -12,7 +14,7 @@ export async function POST(req: NextRequest) {
   }
 
   const ip = getClientIp(req);
-  const rl = checkRateLimit(`cosmetics-sync:${auth.userId}:${ip}`, 10, 60_000);
+  const rl = syncLimiter.check(`cosmetics-sync:${auth.userId}:${ip}`);
   if (!rl.allowed) {
     return NextResponse.json({ error: "Too many sync requests" }, { status: 429, headers: NO_STORE_HEADERS });
   }
