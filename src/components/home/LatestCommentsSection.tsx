@@ -33,6 +33,7 @@ export interface HomeTopMember {
   display_name: string | null;
   avatar_url: string | null;
   user_level: number;
+  is_admin?: boolean;
 }
 
 function formatCompactAge(iso: string): string {
@@ -219,7 +220,9 @@ export function LatestCommentsSection({
                     <div className="min-w-0 flex-1">
                       <div className="truncate text-sm font-bold text-foreground"><MemberName rank name={name} id={featured.user_id}/></div>
                       <div className="text-[11px] font-mono text-muted-foreground tabular-nums">
-                        Level {featured.user_level}
+                        {featured.is_admin || featured.user_level >= 100
+                          ? "Primordial Dao Ancestor · Lv. ∞"
+                          : `Level ${featured.user_level}`}
                       </div>
                     </div>
                     <span className="shrink-0 font-mono text-sm font-black text-foreground tabular-nums">
@@ -253,7 +256,9 @@ export function LatestCommentsSection({
                           <MemberName rank name={name} id={member.user_id}/>
                         </span>
                         <span className="shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums">
-                          Level {member.user_level}
+                          {member.is_admin || member.user_level >= 100
+                            ? "Lv. ∞"
+                            : `Level ${member.user_level}`}
                         </span>
                       </div>
                     );

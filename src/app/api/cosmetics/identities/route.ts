@@ -78,7 +78,7 @@ export async function GET(req: NextRequest) {
         nameplateId: valid(row.nameplate_id),
         nameStyleId: valid(row.name_style_id),
         tagId: valid(row.tag_id),
-        titleId: null,
+        titleId: valid(row.title_id),
         profileFrameId: null,
         profileEffectId: null,
         featuredBadgeIds:

@@ -9,7 +9,7 @@ import { SeasonInsignia } from "@/components/cosmetics/SeasonInsignia";
 import { ProfileFrameShell } from "@/components/cosmetics/CosmeticArt";
 import { RewardDialog } from "@/components/cosmetics/RewardDialog";
 import { editions } from "@/lib/cosmetics/prestige";
-import { realmAt } from "@/lib/cosmetics/path";
+import { ancestor, realmAt } from "@/lib/cosmetics/path";
 import { currentSeason, seasonDates } from "@/lib/cosmetics/seasons";
 import "../collections/cabinet.css";
 
@@ -35,6 +35,7 @@ type Board = keyof typeof names;
 type Row = {
   qualified: boolean;
   movement: number | null;
+  is_admin?: boolean;
   level?: number;
   place: number;
   score: number;
@@ -127,14 +128,22 @@ export function LeaderboardClient() {
           )}
         </strong>
         <MemberPortrait id={r.user_id} avatarUrl={r.avatar_url} displayName={name} size={size} />
-        <MemberName id={r.user_id} name={name} rank />
+        <MemberName id={r.user_id} name={name} rank fullSigns />
         <b>
-          {r.level && (
-            <small>
-              {realmAt(r.level).name} · Lv. {r.level} ·{" "}
-            </small>
+          {category === "cultivation" && r.is_admin ? (
+            <>
+              <small>{ancestor.name} · Lv. ∞ · </small>∞ <small>{units[category]}</small>
+            </>
+          ) : (
+            <>
+              {r.level && (
+                <small>
+                  {realmAt(r.level).name} · Lv. {r.level} ·{" "}
+                </small>
+              )}
+              {r.score.toLocaleString()} <small>{units[category]}</small>
+            </>
           )}
-          {r.score.toLocaleString()} <small>{units[category]}</small>
         </b>
       </Link>
     );
@@ -352,12 +361,11 @@ export function LeaderboardClient() {
                     key={place}
                     frameId={"p-" + edition.id + "-profile_frame"}
                     labels={{ [place]: source }}
-                    staticOnly
                   >
                     <small>
                       {source} · {edition.name}
                     </small>
-                    {member(r, 68)}
+                    {member(r, 72)}
                   </ProfileFrameShell>
                 );
               })}
@@ -367,7 +375,7 @@ export function LeaderboardClient() {
             {rows
               .filter((r) => term || !r.qualified)
               .map((r) => (
-                <li key={r.user_id}>{member(r, 34)}</li>
+                <li key={r.user_id}>{member(r, 44)}</li>
               ))}
           </ol>
           <nav aria-label="Ranking pages">

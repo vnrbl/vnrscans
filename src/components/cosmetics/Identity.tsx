@@ -2,7 +2,13 @@
 import React from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { BadgeRow, CosmeticTagChip, Portrait, IdentityName } from "./CosmeticArt";
+import {
+  BadgeRow,
+  CosmeticTagChip,
+  CosmeticTitleLine,
+  Portrait,
+  IdentityName,
+} from "./CosmeticArt";
 import type { EquippedCosmeticsState as Outfit } from "@/lib/cosmetics/catalog";
 
 type Resolve = (v: Outfit | null) => void;
@@ -61,32 +67,47 @@ export function useRefreshIdentities() {
 export function MemberPortrait({
   id,
   personal,
+  staticOnly = false,
   ...props
 }: Omit<React.ComponentProps<typeof Portrait>, "decorationId"> & {
   id?: string;
   personal?: boolean;
 }) {
   const outfit = useOutfit(id, personal);
-  return <Portrait {...props} labels={outfit?.rankLabels} staticOnly decorationId={outfit?.avatarDecorationId} />;
+  return (
+    <Portrait
+      {...props}
+      labels={outfit?.rankLabels}
+      staticOnly={staticOnly}
+      decorationId={outfit?.avatarDecorationId}
+    />
+  );
 }
 export function MemberName({
   id,
   name,
   rank = false,
+  fullSigns = false,
 }: {
   id?: string;
   name: string;
   rank?: boolean;
+  fullSigns?: boolean;
 }) {
   const outfit = useOutfit(id);
   return (
     <span className="folio-byline">
       <IdentityName outfit={outfit} compact name={name} />
+      {fullSigns && <CosmeticTagChip labels={outfit?.rankLabels} tagId={outfit?.tagId} />}
+      {fullSigns && <CosmeticTitleLine labels={outfit?.rankLabels} titleId={outfit?.titleId} />}
       {rank ? (
         outfit && (
           <BadgeRow
-            size={23}
-            outfit={{ ...outfit, featuredBadgeIds: outfit.featuredBadgeIds.slice(0, 1) }}
+            size={fullSigns ? 28 : 24}
+            outfit={{
+              ...outfit,
+              featuredBadgeIds: outfit.featuredBadgeIds.slice(0, fullSigns ? 3 : 1),
+            }}
           />
         )
       ) : (

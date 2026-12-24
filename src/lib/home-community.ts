@@ -79,12 +79,27 @@ export async function fetchHomeCommunityData(): Promise<HomeCommunityData> {
       chapter: c.chapter ?? null,
     }));
 
-    const topMembers: HomeTopMember[] = (topMembersRes.data ?? []).map((m) => ({
+    const topRaw = topMembersRes.data ?? [];
+    const topIds = topRaw.map((m) => m.user_id).filter(Boolean);
+    const adminMemberIds = new Set<string>();
+    if (topIds.length > 0) {
+      const { data: roleRows } = await supabase
+        .from("user_roles")
+        .select("user_id, role")
+        .in("user_id", topIds)
+        .eq("role", "admin");
+      for (const r of roleRows ?? []) {
+        if (r.user_id) adminMemberIds.add(r.user_id);
+      }
+    }
+
+    const topMembers: HomeTopMember[] = topRaw.map((m) => ({
       user_id: m.user_id,
       username: m.username ?? null,
       display_name: m.display_name ?? null,
       avatar_url: m.avatar_url ?? null,
       user_level: Number(m.user_level ?? 1),
+      is_admin: adminMemberIds.has(m.user_id),
     }));
 
     return { latestComments, topMembers };

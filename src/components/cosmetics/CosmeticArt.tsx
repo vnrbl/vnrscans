@@ -121,7 +121,7 @@ export function AchievementBadgeMedallion({
       data-live={!locked && live ? "true" : undefined}
       style={{ width: size, height: size }}
     >
-      {meta.rank >= 3 && size >= 30 && <svg aria-hidden="true" viewBox="0 0 100 100" className="medal-rim" style={{color: meta.color}}>
+      {meta.rank >= 3 && size >= 22 && <svg aria-hidden="true" viewBox="0 0 100 100" className="medal-rim" style={{color: meta.color}}>
         <circle cx="50" cy="50" r="48" fill="none" stroke="currentColor" strokeDasharray={meta.rank >= 5 ? "19 3 2 3" : "4 4"}/>
         {Array.from({length: meta.rank >= 6 ? 8 : meta.rank >= 4 ? 4 : 2}).map((_,i,all)=>
           <path key={i} transform={"rotate("+360*i/all.length+" 50 50)"} d="M50 0L54 5L50 11L46 5Z" fill="currentColor" stroke="#fff2c9" strokeWidth=".9"/>)}
@@ -200,7 +200,7 @@ export function AvatarWithDecoration({
     ? "/cosmetics/svg/archive-" + decorationId + (size <= 48 ? "-compact" : "") + ".svg"
     : asset(item, size <= 48);
   const finish = getMaterialFinish(item) || (legacy ? getLegacyFinish(decorationId) : undefined);
-  const isLive = Boolean(src && finish && !staticOnly && size >= 56);
+  const isLive = Boolean(src && finish && !staticOnly && size >= 28);
   return (
     <span
       className={cn("folio-face", className)}
@@ -215,7 +215,7 @@ export function AvatarWithDecoration({
           src={src}
           alt=""
           decoding="async"
-          className={cn("folio-halo-art", item?.animated && !staticOnly && size > 48 && "folio-enter")}
+          className={cn("folio-halo-art", item?.animated && !staticOnly && size >= 28 && "folio-enter")}
         />
       )}
       <SeasonInsignia label={inscription(item,labels)} edition={item?.edition} avatar={size} still={staticOnly}/>
@@ -380,7 +380,7 @@ export function NameplateBanner({
         className,
       )}
       data-finish={src ? finish : undefined}
-      data-live={src && !compact ? "true" : undefined}
+      data-live={src ? "true" : undefined}
       data-tone={src ? "dark" : mode}
       style={src ? { borderImageSource: "url(" + src + ")" } : undefined}
     >
@@ -409,7 +409,7 @@ export function StyledDisplayName({
       className={cn("folio-letter", className)}
       data-font={style?.fontClass}
       data-finish={finish}
-      data-live={finish && !compact ? "true" : undefined}
+      data-live={finish ? "true" : undefined}
       data-tone={mode}
       style={{ "--night": style?.colorDark, "--day": style?.colorLight } as React.CSSProperties}
     >
@@ -488,7 +488,7 @@ export function BadgeRow({ outfit, size = 36 }: { outfit?: Outfit; size?: number
               rarity={i.rarity}
               name={rankLabel || i.name}
               finish={getMaterialFinish(catItem)}
-              live={size >= 30}
+              live={size >= 22}
               svgOverride={
                 "slug" in i && !COSMETIC_MAP.has(id)
                   ? "/cosmetics/svg/achievement-" + i.slug + ".svg"
