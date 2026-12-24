@@ -437,7 +437,13 @@ export const SeriesHeader = React.memo(function SeriesHeader({
           )}
         </button>
 
-        <ExternalTrackerLogos title={s.title} compact />
+        <ExternalTrackerLogos
+          title={s.title}
+          slug={slug}
+          seriesType={s.type}
+          seriesRecord={s}
+          compact
+        />
       </div>
 
       {showMobileMetadata && (

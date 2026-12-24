@@ -1138,7 +1138,12 @@ export const SeriesActions = React.memo(function SeriesActions({
 
       {/* 6. atsu.moe 4-Column External Trackers SVG Icon Grid (Desktop sm+) */}
       <div className="hidden sm:block mt-3">
-        <ExternalTrackerLogos title={title} />
+        <ExternalTrackerLogos
+          title={title}
+          slug={slug}
+          seriesType={seriesType}
+          seriesRecord={seriesRecord}
+        />
       </div>
 
       {/* Covers & Illustrations Gallery + Admin/Uploader Primary Cover Manager */}

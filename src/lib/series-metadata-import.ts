@@ -23,6 +23,8 @@ export interface ImportedSeriesMetadata {
   comickHid: string | null;
   comickSlug: string | null;
   anilistId?: number | null;
+  malId?: number | null;
+  trackerLinks?: Record<string, string>;
   title: string;
   alternativeTitles: string;
   altTitlesList: string[];
@@ -1225,13 +1227,83 @@ export async function fetchExternalSeriesMetadataDetails(params: {
 
   const altTitlesList = Array.from(altSet);
 
+  const finalAnilistId =
+    (anilistMedia?.id ? Number(anilistMedia.id) : null) ||
+    (resolvedAnilistId > 0 ? resolvedAnilistId : null);
+  const rawMalId = Number(
+    mangaPage?.malId || comickMatch?.external_ids?.mal || comickMatch?.links?.mal || 0
+  );
+  const finalMalId = Number.isInteger(rawMalId) && rawMalId > 0 ? rawMalId : null;
+  const finalComickHid =
+    String(mangaPage?.comickHid || comickMatch?.hid || params.comickHid || "") || null;
+  const finalComickSlug =
+    String(comickMatch?.slug || params.comickSlug || "") || null;
+
+  // Harvest direct atsu.moe / comick.dev / anilist.co tracker links when available
+  const trackerLinks: Record<string, string> = {};
+  const putSafeUrl = (key: string, candidate: unknown) => {
+    if (typeof candidate !== "string" || !candidate.trim()) return;
+    try {
+      const u = new URL(candidate.trim());
+      if (u.protocol === "https:") trackerLinks[key] = u.toString();
+    } catch {}
+  };
+
+  if (finalAnilistId) trackerLinks.anilist = `https://anilist.co/manga/${finalAnilistId}`;
+  if (finalMalId) {
+    trackerLinks.mal = `https://myanimelist.net/manga/${finalMalId}`;
+    trackerLinks.kuroiru = `https://kuroiru.co/manga/${finalMalId}`;
+  }
+  if (finalComickSlug || finalComickHid) {
+    trackerLinks.comick = `https://comick.dev/comic/${encodeURIComponent(
+      finalComickSlug || finalComickHid!
+    )}`;
+  }
+
+  const extLinksObj =
+    (mangaPage && typeof mangaPage.externalLinks === "object" && mangaPage.externalLinks) ||
+    (mangaPage && typeof mangaPage.links === "object" && mangaPage.links) ||
+    (comickMatch && typeof comickMatch.links === "object" && comickMatch.links) ||
+    null;
+  if (extLinksObj && !Array.isArray(extLinksObj)) {
+    const rec = extLinksObj as Record<string, unknown>;
+    putSafeUrl("anilist", rec.al || rec.anilist);
+    putSafeUrl("mal", rec.mal || rec.myanimelist);
+    putSafeUrl("kuroiru", rec.ko || rec.kuroiru);
+    putSafeUrl("mangaupdates", rec.mu || rec.mangaupdates);
+    putSafeUrl("mangabaka", rec.mb || rec.mangabaka);
+    putSafeUrl("kenmei", rec.kenmei);
+    putSafeUrl("animeplanet", rec.ap || rec.animeplanet || rec["anime-planet"]);
+    putSafeUrl("kitsu", rec.kt || rec.kitsu);
+    putSafeUrl("ann", rec.ann);
+    putSafeUrl("comick", rec.comick);
+    putSafeUrl("toraka", rec.toraka);
+    putSafeUrl("source", rec.raw || rec.engtl || rec.source);
+  } else if (Array.isArray(extLinksObj)) {
+    for (const entry of extLinksObj) {
+      const urlStr = typeof entry === "string" ? entry : String(entry?.url || entry?.href || "");
+      if (!urlStr.startsWith("https://")) continue;
+      if (urlStr.includes("anilist.co/")) putSafeUrl("anilist", urlStr);
+      else if (urlStr.includes("myanimelist.net/")) putSafeUrl("mal", urlStr);
+      else if (urlStr.includes("kuroiru.co/")) putSafeUrl("kuroiru", urlStr);
+      else if (urlStr.includes("mangaupdates.com/")) putSafeUrl("mangaupdates", urlStr);
+      else if (urlStr.includes("mangabaka.org/")) putSafeUrl("mangabaka", urlStr);
+      else if (urlStr.includes("kenmei.co/")) putSafeUrl("kenmei", urlStr);
+      else if (urlStr.includes("anime-planet.com/")) putSafeUrl("animeplanet", urlStr);
+      else if (urlStr.includes("kitsu.io/")) putSafeUrl("kitsu", urlStr);
+      else if (urlStr.includes("animenewsnetwork.com/")) putSafeUrl("ann", urlStr);
+      else if (urlStr.includes("comick.")) putSafeUrl("comick", urlStr);
+      else if (urlStr.includes("toraka.com/")) putSafeUrl("toraka", urlStr);
+    }
+  }
+
   return {
     atsuId: resolvedAtsuId,
-    comickHid: String(mangaPage?.comickHid || comickMatch?.hid || params.comickHid || "") || null,
-    comickSlug: String(comickMatch?.slug || params.comickSlug || "") || null,
-    anilistId:
-      (anilistMedia?.id ? Number(anilistMedia.id) : null) ||
-      (resolvedAnilistId > 0 ? resolvedAnilistId : null),
+    comickHid: finalComickHid,
+    comickSlug: finalComickSlug,
+    anilistId: finalAnilistId,
+    malId: finalMalId,
+    trackerLinks,
     title: primaryTitle,
     alternativeTitles: altTitlesList.join(" | "),
     altTitlesList,
@@ -1315,6 +1387,50 @@ export async function applyImportedMetadataToSeries(
       .update(seriesPatch)
       .eq("id", seriesId);
     if (updateErr) throw new Error(updateErr.message);
+  }
+
+  // Non-destructively persist harvested direct tracker links / external IDs into series.cms_metadata
+  if (
+    (metadata.trackerLinks && Object.keys(metadata.trackerLinks).length > 0) ||
+    metadata.anilistId ||
+    metadata.malId ||
+    metadata.comickSlug ||
+    metadata.comickHid ||
+    metadata.atsuId
+  ) {
+    try {
+      const { data: curRow } = await (supabaseAdmin.from("series") as any)
+        .select("cms_metadata")
+        .eq("id", seriesId)
+        .maybeSingle();
+      if (curRow && "cms_metadata" in curRow) {
+        const prevCms =
+          curRow.cms_metadata && typeof curRow.cms_metadata === "object"
+            ? curRow.cms_metadata
+            : {};
+        const prevLinks =
+          prevCms.tracker_links && typeof prevCms.tracker_links === "object"
+            ? prevCms.tracker_links
+            : {};
+        const nextCms = {
+          ...prevCms,
+          ...(metadata.atsuId ? { atsu_id: metadata.atsuId } : {}),
+          ...(metadata.anilistId ? { anilist_id: metadata.anilistId } : {}),
+          ...(metadata.malId ? { mal_id: metadata.malId } : {}),
+          ...(metadata.comickHid ? { comick_hid: metadata.comickHid } : {}),
+          ...(metadata.comickSlug ? { comick_slug: metadata.comickSlug } : {}),
+          tracker_links: {
+            ...prevLinks,
+            ...(metadata.trackerLinks || {}),
+          },
+        };
+        await (supabaseAdmin.from("series") as any)
+          .update({ cms_metadata: nextCms })
+          .eq("id", seriesId);
+      }
+    } catch {
+      // Safe no-op on environments where additive cms_metadata column is not present
+    }
   }
 
   let genresLinked = 0;
