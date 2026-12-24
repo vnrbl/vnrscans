@@ -4,11 +4,11 @@ import { FileText, ArrowLeft, Scale, Mail, AlertTriangle } from "lucide-react";
 import { Card } from "@/components/ui/card";
 
 export const metadata: Metadata = {
-  title: "Terms of Service — vnrscans",
+  title: "Terms of Service — MommyScans",
   description:
-    "Read the vnrscans Terms of Service. Understand the rules and conditions for using our manga, manhwa, and manhua reading platform, including acceptable use, intellectual property, and liabilities.",
+    "Read the MommyScans Terms of Service. Understand the rules and conditions for using our manga, manhwa, and manhua reading platform, including acceptable use, intellectual property, and liabilities.",
   keywords: [
-    "vnrscans terms of service",
+    "MommyScans terms of service",
     "terms of use",
     "manga reader terms",
     "acceptable use policy",
@@ -18,17 +18,17 @@ export const metadata: Metadata = {
     canonical: "/terms",
   },
   openGraph: {
-    title: "Terms of Service — vnrscans",
+    title: "Terms of Service — MommyScans",
     description:
-      "Read the vnrscans Terms of Service. Understand the rules and conditions for using our reading platform.",
+      "Read the MommyScans Terms of Service. Understand the rules and conditions for using our reading platform.",
     url: "https://www.vnrscans.com/terms",
     type: "article",
   },
   twitter: {
     card: "summary",
-    title: "Terms of Service — vnrscans",
+    title: "Terms of Service — MommyScans",
     description:
-      "Read the vnrscans Terms of Service. Understand the rules and conditions for using our reading platform.",
+      "Read the MommyScans Terms of Service. Understand the rules and conditions for using our reading platform.",
   },
 };
 
@@ -55,7 +55,7 @@ export default function TermsPage() {
             Terms of Service
           </h1>
           <p className="mt-4 text-sm text-muted-foreground leading-relaxed max-w-2xl">
-            Welcome to vnrscans. These Terms of Service (&quot;Terms&quot;)
+            Welcome to MommyScans. These Terms of Service (&quot;Terms&quot;)
             govern your access to and use of www.vnrscans.com and its features
             (the &quot;Service&quot;). By accessing or using the Service, you
             agree to be bound by these Terms.
@@ -156,7 +156,7 @@ export default function TermsPage() {
                 <strong className="text-foreground">
                   Important:
                 </strong>{" "}
-                vnrscans does not store any media files on its servers. We only
+                MommyScans does not store any media files on its servers. We only
                 provide links to content hosted on third-party services. All
                 manga, manhwa, manhua, and related artwork remain the property of
                 their respective copyright holders.
@@ -165,7 +165,7 @@ export default function TermsPage() {
             <ul className="list-disc pl-5 space-y-1">
               <li>
                 User-generated content (comments, ratings, profile information)
-                remains owned by you, but you grant vnrscans a non-exclusive,
+                remains owned by you, but you grant MommyScans a non-exclusive,
                 royalty-free license to host, display, and use that content in
                 connection with the Service.
               </li>
@@ -236,7 +236,7 @@ export default function TermsPage() {
               8. Limitation of Liability
             </h2>
             <p>
-              To the fullest extent permitted by law, vnrscans and its operators
+              To the fullest extent permitted by law, MommyScans and its operators
               shall not be liable for any indirect, incidental, special,
               consequential, or punitive damages, or any loss of data, arising
               out of or related to your use of, or inability to use, the Service.

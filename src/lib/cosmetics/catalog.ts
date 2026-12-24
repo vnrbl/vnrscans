@@ -1,5 +1,5 @@
 /**
- * Canonical VNRScans Collectible Cosmetics Catalog
+ * Canonical MommyScans Collectible Cosmetics Catalog
  *
  * Single source of truth for:
  *  - 8 collectible slots: avatar_decoration, profile_frame, nameplate,

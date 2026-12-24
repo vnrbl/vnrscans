@@ -1,4 +1,4 @@
--- VNRScans achievement definitions (rule version 2).
+-- MommyScans achievement definitions (rule version 2).
 -- Run after 20261224100000_collectible_cosmetics_and_achievements.sql and before
 -- enabling save_atelier_equipment writes. Idempotent: updates by slug and keeps
 -- existing achievement ids, user unlocks, xp rewards and durations untouched.

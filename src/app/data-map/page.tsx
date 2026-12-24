@@ -6,22 +6,22 @@ import { Compass, BookOpen, Tag, Clock, ArrowRight } from "lucide-react";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Platform Data Directory & Sitemap — vnrscans",
-  description: "Navigate the complete indexing structure of vnrscans. Browse all comic series, web novels, catalog genres, and sitemap directories.",
-  keywords: ["vnrscans sitemap", "vnrscans directory", "manga directory", "manhwa sitemap", "web novels list"],
+  title: "Platform Data Directory & Sitemap — MommyScans",
+  description: "Navigate the complete indexing structure of MommyScans. Browse all comic series, web novels, catalog genres, and sitemap directories.",
+  keywords: ["MommyScans sitemap", "MommyScans directory", "manga directory", "manhwa sitemap", "web novels list"],
   alternates: {
     canonical: "/data-map",
   },
   openGraph: {
-    title: "Platform Data Directory & Sitemap — vnrscans",
-    description: "Navigate the complete indexing structure of vnrscans. Browse all comic series, web novels, catalog genres, and sitemap directories.",
+    title: "Platform Data Directory & Sitemap — MommyScans",
+    description: "Navigate the complete indexing structure of MommyScans. Browse all comic series, web novels, catalog genres, and sitemap directories.",
     url: "https://www.vnrscans.com/data-map",
     type: "website",
   },
   twitter: {
     card: "summary",
-    title: "Platform Data Directory & Sitemap — vnrscans",
-    description: "Navigate the complete indexing structure of vnrscans. Browse all comic series, web novels, catalog genres, and sitemap directories.",
+    title: "Platform Data Directory & Sitemap — MommyScans",
+    description: "Navigate the complete indexing structure of MommyScans. Browse all comic series, web novels, catalog genres, and sitemap directories.",
   }
 };
 
@@ -98,12 +98,12 @@ export default async function DataMapPage() {
       <div className="container mx-auto px-4 sm:px-6 md:px-8 lg:px-12 xl:px-16 max-w-7xl">
         {/* Header */}
         <div className="border-b border-neutral-900 pb-8 mb-12">
-          <div className="eyebrow mb-3 tracking-[0.15em] opacity-80">vnrscans index directory</div>
+          <div className="eyebrow mb-3 tracking-[0.15em] opacity-80">MommyScans index directory</div>
           <h1 className="text-4xl font-bold uppercase tracking-[0.06em] text-white sm:text-5xl leading-none">
             DATA DIRECTORY MAP
           </h1>
           <p className="mt-4 text-sm text-neutral-450 font-light max-w-2xl leading-relaxed">
-            Welcome to the human-readable directory index of vnrscans. This sitemap aggregates site pages, indexed catalog genres, registered titles, and recent chapter updates for search crawlers and catalog navigators.
+            Welcome to the human-readable directory index of MommyScans. This sitemap aggregates site pages, indexed catalog genres, registered titles, and recent chapter updates for search crawlers and catalog navigators.
           </p>
         </div>
 

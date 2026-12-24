@@ -89,6 +89,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { saveAdminProfile } from "@/lib/admin-profile-store";
 import { ProfileMomentsContent } from "@/components/moments/ProfileMomentsContent";
+import { MyRank, usePathStatus } from "@/components/cosmetics/PathStatus";
 import { ProfileStudio } from "@/components/profile/ProfileStudio";
 
 type ProfileTab = "overview" | "bookmarks" | "history" | "activity" | "lists" | "badges" | "moments" | "customize";
@@ -284,13 +285,14 @@ function SeriesTypeDonut() {
 
 export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: ProfileTab } = {}) {
   const { user, loading: authLoading } = useAuth();
+  const maxed = usePathStatus().data?.admin;
   const { isVip } = useVipAccess();
   const { settings, updateSettings } = useReaderSettings();
 
   const [activeTab, setActiveTab] = useState<ProfileTab>(initialTab);
   useEffect(()=>{if(new URLSearchParams(location.search).has("edition"))setActiveTab("badges")},[]);
   const [bmFilter, setBmFilter] = useState<BookmarkStatus>("all");
-  const [prefs, setPrefs] = useState<LocalProfilePrefs>(() => loadLocalProfilePrefs());
+  const [prefs, setPrefs] = useState<LocalProfilePrefs>(() => loadLocalProfilePrefs(user?.id));
   const prefsRef = useRef(prefs);
   useEffect(() => {
     prefsRef.current = prefs;
@@ -509,11 +511,11 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
           websiteUrl: data.social_website || "",
         };
         setPrefs(next);
-        saveLocalProfilePrefs(next);
+        saveLocalProfilePrefs(next, user?.id);
       }
       // Mirror live Reader Profile into Admin Staff Profile cache
       saveAdminProfile({
-        staffAlias: data.display_name || data.username || "Group Lead",
+        staffAlias: data.display_name || data.username || "Reader",
         avatarUrl: data.avatar_url || "",
         staffBio: data.bio || "",
         discordHandle: data.social_discord || "",
@@ -555,7 +557,7 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
         avatarShape: shape,
       };
       setPrefs(next);
-      saveLocalProfilePrefs(next);
+      saveLocalProfilePrefs(next, user?.id);
       void persistProfilePatch({ avatar_framing: nextFrame, avatar_shape: shape });
       toast.success("Profile picture framing updated!");
     } else if (adjustModal === "cover") {
@@ -564,7 +566,7 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
         bannerFrame: nextFrame,
       };
       setPrefs(next);
-      saveLocalProfilePrefs(next);
+      saveLocalProfilePrefs(next, user?.id);
       void persistProfilePatch({ cover_framing: nextFrame });
       toast.success("Cover banner framing updated!");
     }
@@ -589,7 +591,7 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
       : [...current, slug].slice(0, 5);
     const next = { ...prefs, pinnedSeriesSlugs: nextSlugs };
     setPrefs(next);
-    saveLocalProfilePrefs(next);
+    saveLocalProfilePrefs(next, user?.id);
     if (liveCatalog.length > 0) {
       const favIds = nextSlugs
         .map((sl) => liveCatalog.find((s) => s.slug === sl)?.id)
@@ -639,7 +641,7 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
       const result = await uploadProfileBanner(file, user?.id);
       const next = { ...prefs, bannerUrl: result.url };
       setPrefs(next);
-      saveLocalProfilePrefs(next);
+      saveLocalProfilePrefs(next, user?.id);
       toast.success(
         result.mediaType === "video"
           ? "Mini-video profile cover updated!"
@@ -659,7 +661,7 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
     const fallback = "/cosmetics/horizon.svg";
     const next = { ...prefs, bannerUrl: fallback };
     setPrefs(next);
-    saveLocalProfilePrefs(next);
+    saveLocalProfilePrefs(next, user?.id);
     toast.success("Profile cover reset");
   };
 
@@ -682,7 +684,7 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
       const url = await uploadReaderAvatar(file, user?.id);
       const next = { ...prefs, avatarUrl: url };
       setPrefs(next);
-      saveLocalProfilePrefs(next);
+      saveLocalProfilePrefs(next, user?.id);
       saveAdminProfile({ avatarUrl: url });
       void persistProfilePatch({ avatar_url: url });
       toast.success("Profile picture updated!");
@@ -697,23 +699,23 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
     clearStoredAvatarBlob();
     const next = { ...prefs, avatarUrl: "" };
     setPrefs(next);
-    saveLocalProfilePrefs(next);
+    saveLocalProfilePrefs(next, user?.id);
     saveAdminProfile({ avatarUrl: "" });
     void persistProfilePatch({ avatar_url: null });
     toast.success("Profile picture removed");
   };
   useEffect(() => {
-    setPrefs(loadLocalProfilePrefs());
+    setPrefs(loadLocalProfilePrefs(user?.id));
     try {
       const saved = window.localStorage.getItem(LISTS_STORAGE_KEY);
       if (saved) setLists(JSON.parse(saved));
     } catch { /* ignore */ }
-    const sync = () => setPrefs(loadLocalProfilePrefs());
+    const sync = () => setPrefs(loadLocalProfilePrefs(user?.id));
     window.addEventListener(PROFILE_SYNC_EVENT, sync);
     return () => {
       window.removeEventListener(PROFILE_SYNC_EVENT, sync);
     };
-  }, []);
+  }, [user?.id]);
 
   useEffect(() => {
     if (settings.customAccentHex && /^#[0-9a-fA-F]{6}$/.test(settings.customAccentHex)) {
@@ -848,7 +850,7 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
   };
 
   const handleSaveCustomize = async () => {
-    saveLocalProfilePrefs(prefs);
+    saveLocalProfilePrefs(prefs, user?.id);
 
     if (!isSupabaseConfigured() || !user?.id) {
       toast.success("Reader profile updated");
@@ -1183,8 +1185,9 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
         </div>
 
         </ProfileFrameShell>
+        <MyRank/>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          {([["Level",reading?.level],["XP",reading?.xp],["Reading streak",reading?.streak],["Bookmarks",liveBookmarkCount]] as const).map(([label,value])=>
+          {([["Level",maxed?"∞":Math.min(reading?.level??1,100)],["Qi",maxed?"∞":reading?.xp],["Reading streak",reading?.streak],["Bookmarks",liveBookmarkCount]] as const).map(([label,value])=>
           <div key={label} className="rounded-xl bg-[var(--surface-1)] p-4 text-center">
           <strong className="block text-xl tabular-nums">{value??"—"}</strong><span className="text-xs text-muted-foreground">{label}</span></div>)}
         </div>

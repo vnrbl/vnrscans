@@ -655,80 +655,21 @@ export default function Reader({
     };
   }, [user, chapterQ.data, seriesSlug]);
 
-  // Award Qi strictly once at the very end/last of the chapter.
-  const xpAwardedRef = useRef<string | null>(null);
-  const awardXp = useCallback(async () => {
+  // Completion updates history. Only the verified reading checkpoint credits Qi.
+  const completedRef = useRef<string | null>(null);
+  const saveCompletion = useCallback(async () => {
     if (!user || !chapterQ.data) return;
     const chapterId = chapterQ.data.id;
-    if (xpAwardedRef.current === chapterId) return;
-    xpAwardedRef.current = chapterId;
-
-    const { data, error } = await supabase.rpc("award_chapter_completion_xp", {
-      _chapter_id: chapterId,
-    });
-    if (error) return;
-
-    const rows = Array.isArray(data) ? data : data ? [data] : [];
-    if (rows.length === 0) return;
-
-    let invalidated = false;
-    for (const row of rows) {
-      if (!row) continue;
-      if (row.source === "summary") {
-        if (row.leveled_up) {
-          toast.success(`Level up! You're now Level ${row.new_level}`);
-        }
-        continue;
-      }
-      if (!row.xp_gained || row.xp_gained <= 0) continue;
-      invalidated = true;
-      const label =
-        row.source === "chapter_complete"
-          ? "Chapter complete"
-          : row.source === "caught_up"
-          ? "Caught up to latest"
-          : row.source === "series_complete"
-          ? "Title finished"
-          : "Qi gathered";
-      toast.success(`+${row.xp_gained} Qi — ${label}`, {
-        description: row.description ?? undefined,
-      });
+    const key = user.id + ":" + chapterId;
+    if (completedRef.current === key) return;
+    completedRef.current = key;
+    const { error } = await supabase.rpc("award_chapter_completion_xp", { _chapter_id: chapterId });
+    if (error) {
+      if (completedRef.current === key) completedRef.current = null;
+      return;
     }
-
-    if (invalidated) {
-      qc.invalidateQueries({ queryKey: ["profile"] });
-      qc.invalidateQueries({ queryKey: ["user-stats"] });
-      qc.invalidateQueries({ queryKey: ["xp-history"] });
-      qc.invalidateQueries({ queryKey: ["chapter-reader-counts"] });
-      qc.invalidateQueries({ queryKey: ["read-chapters"] });
-    }
-
-    // Synchronize reading history to all sister scan sources with the same chapter number in this series
-    const chNum = chapterQ.data?.chapter_number;
-    const chSeriesId = chapterQ.data?.series_id;
-    if (chNum != null && chSeriesId) {
-      supabase
-        .from("chapters")
-        .select("id")
-        .eq("series_id", chSeriesId)
-        .eq("chapter_number", chNum)
-        .then(({ data: sisterChapters }) => {
-          if (sisterChapters && sisterChapters.length > 1) {
-            const sisterRows = sisterChapters
-              .filter((sc) => sc.id !== chapterId)
-              .map((sc) => ({
-                user_id: user.id,
-                series_id: chSeriesId,
-                chapter_id: sc.id,
-                progress: 100,
-                xp_awarded: true,
-                updated_at: new Date().toISOString(),
-              }));
-            if (sisterRows.length > 0) {
-              supabase.from("reading_history").upsert(sisterRows, { onConflict: "user_id,chapter_id" } as any).then(() => {});
-            }
-          }
-        });
+    for (const name of ["chapter-reader-counts", "read-chapters", "reading-history"]) {
+      void qc.invalidateQueries({ queryKey: [name] });
     }
   }, [user, chapterQ.data, qc]);
 
@@ -744,7 +685,7 @@ export default function Reader({
       if (scrollHeight > 400) {
         const reachedBottom = (scrollTop >= scrollHeight - 120) || ((scrollTop / scrollHeight) * 100 >= 98.5);
         if (reachedBottom) {
-          awardXp();
+          saveCompletion();
         }
       }
     };
@@ -756,7 +697,7 @@ export default function Reader({
         (entries) => {
           for (const entry of entries) {
             if (entry.isIntersecting) {
-              awardXp();
+              saveCompletion();
             }
           }
         },
@@ -772,7 +713,7 @@ export default function Reader({
     return () => {
       if (observer) observer.disconnect();
     };
-  }, [user, chapterQ.data, awardXp]);
+  }, [user, chapterQ.data, saveCompletion]);
 
 
   useEffect(() => {
@@ -1505,7 +1446,7 @@ export default function Reader({
                 })
               }
               onNext={() => {
-                awardXp();
+                saveCompletion();
                 if (next) {
                   navigate({
                     to: "/title/$titleSlug/$chapterSlug",
@@ -1538,7 +1479,7 @@ export default function Reader({
                 })
               }
               onNext={() => {
-                awardXp();
+                saveCompletion();
                 if (next) {
                   navigate({
                     to: "/title/$titleSlug/$chapterSlug",
@@ -1582,7 +1523,7 @@ export default function Reader({
               })
             }
             onNextChapter={() => {
-              awardXp();
+              saveCompletion();
               if (next) {
                 navigate({
                   to: "/title/$titleSlug/$chapterSlug",
@@ -1681,7 +1622,7 @@ export default function Reader({
               })
             }
             onNext={() => {
-              awardXp();
+              saveCompletion();
               if (next) {
                 navigate({
                   to: "/title/$titleSlug/$chapterSlug",
@@ -2172,7 +2113,7 @@ function ScheduledChapterUnlockView({
         </h2>
 
         <p className="mt-2 text-sm text-neutral-300 leading-relaxed">
-          This newly imported chapter has a 30-minute early-access hold on vnrscans before unlocking for free.
+          This newly imported chapter has a 30-minute early-access hold on MommyScans before unlocking for free.
         </p>
 
         {/* Live Timer Box */}
@@ -2508,7 +2449,7 @@ export const ChapterPageItem = memo(function ChapterPageItem({
               src={imgSrc}
               width={hasDims ? w : undefined}
               height={hasDims ? h : undefined}
-              alt={`${seriesTitle || "Manga"} Chapter ${chapterNumber} Page ${page.page_number} - vnrscans`}
+              alt={`${seriesTitle || "Manga"} Chapter ${chapterNumber} Page ${page.page_number} - MommyScans`}
               loading={imgLoading}
               decoding="async"
               fetchPriority={imgFetchPriority}

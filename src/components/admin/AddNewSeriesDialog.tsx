@@ -500,7 +500,7 @@ export function AddNewSeriesDialog({ trigger }: AddNewSeriesDialogProps) {
     setOpen(false);
 
     processing.startTask({
-      title: "Importing Series to VNR Scans",
+      title: "Importing Series to MommyScans",
       description: `Setting up "${selectedComic.title}" with complete official metadata`,
       steps,
     });
@@ -665,7 +665,7 @@ export function AddNewSeriesDialog({ trigger }: AddNewSeriesDialogProps) {
       setOpen(false);
       processing.startTask({
         title: "Creating Series",
-        description: `Creating "${title}" on VNR Scans`,
+        description: `Creating "${title}" on MommyScans`,
         steps,
       });
 

@@ -26,6 +26,8 @@ import { ChristmasThemeOverlay } from "@/components/ChristmasThemeOverlay";
 import { WebVitalsReporter } from "@/components/perf/WebVitalsReporter";
 import { isReaderLayoutPath } from "@/lib/layout";
 import { ThemeProvider } from "@/contexts/ThemeContext";
+import { PathWelcome } from "./cosmetics/PathWelcome";
+import { ReadingRewards } from "./cosmetics/RewardDialog";
 import { ReaderSettingsProvider } from "@/contexts/ReaderSettingsContext";
 import { AuthProvider } from "@/hooks/useAuth";
 import { NavigationProgress } from "@/components/NavigationProgress";
@@ -69,6 +71,8 @@ export function Providers({ children }: { children: ReactNode }) {
         <ThemeProvider>
           <ReaderSettingsProvider>
             <ProcessingTaskProvider>
+              <PathWelcome />
+              <ReadingRewards />
               <AppShell>{children}</AppShell>
             </ProcessingTaskProvider>
           </ReaderSettingsProvider>

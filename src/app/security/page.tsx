@@ -579,7 +579,7 @@ export default function StandaloneSecuritySOC() {
             AUTHENTICATING CYBER DEFENSE CLEARANCE...
           </p>
           <p className="text-[11px] font-mono text-muted-foreground">
-            CONNECTING TO VNR SCANS SOC COMMAND PIPELINE
+            CONNECTING TO MommyScans SOC COMMAND PIPELINE
           </p>
         </div>
       </div>
@@ -601,7 +601,7 @@ export default function StandaloneSecuritySOC() {
         <div className="flex items-center gap-3.5">
           <div className="flex items-center gap-2">
             <span className="text-xl sm:text-2xl font-black tracking-tight text-foreground font-sans flex items-center gap-2">
-              <ShieldAlert className="h-6 w-6 text-primary inline" /> VNR SCANS SOC
+              <ShieldAlert className="h-6 w-6 text-primary inline" /> MommyScans SOC
             </span>
             <span className="text-xs font-mono text-muted-foreground">|</span>
             <span className="text-xs sm:text-sm font-bold text-muted-foreground uppercase tracking-wider">

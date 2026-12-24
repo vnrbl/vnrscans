@@ -227,7 +227,7 @@ export default function NovelsClient({ initialNovels }: NovelsClientProps) {
                         </Link>
 
                         <p className="mt-3 text-xs sm:text-sm text-muted-foreground line-clamp-3 leading-relaxed">
-                          {featuredNovel.description || `Read ${featuredNovel.title} online on vnrscans.`}
+                          {featuredNovel.description || `Read ${featuredNovel.title} online on MommyScans.`}
                         </p>
 
                         {featuredNovel.author && (
@@ -331,7 +331,7 @@ export default function NovelsClient({ initialNovels }: NovelsClientProps) {
                         )}
  
                         <p className="mt-2 text-xs text-muted-foreground line-clamp-2 leading-relaxed">
-                          {novel.description || `Read ${novel.title} online on vnrscans.`}
+                          {novel.description || `Read ${novel.title} online on MommyScans.`}
                         </p>
                       </CardContent>
                     </div>

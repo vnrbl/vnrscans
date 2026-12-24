@@ -1,8 +1,11 @@
+import { pathSteps } from "../src/lib/cosmetics/path";
 // Editable engraved dies. Coordinates relative to centre, 100 unit seal.
 import { writeFileSync, readFileSync } from "node:fs";
 import { editions, prestigeItems } from "../src/lib/cosmetics/prestige";
 import { COSMETIC_CATALOG } from "../src/lib/cosmetics/catalog";
+if (new Set(editions.map(e=>e.id)).size !== editions.length) throw Error("Duplicate cosmetic edition");
 const cuts: Record<string, string> = {
+  Ancestor: "M0-45L11-20L34-33L27-8L45-1L24 12L28 38L0 25L-28 38L-24 12L-45-1L-27-8L-34-33L-11-20ZM0-20L-13 2L0 16L13 2Z",
   Reed: "M-24 37Q-24-13 31-41Q30-6-9 18L-3 5Z M-25 12Q-43-6-32-29Z",
   Flint: "M0 40Q-43 21-21-15L-18 1Q5-16-3-43Q28-20 18 4L29-8Q39 21 0 40L3 6Z",
   Kite: "M-34-14L1-42L35-14L0 29ZM0 29Q18 34-2 44L-8 38Z",
@@ -55,7 +58,7 @@ const cuts: Record<string, string> = {
     "M-42-41L-20-32L0-6L20-32L42-41L11 6L32 10L23 19L13 16L24 36L5 27L0 45L-5 27L-24 36L-13 16L-23 19L-32 10L-11 6ZM0-43L9-28L0-15L-9-28Z",
   Tablet:
     "M0-42L29-25L19-8L40 2L17 25L0 43L-17 25L-40 2L-19-8L-29-25ZM0-28L-12-19L0-6L12-19ZM0 5L-7 17L0 26L7 17Z",
-  VNR: "M-46-33H-27L0 18L27-33H46L0 45ZM-14-34H-5L6-14V-34H15V-10L0 8L-14-15Z",
+  Monogram: "M-44 34L-34-36L-21-29L0 5L21-29L34-36L44 34H23L19-4L0 26L-19-4L-23 34ZM-9-31L0-44L9-31L0-18Z",
   Oath: "M0-43L24-28L38-1L26 2L21 21L0 42L-21 21L-26 2L-38-1L-24-28ZM-21-13L-7 15L0 25L7 15L21-13L0-2Z",
   Mantle:
     "M0-44Q29-32 27-3L44 22L19 14L28 38L0 22L-28 38L-19 14L-44 22L-27-3Q-29-32 0-44ZM0-27Q-22-6 0 10Q22-6 0-27Z",
@@ -130,8 +133,12 @@ const gradient = (id: string, colors: string[]) =>
     .join("") +
   "</linearGradient>";
 for (const [n, e] of editions.entries()) {
-  const high = n >= 20,
-    royal = n >= 30;
+  // Increase the relief and the silhouette separately, so compact pins still read.
+  const pathStep = pathSteps.find(p=>p.id===e.id);
+  const grade = pathStep ? Math.min(10, pathStep.step + (pathStep.track==="tier"?1:2)) : e.rank ? 10 - e.rank : e.rarity === "limited"
+    ? [5,6,7,5,6,7,9,8][e.index]
+    : ["common","uncommon","rare","epic","legendary","mythic","divine","god_emperor","creator"].indexOf(e.rarity);
+  const high = grade >= 5, royal = grade >= 6;
   const alloy = gradient("alloy", ["#423c3b", e.metal, "#fff8e4", e.metal, "#625453", e.metal]),
     enamel = gradient("enamel", [e.dye, ink, e.dye, ink]);
   for (const small of [false, true]) {
@@ -164,7 +171,7 @@ for (const [n, e] of editions.entries()) {
         ? '<circle cx="-9" cy="11" r="10" fill="#d53647"/><circle cx="7" cy="19" r="9" fill="#a82036"/>'
         : e.mark === "YuleCrown"
           ? '<circle cx="0" cy="-6" r="6.5" fill="#a52639" stroke="#f7f0e2" stroke-width="0.9"/>'
-          : e.mark === "VNR"
+          : e.mark === "Monogram"
             ? ""
             : at(0, 0, 1.15, pin));
     const feathers =
@@ -183,7 +190,7 @@ for (const [n, e] of editions.entries()) {
       Imperial: "M-8-3L-26-20L-21-8L-54-21L-42-8L-33-4L-45-6L-30 5L-13 9L-27-3Z",
       Regalia: "M-5 4L-40-27L-47-29L-43-20L-9 9ZM-24-1L-34 10L-21 6L-14-11L-20-14Z",
       Tablet: "M-5 2L-22-15L-43-1L-28 12L-17 6L-29-4L-35-1L-28 4L-30 0L-23 4L-29 8L-38-1L-22-9Z",
-      VNR: "M-9 9L-31-19L-51-18L-29-9L-44-10L-23 1L-34 0ZM-8 3L-17-19L-24-16Z",
+      Monogram: "M-9 9L-31-19L-51-18L-29-9L-44-10L-23 1L-34 0ZM-8 3L-17-19L-24-16Z",
       Oath: "M-4 5L-21-19L-39-23L-45-5L-29 7L-17 3L-29 0L-34-12L-25-8Z",
       Mantle: "M-9 2Q-33-33-50-5L-37-6Q-41 7-54 13Q-28 14-25-6Q-22 3-9 2Z",
       Bastion: "M-5 9L-10-13L-21-2L-31-27L-35-11L-49-19L-40 4L-28 10L-32-14L-25 4Z",
@@ -202,7 +209,23 @@ for (const [n, e] of editions.entries()) {
         fine(at(0, 0, 0.8, path(edge, jewel, e.metal, 0.6))) +
         at(-19, 0, 0.68, pin)
       : feathers;
-    const wingspan = mirror(carved);
+    const facets = grade < 2 ? "" : path("M0-9L6-2L0 9L-6-2Z", jewel, e.metal, 1.1)
+      + path("M0-7L0 4L-4-2Z", e.dye, "none")
+      + path("M0-7L4-2H0Z", "#fff5ce", "none");
+    const filigree = grade >= 3 ? path(
+      "M-17 3Q-35 20-57 5Q-47 16-27 12Q-21 9-17 3Z", metal, ink, .55)
+      + at(-38,10,.54,facets,90) : "";
+    const feathersTop = grade >= 4 ? path(
+      "M-15-4Q-39-20-65-11Q-48-11-40-4Q-30-6-15-4Z",metal,ink,.6)
+      + fine(path("M-27-7Q-44-15-60-11","none",e.dye,.9)) : "";
+    const diadem = grade >= 6 ? path("M-41-9L-52-18L-58-13L-72-16L-60-7Z",jewel,e.metal,.85)
+      + at(-53,-13,.72,facets,-35) : "";
+    const rays = grade >= 7 ? repeat(grade-5,i=>at(-32-i*8,0,.86,
+      path("M0-4L-12-21L-11-9L-17-6Z",metal,ink,.7),i*-8)) : "";
+    // Inlaid cloud scrolls and suspended jade drops, carved on a separate layer.
+    const clouds = pathStep ? fine(path("M-9 13C-17 21-31 17-27 11C-21 5-17 14-23 13M-25 16Q-49 26-69 4Q-51 16-38 5", "none",e.metal,.9))
+      + at(-47,12,.8,facets) + (grade>=6 ? at(-62,5,.55,facets) : "") : "";
+    const wingspan = mirror(clouds + rays + diadem + feathersTop + filigree + carved);
     const rail = path("M-72 0Q-39-8 0-3Q39-8 72 0L41 1L18 5H-18L-41 1Z", jewel, e.metal, 0.6);
     const trim = mirror(at(-36, 0, 0.73, pin, 90) + at(-53, 0, 0.42, pin, 90));
     const crest = rail + trim + at(0, 0, 1.09, wingspan) + at(0, 0, 0.45, face);
@@ -215,7 +238,14 @@ for (const [n, e] of editions.entries()) {
       e.metal,
       2,
     );
-    const seal = at(0, 0, 0.96, outer, n * 17) + fine(star) + at(0, 0, 0.86, face);
+    const petals = 4 + grade * 2;
+    const coronet = grade < 2 ? "" : repeat(petals,i=>at(0,0,1,
+      path(grade >= 5 ? "M-8-31L-6-39L0-47L6-39L8-31Z" : "M-6-30L0-41L6-30Z",
+        i%2 ? jewel : metal,e.metal,.65),360*i/petals));
+    const stones = grade >= 3 ? repeat(grade >= 6 ? 8 : 4, i=>at(0,0,1,at(0,-38,.84,facets),i*(grade>=6?45:90))) : "";
+    const mandala = pathStep ? repeat(6+grade,i=>at(0,0,1,
+      path("M0-46Q16-30 0-22Q-16-30 0-46Z",jewel,e.metal,.9)+at(0,-37,.65,facets),i*360/(6+grade))) : "";
+    const seal = coronet + mandala + at(0, 0, 0.96, outer, n * 17) + fine(star) + stones + at(0, 0, grade>=3 ? .7 : .86, face);
     write(id("achievement_badge"), 100, 100, at(50, 50, 1.05, seal));
     if ([30, 35, 38, 39].includes(n))
       write(
@@ -234,8 +264,14 @@ for (const [n, e] of editions.entries()) {
     const side =
       path("M6 8H92L55 13L29 12L12 31L13 55L8 92Z", jewel, e.metal, 0.8) +
       fine(path("M9 69L9 19Q10 10 21 9H70M12 43L17 34L34 17L43 12", "none", e.metal, 0.8));
+    function mirrorCorner(level: number) {
+      const branch = path("M16 16Q48 48 87 11Q55 34 34 19Z",jewel,e.metal,.8)
+        + repeat(level-2,i=>at(37+i*7,18+5*Math.sin(i*.7),.49,facets,45));
+      return branch + '<g transform="matrix(0 1 1 0 0 0)">'+branch+'</g>';
+    }
     const corner =
       side +
+      (grade >= 3 ? mirrorCorner(grade) : "") +
       at(19, 17, 0.88, carved, 198) +
       at(17, 19, 0.88, carved, -108) +
       at(18, 18, 0.39, face) +
@@ -244,19 +280,19 @@ for (const [n, e] of editions.entries()) {
     write(id("profile_frame"), 96, 96, corner);
     const fx =
       at(0, 0, 1.28, rail + trim) +
-      at(0, 0, 1.3, wingspan) +
+      at(0, 0, 1.02, wingspan) +
       at(0, 0, 0.46, face) +
       fine(mirror(path("M-7 7Q-41 20-88-4Q-54 10-27 4", "none", e.metal, 0.75)));
     write(id("profile_effect"), 200, 48, at(100, 24, 1, fx));
-    write(id("name_style"), 96, 96, at(48, 48, 1, face));
-    write(id("tag"), 126, 92, at(63, 46, 1.12, wingspan + at(0, 0, 0.88, face)));
-    write(id("title"), 104, 64, at(52, 32, 1, at(7, 0, 1.1, feathers) + at(5, 0, 0.59, face)));
+    write(id("name_style"), 96, 96, at(48, 48, 1, grade >= 4 ? seal : face));
+    write(id("tag"), 126, 92, at(63, 46, .86, wingspan + at(0, 0, 0.88, face)));
+    write(id("title"), 104, 64, at(52, 32, 1, at(7, 0, .87, filigree + feathersTop + feathers) + at(5, 0, 0.59, face)));
     const cap =
       path(
         "M190-26H145L132-31L113-19L98 0L113 19L132 31L145 26H190V20H148L133 25L108 0L133-25L148-20H190Z",
         metal,
       ) +
-      at(144, 0, 0.78, carved, 180) +
+      at(144, 0, 0.68, filigree + feathersTop + carved, 180) +
       at(131, 0, 0.63, face);
     write(
       id("nameplate"),
@@ -281,11 +317,17 @@ for (const [n, e] of editions.entries()) {
     const plume = at(0, 36, 0.62, carved, 21) + at(-25, 25, 0.43, carved, 59);
     const foot = at(0, 37, 0.25, face);
     const top = at(0, -36, high ? 0.235 : 0.15, face);
-    const angle = royal
+    const angle = pathStep ? 0 : n >= 30
       ? [0, 38, -32, 18, 45, -12, 0, 33, 0, -18, 28, 0, 43, -32, 6, 0, 24][n - 30]
       : [-34, 0, 35][n % 3];
+    const lace = grade < 2 ? "" : repeat(grade+4,i=>at(0,0,1,
+      path("M-13-36Q0-48 13-36Q0-41-13-36Z",metal,ink,.55)
+        + (grade>=4 ? at(0,-42,.62,facets) : ""),360*i/(grade+4)));
+    const lotusRing = pathStep ? repeat(grade+5,i=>at(0,0,1,
+      path("M0-49Q10-41 0-35Q-10-41 0-49Z",jewel,e.metal,.85)+at(0,-42,.59,facets),
+      i*360/(grade+5))) : "";
     const halo =
-      ring +
+      lotusRing + lace + ring +
       beads +
       sweep +
       at(0, 0, 1, mirror(plume) + foot, angle) +
@@ -325,7 +367,7 @@ seed +=
           i.unlockHint,
           i.version,
           i.permanentOnVipEnd,
-          JSON.stringify({ edition: i.edition, motion: i.motion, rank: i.rank }),
+          JSON.stringify({ edition: i.edition, motion: i.motion, rank: i.rank, path: pathSteps.find(p=>p.id===i.edition)?.track }),
         ]
           .map(sql)
           .join(",") +
@@ -334,6 +376,12 @@ seed +=
     })
     .join(",\n") +
   "\non conflict(id) do update set asset_svg=excluded.asset_svg,static_fallback_svg=excluded.static_fallback_svg,metadata=excluded.metadata where cosmetic_catalog.version=excluded.version;\n";
+const pathRows = seed.split("\n").filter(row => row.includes('"path":'));
+writeFileSync("supabase/cultivation-seed.sql", "begin;\n" + seed.split("\n").find(row=>row.startsWith("insert into public.cosmetic_catalog")) + "\n" +
+  pathRows.join("\n").replace(/,$/,"") + "\non conflict(id) do nothing;\n" +
+  "insert into public.cultivation_steps(edition,track,step,chapters,days,min_level) values\n" +
+  pathSteps.map(p=>"("+[p.id,p.track,p.step,p.chapters,p.days,p.level].map(sql).join(",")+")").join(",\n")+
+  "\non conflict(edition) do update set chapters=excluded.chapters,days=excluded.days,min_level=excluded.min_level;\ncommit;\n");
 seed +=
   "insert into public.achievements(slug,name,description,category,rarity,rule_version,is_legacy,catalog_status,reward_cosmetic_ids,eligibility_rules) values\n" +
   editions
@@ -347,7 +395,7 @@ seed +=
           sql(e.hint),
           sql(e.event ? "seasonal" : "prestige"),
           sql(e.rarity),
-          3,
+          e.id === "winter-wish" ? 4 : 3,
           false,
           "'active_catalog'",
           "array[" +

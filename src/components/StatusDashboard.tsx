@@ -328,14 +328,14 @@ export function StatusDashboard({ site }: StatusDashboardProps) {
               </svg>
             </div>
           ) : (
-            /* Monochromatic Crest Logo (VNR Scans) */
+            /* Monochromatic Crest Logo (MommyScans) */
             <div className="relative flex items-center justify-center h-12 w-12 rounded border border-neutral-800 bg-neutral-950 font-black text-white text-base shadow-md shrink-0">
               VS
             </div>
           )}
           
           <h1 className="text-2xl font-bold tracking-wide text-white">
-            {site === "asura" ? "Asura Scans Status" : "vnrscans Status"}
+            {site === "asura" ? "Asura Scans Status" : "MommyScans Status"}
           </h1>
         </div>
 

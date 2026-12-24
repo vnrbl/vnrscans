@@ -22,10 +22,10 @@ export function buildArticleLd(article: {
     description: article.description,
     datePublished: article.datePublished,
     dateModified: article.dateModified ?? article.datePublished,
-    author: { "@type": "Organization", name: "vnrscans", url: SITE },
+    author: { "@type": "Organization", name: "MommyScans", url: SITE },
     publisher: {
       "@type": "Organization",
-      name: "vnrscans",
+      name: "MommyScans",
       logo: { "@type": "ImageObject", url: `${SITE}/favicon.svg` },
     },
     mainEntityOfPage: { "@type": "WebPage", "@id": articleUrl(article.slug) },

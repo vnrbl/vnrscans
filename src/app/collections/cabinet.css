@@ -202,3 +202,36 @@ html body .cabinet :is(h1, h2) {
 @keyframes podium-in {
   from { opacity: 0.6; transform: translateY(4px); }
 }
+
+.cabinet .season-shelf, .season-insignia {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  margin-block: 1rem;
+}
+.season-shelf label { display: grid; gap: .35rem; font-size: .85rem; }
+.season-shelf select {
+  padding: .55rem .8rem;
+  color: var(--foreground);
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: .65rem;
+}
+.season-shelf div { flex: 1 1 18rem; }
+.season-shelf p { margin: .25rem 0; }
+.cabinet .season-insignia button {
+  display: flex;
+  flex: 1 1 15rem;
+  text-align: left;
+  align-items: center;
+  gap: .8rem;
+  padding: .65rem;
+  color: var(--foreground);
+  border-block: 1px solid color-mix(in srgb,var(--ore) 55%,transparent);
+  background: linear-gradient(105deg,color-mix(in srgb,var(--ore) 15%,transparent),transparent);
+  --ore: #c9a14c;
+}
+.season-insignia button:nth-child(2) { --ore: #adbed6; }
+.season-insignia button:nth-child(3) { --ore: #bd8256; }
+.season-insignia b { display: block; font-size: .8rem; }

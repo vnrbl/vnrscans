@@ -5,33 +5,33 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 
 export const metadata: Metadata = {
-  title: "About Us — vnrscans - Ultimate Manga Reader",
-  description: "Learn more about vnrscans, a premium, community-driven manhwa and manga reader built for speed, safety, and creator respect.",
+  title: "About Us — MommyScans - Ultimate Manga Reader",
+  description: "Learn more about MommyScans, a premium, community-driven manhwa and manga reader built for speed, safety, and creator respect.",
   keywords: [
-    "about vnrscans",
+    "about MommyScans",
     "manga reader platform",
     "read manga online free",
     "online manga platform",
     "manga reader experience",
     "free manga sites",
     "manhwa reader",
-    "vnrscans review",
-    "is vnrscans a good site to read manhwa",
-    "vnrscans vs other manga readers",
+    "MommyScans review",
+    "is MommyScans a good site to read manhwa",
+    "MommyScans vs other manga readers",
   ],
   alternates: {
     canonical: "/about",
   },
   openGraph: {
-    title: "About Us — vnrscans - Ultimate Manga Reader",
-    description: "Learn more about vnrscans, a premium, community-driven manhwa and manga reader built for speed, safety, and creator respect.",
+    title: "About Us — MommyScans - Ultimate Manga Reader",
+    description: "Learn more about MommyScans, a premium, community-driven manhwa and manga reader built for speed, safety, and creator respect.",
     url: "https://www.vnrscans.com/about",
     type: "website",
   },
   twitter: {
     card: "summary",
-    title: "About Us — vnrscans - Ultimate Manga Reader",
-    description: "Learn more about vnrscans, a premium, community-driven manhwa and manga reader built for speed, safety, and creator respect.",
+    title: "About Us — MommyScans - Ultimate Manga Reader",
+    description: "Learn more about MommyScans, a premium, community-driven manhwa and manga reader built for speed, safety, and creator respect.",
   }
 };
 
@@ -60,7 +60,7 @@ export default function AboutPage() {
             </span>
           </h1>
           <p className="mt-4 text-sm text-muted-foreground leading-relaxed max-w-2xl">
-            vnrscans is a fast, clean, and modern reader built by manga lovers, for manga lovers. We focus on lightweight rendering, social community features, and strict compliance with creator copyright.
+            MommyScans is a fast, clean, and modern reader built by manga lovers, for manga lovers. We focus on lightweight rendering, social community features, and strict compliance with creator copyright.
           </p>
         </div>
 
@@ -82,7 +82,7 @@ export default function AboutPage() {
             </div>
             <h3 className="text-lg font-bold">Safe & Compliant</h3>
             <p className="text-xs text-muted-foreground leading-relaxed">
-              We respect creators. vnrscans does not store any files on its servers and only links to media hosted on third-party services.
+              We respect creators. MommyScans does not store any files on its servers and only links to media hosted on third-party services.
             </p>
           </Card>
         </div>
@@ -91,12 +91,12 @@ export default function AboutPage() {
         <div className="prose dark:prose-invert max-w-none space-y-6 text-sm text-muted-foreground leading-relaxed">
           <h2 className="text-xl font-bold text-foreground">Our Core Beliefs</h2>
           <p>
-            Traditional reading platforms are often cluttered with intrusive redirection links, tracking pixels, and malicious advertisements. We believe reading stories should be an immersive and safe escape. That is why vnrscans features a completely clean reader view with optimized asset preloading.
+            Traditional reading platforms are often cluttered with intrusive redirection links, tracking pixels, and malicious advertisements. We believe reading stories should be an immersive and safe escape. That is why MommyScans features a completely clean reader view with optimized asset preloading.
           </p>
 
           <h2 className="text-xl font-bold text-foreground mt-8">Rights & Licensing</h2>
           <p>
-            vnrscans does not store any files on its servers. We only link to media hosted on third-party services. If you have copyright concerns, please visit our DMCA registry page.
+            MommyScans does not store any files on its servers. We only link to media hosted on third-party services. If you have copyright concerns, please visit our DMCA registry page.
           </p>
 
           <p>
@@ -110,7 +110,7 @@ export default function AboutPage() {
           <div className="space-y-2 text-center md:text-left">
             <h3 className="text-lg font-bold text-foreground">Are you a Content Creator?</h3>
             <p className="text-xs text-muted-foreground max-w-md">
-              Publish your original manga, manhwa, or web novels on vnrscans and connect with thousands of active daily readers.
+              Publish your original manga, manhwa, or web novels on MommyScans and connect with thousands of active daily readers.
             </p>
           </div>
           <Link href="/contact">

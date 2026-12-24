@@ -1,0 +1,90 @@
+.reward-window {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(92vw, 23rem);
+  max-height: 88dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: 1.35rem;
+  border: 1px solid #d9b67499;
+  background: radial-gradient(ellipse at top, #214838, #0b211f 62%);
+  color: #fff8e7;
+  box-shadow: 0 22px 80px #0007;
+  text-align: center;
+  padding: 0;
+}
+.reward-window::backdrop {
+  background: #030d15b8;
+}
+.reward-window > div {
+  padding: 1.5rem;
+}
+.reward-window button,
+.reward-window footer a {
+  padding: 0.6rem 0.9rem;
+  border-radius: 0.7rem;
+  cursor: pointer;
+}
+.reward-window > div > button {
+  position: absolute;
+  top: 0.4rem;
+  right: 0.3rem;
+}
+.reward-window h2 {
+  font:
+    600 1.6rem/1.15 Georgia,
+    serif;
+  margin: 0.45rem auto 0.7rem;
+}
+.reward-window small,
+.reward-window a {
+  color: #f6d696;
+}
+.reward-window p {
+  line-height: 1.55;
+  margin: 0.6rem auto;
+  color: #d4e8de;
+  font-size: 0.92rem;
+}
+.reward-window footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  margin-top: 1.2rem;
+}
+.reward-window footer :is(a, button):first-child {
+  background: #f6d696;
+  color: #10251e;
+  font-weight: 650;
+}
+.reward-emblem {
+  display: grid;
+  place-items: center;
+  width: 6rem;
+  height: 6rem;
+  margin: 0 auto 1rem;
+  border: 1px solid #e3be7573;
+  border-radius: 50%;
+  color: #f6d696;
+  box-shadow:
+    inset 0 0 24px #ffc66929,
+    0 0 0 5px #f6d6960d;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-reduced-motion="true"]) .reward-window[open] .reward-emblem {
+    animation: present-medal 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+@keyframes present-medal {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.7) rotate(-15deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}

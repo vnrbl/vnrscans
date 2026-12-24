@@ -88,7 +88,7 @@ export function ProfileWidgets() {
     if (!profile.data) return "";
     const username = profile.data.username || "user";
     const baseUrl = window.location.origin;
-    return `[![vnrscans Profile](${baseUrl}/widget/${username}?type=${widgetType}&theme=${widgetTheme})](${baseUrl}/profile)`;
+    return `[![MommyScans Profile](${baseUrl}/widget/${username}?type=${widgetType}&theme=${widgetTheme})](${baseUrl}/profile)`;
   };
 
   const handleCopy = (text: string) => {
@@ -142,7 +142,7 @@ export function ProfileWidgets() {
               <p className={`text-sm ${colors.secondary}`}>Level {user_level}</p>
             </div>
             <div className="text-right">
-              <p className={`text-sm ${colors.secondary}`}>vnrscans</p>
+              <p className={`text-sm ${colors.secondary}`}>MommyScans</p>
             </div>
           </div>
         </div>
@@ -205,7 +205,7 @@ export function ProfileWidgets() {
             </div>
           </div>
 
-          <p className={`text-xs mt-4 ${colors.secondary}`}>vnrscans • Profile Widget</p>
+          <p className={`text-xs mt-4 ${colors.secondary}`}>MommyScans • Profile Widget</p>
         </div>
       </div>
     );

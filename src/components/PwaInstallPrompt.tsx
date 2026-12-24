@@ -99,7 +99,7 @@ export function PwaInstallPrompt() {
             <Smartphone className="h-5 w-5" />
           </div>
           <div>
-            <h4 className="text-sm font-bold text-foreground">Install vnrscans App</h4>
+            <h4 className="text-sm font-bold text-foreground">Install MommyScans App</h4>
             <p className="text-xs text-muted-foreground mt-0.5">
               Instant fullscreen reading, offline mode & faster load times!
             </p>

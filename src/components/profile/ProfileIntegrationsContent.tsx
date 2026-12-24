@@ -101,7 +101,7 @@ const PROVIDERS: ProviderConfig[] = [
     name: "Toraka",
     initial: "T",
     color: "#F97316",
-    description: "Sync Toraka comments and reviews with your VNR Scans activity.",
+    description: "Sync Toraka comments and reviews with your MommyScans activity.",
     syncLabel: "Sync reading progress",
     supportsListImport: false,
     supportsComments: true,
@@ -364,7 +364,7 @@ export function ProfileIntegrationsContent() {
     }> = [
       {
         id: "web-reader",
-        name: "VNR Scans Web Reader",
+        name: "MommyScans Web Reader",
         detail: "This browser · Active session",
       },
     ];
@@ -578,7 +578,7 @@ export function ProfileIntegrationsContent() {
                           Sync comments &amp; reviews
                         </div>
                         <p className="mt-0.5 text-[11px] text-neutral-500">
-                          Mirror Toraka comments and reviews with your VNR activity.
+                          Mirror Toraka comments and reviews with your MommyScans activity.
                         </p>
                       </div>
                       <ToggleSwitch
@@ -616,7 +616,7 @@ export function ProfileIntegrationsContent() {
                             {
                               id: "LocalWins" as ConflictMode,
                               label: "Overwrite remote",
-                              hint: "Local VNR progress overwrites remote",
+                              hint: "Local MommyScans progress overwrites remote",
                             },
                           ] as const
                         ).map((mode) => {

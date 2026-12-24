@@ -21,13 +21,13 @@ export async function generateMetadata({ params }: CharacterPageProps): Promise<
 
   if (!character) {
     return {
-      title: "Character Profile | VNR Scans",
+      title: "Character Profile | MommyScans",
       description: "Character profile and story role.",
     };
   }
 
   return {
-    title: `${character.name} — ${seriesTitle} Character Bio | VNR Scans`,
+    title: `${character.name} — ${seriesTitle} Character Bio | MommyScans`,
     description: `Complete bio, story role, combat abilities, and relationships for ${character.name} from ${seriesTitle}.`,
     openGraph: {
       title: `${character.name} — ${seriesTitle} Character Bio`,

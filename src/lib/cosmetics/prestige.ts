@@ -1,3 +1,4 @@
+import { pathSteps, pathHint } from "./path";
 import type { CosmeticItem, CosmeticRarity, CosmeticSlot, VipTierId } from "./catalog";
 
 export const metrics = {
@@ -147,16 +148,16 @@ const designs: Partial<Record<CosmeticRarity, Design[]>> = {
     ["Primordial Void", "Void", "7864c7", "c6c4e7", "implosion", "founder"],
   ],
   god_emperor: [
-    ["Supreme God Emperor", "Imperial", "b79149", "f6d281", "ascend", 1],
-    ["Eternal God Emperor", "Regalia", "d73155", "e0e9fa", "cross", 2],
-    ["Ascendant God Emperor", "Tablet", "38a57d", "dcb477", "turn", 3],
+    ["Supreme God Emperor", "Imperial", "9d4618", "ffda73", "ascend", 1],
+    ["Eternal God Emperor", "Regalia", "963558", "d6edff", "cross", 2],
+    ["Ascendant God Emperor", "Tablet", "207b68", "dc9868", "turn", 3],
   ],
-  creator: [["VNRScans Creator", "VNR", "bd9c5e", "e6e9f5", "engrave", "creator"]],
+  creator: [["MommyScans Creator", "Monogram", "bd9c5e", "e6e9f5", "engrave", "creator"]],
   limited: [
     ["Iron Oath", "Oath", "3cbb91", "a7b6bf", "strike", { eventChapters: 75, eventDays: 10 }],
     ["Emerald Dominion", "Mantle", "16b884", "e5bc72", "drape", "purchase"],
     ["Throne of Doom", "Bastion", "30865b", "d8e1e2", "summon", "purchase"],
-    ["Winter Wish", "Snow", "95dbff", "dfebff", "split", { eventChapters: 25, eventDays: 5 }],
+    ["Winter Wish", "Snow", "95dbff", "dfebff", "split", { eventChapters: 50, eventDays: 7 }],
     ["Holly & Gold", "Holly", "a52639", "d9b674", "sway", { eventChapters: 40, eventDays: 8 }],
     ["Midnight Noel", "Candle", "6689c4", "ffe0a6", "kindle", { eventChapters: 65, eventDays: 12 }],
     [
@@ -187,9 +188,10 @@ const slots: Record<CosmeticSlot, string> = {
   achievement_badge: "Seal",
   profile_effect: "Reveal",
 };
-export const editions = Object.entries(designs).flatMap(([tier, rows]) =>
+const originals = Object.entries(designs).flatMap(([tier, rows]) =>
   rows.map(([name, mark, dye, metal, motion, policy], index) => {
-    const id = name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+    // Persisted IDs must continue to match existing equipment and grants.
+    const id = policy === "creator" ? "vnrscans-creator" : name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
     const rule = typeof policy === "object" ? policy : null;
     const rank = typeof policy === "number" ? policy : null;
     const event =
@@ -207,7 +209,7 @@ export const editions = Object.entries(designs).flatMap(([tier, rows]) =>
           .map(([k, n]) => n.toLocaleString("en-US") + " " + metrics[k as keyof Conditions])
           .join(" + ")
       : rank
-        ? "While ranked #" + rank + " in Top Supporter or Top Popular"
+        ? "While ranked #" + rank + " on a current season leaderboard or a qualifying live board"
         : vip
           ? "Active paid " +
             { supporter: "Supporter VIP", empress: "Empress Patron", founder: "Royal Founder" }[
@@ -235,6 +237,11 @@ export const editions = Object.entries(designs).flatMap(([tier, rows]) =>
     };
   }),
 );
+export const editions = [...originals, ...pathSteps.map(p => ({
+  id:p.id, name:p.name, mark:p.mark, dye:"#"+p.dye, metal:"#"+p.metal, index:p.step-1,
+  motion:["rise","unfold","orbit","bloom","ascend"][(p.step-1)%5], policy:p.track==="ancestor"?"creator" as const:"path" as const,
+  rule:null, rank:null, event:null, vip:null, rarity:p.rarity, hint:pathHint(p),
+}))];
 export const prestigeItems: CosmeticItem[] = editions.flatMap((e) =>
   (Object.keys(slots) as CosmeticSlot[]).map((slot): CosmeticItem => {
     const id = "p-" + e.id + "-" + slot;
@@ -248,7 +255,7 @@ export const prestigeItems: CosmeticItem[] = editions.flatMap((e) =>
       rarity: e.rarity,
       description: e.mark + " inlay · " + e.name + " collection",
       unlockHint: e.hint,
-      eligibilityType: e.rule
+      eligibilityType: e.policy === "path" ? "achievement" : e.rule
         ? "achievement"
         : e.vip
           ? "vip"
@@ -263,7 +270,7 @@ export const prestigeItems: CosmeticItem[] = editions.flatMap((e) =>
       accentColor: e.dye,
       secondaryColor: e.metal,
       permanentOnVipEnd: !e.vip && !e.rank && e.policy !== "creator",
-      displayLabel: slot === "tag" ? e.mark : slot === "title" ? e.name : undefined,
+      displayLabel: slot === "tag" ? (e.id === "vnrscans-creator" ? "MommyScans" : e.mark) : slot === "title" ? e.name : undefined,
       nameStyle:
         slot === "name_style"
           ? {

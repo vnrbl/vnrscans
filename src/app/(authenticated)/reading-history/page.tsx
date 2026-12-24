@@ -3,8 +3,8 @@ import { Suspense } from "react";
 import HomeHistoryContent from "@/app/home/history/[section]/HomeHistoryContent";
 
 export const metadata: Metadata = {
-  title: "Reading History — vnrscans",
-  description: "View and resume your recently read series and chapters on vnrscans.",
+  title: "Reading History — MommyScans",
+  description: "View and resume your recently read series and chapters on MommyScans.",
 };
 
 type PageProps = {

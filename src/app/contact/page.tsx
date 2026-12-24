@@ -132,7 +132,7 @@ export default function ContactPage() {
                   </div>
                   <h3 className="text-2xl font-bold text-foreground">Message Sent!</h3>
                   <p className="text-xs text-muted-foreground max-w-sm mx-auto leading-relaxed">
-                    Thank you for reaching out. A representative from the vnrscans support team will review your inquiry and reply via email within 48 hours.
+                    Thank you for reaching out. A representative from the MommyScans support team will review your inquiry and reply via email within 48 hours.
                   </p>
                   <Button
                     variant="outline"

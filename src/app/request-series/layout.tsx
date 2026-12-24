@@ -6,9 +6,9 @@ import type { Metadata } from "next";
  * "publish manga online", "submit manga to platform", "indie manga creator".
  */
 export const metadata: Metadata = {
-  title: "Request or Submit a Manga, Manhwa or Novel — vnrscans",
+  title: "Request or Submit a Manga, Manhwa or Novel — MommyScans",
   description:
-    "Missing a title? Request any manga, manhwa, manhua, or novel for the vnrscans library — or submit your own series. Independent manga creators welcome.",
+    "Missing a title? Request any manga, manhwa, manhua, or novel for the MommyScans library — or submit your own series. Independent manga creators welcome.",
   keywords: [
     "request manga",
     "submit manga to platform",
@@ -21,9 +21,9 @@ export const metadata: Metadata = {
     canonical: "/request-series",
   },
   openGraph: {
-    title: "Request or Submit a Series — vnrscans",
+    title: "Request or Submit a Series — MommyScans",
     description:
-      "Request any manga, manhwa, or novel for the vnrscans library — or publish your own. Independent creators welcome.",
+      "Request any manga, manhwa, or novel for the MommyScans library — or publish your own. Independent creators welcome.",
     url: "https://www.vnrscans.com/request-series",
     type: "website",
   },

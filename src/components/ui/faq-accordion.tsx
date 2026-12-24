@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { cn } from "@/lib/utils";
-import { VNR_FAQ_ITEMS, type FaqItem as FaqItemContent } from "@/lib/faq-content";
+import { MOMMYSCANS_FAQ_ITEMS, type FaqItem as FaqItemContent } from "@/lib/faq-content";
 
 export interface FaqItem {
   question: string;
@@ -16,7 +16,7 @@ export interface FaqAccordionProps extends React.HTMLAttributes<HTMLDivElement> 
 };
 
 export function FaqAccordion({
-  items = VNR_FAQ_ITEMS,
+  items = MOMMYSCANS_FAQ_ITEMS,
   title,
   defaultOpenIndex = null,
   className,

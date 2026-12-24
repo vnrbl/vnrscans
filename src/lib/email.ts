@@ -11,7 +11,7 @@ import { sanitizeHeaderValue } from "./security";
 
 const RESEND_API_KEY = process.env.RESEND_API_KEY;
 const OWNER_EMAIL = process.env.OWNER_EMAIL || process.env.CONTACT_EMAIL || "creator@vnrscans.com";
-const FROM_EMAIL = process.env.FROM_EMAIL || "VNR Scans <onboarding@resend.dev>";
+const FROM_EMAIL = process.env.FROM_EMAIL || "MommyScans <onboarding@resend.dev>";
 
 let resend: Resend | null = null;
 

@@ -23,7 +23,8 @@ export async function GET(req: NextRequest) {
   const [profiles, equipment, grants, awards, catalog, adminRoles, access] = await Promise.all([
     supabaseAdmin
       .from("profiles")
-      .select("user_id,show_achievements,is_vip,vip_tier,vip_expires_at")
+      .select("user_id,show_statistics,show_achievements,is_vip,vip_tier,vip_expires_at")
+      .eq("is_banned", false)
       .eq("profile_visibility", "public")
       .in("user_id", ids),
     db.from("user_equipped_cosmetics").select("*").in("user_id", ids),
@@ -81,7 +82,7 @@ export async function GET(req: NextRequest) {
         profileFrameId: null,
         profileEffectId: null,
         featuredBadgeIds:
-          p.show_achievements === false || row.hide_optional_badges
+          p.show_achievements !== true || row.hide_optional_badges
             ? []
             : row.featured_badge_ids.filter(
                 (k: string) =>
@@ -95,7 +96,7 @@ export async function GET(req: NextRequest) {
         revokedEntitlementIds,
         isAdmin: adminIds.has(id),
         prestigeIds: new Set<string>(accessData[id]?.ids ?? []),
-        rankLabels: accessData[id]?.labels ?? undefined,
+        rankLabels: p.show_statistics && p.show_achievements ? accessData[id]?.labels : undefined,
         activeVipTier:
           p.is_vip && (!p.vip_expires_at || Date.parse(p.vip_expires_at) > Date.now())
             ? normalizeVipTier(p.vip_tier)

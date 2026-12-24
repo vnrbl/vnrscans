@@ -1,0 +1,293 @@
+.dao {
+  width: min(1110px, 94%);
+  margin: 28px auto 100px;
+  --gold: #f3d897;
+  --ice: #a4d3c9;
+  color: var(--foreground);
+  font-size: 15px;
+  line-height: 1.55;
+}
+.dao header,
+.dao-personal,
+.dao-grid article,
+.dao-guide > div {
+  border: 1px solid #92bbaf42;
+  overflow: hidden;
+}
+.dao header {
+  color: #fffbeb;
+  padding: clamp(24px, 4vw, 50px);
+  border-radius: 24px 24px 0 0;
+  background:
+    linear-gradient(90deg, #071c26 5%, #071c26ee 33%, #071c2600 70%),
+    url(/cosmetics/immortal-pass.svg) center 45% / cover;
+}
+.dao-copy {
+  max-width: 53ch;
+}
+.dao :is(h1, h2, h3) {
+  font-family: Georgia, serif;
+  line-height: 1.12;
+  font-weight: 500;
+  text-wrap: balance;
+}
+.dao h1 {
+  font-size: clamp(34px, 4.6vw, 60px);
+  letter-spacing: -0.04em;
+  margin: 12px 0 14px;
+}
+.dao h2 {
+  font-size: clamp(23px, 2.2vw, 30px);
+}
+.dao h3 {
+  font-size: 25px;
+  margin: 6px 0;
+}
+.dao small,
+.dao-copy > span {
+  color: var(--gold);
+  font-size: 12px;
+  letter-spacing: 0.055em;
+}
+.dao header p {
+  color: #d5e8e2;
+  max-width: 48ch;
+}
+.dao a,
+.dao button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  font-weight: 600;
+}
+.dao header button {
+  color: var(--gold);
+  margin-top: 18px;
+}
+.dao-personal {
+  padding: 22px 4%;
+  border-radius: 0 0 24px 24px;
+  background: #0d2b2f;
+  color: #f8f4e6;
+  display: flex;
+  gap: 20px;
+  align-items: center;
+}
+.dao-personal h2 {
+  margin: 4px 0;
+}
+.dao-personal span,
+.dao-personal a,
+.dao-grid article > span {
+  font-size: 14px;
+  color: #c4d8d8;
+}
+.dao-next {
+  margin-left: auto;
+  width: 36%;
+}
+.dao progress {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #304c50;
+  margin: 8px 0;
+}
+.dao progress::-webkit-progress-bar {
+  background: #304c50;
+}
+.dao progress::-webkit-progress-value {
+  background: linear-gradient(90deg, #51ceba, #efe6a3);
+  border-radius: 10px;
+}
+.dao nav {
+  display: flex;
+  border-bottom: 1px solid var(--border);
+  gap: 24px;
+  margin: 16px 0 25px;
+}
+.dao nav button {
+  padding: 14px 3px;
+  border-bottom: 2px solid transparent;
+  opacity: 0.75;
+}
+.dao nav [aria-pressed="true"] {
+  opacity: 1;
+  border-color: currentColor;
+}
+.dao-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  margin-bottom: 18px;
+  flex-wrap: wrap;
+}
+.dao-heading p {
+  font-size: 14px;
+  color: var(--text-secondary);
+  margin-top: 6px;
+}
+.dao-grid,
+.dao-guide {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.dao-grid article {
+  --gold: var(--metal);
+  border-radius: 17px;
+  position: relative;
+  text-align: center;
+  background: radial-gradient(
+    ellipse at 50% 21%,
+    color-mix(in srgb, var(--dye) 24%, #0a1f28),
+    #0a1b23 70%
+  );
+  color: #fff8e6;
+  padding: 12px 14px 20px;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+}
+.dao-grid .dao-show {
+  display: grid;
+  justify-items: center;
+  gap: 0;
+  width: 100%;
+  margin-bottom: 12px;
+}
+.dao-grid .dao-show img + img {
+  margin-top: -2px;
+}
+.dao-grid article > :last-child {
+  font-size: 14px;
+  border: 1px solid #bfd5cc47;
+  padding: 9px 20px;
+  margin-top: 16px;
+  border-radius: 10px;
+  color: #e1ece9;
+}
+.dao-grid article[data-state="ready"] {
+  border-color: var(--metal);
+}
+.dao-grid article[data-state="ready"] > :last-child {
+  background: var(--gold);
+  color: #091e25;
+}
+.dao-grid article[data-state="owned"] > :last-child {
+  color: var(--ice);
+}
+.dao-grid article > :last-child:hover {
+  border-color: var(--gold);
+}
+.dao-guide {
+  grid-template-columns: 1fr 1fr;
+}
+.dao-guide > div {
+  padding: clamp(20px, 3vw, 34px);
+  background: #0c272d;
+  color: #edf6f3;
+  border-radius: 18px;
+}
+.dao-guide p {
+  margin: 14px 0;
+  color: #c3d9d4;
+}
+.dao-guide p:has(b) {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  border-bottom: 1px solid #ffffff25;
+  padding-bottom: 8px;
+}
+.dao-guide b {
+  white-space: nowrap;
+}
+.dao-guide :is(a, button, b) {
+  color: var(--gold);
+}
+@media (max-width: 850px) {
+  .dao-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .dao header {
+    background-position: 69% center;
+  }
+  .dao-copy {
+    max-width: 58%;
+  }
+}
+@media (max-width: 620px) {
+  .dao {
+    margin-top: 16px;
+    font-size: 14px;
+  }
+  .dao header {
+    padding: 100px 18px 18px;
+    background:
+      linear-gradient(0deg, #071c26 2%, #071c26f0 46%, #071c2600 82%),
+      url(/cosmetics/immortal-pass.svg) 87% top/auto 234px no-repeat,
+      #071c26;
+  }
+  .dao-copy {
+    max-width: 100%;
+  }
+  .dao-personal {
+    padding: 16px;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .dao-personal img {
+    width: 50px;
+  }
+  .dao-personal > div:not(.dao-next) {
+    flex: 1;
+  }
+  .dao-next {
+    width: 100%;
+  }
+  .dao-grid,
+  .dao-guide {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .dao-grid article {
+    display: grid;
+    grid-template-columns: 31% 1fr;
+    column-gap: 12px;
+    text-align: left;
+    padding: 14px;
+  }
+  .dao-grid .dao-show {
+    grid-row: 1/5;
+    margin: 0;
+  }
+  .dao-grid .dao-show img {
+    max-width: 100%;
+  }
+  .dao-grid article > :last-child {
+    justify-self: start;
+    padding: 8px 12px;
+    margin-top: 9px;
+  }
+  .dao-grid h3 {
+    font-size: 22px;
+  }
+  .dao-grid article > span {
+    font-size: 12px;
+  }
+  .dao nav {
+    justify-content: space-between;
+    gap: 6px;
+    margin: 8px 0 18px;
+  }
+  .dao-heading {
+    gap: 6px;
+  }
+}

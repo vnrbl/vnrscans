@@ -1,3 +1,5 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { useEffect, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -9,6 +11,7 @@ export function useChapterProof(
   count: number,
   pageId: string | undefined,
 ) {
+  const cache = useQueryClient();
   const currentPage = useRef(pageId);
   currentPage.current = pageId;
   const progress = useRef(0);
@@ -49,7 +52,15 @@ export function useChapterProof(
           body: JSON.stringify({ chapter, step: stage, page_key: currentPage.current ?? null }),
         });
         if (!res.ok) return;
-        const { state } = (await res.json()) as { state: string };
+        const { state, earned, qi } = (await res.json()) as { state: string; earned?: string[]; qi?: number };
+        if (abort.signal.aborted) return;
+        if (qi) toast.success("Chapter verified · +" + qi + " Qi");
+        if (state === "recorded") {
+          for (const key of ["cultivation", "profile", "user-stats", "xp-history", "christmas-event-hub", "collection-preview"]) {
+            void cache.invalidateQueries({queryKey:[key]});
+          }
+        }
+        if (earned?.length) window.dispatchEvent(new CustomEvent("cosmetics-earned", { detail: earned }));
         if (state === "recorded" || state === "ineligible" || state === "unavailable")
           stage = "recorded";
         else if (state === "open") stage = "middle";
@@ -64,5 +75,5 @@ export function useChapterProof(
     for (const key of ["wheel", "touchmove", "pointerup", "keydown"])
       window.addEventListener(key, checkpoint, { passive: true, signal: abort.signal });
     return () => abort.abort();
-  }, [user, chapter]);
+  }, [user, chapter, cache]);
 }

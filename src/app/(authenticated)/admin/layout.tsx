@@ -69,7 +69,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   useEffect(() => {
     const syncLocal = () => {
-      const lp = loadLocalProfilePrefs();
+      const lp = loadLocalProfilePrefs(user?.id);
       if (lp.displayName || lp.avatarUrl) {
         saveAdminProfile({
           ...(lp.displayName ? { staffAlias: lp.displayName } : {}),
@@ -91,7 +91,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             ? data.staff_profile
             : {}) as Record<string, any>;
           saveAdminProfile({
-            staffAlias: data.display_name || sp.staffAlias || data.username || "Group Lead",
+            staffAlias: data.display_name || sp.staffAlias || data.username || "Reader",
             avatarUrl: data.avatar_url || "",
             accentColor: data.accent_color || sp.accentColor || "#a855f7",
             ...(sp.staffTitle ? { staffTitle: sp.staffTitle } : {}),

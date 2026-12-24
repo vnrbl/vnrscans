@@ -23,21 +23,54 @@
   height: 148%;
   max-width: none;
   z-index: 2;
+  /* The portrait fills 100 / 148 of the halo. Keep its center clear. */
+  mask-image: radial-gradient(closest-side, transparent 66%, #000 68%);
 }
 .folio-shell {
   position: relative;
   isolation: isolate;
   min-width: 0;
-  border-radius: 16px;
+  --card-round: 16px;
+  border-radius: var(--card-round);
 }
 .folio-fittings {
   position: absolute;
   inset: 0;
-  border: 1px solid;
   border-radius: inherit;
   pointer-events: none;
   z-index: 4;
   --edge: min(22%, 88px);
+}
+/* Reserve space for the projecting ornaments. The metal rim is entirely
+   outside the card, so it never covers the banner or reduces its padding. */
+.folio-shell[data-framed]:not(.folio-mini) {
+  margin-inline: 9px;
+  margin-block: 26px;
+}
+.folio-shell[data-framed]:has(> .rounded-3xl) {
+  --card-round: var(--radius-3xl, 24px);
+}
+.folio-shell[data-framed] > .folio-fittings {
+  --rim-dark: color-mix(in srgb, var(--rim-dye) 42%, #07121c);
+  --rim-bright: color-mix(in srgb, var(--rim-metal) 80%, white);
+  box-shadow:
+    0 0 0 1px var(--rim-bright),
+    0 0 0 2px var(--rim-dark),
+    0 0 0 calc(var(--rim-width) - 2px) var(--rim-dye),
+    0 0 0 calc(var(--rim-width) - 1px) var(--rim-metal),
+    0 0 0 var(--rim-width) var(--rim-dark);
+}
+.folio-shell[data-framed] > .folio-fittings::before {
+  content: "";
+  position: absolute;
+  inset: calc(1px - var(--rim-width));
+  padding: calc(var(--rim-width) - 2px);
+  border-radius: calc(var(--card-round) + var(--rim-width) - 1px);
+  background: linear-gradient(116deg, var(--rim-dark), var(--rim-metal) 19%,
+    var(--rim-dye) 30%, var(--rim-dark) 42%, var(--rim-dye) 64%,
+    var(--rim-bright) 81%, var(--rim-dark));
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
 }
 .folio-fittings img {
   position: absolute;
@@ -46,64 +79,60 @@
 }
 .folio-corner {
   width: var(--edge);
+  --corner-offset: calc(-7px - var(--rim-width, 0px));
 }
 .corner-0 {
-  left: -6px;
-  top: -6px;
+  left: var(--corner-offset);
+  top: var(--corner-offset);
 }
 .corner-1 {
-  right: -6px;
-  top: -6px;
+  right: var(--corner-offset);
+  top: var(--corner-offset);
   scale: -1 1;
 }
 .corner-2 {
-  left: -6px;
-  bottom: -6px;
+  left: var(--corner-offset);
+  bottom: var(--corner-offset);
   scale: 1 -1;
 }
 .corner-3 {
-  right: -6px;
-  bottom: -6px;
+  right: var(--corner-offset);
+  bottom: var(--corner-offset);
   scale: -1 -1;
 }
 .folio-crown,
 .folio-end {
   width: min(44%, 174px);
   left: 50%;
-  translate: -50% 0;
-  top: -12px;
+  top: 0;
+  translate: -50% -60%;
 }
 .folio-end {
   top: auto;
-  bottom: -6px;
+  bottom: 0;
+  translate: -50% 60%;
   width: min(42%, 156px);
 }
 .folio-side {
   width: 25px;
-  left: -11px;
+  left: -18px;
   top: 50%;
   translate: 0 -50%;
 }
 .folio-side.right {
   left: auto;
-  right: -11px;
+  right: -18px;
   scale: -1 1;
 }
 .folio-mini {
   width: min(90%, 180px);
-  border-radius: 9px;
-}
-.folio-mini .folio-fittings {
-  inset: 5px;
+  --card-round: 9px;
 }
 .folio-mini .folio-corner {
+  --corner-offset: -6px;
   width: 31%;
 }
-.folio-mini .folio-crown {
-  top: -7px;
-}
 .folio-mini .folio-end {
-  bottom: -7px;
   width: 58%;
 }
 [data-tone="dark"] {
@@ -455,12 +484,12 @@ html[data-theme-mode="light"] .folio-plate .folio-letter[data-font] {
 /* 1. Profile Frame Rim & Bevel Specular Sweep */
 .folio-frame-sheen {
   position: absolute;
-  inset: -1px;
-  border-radius: inherit;
+  inset: calc(-1 * var(--rim-width));
+  border-radius: calc(var(--card-round) + var(--rim-width));
   overflow: hidden;
   pointer-events: none;
   z-index: 5;
-  /* Mask restricts the metallic reflection strictly to the outer 18px frame bevel & crest zone */
+  /* The animated reflection occupies only the external metal rim. */
   -webkit-mask:
     linear-gradient(#000 0 0) content-box,
     linear-gradient(#000 0 0);
@@ -469,7 +498,7 @@ html[data-theme-mode="light"] .folio-plate .folio-letter[data-font] {
     linear-gradient(#000 0 0) content-box,
     linear-gradient(#000 0 0);
   mask-composite: exclude;
-  padding: 18px;
+  padding: var(--rim-width);
 }
 .folio-frame-sheen::after {
   content: "";
@@ -500,15 +529,15 @@ html[data-theme-mode="light"] .folio-plate .folio-letter[data-font] {
   overflow: hidden;
   -webkit-mask-image: radial-gradient(
     closest-side,
-    transparent 49%,
-    rgba(0, 0, 0, 0.92) 55%,
+    transparent 67%,
+    rgba(0, 0, 0, 0.92) 70%,
     #000 76%,
     transparent 93%
   );
   mask-image: radial-gradient(
     closest-side,
-    transparent 49%,
-    rgba(0, 0, 0, 0.92) 55%,
+    transparent 67%,
+    rgba(0, 0, 0, 0.92) 70%,
     #000 76%,
     transparent 93%
   );
@@ -754,3 +783,25 @@ html[data-theme-mode="light"] .folio-letter[data-finish="divine"][data-live="tru
     opacity: 1;
   }
 }
+
+.folio-medal-wrap .medal-rim { position:absolute; inset:0; width:100%; height:100%; z-index:1; pointer-events:none; }
+.folio-medal-wrap[data-grade]:has(.medal-rim) img { scale:.87; }
+.folio-shell > .season-stamp, .folio-face > .season-stamp {
+  position: absolute;
+  z-index: 6;
+  inset: auto 12% 0 auto;
+  transform: translateY(42%);
+  padding: 2px 6px;
+  border: 1px solid #f8d988;
+  border-radius: 4px 10px;
+  background: #111b26;
+  color: #ffe8b2;
+  font: 700 11px/1.1 Georgia, serif;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.folio-face > .season-stamp { right: -12%; }
+/* Show one season mark for a coordinated plate and lettering. */
+.folio-plate:has(>small) .folio-letter small,
+.folio-shell:has(> .season-stamp) .folio-cover .season-stamp,
+.folio-shell:has(> .season-stamp) .folio-cover :is(.folio-letter,.folio-plate) small { display:none; }

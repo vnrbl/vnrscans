@@ -27,6 +27,8 @@ import {
   UserX,
 } from "lucide-react";
 import { toast } from "sonner";
+import { RankBadge } from "@/components/cosmetics/PathStatus";
+import type { RankSummary } from "@/lib/cosmetics/path";
 import { useAuth } from "@/hooks/useAuth";
 import { isSupabaseConfigured, supabase } from "@/integrations/supabase/client";
 import { AvatarMedia } from "@/components/profile/AvatarMedia";
@@ -208,7 +210,7 @@ export default function UserProfileContent({ username }: { username: string }) {
 
   const profile = profileQ.data ?? null;
   const isOwnProfile = Boolean(user?.id && profile?.user_id && user.id === profile.user_id);
-  const isPrivate = profile?.profile_visibility === "private" && !isOwnProfile;
+  const isPrivate = profile?.profile_visibility !== "public" && !isOwnProfile;
 
   // Resolve banner media (image / GIF / looping MP4/WebM)
   useEffect(() => {
@@ -267,6 +269,7 @@ export default function UserProfileContent({ username }: { username: string }) {
     queryFn: async (): Promise<{
       equipped: EquippedCosmeticsState | null; vipTier?:string|null;
       roles: string[];
+      path?: RankSummary;
       stats?: { uniqueChapters: number; distinctActiveDays: number };
       earned?: number;
     }> => {
@@ -276,10 +279,11 @@ export default function UserProfileContent({ username }: { username: string }) {
       const json = (await res.json()) as {
         equipped?: EquippedCosmeticsState;vipTier?:string|null;
         roles?: string[];
+        path?: RankSummary;
         stats?: { uniqueChapters: number; distinctActiveDays: number };
         achievements?: unknown[];
       };
-      return { stats: json.stats, earned: json.achievements?.length, vipTier:json.vipTier,equipped: json.equipped ?? null, roles: json.roles ?? [] };
+      return { path:json.path, stats: json.stats, earned: json.achievements?.length, vipTier:json.vipTier,equipped: json.equipped ?? null, roles: json.roles ?? [] };
     },
     enabled: Boolean(profile?.user_id && !isPrivate),
     staleTime: 60_000,
@@ -475,9 +479,9 @@ export default function UserProfileContent({ username }: { username: string }) {
   const coverFrame = normalizeFrame(profile.cover_framing, DEFAULT_BANNER_FRAME);
   const avatarShapeClass = getAvatarRadiusClass(profile.avatar_shape);
   const presence: PresenceStatus = profile.presence || "online";
-  const canSeeStats = isOwnProfile || profile.show_statistics !== false;
-  const canSeeLibrary = isOwnProfile || profile.show_reading_history !== false;
-  const canSeeBadges = isOwnProfile || profile.show_achievements !== false;
+  const canSeeStats = isOwnProfile || (!isPrivate && profile.show_statistics === true);
+  const canSeeLibrary = isOwnProfile || (!isPrivate && profile.show_reading_history === true);
+  const canSeeBadges = isOwnProfile || (!isPrivate && profile.show_achievements === true);
   const rolePills = rolesQ.data ?? [];
 
   const socialValues = {
@@ -606,9 +610,10 @@ export default function UserProfileContent({ username }: { username: string }) {
                   ) : <PresetTitle label={profile.reader_title}/>}
                 </div>
                 <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground font-mono">
+                  {canSeeStats && cosmeticsQ.data?.path && <RankBadge status={cosmeticsQ.data.path}/>}
                   <span>@{handle}</span>
                   {profile.pronouns && <span>• {profile.pronouns}</span>}
-                  <span>• Lv. {profile.user_level ?? 1}</span>
+                  {canSeeStats && !cosmeticsQ.data?.path && <span>• Lv. {profile.user_level ?? 1}</span>}
                   <span className="inline-flex items-center gap-1">
                     • <Calendar className="h-3 w-3" />
                     Joined {formatAppDate(profile.created_at)}

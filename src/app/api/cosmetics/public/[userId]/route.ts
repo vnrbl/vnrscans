@@ -24,6 +24,7 @@ export async function GET(_req: NextRequest, context: { params: Promise<{ userId
     .select(
       "user_id, profile_visibility, show_achievements, show_statistics, is_vip, vip_tier, vip_expires_at",
     )
+    .eq("is_banned", false)
     .eq("user_id", parsed.data)
     .maybeSingle();
 
@@ -40,7 +41,9 @@ export async function GET(_req: NextRequest, context: { params: Promise<{ userId
     );
   }
 
-  const state = await loadUserCosmeticsState(parsed.data);
+  const visible = prof.show_statistics === true && prof.show_achievements === true;
+  const [state,{data:path}] = await Promise.all([loadUserCosmeticsState(parsed.data),
+    visible ? (supabaseAdmin.rpc as any)("cultivation_progress",{uid:userId}) : {data:null}]);
   const {
     uniqueChapters,
     uniqueSeries,
@@ -56,21 +59,23 @@ export async function GET(_req: NextRequest, context: { params: Promise<{ userId
   return NextResponse.json(
     {
       public: true,
+      path: path ? {season:path.season,admin:path.admin,tier:path.tier,level:path.level}:null,
       equipped: {
         ...state.equipped,
+        rankLabels: visible ? state.equipped.rankLabels : undefined,
         featuredBadgeIds:
-          prof.show_achievements === false || state.equipped.hideOptionalBadges
+          prof.show_achievements !== true || state.equipped.hideOptionalBadges
             ? []
             : state.equipped.featuredBadgeIds,
       },
       roles: state.roles,
       vipTier: prof.is_vip && expOk ? normalizeVipTier(prof.vip_tier) : null,
       featuredBadges:
-        prof.show_achievements === false || state.equipped.hideOptionalBadges
+        prof.show_achievements !== true || state.equipped.hideOptionalBadges
           ? []
           : state.equipped.featuredBadgeIds,
       stats:
-        prof.show_statistics === false
+        prof.show_statistics !== true
           ? null
           : {
               uniqueChapters,
@@ -83,7 +88,7 @@ export async function GET(_req: NextRequest, context: { params: Promise<{ userId
               dataAvailable,
             },
       achievements:
-        prof.show_achievements === false
+        prof.show_achievements !== true
           ? []
           : [
               ...state.achievements

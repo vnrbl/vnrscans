@@ -79,7 +79,7 @@ async function main() {
 
   const themesExport = {
     $schema: "https://design-tokens.github.io/community-group/format/",
-    $description: "VNRScans 18-Theme Collection (10 curated + 8 preserved classic) with WCAG 2.2 AA contrast audit.",
+    $description: "MommyScans 18-Theme Collection (10 curated + 8 preserved classic) with WCAG 2.2 AA contrast audit.",
     modes: Object.fromEntries(
       ALL_RESOLVED_THEME_KEYS.map((key) => {
         const t = SITE_COLOR_THEMES[key];

@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 // Personalized recommendation pages should not be indexed —
 // they are auth-gated, dynamic per-user, and produce thin content for crawlers.
 export const metadata: Metadata = {
-  title: "Recommendations — vnrscans",
+  title: "Recommendations — MommyScans",
   description: "Personalized series recommendations based on your reading history.",
   robots: { index: false, follow: true },
 };

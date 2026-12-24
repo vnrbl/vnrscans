@@ -155,6 +155,7 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
+      { source: "/articles/vnrscans-vs-other-manga-readers", destination: "/articles/mommyscans-vs-other-manga-readers", permanent: true },
       { source: "/login", destination: "/auth", permanent: false },
       { source: "/signup", destination: "/auth", permanent: false },
       { source: "/register", destination: "/auth", permanent: false },

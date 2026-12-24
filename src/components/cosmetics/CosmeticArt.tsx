@@ -8,6 +8,7 @@ import {
   type CosmeticItem,
   type CosmeticRarity,
 } from "@/lib/cosmetics/catalog";
+import { currentSeason } from "@/lib/cosmetics/seasons";
 import { cn } from "@/lib/utils";
 
 export function StaffRoleChip({ role, className }: { role: string; className?: string }) {
@@ -115,10 +116,16 @@ export function AchievementBadgeMedallion({
   return (
     <span
       className={cn("folio-medal-wrap", className)}
+      data-grade={meta.rank}
       data-finish={!locked ? resolvedFinish : undefined}
       data-live={!locked && live ? "true" : undefined}
       style={{ width: size, height: size }}
     >
+      {meta.rank >= 3 && size >= 30 && <svg aria-hidden="true" viewBox="0 0 100 100" className="medal-rim" style={{color: meta.color}}>
+        <circle cx="50" cy="50" r="48" fill="none" stroke="currentColor" strokeDasharray={meta.rank >= 5 ? "19 3 2 3" : "4 4"}/>
+        {Array.from({length: meta.rank >= 6 ? 8 : meta.rank >= 4 ? 4 : 2}).map((_,i,all)=>
+          <path key={i} transform={"rotate("+360*i/all.length+" 50 50)"} d="M50 0L54 5L50 11L46 5Z" fill="currentColor" stroke="#fff2c9" strokeWidth=".9"/>)}
+      </svg>}
       <img
         src={src}
         alt={name}
@@ -209,6 +216,7 @@ export function AvatarWithDecoration({
           className={cn("folio-halo-art", item?.animated && !staticOnly && size > 48 && "folio-enter")}
         />
       )}
+      {item?.rank && size >= 40 && <small className="season-stamp">S{currentSeason()}</small>}
       {isLive && <span aria-hidden="true" className="folio-halo-sheen" />}
     </span>
   );
@@ -246,6 +254,7 @@ export function Portrait({
 }
 export function ProfileFrameShell({
   frameId,
+  season = currentSeason(),
   effectId,
   children,
   className,
@@ -254,6 +263,7 @@ export function ProfileFrameShell({
   proof,
 }: {
   proof?: Outfit;
+  season?: number;
   frameId?: string | null;
   effectId?: string | null;
   children: React.ReactNode;
@@ -263,6 +273,7 @@ export function ProfileFrameShell({
 }) {
   const frame = itemFor(frameId, "profile_frame"),
     fx = itemFor(effectId, "profile_effect");
+  const tierLabel = proof?.rankLabels?.[frame?.edition ?? ""] || proof?.rankLabels?.[fx?.edition ?? ""];
   const featured =
     proof &&
     [
@@ -287,16 +298,23 @@ export function ProfileFrameShell({
     <div
       ref={ref}
       className={cn("folio-shell", compact && "folio-mini", className)}
+      data-framed={frame?.assetSvg ? "true" : undefined}
+      style={frame?.assetSvg ? ({
+        "--rim-dye": frame.accentColor,
+        "--rim-metal": frame.secondaryColor || frame.accentColor,
+        "--rim-width": (compact ? 3 : Math.min(10, 4 + Math.floor(RARITY_META[frame.rarity].rank * .75))) + "px",
+      } as React.CSSProperties) : undefined}
       data-finish={finish}
       data-live={isLive ? "true" : undefined}
     >
       {children}
+      {tierLabel ? <small className="season-stamp">{tierLabel}</small> :
+        (frame?.rank || fx?.rank) && <small className="season-stamp">S{season} · #{frame?.rank || fx?.rank}</small>}
       <span
         aria-hidden
         className="folio-fittings"
         data-finish={finish}
         data-live={isLive ? "true" : undefined}
-        style={{ borderColor: frame?.assetSvg ? frame.accentColor : "transparent" }}
       >
         {frame?.assetSvg && isLive && <span aria-hidden="true" className="folio-frame-sheen" />}
         {frame?.assetSvg && (
@@ -364,7 +382,7 @@ export function NameplateBanner({
       data-tone={src ? "dark" : mode}
       style={src ? { borderImageSource: "url(" + src + ")" } : undefined}
     >
-      {children}
+      {plateItem?.rank && <small>S{currentSeason()} · </small>}{children}
     </span>
   );
 }
@@ -394,6 +412,7 @@ export function StyledDisplayName({
       style={{ "--night": style?.colorDark, "--day": style?.colorLight } as React.CSSProperties}
     >
       {item?.assetSvg && <img alt="" src={asset(item, compact)} />}
+      {item?.rank && <small>S{currentSeason()}</small>}
       <bdi title={name}>{name}</bdi>
     </span>
   );
@@ -429,7 +448,7 @@ export function CosmeticTagChip({
   return i ? (
     <span className={cn("folio-tag", className)} data-finish={finish} data-live="true">
       <img alt="" src={asset(i, true)} />
-      {i.rank ? (labels?.[i.rank] ?? "Rank #" + i.rank) : i.displayLabel}
+      {i.rank ? (labels?.[i.rank] ?? "S" + currentSeason() + " · #" + i.rank) : i.displayLabel}
     </span>
   ) : null;
 }
@@ -447,7 +466,7 @@ export function CosmeticTitleLine({
   return i ? (
     <span className={cn("folio-title", className)} data-finish={finish} data-live="true">
       <img alt="" src={asset(i)} />
-      {i.rank ? (labels?.[i.rank] ?? "Rank #" + i.rank) : i.displayLabel}
+      {i.rank ? (labels?.[i.rank] ?? "S" + currentSeason() + " · #" + i.rank) : i.displayLabel}
       <img alt="" src={asset(i)} />
     </span>
   ) : null;
@@ -461,7 +480,7 @@ export function BadgeRow({ outfit, size = 36 }: { outfit?: Outfit; size?: number
         const i =
           itemFor(id, "achievement_badge") || ACHIEVEMENT_CATALOG.find((a) => a.slug === id);
         const place = catItem?.rank;
-        const rankLabel = place && outfit.rankLabels?.[place];
+        const rankLabel = place && (outfit.rankLabels?.[place] ?? "S"+currentSeason()+" · #"+place);
         return i ? (
           <span key={id} className="folio-insignia">
             <AchievementBadgeMedallion
@@ -548,7 +567,7 @@ export function ProfileCover({
 export function CosmeticThumbnailPreview({
   item,
   mode = "dark",
-  displayName = "VNRScans",
+  displayName = "MommyScans",
   avatarUrl,
   bannerUrl,
   bannerVideo,
@@ -595,7 +614,7 @@ export function CosmeticThumbnailPreview({
       return (
         <span className="folio-token">
           <img src={item.assetSvg} alt="" />
-          {item.displayLabel}
+          {item.rank ? "S"+currentSeason()+" · #"+item.rank : item.displayLabel}
         </span>
       );
     case "achievement_badge":

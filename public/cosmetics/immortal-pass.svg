@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 360" fill="none">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#09202c"/><stop offset=".73" stop-color="#296969"/><stop offset="1" stop-color="#abc6a8"/></linearGradient>
+ <linearGradient id="stone" x2="0" y2="1"><stop stop-color="#102c38"/><stop offset="1" stop-color="#346064"/></linearGradient>
+ <radialGradient id="dawn"><stop stop-color="#fff7b6" stop-opacity=".55"/><stop offset="1" stop-color="#f9bf70" stop-opacity="0"/></radialGradient>
+ <pattern id="stars" width="173" height="90" patternUnits="userSpaceOnUse"><path d="M19 22h2m64 41h1m40-50h1m-15 64h1" stroke="#ffe4ae" stroke-linecap="round"/></pattern>
+ <g id="hill"><path d="M-110 280L-76 139-61 104-50 130-21 29-10 41 0 0 21 69 29 48 72 195 105 280Z" fill="url(#stone)"/><path d="M0 0 9 82 1 70-8 128-11 40M29 48 43 135 31 101 27 118M-21 29-34 140-40 96" fill="#a7ddcf" opacity=".26"/></g>
+ <g id="roof" fill="#112f35"><path d="M-42-7Q-36 2-7-13L0-19 7-13Q36 2 42-7Q37 3 26 4H-26Q-37 3-42-7"/><path d="M-21 1H21V19H-21Z"/><path d="M-14 7v6m7-6v6m7-6v6m7-6v6m7-6v6" stroke="#ffe7a1" stroke-width="2.5"/></g>
+</defs>
+<path fill="url(#sky)" d="M0 0H900V360H0Z"/><path d="M0 0H900V210H0Z" fill="url(#stars)" opacity=".65"/>
+<circle cx="656" cy="133" r="188" fill="url(#dawn)"/><circle cx="656" cy="133" r="87" fill="#f8d999"/>
+<g stroke="#efd19d" opacity=".6"><circle cx="656" cy="133" r="101"/><circle cx="656" cy="133" r="115" stroke-dasharray="1 9"/><path d="M329 184Q672-60 900 138M410 132Q706-31 900 106"/></g>
+<g opacity=".55"><use href="#hill" transform="translate(495 82) scale(1.4 1.1)"/><use href="#hill" transform="translate(819 51) scale(1.5)"/><use href="#hill" transform="translate(607 160) scale(.82)"/></g>
+<path d="M0 197Q126 158 362 193T900 161V311H0Z" fill="#92c5b2" opacity=".29"/>
+<use href="#hill" transform="translate(413 117)"/><use href="#hill" transform="translate(770 139) scale(.83)"/>
+<g transform="translate(661 126)"><path d="M0-49V-10" stroke="#173139" stroke-width="3"/><use href="#roof" transform="scale(.63)"/><use href="#roof" y="21" transform="scale(.78 1)"/><use href="#roof" y="44"/><use href="#roof" y="68" transform="scale(1.18 1)"/></g>
+<path fill="#0d2c30" d="M0 291L524 298 577 252 611 247 624 210 698 208 749 260 809 287 900 204V360H0Z"/>
+<path d="M320 240Q410 220 598 251T900 229M400 264Q574 246 722 273T900 251" stroke="#abcdbe" opacity=".41" stroke-width="5"/>
+<path d="M0 320Q237 263 454 302T840 231L900 128V360H0Z" fill="#08212a"/>
+<path d="M483 100q14-3 20 6 6-15 23-16m-17 30q9-4 15 2 1-10 14-12m-82-28q8-3 13 3 3-8 11-8" stroke="#0b252b" stroke-width="2.6"/>
+</svg>

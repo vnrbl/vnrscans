@@ -22,19 +22,19 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
   if (!tag) {
     return {
-      title: "Tag Not Found — vnrscans",
+      title: "Tag Not Found — MommyScans",
       robots: { index: false, follow: false },
     };
   }
 
   const tagName = tag.name || slug.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
-  const title = `Browse ${tagName} Manga, Manhwa, & Manhua — vnrscans`;
-  const description = `Discover and read the best manga, manhwa, manhua, and novels tagged with ${tagName} on vnrscans. Fast, high-quality reading experience.`;
+  const title = `Browse ${tagName} Manga, Manhwa, & Manhua — MommyScans`;
+  const description = `Discover and read the best manga, manhwa, manhua, and novels tagged with ${tagName} on MommyScans. Fast, high-quality reading experience.`;
 
   return {
     title,
     description,
-    keywords: [tagName, `${tagName} manga`, `${tagName} manhwa`, `${tagName} manhua`, "read online", "vnrscans"],
+    keywords: [tagName, `${tagName} manga`, `${tagName} manhwa`, `${tagName} manhua`, "read online", "MommyScans"],
     alternates: {
       canonical: `https://www.vnrscans.com/tags/${slug}`,
     },

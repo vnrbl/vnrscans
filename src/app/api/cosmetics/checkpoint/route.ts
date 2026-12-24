@@ -23,8 +23,9 @@ export async function POST(req: NextRequest) {
     joined_at: user.joinedAt,
     verified: user.verified,
   });
+  const [state, ...earned] = String(error ? "unavailable" : data).split(":");
   return NextResponse.json(
-    { state: error ? "unavailable" : data },
+    { state: state === "credited" ? "recorded" : state, qi: state === "credited" ? 50 : 0, earned },
     { status: error ? 503 : 200, headers: NO_STORE_HEADERS },
   );
 }

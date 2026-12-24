@@ -5,9 +5,9 @@ import { TagsClient, type TagsInitialData } from "./TagsClient";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Browse Manga, Manhwa & Manhua by Tags — vnrscans",
+  title: "Browse Manga, Manhwa & Manhua by Tags — MommyScans",
   description:
-    "Explore every manga, manhwa, and manhua tag on vnrscans. Browse by theme and descriptive keywords to discover your next series.",
+    "Explore every manga, manhwa, and manhua tag on MommyScans. Browse by theme and descriptive keywords to discover your next series.",
   keywords: [
     "manga tags",
     "manhwa tags",
@@ -18,23 +18,23 @@ export const metadata: Metadata = {
     "isekai manhwa",
     "cultivation manhwa",
     "martial arts manhwa",
-    "vnrscans tags",
+    "MommyScans tags",
   ],
   alternates: {
     canonical: "/tags",
   },
   openGraph: {
-    title: "Browse Manga, Manhwa & Manhua by Tags — vnrscans",
+    title: "Browse Manga, Manhwa & Manhua by Tags — MommyScans",
     description:
-      "Explore every manga, manhwa, and manhua tag on vnrscans to discover your next series.",
+      "Explore every manga, manhwa, and manhua tag on MommyScans to discover your next series.",
     url: "https://www.vnrscans.com/tags",
     type: "website",
   },
   twitter: {
     card: "summary",
-    title: "Tags — vnrscans",
+    title: "Tags — MommyScans",
     description:
-      "Explore every manga, manhwa, and manhua tag on vnrscans.",
+      "Explore every manga, manhwa, and manhua tag on MommyScans.",
   },
 };
 

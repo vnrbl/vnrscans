@@ -9,22 +9,22 @@ type KnowledgeDocument = {
 // Dynamic title/chapter facts come from Supabase separately.
 const SITE_DOCUMENTS: KnowledgeDocument[] = [
   {
-    title: "About VNR Scans and reading",
+    title: "About MommyScans and reading",
     url: "/about",
-    keywords: ["vnrscans website actually purpose platform what is about manga manhwa manhua novel reader free read chapters community social creator copyright who built created made developer founder owner"],
-    content: "VNR Scans is a modern online reader for manga, manhwa, manhua, and web novels, built around a clean reading experience and reader community. The site includes a searchable catalog, series and chapter pages, reader profiles, social discussions, bookmarks and progress, and Spiritual Qi progression. The public About page describes VNR Scans as built by manga lovers, for manga lovers, but does not name an individual developer. The About page says it links to media hosted by third parties rather than storing media files on its own servers. Reading indexed series, bookmarks, and reading progress are free according to the site FAQ. Browse at /browse, search at /search, and read about the platform at /about.",
+    keywords: ["MommyScans website actually purpose platform what is about manga manhwa manhua novel reader free read chapters community social creator copyright who built created made developer founder owner"],
+    content: "MommyScans is a modern online reader for manga, manhwa, manhua, and web novels, built around a clean reading experience and reader community. The site includes a searchable catalog, series and chapter pages, reader profiles, social discussions, bookmarks and progress, and Spiritual Qi progression. The public About page describes MommyScans as built by manga lovers, for manga lovers, but does not name an individual developer. The About page says it links to media hosted by third parties rather than storing media files on its own servers. Reading indexed series, bookmarks, and reading progress are free according to the site FAQ. Browse at /browse, search at /search, and read about the platform at /about.",
   },
   {
     title: "Frequently asked questions",
     url: "/",
     keywords: ["faq free subscription cost paid bookmarks reading progress"],
-    content: "The site FAQ says reading indexed series, bookmarks, and reading progress are free. VNR Scans links to media hosted by third parties and says it does not store media files on its servers. Copyright holders can submit a takedown notice on /dmca; the FAQ says verified reports are reviewed within five business days. Independent creators can contact creator@vnrscans.com or use /contact.",
+    content: "The site FAQ says reading indexed series, bookmarks, and reading progress are free. MommyScans links to media hosted by third parties and says it does not store media files on its servers. Copyright holders can submit a takedown notice on /dmca; the FAQ says verified reports are reviewed within five business days. Independent creators can contact creator@vnrscans.com or use /contact.",
   },
   {
     title: "Finding and reading series",
     url: "/browse",
     keywords: ["browse search find filter catalog title chapter reader manga novel latest"],
-    content: "Use /browse to explore the library and /search to search titles. A title page at /title/{slug} has the series information and chapter list; opening a chapter uses /title/{slug}/{chapterSlug}. The /novels page focuses on web novels. The assistant can look up public series metadata and latest published chapter numbers, but cannot verify external-source release schedules unless that data is available on VNR Scans.",
+    content: "Use /browse to explore the library and /search to search titles. A title page at /title/{slug} has the series information and chapter list; opening a chapter uses /title/{slug}/{chapterSlug}. The /novels page focuses on web novels. The assistant can look up public series metadata and latest published chapter numbers, but cannot verify external-source release schedules unless that data is available on MommyScans.",
   },
   {
     title: "Accounts, library, and reading progress",
@@ -54,7 +54,7 @@ const SITE_DOCUMENTS: KnowledgeDocument[] = [
     title: "Copyright and DMCA",
     url: "/dmca",
     keywords: ["copyright dmca takedown removal rights holder infringement"],
-    content: "VNR Scans says it links to media hosted by third parties rather than storing media files on its servers. A rights holder with a copyright concern can submit a takedown notice using /dmca. The site FAQ states verified reports are reviewed within five business days. For a rights or licensing question, use /contact.",
+    content: "MommyScans says it links to media hosted by third parties rather than storing media files on its servers. A rights holder with a copyright concern can submit a takedown notice using /dmca. The site FAQ states verified reports are reviewed within five business days. For a rights or licensing question, use /contact.",
   },
   {
     title: "Privacy and data controls",
@@ -72,7 +72,7 @@ const SITE_DOCUMENTS: KnowledgeDocument[] = [
     title: "Terms of service",
     url: "/terms",
     keywords: ["terms rules acceptable use conduct account liability"],
-    content: "VNR Scans' terms of service are published at /terms. For questions about a specific rule or account action, consult the current terms page or contact creator@vnrscans.com; do not guess at legal or account-specific outcomes.",
+    content: "MommyScans' terms of service are published at /terms. For questions about a specific rule or account action, consult the current terms page or contact creator@vnrscans.com; do not guess at legal or account-specific outcomes.",
   },
 ];
 
@@ -87,7 +87,7 @@ function tokenize(value: string): string[] {
 export function retrieveSiteKnowledge(question: string, limit = 4): string {
   const terms = new Set(tokenize(question));
   if (terms.size === 0) {
-    return "VNR Scans is a free community site for reading manga, manhwa, manhua, and web novels. Site help is available at /contact.";
+    return "MommyScans is a free community site for reading manga, manhwa, manhua, and web novels. Site help is available at /contact.";
   }
 
   const ranked = SITE_DOCUMENTS.map((document) => {

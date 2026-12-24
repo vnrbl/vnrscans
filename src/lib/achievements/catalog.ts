@@ -1,5 +1,5 @@
 /**
- * Canonical VNRScans Rebalanced Achievement Catalog (Rule Version 2)
+ * Canonical MommyScans Rebalanced Achievement Catalog (Rule Version 2)
  *
  * Calibrated strictly against the verified live catalog as of 2026-12-23:
  *  - 20 series total (4 completed)

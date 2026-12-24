@@ -222,7 +222,7 @@ export default async function OgImage() {
                   letterSpacing: 7,
                 }}
               >
-                VNRSCANS
+                MommyScans
               </div>
             </div>
 

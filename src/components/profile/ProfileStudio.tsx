@@ -15,6 +15,9 @@ import {
   Bookmark,
   ChevronRight,
 } from "lucide-react";
+import { RewardDialog } from "@/components/cosmetics/RewardDialog";
+import { pathSteps } from "@/lib/cosmetics/path";
+import { currentSeason } from "@/lib/cosmetics/seasons";
 import { toast } from "sonner";
 import { useRefreshIdentities } from "@/components/cosmetics/Identity";
 import { useAuth } from "@/hooks/useAuth";
@@ -153,6 +156,8 @@ export function ProfileStudio({
   const [filters, setFilters] = useState(false);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [selected, select] = useState<EnrichedCosmetic>();
+  const [lockedInfo, explain] = useState<EnrichedCosmetic>();
+  const [rewards, showRewards] = useState<string[]>([]);
   const [setMode, showSet] = useState(false);
   const {settings,updateSettings}=useReaderSettings();
   const [replay,play]=useState(0);
@@ -208,6 +213,8 @@ export function ProfileStudio({
 
   useEffect(() => {
     setData(null);
+    showRewards([]);
+    explain(undefined);
     select(undefined);
     if (user?.id) {
       void loadState();
@@ -231,7 +238,7 @@ export function ProfileStudio({
         throw new Error(err.error || `HTTP ${res.status}`);
       }
       const payload = (await res.json()) as {
-        newlyUnlocked: Array<{ name: string }>;
+        newlyUnlocked: Array<{ slug: string; name: string }>;
         state: StudioApiPayload;
       };
       setData(payload.state);
@@ -243,7 +250,7 @@ export function ProfileStudio({
       );
       refresh();
       if (payload.newlyUnlocked.length > 0) {
-        toast.success(`Unlocked ${payload.newlyUnlocked.length} achievement(s)!`);
+        showRewards(payload.newlyUnlocked.map(item => item.slug));
       } else {
         toast.success("Progress synced from verified reading records.");
       }
@@ -254,7 +261,7 @@ export function ProfileStudio({
     }
   };
 
-  const handleSave = async () => {
+  const handleSave = async (look = draft) => {
     setSaving(true);
     try {
       const { data: sess } = await supabase.auth.getSession();
@@ -267,7 +274,7 @@ export function ProfileStudio({
           "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify(draft),
+        body: JSON.stringify(look),
       });
       const json = (await res.json().catch(() => ({}))) as {
         ok?: boolean;
@@ -282,6 +289,7 @@ export function ProfileStudio({
       onSaved?.(json.equipped);
       refresh();
       toast.success("Profile updated.");
+      return true;
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Save failed");
     } finally {
@@ -359,6 +367,12 @@ export function ProfileStudio({
     );
   const visibleItems = items.slice(0, visibleCount);
   const remainingCount = Math.max(0, items.length - visibleItems.length);
+  const reward = !rewards.length ? undefined : inventory.find(i => i.id === rewards[0] && i.eligible) ??
+    inventory.find(i => i.requiredAchievementSlug === rewards[0] && i.eligible);
+  const rewardSet = reward?.edition && inventory.filter(i => i.edition === reward.edition && i.eligible);
+  const nextReward = () => showRewards(queue => queue.slice(1));
+  const rewardLook = reward && (rewardSet && rewardSet.length === 8
+    ? collectionOutfit(reward.collection, rewardSet) : tryItem(savedSnapshot, reward));
   const status = (i: EnrichedCosmetic) =>
     wearing(savedSnapshot, i)
       ? "Equipped"
@@ -402,9 +416,36 @@ export function ProfileStudio({
     setTab("all");
   }
   return (
+    <>
+    {lockedInfo && <RewardDialog locked title={lockedInfo.name} onClose={() => explain(undefined)}
+      image={lockedInfo.slot === "achievement_badge" ? lockedInfo.assetSvg : undefined}
+      action={<button type="button" onClick={() => {select(lockedInfo); explain(undefined);}}>Preview</button>}>
+      {lockedInfo.eligibilityType === "purchase" ? <p>Purchases are closed. This set is preview only.</p>
+        : lockedInfo.reason === "retired" ? <p>This item is currently unavailable.</p>
+        : !data.quests[lockedInfo.requiredAchievementSlug ?? ""] && <p>{lockedInfo.unlockHint}</p>}
+      <QuestProgress data={data} slug={lockedInfo.requiredAchievementSlug}/>
+      {data.achievements.find(a => a.definition.slug === lockedInfo.requiredAchievementSlug)?.criteria.map(c =>
+        <p key={c.key}>{c.label} · {c.current} / {c.target}</p>)}
+      {pathSteps.some(p=>p.id===lockedInfo.edition) && <a href="/cultivation">View quests and claim rewards</a>}
+      {lockedInfo.rank && <a href="/leaderboard">View S{currentSeason()} standings</a>}
+      {lockedInfo.rarity === "limited" && <a href={"/collections#"+lockedInfo.edition}>Event dates and availability</a>}
+    </RewardDialog>}
+    {reward && rewardLook && <RewardDialog
+      title={rewardSet ? reward.collection : reward.name}
+      image={rewardSet ? rewardSet.find(i=>i.slot==="achievement_badge")?.assetSvg : reward.assetSvg}
+      onClose={nextReward} action={rewardLook.featuredBadgeIds.length <= 6 &&
+        <button type="button" disabled={saving} onClick={async () => {
+          if (await handleSave(rewardLook)) nextReward();
+        }}>{rewardSet ? "Equip set" : "Equip badge"}</button>}>
+      <p>{rewardLook.featuredBadgeIds.length > 6 ? "Unpin one of your six badges in Profile Studio to equip this one." :
+        rewardSet ? "Equipping the set replaces your current look and featured badges." : "Pin this achievement to your profile."}</p>
+      {dirty && <p>Equipping will replace unsaved changes.</p>}
+      {rewards.length > 1 && <p>{rewards.length-1} more rewards</p>}
+    </RewardDialog>}
     <section className="atelier" aria-label="Profile Studio">
       <header>
         <h2>Profile Studio</h2>
+        <a href="/cultivation">Rank rewards →</a>
         <a href="/collections">Seasonal collections →</a>
         <button type="button" onClick={handleSyncProgress} disabled={saving || syncing}>
           <RefreshCw size={15} />
@@ -478,7 +519,7 @@ export function ProfileStudio({
               className="studio-primary"
               type="button"
               disabled={saving || syncing || !dirty || blocked}
-              onClick={handleSave}
+              onClick={() => void handleSave()}
             >
               {saving ? "Saving…" : "Apply"}
             </button>
@@ -568,7 +609,8 @@ export function ProfileStudio({
                 key={i.id}
                 onClick={() => {
                   showSet(false);
-                  select(i);
+                  if (i.eligible) select(i);
+                  else explain(i);
                 }}
                 aria-pressed={wearing(draft, i)}
               >
@@ -582,7 +624,7 @@ export function ProfileStudio({
                   <CosmeticThumbnailPreview item={i} {...me} />
                 </span>
                 <span className="exhibit-copy">
-                  <strong>{i.name}</strong>
+                  <strong>{i.rank && "S"+currentSeason()+" · #"+i.rank+" · "}{i.name}</strong>
                   <span>
                     <i style={{ background: RARITY_META[i.rarity].color }} />
                     {RARITY_META[i.rarity].label} · {status(i)}
@@ -674,6 +716,7 @@ export function ProfileStudio({
                     : selected.description}
                 </p>
                 <QuestProgress data={data} slug={selected.requiredAchievementSlug}/>
+                {pathSteps.some(p => p.id === selected.edition) && !selected.eligible && <a href="/cultivation">View rank and realm quests →</a>}
                 {selected.rarity==="limited"&&<a href={"/collections#"+selected.edition}>Check event availability →</a>}
                 {setMode ? (
                   <>
@@ -755,5 +798,6 @@ export function ProfileStudio({
         )}
       </dialog>
     </section>
+    </>
   );
 }

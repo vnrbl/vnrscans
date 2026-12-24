@@ -189,6 +189,8 @@ function HangingBellSvg({ cordHeight }: { cordHeight: number }) {
         <line x1="-9.2" y1="17.4" x2="9.2" y2="17.4" stroke="#7A5820" strokeWidth="0.8" />
         {/* Brass clapper */}
         <circle cx="0" cy="20.6" r="2.3" fill="#FFF1C2" stroke="#7A5820" strokeWidth="0.7" />
+        <path className="snow-trace" d="M-11-3Q-8-6-4-4L0-3Q7-7 11-3L9-1Q5-3 1-1Q-5-3-10-1Z" fill="#f5fbff"/>
+        <g className="bough-flurries" fill="white"><circle cx="-10" cy="3" r=".85"/><circle cx="11" cy="7" r="1"/></g>
         {/* Tiny holly berry */}
         <circle cx="0" cy="0.4" r="1.6" fill="#D4384E" />
       </g>
@@ -229,7 +231,7 @@ function AmbientBackgroundTreesSvg({ side }: { side: "left" | "right" }) {
           strokeWidth="0.9"
         />
         {/* Snow tips tier 1 */}
-        <path d="M40 88 Q52 82 68 89 Q84 82 96 88" stroke="var(--xmas-tree-snow)" strokeWidth="2.2" strokeLinecap="round" opacity="0.55" />
+        <path className="snow-trace" d="M40 88 Q52 82 68 89 Q84 82 96 88" stroke="var(--xmas-tree-snow)" strokeWidth="2.2" strokeLinecap="round" opacity="0.55" />
 
         {/* Tier 2 */}
         <path
@@ -249,6 +251,11 @@ function AmbientBackgroundTreesSvg({ side }: { side: "left" | "right" }) {
         />
         <path d="M14 243 Q40 233 68 244 Q96 233 122 243" stroke="var(--xmas-tree-snow)" strokeWidth="2.6" strokeLinecap="round" opacity="0.5" />
 
+        <g className="bough-flurries" fill="#f5fcff">
+          <circle cx="38" cy="91" r="2"/><circle cx="98" cy="96" r="2.2"/>
+          <circle cx="27" cy="157" r="2.6"/><circle cx="102" cy="150" r="1.8"/>
+          <circle cx="18" cy="241" r="1.8"/><circle cx="122" cy="243" r="2.3"/>
+        </g>
         {/* Champagne gold draped garland threads */}
         <path d="M45 78 Q68 94 91 80" stroke="#D9B674" strokeWidth="1.1" strokeDasharray="3 3" opacity="0.7" />
         <path d="M32 140 Q68 164 103 142" stroke="#D9B674" strokeWidth="1.2" strokeDasharray="3 3" opacity="0.7" />
@@ -303,20 +310,25 @@ export function ChristmasThemeOverlay({ snowfall = true }: { snowfall?: boolean 
     return () => document.removeEventListener("visibilitychange", sync);
   }, [enabled]);
 
-  // Subtle snow-crystal puff when clicking special/primary CTA buttons
+  // All button types share a single, delegated snow burst.
   useEffect(() => {
     if (!showEffects) return;
+    const root = document.documentElement;
+    root.dataset.buttonSnow = "true";
     const onClick = (ev: MouseEvent) => {
       const target = ev.target as HTMLElement | null;
       if (!target) return;
       const specialBtn = target.closest<HTMLElement>(
-        "button.bg-primary, a.bg-primary, .christmas-special-btn, [data-christmas-cta='true']"
+        "button, [role='button'], a.bg-primary, .christmas-special-btn, [data-christmas-cta='true']"
       );
       if (!specialBtn || specialBtn.hasAttribute("data-no-snow")) return;
-      emitFestiveSnowBurst({ x: ev.clientX || 0, y: ev.clientY || 0 }, 7);
+      emitFestiveSnowBurst(specialBtn, 5);
     };
     document.addEventListener("click", onClick, { passive: true });
-    return () => document.removeEventListener("click", onClick);
+    return () => {
+      delete root.dataset.buttonSnow;
+      document.removeEventListener("click", onClick);
+    };
   }, [showEffects]);
 
   if (!enabled) return null;
@@ -362,7 +374,6 @@ export function ChristmasThemeOverlay({ snowfall = true }: { snowfall?: boolean 
               animationDelay: bell.delay,
               transform: `scale(${bell.scale})`,
             }}
-            onMouseEnter={(e) => emitFestiveSnowBurst(e.currentTarget, 5)}
           >
             <HangingBellSvg cordHeight={bell.cord} />
           </span>

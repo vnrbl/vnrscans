@@ -4,11 +4,11 @@ import { Shield, ArrowLeft, Cookie, Mail, Eye, Lock } from "lucide-react";
 import { Card } from "@/components/ui/card";
 
 export const metadata: Metadata = {
-  title: "Privacy Policy — vnrscans",
+  title: "Privacy Policy — MommyScans",
   description:
-    "Read the vnrscans Privacy Policy. Learn what data we collect, how cookies are used, how Google AdSense and analytics process information, and your rights to control your data.",
+    "Read the MommyScans Privacy Policy. Learn what data we collect, how cookies are used, how Google AdSense and analytics process information, and your rights to control your data.",
   keywords: [
-    "vnrscans privacy policy",
+    "MommyScans privacy policy",
     "manga reader privacy",
     "cookie policy",
     "google adsense privacy",
@@ -18,17 +18,17 @@ export const metadata: Metadata = {
     canonical: "/privacy",
   },
   openGraph: {
-    title: "Privacy Policy — vnrscans",
+    title: "Privacy Policy — MommyScans",
     description:
-      "Read the vnrscans Privacy Policy. Learn what data we collect, how cookies are used, and your rights to control your data.",
+      "Read the MommyScans Privacy Policy. Learn what data we collect, how cookies are used, and your rights to control your data.",
     url: "https://www.vnrscans.com/privacy",
     type: "article",
   },
   twitter: {
     card: "summary",
-    title: "Privacy Policy — vnrscans",
+    title: "Privacy Policy — MommyScans",
     description:
-      "Read the vnrscans Privacy Policy. Learn what data we collect, how cookies are used, and your rights to control your data.",
+      "Read the MommyScans Privacy Policy. Learn what data we collect, how cookies are used, and your rights to control your data.",
   },
 };
 
@@ -55,7 +55,7 @@ export default function PrivacyPage() {
             Privacy Policy
           </h1>
           <p className="mt-4 text-sm text-muted-foreground leading-relaxed max-w-2xl">
-            This Privacy Policy explains how vnrscans (&quot;we&quot;,
+            This Privacy Policy explains how MommyScans (&quot;we&quot;,
             &quot;us&quot;, or &quot;our&quot;) collects, uses, and protects your
             information when you visit www.vnrscans.com (the
             &quot;Service&quot;). By using the Service, you agree to the practices
@@ -129,7 +129,7 @@ export default function PrivacyPage() {
               </li>
             </ul>
             <p className="mt-2">
-              vnrscans does not store any media files on its servers. We only
+              MommyScans does not store any media files on its servers. We only
               link to content hosted on third-party services, so we do not
               collect data related to the content itself.
             </p>

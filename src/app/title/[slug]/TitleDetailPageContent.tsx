@@ -1455,7 +1455,7 @@ function AddRecommendationDialog({
                     </div>
                   ) : !searchQ.data || searchQ.data.length === 0 ? (
                     <div className="p-4 text-center text-xs text-muted-foreground">
-                      No matching series found on VNR Scans.
+                      No matching series found on MommyScans.
                     </div>
                   ) : (
                     searchQ.data.map((item: any) => (

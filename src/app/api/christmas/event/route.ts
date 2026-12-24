@@ -32,224 +32,90 @@ interface VerifiedWinterProgress {
   totalVerifiedChapters: number;
 }
 
-async function computeVerifiedWinterProgress(
-  userId: string,
-  startsIso: string | null,
-  endsIso: string | null
-): Promise<VerifiedWinterProgress> {
-  const db = supabaseAdmin as any;
-  const startMs = startsIso ? Date.parse(startsIso) : 0;
-  const endMs = endsIso ? Date.parse(endsIso) : Number.MAX_SAFE_INTEGER;
-
-  const [prestigeReadsRes, historyRes] = await Promise.all([
-    db
-      .from("prestige_reads")
-      .select("chapter_id, completed_at, chapters:chapter_id(series_id, status)")
-      .eq("user_id", userId),
-    db
-      .from("reading_history")
-      .select("chapter_id, series_id, progress, updated_at")
-      .eq("user_id", userId),
-  ]);
-
-  // Deduplicate chapters across prestige_reads & reading_history
-  const allChapters = new Map<string, { seriesId: string | null; atMs: number }>();
-
-  for (const row of prestigeReadsRes.data ?? []) {
-    if (!row?.chapter_id) continue;
-    if (row.chapters?.status && row.chapters.status !== "published") continue;
-    const atMs = Date.parse(row.completed_at || "") || 0;
-    allChapters.set(String(row.chapter_id), {
-      seriesId: row.chapters?.series_id ? String(row.chapters.series_id) : null,
-      atMs,
-    });
-  }
-
-  for (const row of historyRes.data ?? []) {
-    if (!row?.chapter_id) continue;
-    // Accept progress >= 80 (or 0.8 if stored fractionally) so legitimate end-of-chapter reads never fail
-    const rawProg = Number(row.progress ?? 0);
-    const qualified = rawProg >= 80 || (rawProg > 0 && rawProg <= 1 && rawProg >= 0.8);
-    if (!qualified) continue;
-    const key = String(row.chapter_id);
-    const atMs = Date.parse(row.updated_at || "") || 0;
-    const existing = allChapters.get(key);
-    if (!existing) {
-      allChapters.set(key, {
-        seriesId: row.series_id ? String(row.series_id) : null,
-        atMs,
-      });
-    } else if (!existing.seriesId && row.series_id) {
-      existing.seriesId = String(row.series_id);
-    }
-  }
-
-  let winterChapters = 0;
-  const winterDaySet = new Set<string>();
-  const seriesChapterCounts = new Map<string, number>();
-
-  for (const entry of allChapters.values()) {
-    if (entry.seriesId) {
-      seriesChapterCounts.set(
-        entry.seriesId,
-        (seriesChapterCounts.get(entry.seriesId) || 0) + 1
-      );
-    }
-    if (entry.atMs >= startMs && entry.atMs <= endMs) {
-      winterChapters += 1;
-      const dayKey = new Date(entry.atMs).toISOString().slice(0, 10);
-      winterDaySet.add(dayKey);
-    }
-  }
-
-  const readSeriesIds = Array.from(seriesChapterCounts.keys());
-  let distinctGenres = 0;
-  let completedSeries = 0;
-
-  if (readSeriesIds.length > 0) {
-    const [genresRes, seriesChaptersRes] = await Promise.all([
-      db
-        .from("series_genres")
-        .select("genre_id")
-        .in("series_id", readSeriesIds.slice(0, 200)),
-      db
-        .from("chapters")
-        .select("series_id")
-        .eq("status", "published")
-        .in("series_id", readSeriesIds.slice(0, 200)),
-    ]);
-
-    const genreSet = new Set<string>();
-    for (const g of genresRes.data ?? []) {
-      if (g?.genre_id) genreSet.add(String(g.genre_id));
-    }
-    distinctGenres = genreSet.size;
-
-    const publishedPerSeries = new Map<string, number>();
-    for (const ch of seriesChaptersRes.data ?? []) {
-      if (ch?.series_id) {
-        const sid = String(ch.series_id);
-        publishedPerSeries.set(sid, (publishedPerSeries.get(sid) || 0) + 1);
-      }
-    }
-
-    for (const [sid, readCount] of seriesChapterCounts.entries()) {
-      const totalPub = publishedPerSeries.get(sid) || 0;
-      if (totalPub > 0 && readCount >= totalPub) {
-        completedSeries += 1;
-      }
-    }
-  }
-
-  return {
-    winterChapters,
-    winterDays: winterDaySet.size,
-    distinctGenres,
-    completedSeries,
-    totalVerifiedChapters: allChapters.size,
-  };
+async function computeVerifiedWinterProgress(userId: string): Promise<VerifiedWinterProgress> {
+  const { data, error } = await (supabaseAdmin.rpc as any)("winter_progress", { uid: userId });
+  if (error || !data) throw Error("Verified winter progress unavailable");
+  return data;
 }
 
-function buildMissionsList(
-  progress: VerifiedWinterProgress | null,
-  claimsMap: Map<string, string>,
-  isAdmin = false,
-  isAuthenticated = false
-) {
-  const p = progress ?? {
-    winterChapters: 0,
-    winterDays: 0,
-    distinctGenres: 0,
-    completedSeries: 0,
-    totalVerifiedChapters: 0,
-  };
-
-  const seriesOrMilestoneCurrent =
-    p.completedSeries >= 1 ? 1 : Math.min(1, Math.floor(p.winterChapters / 25));
-
-  const defs: Array<{
-    slug: WinterMissionSlug;
-    dayLabel: string;
-    title: string;
-    description: string;
-    ornamentName: string;
-    current: number;
-    target: number;
-    eligible: boolean;
-  }> = [
-    {
-      slug: "advent-first-chapter",
-      dayLabel: "Gift I",
-      title: "First Candlelit Chapter",
-      description: "Complete 1 verified chapter during the Winter Solstice event.",
-      ornamentName: "Cranberry Velvet Bauble",
-      current: isAdmin ? 1 : Math.min(1, p.winterChapters),
-      target: 1,
-      eligible: Boolean(isAdmin || (progress && p.winterChapters >= 1)),
-    },
-    {
-      slug: "advent-three-genres",
-      dayLabel: "Gift II",
-      title: "Three-Genre Fireside",
-      description: "Read verified chapters across at least 3 distinct catalog genres.",
-      ornamentName: "Evergreen Holly Medallion",
-      current: isAdmin ? 3 : Math.min(3, p.distinctGenres),
-      target: 3,
-      eligible: Boolean(isAdmin || (progress && p.distinctGenres >= 3)),
-    },
-    {
-      slug: "advent-three-day-streak",
-      dayLabel: "Gift III",
-      title: "Multi-Day Winter Streak",
-      description: "Complete chapters on 3 distinct calendar days during the event window.",
-      ornamentName: "Champagne Brass Lantern",
-      current: isAdmin ? 3 : Math.min(3, p.winterDays),
-      target: 3,
-      eligible: Boolean(isAdmin || (progress && p.winterDays >= 3)),
-    },
-    {
-      slug: "advent-ten-chapters",
-      dayLabel: "Gift IV",
-      title: "Solstice Archive Milestone",
-      description: "Complete 10 unique published chapters during the winter event.",
-      ornamentName: "Silver Frost Snowflake",
-      current: isAdmin ? 10 : Math.min(10, p.winterChapters),
-      target: 10,
-      eligible: Boolean(isAdmin || (progress && p.winterChapters >= 10)),
-    },
-    {
-      slug: "advent-series-complete",
-      dayLabel: "Gift V",
-      title: "Series Finisher",
-      description: "Complete every published chapter of 1 series (or 25 winter event chapters).",
-      ornamentName: "Sovereign Yule Crown",
-      current: isAdmin ? 1 : seriesOrMilestoneCurrent,
-      target: 1,
+function buildMissionsList(progress: VerifiedWinterProgress | null, claims: Map<string, string>) {
+  const chapters = progress?.winterChapters ?? 0;
+  const days = progress?.winterDays ?? 0;
+  const gifts = MISSION_SLUGS.slice(0, 5).filter((slug) => claims.has(slug)).length;
+  const missions = [
+    [
+      "Gift I",
+      "Candlelit Reading",
+      "Complete 6 new verified chapters.",
+      "Cranberry Velvet Bauble",
+      chapters,
+      6,
+    ],
+    [
+      "Gift II",
+      "Five-Genre Fireside",
+      "Explore 5 genres in verified winter chapters.",
+      "Evergreen Holly Medallion",
+      progress?.distinctGenres ?? 0,
+      5,
+    ],
+    [
+      "Gift III",
+      "Winter Ritual",
+      "Read on 4 different UTC days.",
+      "Champagne Brass Lantern",
+      days,
+      4,
+    ],
+    [
+      "Gift IV",
+      "Solstice Archive",
+      "Complete 30 new verified chapters.",
+      "Silver Frost Snowflake",
+      chapters,
+      30,
+    ],
+    [
+      "Gift V",
+      "Yule Crown",
+      "Read 60 new verified chapters over at least 8 UTC days. You have " + days + " active days.",
+      "Sovereign Yule Crown",
+      chapters,
+      60,
+    ],
+    [
+      "Secret",
+      "The Archive Keeper’s Bell",
+      "Unwrap all five gifts, then ring the golden bell.",
+      "North Star Tree Topper",
+      gifts,
+      5,
+    ],
+  ] as const;
+  return missions.map(([dayLabel, title, description, ornamentName, value, target], index) => {
+    const slug = MISSION_SLUGS[index];
+    return {
+      slug,
+      dayLabel,
+      title,
+      description,
+      ornamentName,
+      target,
+      current: Math.min(value, target),
       eligible: Boolean(
-        isAdmin || (progress && (p.completedSeries >= 1 || p.winterChapters >= 25))
+        progress && value >= target && (slug !== "advent-series-complete" || days >= 8),
       ),
-    },
-    {
-      slug: "easter-egg-bell",
-      dayLabel: "Secret",
-      title: "The Archive Keeper’s Bell",
-      description: "Ring the golden library bell tucked in the reading room cornice (or claim directly below).",
-      ornamentName: "North Star Tree Topper",
-      current: claimsMap.has("easter-egg-bell") || isAdmin ? 1 : 0,
-      target: 1,
-      eligible: Boolean(isAuthenticated),
-    },
-  ];
-
-  return defs.map((d) => ({
-    ...d,
-    claimedAt: claimsMap.get(d.slug) ?? null,
-  }));
+      claimedAt: claims.get(slug) ?? null,
+    };
+  });
 }
 
 export async function GET(req: NextRequest) {
   if (!readLimiter.check(getClientIp(req)).allowed) {
-    return NextResponse.json({ error: "Too many requests" }, { status: 429, headers: NO_STORE_HEADERS });
+    return NextResponse.json(
+      { error: "Too many requests" },
+      { status: 429, headers: NO_STORE_HEADERS },
+    );
   }
 
   try {
@@ -273,7 +139,9 @@ export async function GET(req: NextRequest) {
         ]),
       db
         .from("cosmetic_catalog")
-        .select("id, collection, name, slot, is_active, accent_color, secondary_color, unlock_hint, metadata")
+        .select(
+          "id, collection, name, slot, is_active, accent_color, secondary_color, unlock_hint, metadata",
+        )
         .in("collection", [
           "Winter Wish",
           "Holly & Gold",
@@ -283,19 +151,19 @@ export async function GET(req: NextRequest) {
         ]),
     ]);
 
-    if (eventsRes.error) {
+    if (eventsRes.error || questsRes.error || catalogRes.error) {
       return NextResponse.json(
         { error: "Seasonal event configuration unavailable" },
-        { status: 503, headers: NO_STORE_HEADERS }
+        { status: 503, headers: NO_STORE_HEADERS },
       );
     }
 
     const eventsList: any[] = eventsRes.data ?? [];
     const winterEvent = eventsList.find((e) => e.id === "winter") ?? {
       id: "winter",
-      enabled: true,
-      starts: "2026-12-15T00:00:00Z",
-      ends: "2027-01-15T23:59:59Z",
+      enabled: false,
+      starts: null,
+      ends: null,
     };
     const newYearEvent = eventsList.find((e) => e.id === "new_year") ?? {
       id: "new_year",
@@ -304,98 +172,8 @@ export async function GET(req: NextRequest) {
       ends: "2027-01-21T23:59:59Z",
     };
 
-    const startIso = winterEvent.starts;
-    const endIso = winterEvent.ends;
-    let readsQuery = db.from("reading_history").select("user_id, chapter_id, progress, updated_at");
-    if (startIso) readsQuery = readsQuery.gte("updated_at", startIso);
-    if (endIso) readsQuery = readsQuery.lte("updated_at", endIso);
-
-    let prestigeReadsQuery = db.from("prestige_reads").select("user_id, chapter_id, completed_at");
-    if (startIso) prestigeReadsQuery = prestigeReadsQuery.gte("completed_at", startIso);
-    if (endIso) prestigeReadsQuery = prestigeReadsQuery.lte("completed_at", endIso);
-
-    const [winHistoryRes, winPrestigeRes, allClaimsRes] = await Promise.all([
-      readsQuery.limit(2000),
-      prestigeReadsQuery.limit(2000),
-      db
-        .from("christmas_event_claims")
-        .select("user_id, mission_slug")
-        .eq("event_id", "winter")
-        .limit(2000),
-    ]);
-
-    const perUserChapters = new Map<string, Set<string>>();
-    for (const r of winPrestigeRes.data ?? []) {
-      if (!r?.user_id || !r?.chapter_id) continue;
-      const uid = String(r.user_id);
-      if (!perUserChapters.has(uid)) perUserChapters.set(uid, new Set());
-      perUserChapters.get(uid)!.add(String(r.chapter_id));
-    }
-    for (const r of winHistoryRes.data ?? []) {
-      if (!r?.user_id || !r?.chapter_id) continue;
-      const rawProg = Number(r.progress ?? 0);
-      if (!(rawProg >= 80 || (rawProg > 0 && rawProg <= 1 && rawProg >= 0.8))) continue;
-      const uid = String(r.user_id);
-      if (!perUserChapters.has(uid)) perUserChapters.set(uid, new Set());
-      perUserChapters.get(uid)!.add(String(r.chapter_id));
-    }
-
-    const perUserClaims = new Map<string, number>();
-    for (const c of allClaimsRes.data ?? []) {
-      if (!c?.user_id) continue;
-      const uid = String(c.user_id);
-      perUserClaims.set(uid, (perUserClaims.get(uid) || 0) + 1);
-    }
-
-    const candidateIds = Array.from(
-      new Set([...perUserChapters.keys(), ...perUserClaims.keys()])
-    );
-
-    let leaderboard: Array<{
-      place: number;
-      userId: string;
-      username: string | null;
-      displayName: string;
-      avatarUrl: string | null;
-      winterChapters: number;
-      ornamentsLit: number;
-    }> = [];
-
-    if (candidateIds.length > 0) {
-      const { data: publicProfiles } = await db
-        .from("profiles")
-        .select("user_id, username, display_name, avatar_url, profile_visibility, show_statistics, is_banned")
-        .in("user_id", candidateIds.slice(0, 250));
-
-      leaderboard = (publicProfiles ?? [])
-        .filter(
-          (p: any) =>
-            !p.is_banned &&
-            p.profile_visibility === "public" &&
-            p.show_statistics !== false
-        )
-        .map((p: any) => {
-          const uid = String(p.user_id);
-          return {
-            userId: uid,
-            username: p.username ?? null,
-            displayName: p.display_name || p.username || "Reader",
-            avatarUrl: p.avatar_url ?? null,
-            winterChapters: perUserChapters.get(uid)?.size ?? 0,
-            ornamentsLit: perUserClaims.get(uid) ?? 0,
-          };
-        })
-        .filter((row: any) => row.winterChapters > 0 || row.ornamentsLit > 0)
-        .sort((a: any, b: any) => {
-          if (b.winterChapters !== a.winterChapters) return b.winterChapters - a.winterChapters;
-          return b.ornamentsLit - a.ornamentsLit;
-        })
-        .slice(0, 20)
-        .map((row: any, idx: number) => ({
-          place: idx + 1,
-          ...row,
-        }));
-    }
+    const { data: leaderboard, error: boardError } = await db.rpc("winter_leaders");
+    if (boardError) throw Error("Winter standings unavailable");
 
     let progress: VerifiedWinterProgress | null = null;
     const userClaims = new Map<string, string>();
@@ -403,22 +181,14 @@ export async function GET(req: NextRequest) {
     let viewerDisplayName: string | null = null;
 
     if (auth) {
-      const [computedProgress, myClaimsRes, myEntRes, myAchRes, myProfRes] = await Promise.all([
-        computeVerifiedWinterProgress(auth.userId, winterEvent.starts, winterEvent.ends),
+      const [computedProgress, myClaimsRes, rights, myProfRes] = await Promise.all([
+        computeVerifiedWinterProgress(auth.userId),
         db
           .from("christmas_event_claims")
           .select("mission_slug, claimed_at")
           .eq("user_id", auth.userId)
           .eq("event_id", "winter"),
-        db
-          .from("cosmetic_entitlements")
-          .select("cosmetic_id, status")
-          .eq("user_id", auth.userId)
-          .eq("status", "active"),
-        db
-          .from("user_achievements")
-          .select("achievement_type")
-          .eq("user_id", auth.userId),
+        db.rpc("prestige_access", { ids: [auth.userId] }),
         db
           .from("profiles")
           .select("display_name, username")
@@ -427,39 +197,17 @@ export async function GET(req: NextRequest) {
       ]);
 
       progress = computedProgress;
-      viewerDisplayName =
-        myProfRes.data?.display_name || myProfRes.data?.username || "Reader";
+      viewerDisplayName = myProfRes.data?.display_name || myProfRes.data?.username || "Reader";
 
       for (const row of myClaimsRes.data ?? []) {
         if (row?.mission_slug) userClaims.set(String(row.mission_slug), String(row.claimed_at));
       }
 
-      if (auth.isAdmin) {
-        for (const item of catalogRes.data ?? []) {
-          if (item?.is_active) ownedCosmeticIds.add(String(item.id));
-        }
-      } else {
-        for (const e of myEntRes.data ?? []) {
-          if (e?.cosmetic_id) ownedCosmeticIds.add(String(e.cosmetic_id));
-        }
-        const earnedSlugs = new Set<string>(
-          (myAchRes.data ?? []).map((a: any) => String(a.achievement_type || ""))
-        );
-        for (const item of catalogRes.data ?? []) {
-          const edition = item?.metadata?.edition;
-          if (edition && earnedSlugs.has(`quest-${edition}`)) {
-            ownedCosmeticIds.add(String(item.id));
-          }
-        }
-      }
+      if (rights.error || myClaimsRes.error) throw Error("Cannot verify winter inventory");
+      for (const id of rights.data?.[auth.userId]?.ids ?? []) ownedCosmeticIds.add(id);
     }
 
-    const missions = buildMissionsList(
-      progress,
-      userClaims,
-      Boolean(auth?.isAdmin),
-      Boolean(auth)
-    );
+    const missions = buildMissionsList(progress, userClaims);
 
     const questsBySlug = new Map<string, any>();
     for (const q of questsRes.data ?? []) {
@@ -500,15 +248,14 @@ export async function GET(req: NextRequest) {
         name: "First Dawn 2027",
         season: "new_year",
         questSlug: "quest-first-dawn-2027",
-        tagline: "New Year 2027 midnight astral clockwork crest, champagne fireworks & golden dawn filigree.",
+        tagline:
+          "New Year 2027 midnight astral clockwork crest, champagne fireworks & golden dawn filigree.",
       },
     ];
 
     const collections = collectionOrder.map((c) => {
       const q = questsBySlug.get(c.questSlug);
-      const items = (catalogRes.data ?? []).filter(
-        (i: any) => i?.metadata?.edition === c.edition
-      );
+      const items = (catalogRes.data ?? []).filter((i: any) => i?.metadata?.edition === c.edition);
       const ownedCount = items.filter((i: any) => ownedCosmeticIds.has(String(i.id))).length;
       return {
         edition: c.edition,
@@ -518,7 +265,7 @@ export async function GET(req: NextRequest) {
         questActive: Boolean(q?.is_active),
         rules: q?.eligibility_rules ?? null,
         pieceCount: items.length || 8,
-        owned: Boolean(auth?.isAdmin) || (items.length > 0 && ownedCount === items.length),
+        owned: items.length === 8 && ownedCount === items.length,
         isAdminUnlocked: Boolean(auth?.isAdmin),
       };
     });
@@ -536,20 +283,23 @@ export async function GET(req: NextRequest) {
         collections,
         leaderboard,
       },
-      { headers: NO_STORE_HEADERS }
+      { headers: NO_STORE_HEADERS },
     );
   } catch (err) {
     console.error("[GET /api/christmas/event] unexpected error:", err);
     return NextResponse.json(
       { error: "Temporary error loading seasonal event" },
-      { status: 500, headers: NO_STORE_HEADERS }
+      { status: 500, headers: NO_STORE_HEADERS },
     );
   }
 }
 
 export async function POST(req: NextRequest) {
   if (!claimLimiter.check(getClientIp(req)).allowed) {
-    return NextResponse.json({ error: "Too many requests" }, { status: 429, headers: NO_STORE_HEADERS });
+    return NextResponse.json(
+      { error: "Too many requests" },
+      { status: 429, headers: NO_STORE_HEADERS },
+    );
   }
 
   try {
@@ -557,7 +307,7 @@ export async function POST(req: NextRequest) {
     if (!auth) {
       return NextResponse.json(
         { error: "Please sign in to claim seasonal rewards." },
-        { status: 401, headers: NO_STORE_HEADERS }
+        { status: 401, headers: NO_STORE_HEADERS },
       );
     }
 
@@ -565,12 +315,18 @@ export async function POST(req: NextRequest) {
     try {
       body = await req.json();
     } catch {
-      return NextResponse.json({ error: "Invalid JSON" }, { status: 400, headers: NO_STORE_HEADERS });
+      return NextResponse.json(
+        { error: "Invalid JSON" },
+        { status: 400, headers: NO_STORE_HEADERS },
+      );
     }
 
     const parsed = ClaimSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json({ error: "Unknown mission" }, { status: 400, headers: NO_STORE_HEADERS });
+      return NextResponse.json(
+        { error: "Unknown mission" },
+        { status: 400, headers: NO_STORE_HEADERS },
+      );
     }
 
     const db = supabaseAdmin as any;
@@ -581,18 +337,27 @@ export async function POST(req: NextRequest) {
       .maybeSingle();
 
     if (evErr || !winterEvent) {
-      return NextResponse.json({ error: "Event unavailable" }, { status: 503, headers: NO_STORE_HEADERS });
+      return NextResponse.json(
+        { error: "Event unavailable" },
+        { status: 503, headers: NO_STORE_HEADERS },
+      );
     }
 
     const now = Date.now();
     const startsMs = winterEvent.starts ? Date.parse(winterEvent.starts) : 0;
     const endsMs = winterEvent.ends ? Date.parse(winterEvent.ends) : Number.MAX_SAFE_INTEGER;
-    const isOpen = Boolean(auth.isAdmin || (winterEvent.enabled && now >= startsMs && now < endsMs));
+    const isOpen = Boolean(
+      winterEvent.enabled &&
+      winterEvent.starts &&
+      winterEvent.ends &&
+      now >= startsMs &&
+      now < endsMs,
+    );
 
     if (!isOpen) {
       return NextResponse.json(
         { error: "The Winter Solstice event window is not currently open for claims." },
-        { status: 409, headers: NO_STORE_HEADERS }
+        { status: 409, headers: NO_STORE_HEADERS },
       );
     }
 
@@ -602,8 +367,11 @@ export async function POST(req: NextRequest) {
       .eq("user_id", auth.userId)
       .maybeSingle();
 
-    if (profileRow?.is_banned) {
-      return NextResponse.json({ error: "Account ineligible" }, { status: 403, headers: NO_STORE_HEADERS });
+    if (!auth.verified || !profileRow || profileRow.is_banned) {
+      return NextResponse.json(
+        { error: "Account ineligible" },
+        { status: 403, headers: NO_STORE_HEADERS },
+      );
     }
 
     const missionSlug = parsed.data.missionSlug;
@@ -619,30 +387,37 @@ export async function POST(req: NextRequest) {
     if (existingClaim?.claimed_at) {
       return NextResponse.json(
         { ok: true, alreadyClaimed: true, claimedAt: existingClaim.claimed_at },
-        { headers: NO_STORE_HEADERS }
+        { headers: NO_STORE_HEADERS },
       );
     }
 
-    // Server-authoritative eligibility check (admins have full access)
-    if (!auth.isAdmin && missionSlug !== "easter-egg-bell") {
-      const progress = await computeVerifiedWinterProgress(
-        auth.userId,
-        winterEvent.starts,
-        winterEvent.ends
+    // Admin access lights the tree without inserting artificial claims.
+    const [progress, claims, account] = await Promise.all([
+      computeVerifiedWinterProgress(auth.userId),
+      db
+        .from("christmas_event_claims")
+        .select("mission_slug,claimed_at")
+        .eq("user_id", auth.userId)
+        .eq("event_id", "winter"),
+      db
+        .from("prestige_accounts")
+        .select("confirmed,excluded")
+        .eq("user_id", auth.userId)
+        .maybeSingle(),
+    ]);
+    const claimed = new Map<string, string>(
+      (claims.data ?? []).map((r: any) => [r.mission_slug, r.claimed_at]),
+    );
+    const evaluated = buildMissionsList(progress, claimed).find((m) => m.slug === missionSlug);
+    if (!account.data?.confirmed || account.data.excluded || !evaluated?.eligible) {
+      return NextResponse.json(
+        { error: evaluated?.description || "Complete the mission first." },
+        { status: 403, headers: NO_STORE_HEADERS },
       );
-      const evaluated = buildMissionsList(progress, new Map(), false, true).find(
-        (m) => m.slug === missionSlug
-      );
-      if (!evaluated?.eligible) {
-        return NextResponse.json(
-          { error: "Complete the mission reading requirement first to unwrap this gift." },
-          { status: 403, headers: NO_STORE_HEADERS }
-        );
-      }
     }
 
     const claimedIso = new Date().toISOString();
-    const { error: insErr } = await db
+    const { data: inserted, error: insErr } = await db
       .from("christmas_event_claims")
       .upsert(
         {
@@ -651,37 +426,33 @@ export async function POST(req: NextRequest) {
           mission_slug: missionSlug,
           claimed_at: claimedIso,
         },
-        { onConflict: "user_id,event_id,mission_slug" }
-      );
+        { onConflict: "user_id,event_id,mission_slug", ignoreDuplicates: true },
+      )
+      .select("claimed_at");
 
     if (insErr) {
       console.error("[POST /api/christmas/event] upsert error:", insErr.message);
       return NextResponse.json(
         { error: "Could not save reward claim. Please try again." },
-        { status: 500, headers: NO_STORE_HEADERS }
+        { status: 500, headers: NO_STORE_HEADERS },
       );
     }
 
-    // Safely reconcile any newly qualified active prestige quests (NOTE: PostgrestBuilder has no .catch, use try/catch!)
-    try {
-      await db.rpc("prestige_award", { uid: auth.userId });
-    } catch {
-      // Non-fatal background reconciliation
-    }
-
+    const { data: earned } = await db.rpc("prestige_award", { uid: auth.userId });
     return NextResponse.json(
       {
         ok: true,
-        alreadyClaimed: false,
-        claimedAt: claimedIso,
+        alreadyClaimed: !inserted?.length,
+        earned: earned ?? [],
+        claimedAt: inserted?.[0]?.claimed_at,
       },
-      { headers: NO_STORE_HEADERS }
+      { headers: NO_STORE_HEADERS },
     );
   } catch (err) {
     console.error("[POST /api/christmas/event] unexpected error:", err);
     return NextResponse.json(
       { error: "Unexpected error while claiming reward." },
-      { status: 500, headers: NO_STORE_HEADERS }
+      { status: 500, headers: NO_STORE_HEADERS },
     );
   }
 }

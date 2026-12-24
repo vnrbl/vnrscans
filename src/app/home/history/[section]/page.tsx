@@ -10,7 +10,7 @@ type PageProps = {
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { section } = await params;
   return {
-    title: `${section} History — vnrscans`,
+    title: `${section} History — MommyScans`,
   };
 }
 

@@ -15,6 +15,7 @@ import {
   Snowflake,
   ArrowRight,
 } from "lucide-react";
+import { RewardDialog, SetReward } from "@/components/cosmetics/RewardDialog";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
 import { useReaderSettings } from "@/contexts/ReaderSettingsContext";
@@ -95,6 +96,8 @@ const SLOTS_PREVIEW: Array<{ slot: string; label: string }> = [
   { slot: "profile_frame", label: "Surround" },
   { slot: "nameplate", label: "Plaque" },
   { slot: "achievement_badge", label: "Seal" },
+  { slot: "name_style", label: "Lettering" },
+  { slot: "profile_effect", label: "Reveal" },
   { slot: "tag", label: "Mark" },
   { slot: "title", label: "Title" },
 ];
@@ -135,7 +138,7 @@ function ProgressChristmasTree({ claimedSlugs }: { claimedSlugs: Set<string> }) 
   const starLit = claimedSlugs.has("easter-egg-bell");
 
   return (
-    <svg viewBox="0 0 200 250" className="w-44 h-56 mx-auto" fill="none" aria-hidden="true">
+    <svg viewBox="0 0 200 250" id="winter-tree" className="w-44 h-56 mx-auto" fill="none" aria-hidden="true">
       {/* Tree stand */}
       <ellipse cx="100" cy="234" rx="54" ry="8" fill="rgba(217,182,116,0.12)" />
       <rect x="90" y="206" width="20" height="24" rx="2" fill="#4A3222" />
@@ -161,9 +164,14 @@ function ProgressChristmasTree({ claimedSlugs }: { claimedSlugs: Set<string> }) 
         strokeWidth="1"
       />
 
+      <g className="bough-flurries" fill="#ecfaff">
+        <circle cx="66" cy="98" r="2"/><circle cx="140" cy="100" r="1.5"/>
+        <circle cx="48" cy="156" r="2"/><circle cx="149" cy="151" r="2.2"/>
+        <circle cx="40" cy="205" r="1.6"/><circle cx="161" cy="210" r="2"/>
+      </g>
       {/* Snow tips */}
       <path
-        d="M62 102 Q80 95 100 102 Q120 95 138 102 M48 158 Q74 149 100 158 Q126 149 152 158 M35 210 Q68 200 100 210 Q132 200 165 210"
+        className="snow-trace" d="M62 102 Q80 95 100 102 Q120 95 138 102 M48 158 Q74 149 100 158 Q126 149 152 158 M35 210 Q68 200 100 210 Q132 200 165 210"
         stroke="#F7F0E2"
         strokeWidth="2.4"
         strokeLinecap="round"
@@ -285,7 +293,9 @@ export function WinterEventClient() {
     settings.themeMode !== "system" && effectiveTheme.startsWith("christmas-");
   const isIvory = effectiveTheme === "christmas-ivory";
 
-  const [selectedEdition, setSelectedEdition] = useState("christmas-sovereign");
+  const [selectedEdition, setSelectedEdition] = useState("winter-wish");
+  const [popup, setPopup] = useState<{title:string; text:string; locked?:boolean; earned?:string[]; image?:string; edition?:string}>();
+  const dismiss = () => setPopup(undefined);
   const [claimingSlug, setClaimingSlug] = useState<string | null>(null);
   const [justOpenedSlug, setJustOpenedSlug] = useState<string | null>(null);
   const [clockOffsetMs, setClockOffsetMs] = useState(0);
@@ -394,19 +404,19 @@ export function WinterEventClient() {
   const claimedSlugs = useMemo(() => {
     const s = new Set<string>();
     for (const m of data?.missions ?? []) {
-      if (m.claimedAt) s.add(m.slug);
+      if (data?.isAdmin || m.claimedAt) s.add(m.slug);
     }
     return s;
-  }, [data?.missions]);
+  }, [data?.missions, data?.isAdmin]);
 
   const activeCollection =
     data?.collections.find((c) => c.edition === selectedEdition) ??
     data?.collections[0] ?? {
-      edition: "christmas-sovereign",
-      name: "Christmas Sovereign",
-      tagline: "Deep evergreen & 24K champagne-gold royal crest, nameplate & sovereign crown.",
+      edition: "winter-wish",
+      name: "Winter Wish",
+      tagline: "Ice-blue enamel and a silver snowflake crest.",
       questActive: false,
-      rules: { eventChapters: 90, eventDays: 14 },
+      rules: { eventChapters: 50, eventDays: 7 },
       pieceCount: 8,
       owned: false,
       isAdminUnlocked: false,
@@ -415,6 +425,15 @@ export function WinterEventClient() {
   const claimMission = async (slug: WinterMissionSlug, triggerEl: HTMLElement) => {
     if (!user) {
       toast("Sign in to unwrap and record your seasonal rewards.");
+      return;
+    }
+    const mission = data?.missions.find(m => m.slug === slug);
+    if (data?.isAdmin && mission) {
+      setPopup({title: mission.ornamentName, text: "Administrator access · All six ornaments are lit."});
+      return;
+    }
+    if (!mission?.eligible && !mission?.claimedAt) {
+      setPopup({title: mission?.ornamentName ?? "Winter gift", locked: true, text: mission?.description ?? "Complete the required reading first."});
       return;
     }
     setClaimingSlug(slug);
@@ -427,18 +446,17 @@ export function WinterEventClient() {
       });
       const payload = (await res
         .json()
-        .catch(() => ({}))) as { error?: string; alreadyClaimed?: boolean };
+        .catch(() => ({}))) as { error?: string; alreadyClaimed?: boolean; earned?: string[] };
       if (!res.ok) {
         toast.error(payload?.error || "Could not claim mission yet.");
         return;
       }
       setJustOpenedSlug(slug);
       emitFestiveSnowBurst(triggerEl, 14);
-      toast.success(
-        payload.alreadyClaimed
-          ? "Ornament already claimed and lit on your Winter Tree."
-          : "Gift unwrapped! A new ornament is now lit on your Winter Library Tree."
-      );
+      setPopup({
+        title: mission.ornamentName, earned: payload.earned,
+        text: mission.ornamentName + (payload.alreadyClaimed ? " is already lit" : " is now lit") + " on your Winter Tree.",
+      });
       await queryClient.invalidateQueries({ queryKey: ["christmas-event-hub"] });
     } catch {
       toast.error("Network error while claiming gift.");
@@ -488,7 +506,7 @@ export function WinterEventClient() {
     ctx.fillRect(48, 22, 26, 44);
     ctx.fillStyle = "#D9B674";
     ctx.font = "600 13px Georgia, serif";
-    ctx.fillText("WINTER SOLSTICE ARCHIVE · VNRSCANS.COM", 94, 54);
+    ctx.fillText("WINTER SOLSTICE ARCHIVE · MommyScans", 94, 54);
 
     ctx.fillStyle = "#F7F0E2";
     ctx.font = "700 36px Georgia, serif";
@@ -533,6 +551,19 @@ export function WinterEventClient() {
     toast.success("Downloaded Winter Reading Milestone Card.");
   };
 
+  function inspectPiece(slot: string, label: string, c = activeCollection) {
+    const progress = data?.progress;
+    const available = c.questActive && eventTiming.state === "active";
+    setPopup({
+      title: c.name+" "+label, locked: !c.owned, edition: c.edition,
+      image: "/cosmetics/svg/p-"+c.edition+"-"+slot+".svg",
+      text: c.owned ? "You own this piece. Choose it in Profile Studio." :
+        !available ? "Preview only. This quest is currently closed." :
+        "Complete "+c.rules?.eventChapters+" new verified chapters across "+c.rules?.eventDays+
+        " UTC days during the event. "+(progress ? "Your progress is "+progress.winterChapters+" chapters and "+progress.winterDays+" days." : "Sign in to track progress."),
+    });
+  }
+
   if (eventQuery.isLoading) {
     return (
       <div className="min-h-[70vh] flex items-center justify-center px-4">
@@ -541,8 +572,21 @@ export function WinterEventClient() {
     );
   }
 
+  if (eventQuery.isError && !data) return (
+    <div role="alert" className="p-8 text-center">
+      Winter event details are unavailable. <button onClick={() => void eventQuery.refetch()}>Retry</button>
+    </div>
+  );
+
   return (
     <div className="container mx-auto max-w-6xl px-4 sm:px-6 lg:px-10 py-8 sm:py-10 space-y-10">
+      {popup && (popup.earned?.length ?
+        <SetReward slugs={popup.earned} onClose={dismiss}><p>{popup.text}</p></SetReward> :
+        <RewardDialog title={popup.title} locked={popup.locked} image={popup.image} onClose={dismiss}
+          action={popup.edition ? <Link href={user ? "/profile?edition="+popup.edition : "/auth"}>{user ? "Profile Studio" : "Sign in"}</Link> :
+          !popup.locked ? <button type="button" onClick={() => {dismiss();document.getElementById("winter-tree")?.scrollIntoView({block:"center"});}}>View tree</button> : undefined}>
+          <p>{popup.text}</p>
+        </RewardDialog>)}
       {/* ─── 1. Hero Header + Live Database Countdown + Single Seasonal Toggle ─── */}
       <section
         className="relative overflow-hidden rounded-2xl p-6 sm:p-8"
@@ -556,7 +600,7 @@ export function WinterEventClient() {
         {/* Subtle clickable hidden Easter Egg bell in top-right corner */}
         <button
           type="button"
-          data-no-snow=""
+
           onClick={(e) => void claimMission("easter-egg-bell", e.currentTarget)}
           title="A tiny brass bell hangs under the cornice…"
           aria-label="Ring the hidden archive bell"
@@ -875,8 +919,8 @@ export function WinterEventClient() {
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {(data?.missions ?? []).map((m) => {
-            const claimed = Boolean(m.claimedAt);
-            const pct = Math.min(100, Math.round((m.current / Math.max(1, m.target)) * 100));
+            const claimed = claimedSlugs.has(m.slug);
+            const pct = claimed ? 100 : Math.min(100, Math.round((m.current / Math.max(1, m.target)) * 100));
             const canClaim = Boolean(user && m.eligible && !claimed && eventTiming.state === "active");
 
             return (
@@ -913,7 +957,7 @@ export function WinterEventClient() {
                     <div className="flex items-center justify-between text-[11px] font-mono text-[var(--muted-foreground)] mb-1">
                       <span>Progress</span>
                       <span className="tabular-nums text-foreground">
-                        {m.current} / {m.target}
+                        {data?.isAdmin ? "Administrator access" : m.current+" / "+m.target}
                       </span>
                     </div>
                     <div
@@ -942,7 +986,7 @@ export function WinterEventClient() {
                   ) : canClaim ? (
                     <button
                       type="button"
-                      disabled={claimingSlug === m.slug}
+                      disabled={!!claimingSlug}
                       data-christmas-cta="true"
                       onClick={(e) => void claimMission(m.slug, e.currentTarget)}
                       className="christmas-special-btn inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#A52639] py-2 text-xs font-semibold text-[#F7F0E2] hover:bg-[#B82B40] cursor-pointer disabled:opacity-60"
@@ -955,14 +999,14 @@ export function WinterEventClient() {
                           : "Unwrap Gift & Claim"}
                     </button>
                   ) : (
-                    <div className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg py-2 text-xs text-[var(--muted-foreground)] bg-black/15">
+                    <button type="button" onClick={() => setPopup({title:m.ornamentName,locked:true,
+                      text:m.description+" "+(!user ? "Sign in to track progress." : eventTiming.state !== "active" ? "Claims are closed." : m.current+" / "+m.target)})}
+                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg py-2 text-xs text-[var(--muted-foreground)] bg-black/15">
                       <Lock className="h-3 w-3" />
                       {!user
                         ? "Sign in to track"
-                        : m.slug === "easter-egg-bell"
-                          ? "Hidden somewhere in the hall…"
-                          : `${Math.max(0, m.target - m.current)} remaining`}
-                    </div>
+                        : "How to unlock"}
+                    </button>
                   )}
                 </div>
               </article>
@@ -1001,8 +1045,10 @@ export function WinterEventClient() {
               <button
                 key={col.edition}
                 type="button"
-                data-no-snow=""
-                onClick={() => setSelectedEdition(col.edition)}
+                onClick={() => {
+                  setSelectedEdition(col.edition);
+                  if (!col.owned) inspectPiece("achievement_badge", "set", col);
+                }}
                 className="inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer"
                 style={{
                   backgroundColor: active
@@ -1101,9 +1147,9 @@ export function WinterEventClient() {
             )}
 
             {/* Vector piece strip */}
-            <div className="grid grid-cols-3 sm:grid-cols-6 gap-2.5 pt-1">
+            <div className="grid grid-cols-4 gap-2.5 pt-1">
               {SLOTS_PREVIEW.map((sp) => (
-                <div
+                <button type="button" onClick={() => inspectPiece(sp.slot,sp.label)}
                   key={sp.slot}
                   className="flex flex-col items-center justify-center gap-1.5 rounded-xl p-2.5 text-center"
                   style={{
@@ -1120,13 +1166,13 @@ export function WinterEventClient() {
                     className="h-10 w-10 object-contain"
                   />
                   <span className="text-[10px] text-[var(--muted-foreground)]">{sp.label}</span>
-                </div>
+                </button>
               ))}
             </div>
 
             <div className="pt-1 flex flex-wrap items-center gap-3">
               <Link
-                href={user ? `/profile?tab=badges` : "/auth"}
+                href={user ? "/profile?edition="+activeCollection.edition : "/auth"}
                 data-christmas-cta="true"
                 className="christmas-special-btn inline-flex items-center gap-2 rounded-lg bg-[#103C2F] px-4 py-2 text-xs font-semibold text-[#F7F0E2] hover:bg-[#164A3B]"
               >
@@ -1172,7 +1218,7 @@ export function WinterEventClient() {
               }}
             >
               <div className="text-[10px] font-mono tracking-wider text-[#D9B674]">
-                WINTER SOLSTICE ARCHIVE · VNRSCANS
+                WINTER SOLSTICE ARCHIVE · MommyScans
               </div>
               <div
                 className="text-base font-bold text-[#F7F0E2]"

@@ -6,6 +6,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useReaderSettings } from "@/contexts/ReaderSettingsContext";
 import { supabase } from "@/integrations/supabase/client";
 import { ProfileCover, collectionOutfit } from "@/components/cosmetics/CosmeticArt";
+import { RewardDialog } from "@/components/cosmetics/RewardDialog";
 import { QuestProgress } from "@/components/cosmetics/QuestProgress";
 import { editions } from "@/lib/cosmetics/prestige";
 import type { FullUserCosmeticsPayload } from "@/lib/cosmetics/server";
@@ -34,6 +35,7 @@ export default function Collections() {
     [notice, notify] = useState(""),
     [busy, setBusy] = useState(false);
 
+  const [details, setDetails] = useState(false);
   const e = sets[index];
   useEffect(() => {
     const id = location.hash.slice(1);
@@ -123,7 +125,7 @@ export default function Collections() {
     }
   }
   return (
-    <main className="cabinet">
+    <section className="cabinet">
       <Link href="/leaderboard">Leaderboards →</Link>
       <h1>Collector’s gallery</h1>
       <nav aria-label="Collection">
@@ -153,7 +155,7 @@ export default function Collections() {
             mode={settings.colorTheme === "christmas-ivory" ? "light" : "dark"}
             key={e.id + play}
             outfit={collectionOutfit(e.name)}
-            displayName={profile?.display_name || profile?.username || "VNRScans"}
+            displayName={profile?.display_name || profile?.username || "MommyScans"}
             username={profile?.username ?? undefined}
             avatarUrl={profile?.avatar_url}
             bannerUrl={profile?.banner_url}
@@ -171,13 +173,42 @@ export default function Collections() {
           </nav>
         </div>
         <div>
-          <img
-            className="edition-seal"
-            src={"/cosmetics/svg/p-" + e.id + "-achievement_badge.svg"}
-            width="80"
-            height="80"
-            alt=""
-          />
+          {details && (
+            <RewardDialog
+              locked
+              title={e.name}
+              onClose={() => setDetails(false)}
+              image={"/cosmetics/svg/p-" + e.id + "-achievement_badge.svg"}
+            >
+              <p>{status}</p>
+              {product ? (
+                <p>
+                  {product.available
+                    ? "Available through sandbox checkout."
+                    : "Purchases are closed."}
+                </p>
+              ) : state && mission ? (
+                <QuestProgress data={state} slug={"quest-" + e.id} />
+              ) : (
+                <p>{e.hint}</p>
+              )}
+              {!user && <Link href="/auth">Sign in to check progress</Link>}
+            </RewardDialog>
+          )}
+          <button
+            type="button"
+            disabled={owned}
+            aria-label={"How to unlock " + e.name}
+            onClick={() => setDetails(true)}
+          >
+            <img
+              className="edition-seal"
+              src={"/cosmetics/svg/p-" + e.id + "-achievement_badge.svg"}
+              width="80"
+              height="80"
+              alt=""
+            />
+          </button>
           <small>{status}</small>
           <h2>{e.name}</h2>
           <p>Eight matching pieces · {e.rarity.replace("_", " ")}</p>
@@ -212,7 +243,7 @@ export default function Collections() {
                     : "Owned"}
             </p>
           ) : state ? (
-            <p>Locked</p>
+            <button onClick={() => setDetails(true)}>Locked · How to unlock</button>
           ) : null}
           {user && product?.available && open && active && state && !owned && (
             <button disabled={busy} onClick={checkout}>
@@ -235,6 +266,8 @@ export default function Collections() {
                 onClick={() => {
                   notify("");
                   setIndex(i);
+                  if (!state?.catalog.filter((c) => c.edition === item.id && c.eligible).length)
+                    setDetails(true);
                   history.replaceState(null, "", "#" + item.id);
                 }}
               >
@@ -249,6 +282,6 @@ export default function Collections() {
             ),
         )}
       </nav>
-    </main>
+    </section>
   );
 }

@@ -426,25 +426,19 @@ export const DEMO_TEAM_MEMBERS: LocalMemberRecord[] = [
 ];
 
 export const DEFAULT_PROFILE_PREFS: LocalProfilePrefs = {
-  displayName: "Group Lead",
+  displayName: "",
   avatarFrame: DEFAULT_AVATAR_FRAME,
   avatarShape: "rounded",
-  bio: "Scanlation lead & late-night manhwa reader. Organizing clean chapters, crisp typography, and zero-lag reading across desktop and mobile.",
+  bio: "",
   pronouns: "",
-  readerTitle: "Shadow Monarch",
-  bannerUrl: "/demo-catalog/banners/solo-leveling.webp",
+  readerTitle: "",
+  bannerUrl: "",
   bannerFrame: DEFAULT_BANNER_FRAME,
-  customStatus: "Reading Solo Leveling • Ch. 5",
+  customStatus: "",
   presence: "online",
   accentHex: "#a855f7",
-  pinnedSeriesSlugs: [
-    "solo-leveling",
-    "omniscient-reader",
-    "tower-of-god",
-    "the-greatest-estate-developer",
-    "return-of-the-blossoming-blade",
-  ],
-  discordHandle: "grouplead",
+  pinnedSeriesSlugs: [],
+  discordHandle: "",
   instagramHandle: "",
   twitterHandle: "",
   malUsername: "",
@@ -498,10 +492,10 @@ export function saveLocalMembers(members: LocalMemberRecord[]) {
   } catch {}
 }
 
-export function loadLocalProfilePrefs(): LocalProfilePrefs {
+export function loadLocalProfilePrefs(uid?:string): LocalProfilePrefs {
   if (typeof window === "undefined") return DEFAULT_PROFILE_PREFS;
   try {
-    const raw = window.localStorage.getItem(PROFILE_PREFS_KEY);
+    const raw = window.localStorage.getItem(PROFILE_PREFS_KEY + ":" + (uid ?? "guest"));
     if (!raw) return DEFAULT_PROFILE_PREFS;
     const parsed = JSON.parse(raw) as Partial<LocalProfilePrefs>;
     return {
@@ -524,10 +518,10 @@ export function loadLocalProfilePrefs(): LocalProfilePrefs {
   }
 }
 
-export function saveLocalProfilePrefs(prefs: LocalProfilePrefs) {
+export function saveLocalProfilePrefs(prefs: LocalProfilePrefs, uid?:string) {
   if (typeof window === "undefined") return;
   try {
-    window.localStorage.setItem(PROFILE_PREFS_KEY, JSON.stringify(prefs));
+    window.localStorage.setItem(PROFILE_PREFS_KEY + ":" + (uid ?? "guest"), JSON.stringify(prefs));
     window.dispatchEvent(new Event(PROFILE_SYNC_EVENT));
   } catch {}
 }

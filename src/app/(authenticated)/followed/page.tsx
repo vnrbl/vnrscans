@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import HomeHistoryContent from "@/app/home/history/[section]/HomeHistoryContent";
 
 export const metadata: Metadata = {
-  title: "New Chapters from Followed — vnrscans",
+  title: "New Chapters from Followed — MommyScans",
   description: "Latest chapter releases and updates from your followed and favorited series.",
 };
 

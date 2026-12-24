@@ -4,22 +4,22 @@ import { Scale, ArrowLeft, Mail, AlertTriangle, FileText, Check } from "lucide-r
 import { Card } from "@/components/ui/card";
 
 export const metadata: Metadata = {
-  title: "DMCA Copyright Policy — vnrscans",
-  description: "Read the DMCA copyright policy for vnrscans. Find guidelines and contact details for submitting intellectual property copyright removal notices.",
-  keywords: ["dmca policy vnrscans", "vnrscans copyright policy", "manga copyright removal", "dmca notice", "vnrscans dmca"],
+  title: "DMCA Copyright Policy — MommyScans",
+  description: "Read the DMCA copyright policy for MommyScans. Find guidelines and contact details for submitting intellectual property copyright removal notices.",
+  keywords: ["dmca policy MommyScans", "MommyScans copyright policy", "manga copyright removal", "dmca notice", "MommyScans dmca"],
   alternates: {
     canonical: "/dmca",
   },
   openGraph: {
-    title: "DMCA Copyright Policy — vnrscans",
-    description: "Read the DMCA copyright policy for vnrscans. Find guidelines and contact details for submitting intellectual property copyright removal notices.",
+    title: "DMCA Copyright Policy — MommyScans",
+    description: "Read the DMCA copyright policy for MommyScans. Find guidelines and contact details for submitting intellectual property copyright removal notices.",
     url: "https://www.vnrscans.com/dmca",
     type: "website",
   },
   twitter: {
     card: "summary",
-    title: "DMCA Copyright Policy — vnrscans",
-    description: "Read the DMCA copyright policy for vnrscans. Find guidelines and contact details for submitting intellectual property copyright removal notices.",
+    title: "DMCA Copyright Policy — MommyScans",
+    description: "Read the DMCA copyright policy for MommyScans. Find guidelines and contact details for submitting intellectual property copyright removal notices.",
   }
 };
 
@@ -44,7 +44,7 @@ export default function DmcaPage() {
             DMCA & Copyright Policy
           </h1>
           <p className="mt-4 text-sm text-muted-foreground leading-relaxed max-w-2xl">
-            vnrscans does not store any files on its servers. We only link to media hosted on third-party services. If you have copyright concerns, please submit a formal removal request below.
+            MommyScans does not store any files on its servers. We only link to media hosted on third-party services. If you have copyright concerns, please submit a formal removal request below.
           </p>
         </div>
 
@@ -54,7 +54,7 @@ export default function DmcaPage() {
           <div className="space-y-1">
             <h4 className="text-xs font-bold text-amber-500 uppercase tracking-wide">Important Notice</h4>
             <p className="text-xs text-muted-foreground leading-relaxed">
-              vnrscans does not store any files on its servers. All contents are links pointing to media hosted on third-party services. We only accept formal, digital DMCA notices containing all required items to handle the removal of these links.
+              MommyScans does not store any files on its servers. All contents are links pointing to media hosted on third-party services. We only accept formal, digital DMCA notices containing all required items to handle the removal of these links.
             </p>
           </div>
         </div>

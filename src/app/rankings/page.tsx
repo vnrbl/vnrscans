@@ -136,7 +136,7 @@ function RankingsContent() {
             <div>
               <h1 className="text-3xl font-extrabold tracking-tight">Manga, Manhwa &amp; Manhua Rankings</h1>
               <p className="mt-1 text-sm text-muted-foreground leading-relaxed">
-                Top rated manga, trending manhwa series, and the most popular manhwa on vnrscans — updated continuously
+                Top rated manga, trending manhwa series, and the most popular manhwa on MommyScans — updated continuously
               </p>
             </div>
           </div>
