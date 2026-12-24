@@ -65,7 +65,6 @@ function SideWidgets({
   seriesType,
   genres,
   followersCount,
-  seriesStatus,
   totalChapters,
   chapters,
   onJumpToReviews,
@@ -82,8 +81,8 @@ function SideWidgets({
   onJumpToReviews: (reviewId?: string) => void;
 }) {
   return (
-    <aside className="space-y-4 sm:space-y-5 min-w-0">
-      {/* Reader Verdict & Featured Collections (right beside narrowed chapters table) */}
+    <aside data-no-snow className="space-y-4 sm:space-y-5 min-w-0">
+      {/* Reader Verdict & Featured Collections */}
       <ReaderVerdictSidebar
         seriesId={seriesId}
         slug={slug}
@@ -93,13 +92,10 @@ function SideWidgets({
         onJumpToReviews={onJumpToReviews}
       />
 
-      {/* Feature 1: Share Series Feature */}
-      <ShareWidget />
-
-      {/* Feature 2: Personal Reading Progress Tracker */}
+      {/* Personal Reading Progress Tracker (shown when signed in or active progress exists) */}
       <ReadingProgressWidget seriesId={seriesId} slug={slug} totalChapters={totalChapters} chapters={chapters} />
 
-      {/* Feature 3: Live Top Followers */}
+      {/* Live Top Followers */}
       <TopFollowersWidget seriesId={seriesId} slug={slug} followersCount={followersCount} />
     </aside>
   );
@@ -591,9 +587,13 @@ export default function TitleDetailPageContent({
           />
         </div>
 
-        {/* atsu.moe Unified Lower Community Tab Bar */}
+        {/* Unified Lower Community Tab Bar */}
         <section id="community-tabs" className="mt-10 space-y-5">
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar rounded-2xl border border-white/10 bg-[#111116]/90 p-1.5">
+          <div
+            data-no-snow
+            role="tablist"
+            className="flex items-center gap-1.5 overflow-x-auto no-scrollbar rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] p-1.5"
+          >
             {(
               [
                 { id: "comments", label: "Comments & Reviews" },
@@ -605,11 +605,13 @@ export default function TitleDetailPageContent({
               <button
                 key={t.id}
                 type="button"
+                role="tab"
+                aria-selected={communityTab === t.id}
                 onClick={() => setCommunityTab(t.id)}
                 className={`shrink-0 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold cursor-pointer transition-colors ${
                   communityTab === t.id
-                    ? "bg-purple-600 text-white shadow"
-                    : "text-neutral-400 hover:text-white"
+                    ? "bg-primary text-primary-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground hover:bg-[var(--surface-2)]"
                 }`}
               >
                 {t.label}
@@ -646,14 +648,14 @@ export default function TitleDetailPageContent({
               ].map((person, i) => (
                 <div
                   key={`${person.name}-${person.role}-${i}`}
-                  className="flex items-center gap-3.5 rounded-2xl border border-white/10 bg-[#121218] p-4"
+                  className="flex items-center gap-3.5 rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] p-4"
                 >
-                  <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-purple-600/20 border border-purple-500/35 text-sm font-black text-purple-200">
+                  <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-[var(--accent-soft)] border border-[var(--accent-border)] text-sm font-black text-foreground">
                     {person.name.slice(0, 2).toUpperCase()}
                   </div>
                   <div className="min-w-0">
-                    <div className="truncate text-sm font-bold text-white">{person.name}</div>
-                    <div className="text-xs text-neutral-400">{person.role}</div>
+                    <div className="truncate text-sm font-bold text-foreground">{person.name}</div>
+                    <div className="text-xs text-muted-foreground">{person.role}</div>
                   </div>
                 </div>
               ))}
@@ -807,32 +809,38 @@ function ReadingProgressWidget({
   const readCount = readChapterNumbers.size;
   const progressPercent = totalChapters > 0 ? Math.min(100, Math.round((readCount / totalChapters) * 100)) : 0;
 
+  if (!user && readCount === 0) {
+    return null;
+  }
+
   return (
-    <div className="rounded-xl border border-white/10 bg-neutral-950 p-3.5 shadow-md space-y-2.5">
+    <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] p-4 space-y-2.5">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <div className="p-1.5 rounded-lg bg-white/5 border border-white/10 text-purple-400">
+          <div className="p-1.5 rounded-lg bg-[var(--accent-soft)] border border-[var(--accent-border)] text-primary">
             <Trophy className="h-3.5 w-3.5" />
           </div>
           <div>
-            <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-white">Your Progress</h3>
-            <p className="text-[10px] text-neutral-400 font-sans">{readCount} of {totalChapters} chapters read</p>
+            <h3 className="text-xs font-semibold text-foreground">Your Progress</h3>
+            <p className="text-[11px] text-muted-foreground font-sans tabular-nums">
+              {readCount} of {totalChapters} chapters read
+            </p>
           </div>
         </div>
-        <span className="text-xs font-mono font-bold text-purple-400 tabular-nums">{progressPercent}%</span>
+        <span className="text-xs font-mono font-bold text-primary tabular-nums">{progressPercent}%</span>
       </div>
 
-      <Progress value={progressPercent} className="h-1.5 bg-neutral-900" />
+      <Progress value={progressPercent} className="h-1.5 bg-[var(--surface-2)]" />
 
       {!user && (
-        <p className="text-[10px] text-neutral-500 text-center font-sans">
+        <p className="text-[11px] text-muted-foreground text-center font-sans">
           <Link
             href={slug ? `/auth?redirect=${encodeURIComponent(`/title/${slug}`)}` : "/auth"}
-            className="text-purple-400 hover:underline font-semibold"
+            className="text-primary hover:underline font-semibold"
           >
             Sign in
           </Link>{" "}
-          to track your reading progress
+          to sync progress across devices
         </p>
       )}
     </div>
@@ -1047,9 +1055,9 @@ const RecommendationsSection = React.memo(function RecommendationsSection({
                     </div>
                   )}
                   {title.rating_average && Number(title.rating_average) > 0 ? (
-                    <div className="absolute bottom-2 right-2 flex items-center gap-1 rounded-md bg-background/85 px-1.5 py-0.5 text-2xs font-bold backdrop-blur shadow-sm">
-                      <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
-                      {Number(title.rating_average).toFixed(1)}
+                    <div className="absolute bottom-2 right-2 flex items-center gap-1 rounded-md bg-background/90 border border-border/50 px-1.5 py-0.5 text-[11px] font-mono font-bold tabular-nums backdrop-blur shadow-sm">
+                      <span>{Number(title.rating_average).toFixed(1)}</span>
+                      <span className="text-[9px] text-muted-foreground">/10</span>
                     </div>
                   ) : null}
                 </div>
@@ -1249,9 +1257,9 @@ function CommunityRecommendationsSection({
                     </div>
                   )}
                   {rec.series.rating_average && Number(rec.series.rating_average) > 0 && (
-                    <div className="absolute bottom-1 right-1 flex items-center gap-0.5 rounded bg-background/85 px-1 py-0.2 text-[10px] font-bold backdrop-blur">
-                      <Star className="h-2.5 w-2.5 fill-amber-400 text-amber-400" />
-                      {Number(rec.series.rating_average).toFixed(1)}
+                    <div className="absolute bottom-1 right-1 flex items-center gap-0.5 rounded bg-background/90 px-1 py-0.5 text-[10px] font-mono font-bold tabular-nums backdrop-blur">
+                      <span>{Number(rec.series.rating_average).toFixed(1)}</span>
+                      <span className="text-[8px] text-muted-foreground">/10</span>
                     </div>
                   )}
                 </Link>
@@ -1508,9 +1516,8 @@ function AddRecommendationDialog({
                           <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
                             <span className="capitalize">{item.type}</span>
                             {item.rating_average ? (
-                              <span className="flex items-center gap-0.5 text-amber-400">
-                                <Star className="h-2.5 w-2.5 fill-amber-400" />
-                                {Number(item.rating_average).toFixed(1)}
+                              <span className="font-mono font-semibold text-primary tabular-nums">
+                                {Number(item.rating_average).toFixed(1)}/10
                               </span>
                             ) : null}
                           </div>

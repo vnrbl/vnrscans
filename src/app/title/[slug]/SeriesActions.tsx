@@ -3,8 +3,9 @@
 import React from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeft, BookOpen, UserPlus, UserCheck, Star, Bookmark, Bell, BellRing, BellOff, ChevronLeft, ChevronRight, Heart, Trash2, Globe, ExternalLink, RotateCcw, Trophy, Users, Eye } from "lucide-react";
+import { ArrowLeft, BookOpen, UserPlus, UserCheck, Bookmark, Bell, BellRing, BellOff, ChevronLeft, ChevronRight, Heart, Trash2, RotateCcw, Trophy, Users, Eye, Share2 } from "lucide-react";
 import { LiveSeriesEditor } from "@/components/admin/LiveSeriesEditor";
+import { ExternalTrackerLogos } from "@/components/series/ExternalTrackerLogos";
 import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -161,15 +162,19 @@ export const SeriesActions = React.memo(function SeriesActions({
     toast.success(labelMap[val] || "Bookmark updated");
   };
 
-  const externalTrackers = React.useMemo(() => {
-    const q = encodeURIComponent(title);
-    return [
-      { label: "AniList", href: `https://anilist.co/search/manga?search=${q}` },
-      { label: "MAL", href: `https://myanimelist.net/manga.php?q=${q}` },
-      { label: "MU", href: `https://www.mangaupdates.com/site/search/result?search=${q}` },
-      { label: "Kitsu", href: `https://kitsu.io/manga?text=${q}` },
-    ];
-  }, [title]);
+  const [hoverScore, setHoverScore] = React.useState<number | null>(null);
+
+  const handleShareSeries = () => {
+    if (typeof window === "undefined") return;
+    const url = window.location.href;
+    if (navigator.share) {
+      navigator.share({ title: document.title, url }).catch(() => {});
+    } else {
+      navigator.clipboard.writeText(url).then(() => {
+        toast.success("Series link copied to clipboard");
+      });
+    }
+  };
 
   // Fetch all cover images from the dedicated series_covers table
   const chapterCoversQuery = useQuery({
@@ -572,8 +577,8 @@ export const SeriesActions = React.memo(function SeriesActions({
                   referrerPolicy="no-referrer"
                 />
               )}
-              {/* Favorite Cover Heart Button */}
-              {(() => {
+              {/* Pin Cover Variant Heart Button — only rendered when multiple covers exist */}
+              {allCovers.length > 1 && (() => {
                 const currentUrl = allCovers[activeCoverIdx];
                 const isFav = favCoverUrl === currentUrl;
                 return (
@@ -586,11 +591,11 @@ export const SeriesActions = React.memo(function SeriesActions({
                       if (isFav) {
                         try { localStorage.removeItem(favKey); } catch {}
                         setFavCoverUrl(null);
-                        toast.success("Removed from favorite covers");
+                        toast.success("Unpinned cover variant");
                       } else {
                         try { localStorage.setItem(favKey, currentUrl); } catch {}
                         setFavCoverUrl(currentUrl);
-                        toast.success("Set as favorite cover!");
+                        toast.success("Pinned as preferred cover!");
                       }
                     }}
                     className={`absolute top-2 right-2 p-1.5 sm:p-2 rounded-full backdrop-blur-md border transition-all duration-300 z-20 hover:scale-110 shadow-md ${
@@ -598,7 +603,8 @@ export const SeriesActions = React.memo(function SeriesActions({
                         ? "bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--text-on-primary)]"
                         : "bg-black/60 border-white/10 text-white/80 hover:text-white"
                     }`}
-                    aria-label="Set as favorite cover"
+                    title="Pin this cover variant"
+                    aria-label="Pin this cover variant"
                   >
                     <Heart className={`h-3.5 w-3.5 sm:h-4 sm:w-4 ${isFav ? "fill-current" : ""}`} />
                   </button>
@@ -717,8 +723,8 @@ export const SeriesActions = React.memo(function SeriesActions({
                 <Trophy className="h-3.5 w-3.5" />#{seriesRank}
               </span>
             )}
-            <span className="inline-flex items-center gap-1 font-mono font-semibold text-foreground">
-              <Star className="h-3.5 w-3.5 fill-[var(--accent-highlight)] text-[var(--accent-highlight)]" />
+            <span className="inline-flex items-center gap-1 rounded border border-[var(--border-subtle)] bg-[var(--surface-1)]/80 px-1.5 py-0.5 font-mono font-semibold text-foreground">
+              <span className="text-[10px] uppercase text-primary font-bold">Score</span>
               {ratingsCount > 0 ? `${Number(ratingAverage || 0).toFixed(1)}/10` : "0/10"}
             </span>
             <Link
@@ -737,8 +743,8 @@ export const SeriesActions = React.memo(function SeriesActions({
               </span>
             </span>
             {uniqueChapterCount > 0 && (
-              <span className="rounded border border-[var(--border-subtle)] bg-[var(--surface-1)]/80 px-1.5 py-0.5 font-mono text-[var(--text-secondary)]">
-                {mobileHostedLabel}
+              <span className="font-mono text-[var(--text-secondary)]">
+                {uniqueChapterCount} chs
               </span>
             )}
           </div>
@@ -759,226 +765,249 @@ export const SeriesActions = React.memo(function SeriesActions({
                   <span className="truncate">{readButtonText}</span>
                 </Link>
               </Button>
-              {latestChapterSlug &&
+              {((latestChapterSlug &&
                 latestChapterNumber != null &&
-                latestChapterNumber !== readChapterNumber && (
-                  <Link
-                    href={`/title/${slug}/${latestChapterSlug}`}
-                    className="flex items-center justify-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-1)]/80 hover:bg-[var(--surface-2)] py-1.5 type-meta font-mono font-semibold tabular-nums text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
-                  >
-                    <span>Latest Available: Ch. {latestChapterNumber}</span>
-                  </Link>
-                )}
+                latestChapterNumber !== readChapterNumber) ||
+                hasLocalHistory) && (
+                <div
+                  data-no-snow
+                  className="flex items-center justify-between gap-2 px-1 text-xs font-mono text-[var(--text-muted)] tabular-nums"
+                >
+                  {latestChapterSlug &&
+                  latestChapterNumber != null &&
+                  latestChapterNumber !== readChapterNumber ? (
+                    <Link
+                      href={`/title/${slug}/${latestChapterSlug}`}
+                      className="hover:text-foreground transition-colors truncate"
+                    >
+                      Latest: Ch. {latestChapterNumber} →
+                    </Link>
+                  ) : (
+                    <span />
+                  )}
+                  {hasLocalHistory && (
+                    <button
+                      type="button"
+                      onClick={handleClearHistory}
+                      className="inline-flex items-center gap-1 hover:text-foreground cursor-pointer transition-colors shrink-0"
+                      title="Clear local reading progress for this series"
+                    >
+                      <RotateCcw className="h-3 w-3" />
+                      <span>Reset</span>
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
           )}
 
-          {/* Mobile: single balanced row [Bookmark Select | Follow | ♥] with 44px touch targets. Desktop (sm+): stacked controls */}
-          <div className="grid grid-cols-[minmax(0,1.15fr)_minmax(0,0.95fr)_44px] gap-2 sm:block sm:space-y-2.5">
-          {/* atsu.moe Bookmark Status Dropdown */}
-          <Select
-            value={user && isFollowing.data ? (libraryStatus.data ?? "reading") : localBookmarkStatus}
-            onValueChange={handleLocalBookmarkChange}
+          {/* Library Controls: Bookmark Select + Compact [Follow | ♥ | Share] Row */}
+          <div
+            data-no-snow
+            className="grid grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)_40px_40px] gap-1.5 sm:block sm:space-y-2"
           >
-            <SelectTrigger className="h-11 sm:h-10 w-full rounded-xl border-[var(--border-default)] bg-[var(--surface-1)] type-control font-semibold text-[var(--text-primary)]">
-              <div className="flex items-center gap-1.5 sm:gap-2 truncate">
-                <Bookmark className="h-3.5 w-3.5 text-[var(--accent-primary)] shrink-0" />
-                <SelectValue placeholder="Bookmark" />
-              </div>
-            </SelectTrigger>
-            <SelectContent className="bg-[var(--surface-1)] border-[var(--border-default)] text-[var(--text-primary)]">
-              <SelectItem value="none">Bookmark</SelectItem>
-              <SelectItem value="reading">Reading</SelectItem>
-              <SelectItem value="rereading">Rereading</SelectItem>
-              <SelectItem value="plan_to_read">Planned</SelectItem>
-              <SelectItem value="completed">Completed</SelectItem>
-              <SelectItem value="paused">Paused</SelectItem>
-              <SelectItem value="dropped">Dropped</SelectItem>
-            </SelectContent>
-          </Select>
+            <Select
+              value={user && isFollowing.data ? (libraryStatus.data ?? "reading") : localBookmarkStatus}
+              onValueChange={handleLocalBookmarkChange}
+            >
+              <SelectTrigger className="h-10 w-full rounded-xl border-[var(--border-default)] bg-[var(--surface-1)] type-control font-semibold text-[var(--text-primary)]">
+                <div className="flex items-center gap-1.5 sm:gap-2 truncate">
+                  <Bookmark className="h-3.5 w-3.5 text-[var(--accent-primary)] shrink-0" />
+                  <SelectValue placeholder="Bookmark" />
+                </div>
+              </SelectTrigger>
+              <SelectContent className="bg-[var(--surface-1)] border-[var(--border-default)] text-[var(--text-primary)]">
+                <SelectItem value="none">Bookmark</SelectItem>
+                <SelectItem value="reading">Reading</SelectItem>
+                <SelectItem value="rereading">Rereading</SelectItem>
+                <SelectItem value="plan_to_read">Planned</SelectItem>
+                <SelectItem value="completed">Completed</SelectItem>
+                <SelectItem value="paused">Paused</SelectItem>
+                <SelectItem value="dropped">Dropped</SelectItem>
+              </SelectContent>
+            </Select>
 
-          {/* Follow + Favorite controls */}
-          <div className="contents sm:flex sm:flex-col sm:gap-2.5">
-            {user && !isFollowing.data && (
-              <Button
-                className="h-11 sm:h-10 w-full rounded-xl bg-[var(--surface-2)] font-semibold hover:brightness-110 text-[var(--text-primary)] border border-[var(--border-default)] type-control px-2.5 cursor-pointer"
-                onClick={() => toggleFollow.mutate(undefined)}
-              >
-                <UserPlus className="mr-1.5 h-3.5 w-3.5 shrink-0" />
-                <span className="sm:hidden truncate">Follow</span>
-                <span className="hidden sm:inline">Follow Series</span>
-              </Button>
-            )}
-
-            {user && isFollowing.data && (
-              <div className="flex gap-1.5 sm:gap-2 min-w-0">
+            {/* Follow + Favorite + Share horizontal cluster */}
+            <div className="contents sm:flex sm:items-center sm:gap-1.5">
+              {user && !isFollowing.data && (
                 <Button
-                  variant="outline"
-                  className="h-11 sm:h-10 flex-1 min-w-0 rounded-xl border-[var(--border-default)] bg-[var(--surface-2)] text-[var(--text-primary)] type-control px-2.5 cursor-pointer"
+                  className="h-10 flex-1 min-w-0 rounded-xl bg-[var(--surface-2)] font-semibold hover:brightness-110 text-[var(--text-primary)] border border-[var(--border-default)] type-control px-2.5 cursor-pointer"
                   onClick={() => toggleFollow.mutate(undefined)}
                 >
-                  <UserCheck className="mr-1.5 h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" />
-                  <span className="truncate">Following</span>
-                </Button>
-
-                <Select
-                  defaultValue="all"
-                  onValueChange={(val) => {
-                    if (val === "all") {
-                      toast.success("Notifications: All! You will get alerts when new chapters drop.");
-                    } else if (val === "personalized") {
-                      toast.info("Notifications: Personalized updates enabled.");
-                    } else {
-                      toast.info("Release notifications turned off.");
-                    }
-                  }}
-                >
-                  <SelectTrigger
-                    className="hidden sm:flex h-10 w-11 px-0 justify-center rounded-xl border-[var(--border-default)] bg-[var(--surface-1)]"
-                    title="Release Notifications"
-                  >
-                    <BellRing className="h-4 w-4 text-[var(--accent-primary)]" />
-                  </SelectTrigger>
-                  <SelectContent align="end" className="bg-[var(--surface-1)] border-[var(--border-default)] text-[var(--text-primary)]">
-                    <SelectItem value="all">
-                      <div className="flex items-center gap-2">
-                        <BellRing className="h-4 w-4 text-[var(--accent-primary)]" />
-                        <span>All Notifications</span>
-                      </div>
-                    </SelectItem>
-                    <SelectItem value="personalized">
-                      <div className="flex items-center gap-2">
-                        <Bell className="h-4 w-4 text-[var(--text-muted)]" />
-                        <span>Personalized</span>
-                      </div>
-                    </SelectItem>
-                    <SelectItem value="none">
-                      <div className="flex items-center gap-2">
-                        <BellOff className="h-4 w-4 text-[var(--text-muted)]" />
-                        <span>None</span>
-                      </div>
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
-
-            {!user && (
-              <Button
-                asChild
-                className="h-11 sm:h-10 w-full rounded-xl bg-[var(--surface-2)] font-semibold hover:brightness-110 text-[var(--text-primary)] border border-[var(--border-default)] type-control px-2.5 cursor-pointer"
-              >
-                <Link href={`/auth?redirect=${encodeURIComponent(`/title/${slug}`)}`}>
                   <UserPlus className="mr-1.5 h-3.5 w-3.5 shrink-0" />
                   <span className="truncate">Follow</span>
-                </Link>
-              </Button>
-            )}
+                </Button>
+              )}
 
-            {/* Mark as Favorite Button — 44×44 compact icon square on mobile, full labeled pill on sm+ */}
-            <Button
-              variant="outline"
-              onClick={() => toggleFavorite.mutate()}
-              aria-label={isFavorited.data ? "Remove from favorites" : "Mark as favorite"}
-              title={isFavorited.data ? "Favorited" : "Mark as Favorite"}
-              className={`h-11 w-11 sm:h-10 sm:w-full min-w-0 rounded-xl font-semibold transition-all duration-200 gap-1.5 p-0 sm:px-3 type-control cursor-pointer ${
-                isFavorited.data
-                  ? "text-[var(--accent-primary)] border-[var(--border-default)]"
-                  : "border-[var(--border-default)] bg-[var(--surface-1)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-              }`}
-              style={
-                isFavorited.data
-                  ? {
-                      backgroundColor: "color-mix(in srgb, var(--accent-primary) 14%, transparent)",
-                    }
-                  : undefined
-              }
-            >
-              <Heart
-                className={`h-4 w-4 shrink-0 transition-transform duration-200 ${
-                  isFavorited.data ? "fill-current scale-110" : ""
-                }`}
-              />
-              <span className="hidden sm:inline truncate">{isFavorited.data ? "Favorited" : "Mark as Favorite"}</span>
-            </Button>
-          </div>
-          </div>
-
-          {/* Inline 5-star quick rating bar — sleek single horizontal row */}
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-1)]/75 px-3 py-1.5 sm:mt-1 sm:justify-center sm:border-0 sm:bg-transparent sm:p-0">
-            <span className="type-meta font-mono text-[var(--text-muted)] tabular-nums">
-              {myRating.data
-                ? `Your rating: ${Number(myRating.data) <= 5 ? Number(myRating.data) * 2 : Number(myRating.data)}/10`
-                : "Rate series"}
-            </span>
-            <div className="flex items-center gap-1">
-              {[1, 2, 3, 4, 5].map((n) => {
-                const tenPointScore = n * 2;
-                const normalizedExisting =
-                  myRating.data != null
-                    ? Number(myRating.data) <= 5
-                      ? Number(myRating.data) * 2
-                      : Number(myRating.data)
-                    : 0;
-                const filled = normalizedExisting >= tenPointScore - 1;
-                return (
-                  <button
-                    key={n}
-                    type="button"
-                    onClick={() => {
-                      if (!user) {
-                        toast.info("Sign in to rate this series");
-                        return;
-                      }
-                      rate.mutate(tenPointScore);
-                    }}
-                    className="cursor-pointer p-1.5 sm:p-0.5 transition-transform active:scale-90"
-                    title={`Rate ${tenPointScore}/10 (${n} of 5 stars)`}
-                    aria-label={`Rate ${tenPointScore} out of 10 (${n} of 5 stars)`}
+              {user && isFollowing.data && (
+                <div className="flex flex-1 gap-1.5 min-w-0">
+                  <Button
+                    variant="outline"
+                    className="h-10 flex-1 min-w-0 rounded-xl border-[var(--border-default)] bg-[var(--surface-2)] text-[var(--text-primary)] type-control px-2.5 cursor-pointer"
+                    onClick={() => toggleFollow.mutate(undefined)}
                   >
-                    <Star
-                      className={`h-4 w-4 sm:h-5 sm:w-5 transition duration-200 ${
-                        filled
-                          ? "fill-[var(--accent-highlight)] text-[var(--accent-highlight)]"
-                          : "text-[var(--text-muted)] hover:text-[var(--accent-highlight)]"
-                      }`}
-                    />
-                  </button>
-                );
-              })}
+                    <UserCheck className="mr-1.5 h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" />
+                    <span className="truncate">Following</span>
+                  </Button>
+
+                  <Select
+                    defaultValue="all"
+                    onValueChange={(val) => {
+                      if (val === "all") {
+                        toast.success("Notifications: All! You will get alerts when new chapters drop.");
+                      } else if (val === "personalized") {
+                        toast.info("Notifications: Personalized updates enabled.");
+                      } else {
+                        toast.info("Release notifications turned off.");
+                      }
+                    }}
+                  >
+                    <SelectTrigger
+                      className="hidden sm:flex h-10 w-10 px-0 justify-center rounded-xl border-[var(--border-default)] bg-[var(--surface-1)] shrink-0"
+                      title="Release Notifications"
+                    >
+                      <BellRing className="h-4 w-4 text-[var(--accent-primary)]" />
+                    </SelectTrigger>
+                    <SelectContent align="end" className="bg-[var(--surface-1)] border-[var(--border-default)] text-[var(--text-primary)]">
+                      <SelectItem value="all">
+                        <div className="flex items-center gap-2">
+                          <BellRing className="h-4 w-4 text-[var(--accent-primary)]" />
+                          <span>All Notifications</span>
+                        </div>
+                      </SelectItem>
+                      <SelectItem value="personalized">
+                        <div className="flex items-center gap-2">
+                          <Bell className="h-4 w-4 text-[var(--text-muted)]" />
+                          <span>Personalized</span>
+                        </div>
+                      </SelectItem>
+                      <SelectItem value="none">
+                        <div className="flex items-center gap-2">
+                          <BellOff className="h-4 w-4 text-[var(--text-muted)]" />
+                          <span>None</span>
+                        </div>
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+
+              {!user && (
+                <Button
+                  asChild
+                  className="h-10 flex-1 min-w-0 rounded-xl bg-[var(--surface-2)] font-semibold hover:brightness-110 text-[var(--text-primary)] border border-[var(--border-default)] type-control px-2.5 cursor-pointer"
+                >
+                  <Link href={`/auth?redirect=${encodeURIComponent(`/title/${slug}`)}`}>
+                    <UserPlus className="mr-1.5 h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">Follow</span>
+                  </Link>
+                </Button>
+              )}
+
+              {/* Compact Favorite Button */}
+              <Button
+                variant="outline"
+                onClick={() => toggleFavorite.mutate()}
+                aria-label={isFavorited.data ? "Remove from favorites" : "Mark as favorite"}
+                title={isFavorited.data ? "Favorited" : "Mark as Favorite"}
+                className={`h-10 w-10 shrink-0 rounded-xl p-0 transition-all duration-200 cursor-pointer ${
+                  isFavorited.data
+                    ? "text-[var(--accent-primary)] border-[var(--accent-border)]"
+                    : "border-[var(--border-default)] bg-[var(--surface-1)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                }`}
+                style={
+                  isFavorited.data
+                    ? {
+                        backgroundColor: "color-mix(in srgb, var(--accent-primary) 14%, transparent)",
+                      }
+                    : undefined
+                }
+              >
+                <Heart
+                  className={`h-4 w-4 transition-transform duration-200 ${
+                    isFavorited.data ? "fill-current scale-110" : ""
+                  }`}
+                />
+              </Button>
+
+              {/* Compact Share Button */}
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleShareSeries}
+                aria-label="Share series link"
+                title="Share series link"
+                className="h-10 w-10 shrink-0 rounded-xl p-0 border-[var(--border-default)] bg-[var(--surface-1)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
+              >
+                <Share2 className="h-4 w-4" />
+              </Button>
             </div>
           </div>
 
-          {hasLocalHistory && (
-            <button
-              type="button"
-              onClick={handleClearHistory}
-              className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-1)] hover:brightness-110 py-1.5 sm:py-2 type-meta font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
-            >
-              <RotateCcw className="h-3 w-3" />
-              Clear history
-            </button>
-          )}
+          {/* 1–10 Number Score Selector (Replaces old 5-star bar — zero stars!) */}
+          <div
+            data-no-snow
+            className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-1)]/80 p-2.5 space-y-2"
+            onMouseLeave={() => setHoverScore(null)}
+          >
+            {(() => {
+              const savedScore =
+                myRating.data != null ? Math.max(1, Math.min(10, Math.round(Number(myRating.data)))) : null;
+              const previewScore = hoverScore ?? savedScore;
+              return (
+                <>
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-medium text-[var(--text-secondary)]">
+                      {savedScore ? "Your Score" : "Rate Series"}
+                    </span>
+                    <span className="font-mono font-bold tabular-nums text-foreground">
+                      {previewScore != null ? `${previewScore} / 10` : "1–10"}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-10 sm:grid-cols-5 gap-1">
+                    {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => {
+                      const isExact = savedScore === n;
+                      const isFilled = previewScore != null && n <= previewScore;
+                      return (
+                        <button
+                          key={n}
+                          type="button"
+                          onMouseEnter={() => setHoverScore(n)}
+                          onClick={() => {
+                            if (!user) {
+                              toast.info("Sign in to rate this series");
+                              return;
+                            }
+                            rate.mutate(n);
+                          }}
+                          title={`Rate ${n}/10`}
+                          aria-label={`Rate ${n} out of 10`}
+                          aria-pressed={isExact}
+                          className={`h-7 rounded-lg border font-mono text-xs font-bold tabular-nums cursor-pointer transition-all active:scale-95 ${
+                            isExact
+                              ? "border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--text-on-primary)] shadow-sm"
+                              : isFilled
+                                ? "border-[var(--accent-border)] bg-[var(--accent-soft)] text-foreground"
+                                : "border-[var(--border-subtle)] bg-[var(--surface-2)]/60 text-[var(--text-muted)] hover:text-foreground hover:border-[var(--border-default)]"
+                          }`}
+                        >
+                          {n}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              );
+            })()}
+          </div>
       </div>
 
-      {/* External Tracker Links — shown in sidebar on desktop (sm+), tucked under details on mobile */}
-      <div className="hidden sm:block mt-4 pt-3 border-t border-[var(--border-subtle)] space-y-1.5">
-        <div className="type-meta font-mono text-[var(--text-muted)] text-left">
-          External Trackers
+      {/* External Trackers — Real Brand SVG Logos (Desktop sm+) */}
+      <div className="hidden sm:block mt-3.5 pt-3 border-t border-[var(--border-subtle)] space-y-1.5">
+        <div className="text-[11px] font-medium text-[var(--text-muted)] text-left">
+          Track on
         </div>
-        <div className="grid grid-cols-2 gap-1.5">
-          {externalTrackers.map((tr) => (
-            <a
-              key={tr.label}
-              href={tr.href}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center justify-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-1)] hover:text-[var(--text-primary)] px-2 py-1.5 type-meta font-medium text-[var(--text-secondary)] transition-colors"
-            >
-              <span className="truncate">{tr.label}</span>
-              <ExternalLink className="h-2.5 w-2.5 opacity-60 shrink-0" />
-            </a>
-          ))}
-        </div>
+        <ExternalTrackerLogos title={title} />
       </div>
 
       {allCovers.length > 0 && (

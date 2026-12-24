@@ -535,66 +535,81 @@ export function SeriesReviewsSection({
 
   return (
     <section className="mt-12 pt-10 border-t border-border/40 space-y-6">
-      {/* Header & Score Banner */}
+      {/* Header & Numeric Score Banner */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div className="space-y-1">
           <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-purple-950/40 border border-purple-500/30 text-purple-400">
+            <div className="p-2 rounded-xl bg-[var(--accent-soft)] border border-[var(--accent-border)] text-primary">
               <MessageSquare className="h-5 w-5" />
             </div>
             <div>
               <h2 className="text-xl sm:text-2xl font-black text-foreground flex items-center gap-2">
                 <span>Community Reviews & Discussion</span>
-                <span className="text-xs px-2 py-0.5 rounded-full bg-secondary font-mono font-normal text-muted-foreground">
+                <span className="text-xs px-2 py-0.5 rounded-full bg-secondary font-mono font-normal text-muted-foreground tabular-nums">
                   {topLevelReviews.length}
                 </span>
               </h2>
               <p className="text-xs text-muted-foreground">
-                Read what fellow readers think about {seriesTitle} & leave your own review
+                Read what fellow readers think about {seriesTitle} &amp; score it from 1 to 10
               </p>
             </div>
           </div>
         </div>
 
-        {/* Aggregate Rating Badge */}
+        {/* Aggregate Numeric Rating Badge (Zero stars) */}
         {numericAvg > 0 && (
-          <div className="flex items-center gap-3 px-4 py-2 rounded-2xl bg-card/60 border border-border/40 backdrop-blur shadow-sm">
-            <div className="flex items-center gap-1.5 text-amber-400">
-              <Star className="h-5 w-5 fill-amber-400" />
-              <span className="text-lg font-black tracking-tight">{numericAvg.toFixed(1)}</span>
+          <div className="flex items-center gap-3 px-4 py-2 rounded-2xl bg-[var(--surface-1)] border border-[var(--border)] shadow-sm">
+            <div className="flex items-baseline gap-1 font-mono">
+              <span className="text-lg font-black tracking-tight text-primary tabular-nums">
+                {numericAvg.toFixed(1)}
+              </span>
               <span className="text-xs text-muted-foreground">/10</span>
             </div>
-            <div className="h-6 w-px bg-border/40" />
+            <div className="h-5 w-px bg-border/60" />
             <span className="text-xs text-muted-foreground font-medium">Series Score</span>
           </div>
         )}
       </div>
 
       {/* Review Composer */}
-      <div className="rounded-2xl border border-border/40 bg-card/40 p-4 sm:p-5 space-y-4 shadow-md backdrop-blur-sm">
+      <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-1)]/70 p-4 sm:p-5 space-y-4 shadow-md">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
-            <Sparkles className="h-4 w-4 text-purple-400" />
+            <Sparkles className="h-4 w-4 text-primary" />
             Write a Series Review
           </span>
 
-          {/* Star Rating Picker (1 to 10) */}
-          <div className="flex items-center gap-1.5 bg-secondary/50 px-3 py-1 rounded-xl border border-border/30">
-            <span className="text-2xs font-semibold text-muted-foreground mr-1">Your Rating:</span>
-            {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((star) => (
-              <button
-                key={star}
-                type="button"
-                onClick={() => setSelectedRating(star)}
-                className={`p-0.5 transition-transform hover:scale-125 cursor-pointer ${
-                  star <= selectedRating ? "text-amber-400" : "text-muted-foreground/30"
-                }`}
-                title={`Rate ${star}/10`}
-              >
-                <Star className={`h-3.5 w-3.5 ${star <= selectedRating ? "fill-amber-400" : ""}`} />
-              </button>
-            ))}
-            <span className="text-xs font-bold text-amber-400 ml-1.5 font-mono">{selectedRating}/10</span>
+          {/* 1–10 Numeric Score Picker (Replaces 10-star picker — zero stars) */}
+          <div
+            data-no-snow
+            className="flex flex-wrap items-center gap-1 bg-[var(--surface-2)]/80 px-2.5 py-1.5 rounded-xl border border-[var(--border)]"
+          >
+            <span className="text-[11px] font-semibold text-muted-foreground mr-1">Score:</span>
+            {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((num) => {
+              const isSelected = num === selectedRating;
+              const isFilled = num < selectedRating;
+              return (
+                <button
+                  key={num}
+                  type="button"
+                  onClick={() => setSelectedRating(num)}
+                  aria-pressed={isSelected}
+                  className={`h-6 w-6 rounded-md font-mono text-[11px] font-bold tabular-nums transition-colors cursor-pointer ${
+                    isSelected
+                      ? "bg-primary text-primary-foreground shadow-sm"
+                      : isFilled
+                        ? "bg-[var(--accent-soft)] text-foreground"
+                        : "text-muted-foreground hover:text-foreground hover:bg-[var(--surface-1)]"
+                  }`}
+                  title={`Score ${num}/10`}
+                >
+                  {num}
+                </button>
+              );
+            })}
+            <span className="text-xs font-bold text-primary ml-1.5 font-mono tabular-nums">
+              {selectedRating}/10
+            </span>
           </div>
         </div>
 
@@ -613,7 +628,7 @@ export function SeriesReviewsSection({
         />
 
         {/* Optional Praise & Complaint Tags for Reader Verdict */}
-        <div className="space-y-2">
+        <div data-no-snow className="space-y-2">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground mr-1">
               Praise:
@@ -715,7 +730,7 @@ export function SeriesReviewsSection({
         )}
 
         {/* Toolbar & Action Row */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+        <div data-no-snow className="flex flex-wrap items-center justify-between gap-3 pt-1">
           <div className="flex items-center gap-2 flex-wrap">
             {/* Upload Image Button (max 5) */}
             <Button
@@ -910,10 +925,10 @@ export function SeriesReviewsSection({
                     </div>
                   </div>
 
-                  {/* Star Rating Badge for this reviewer */}
+                  {/* Numeric Score Badge for this reviewer (Zero stars) */}
                   {userRatingScore && (
-                    <div className="flex items-center gap-1 px-2.5 py-1 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-400 text-xs font-bold shrink-0">
-                      <Star className="h-3.5 w-3.5 fill-amber-400" />
+                    <div className="flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[var(--accent-soft)] border border-[var(--accent-border)] text-foreground text-xs font-mono font-bold tabular-nums shrink-0">
+                      <span className="text-[10px] uppercase text-primary">Score</span>
                       <span>{userRatingScore}/10</span>
                     </div>
                   )}

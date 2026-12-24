@@ -546,11 +546,16 @@ export const ChapterList = React.memo(function ChapterList({
 
   return (
     <section id="chapters-section">
-      <div className="mb-4 flex flex-col gap-4">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3 flex-wrap">
-            <h2 className="text-xl font-bold">
-              Chapters {uniqueChapterCount > 0 && <span className="text-muted-foreground">({uniqueChapterCount})</span>}
+      <div data-no-snow className="mb-4 flex flex-col gap-3.5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <h2 className="text-xl font-bold tracking-tight">
+              Chapters{" "}
+              {uniqueChapterCount > 0 && (
+                <span className="text-muted-foreground font-mono text-base tabular-nums">
+                  ({uniqueChapterCount})
+                </span>
+              )}
             </h2>
           </div>
 
@@ -559,9 +564,9 @@ export const ChapterList = React.memo(function ChapterList({
               variant="outline"
               size="sm"
               onClick={() => setSortByOrder((prev) => (prev === "desc" ? "asc" : "desc"))}
-              className="gap-2"
+              className="gap-1.5 border-[var(--border)] bg-[var(--surface-1)] hover:bg-[var(--surface-2)]"
             >
-              <ArrowUpDown className="h-4 w-4" />
+              <ArrowUpDown className="h-3.5 w-3.5" />
               {sortOrder === "desc" ? "Newest First" : "Oldest First"}
             </Button>
 
@@ -570,9 +575,9 @@ export const ChapterList = React.memo(function ChapterList({
               size="sm"
               onClick={refreshChapterTable}
               disabled={chaptersQ.isFetching}
-              className="gap-2"
+              className="gap-1.5 border-[var(--border)] bg-[var(--surface-1)] hover:bg-[var(--surface-2)]"
             >
-              <RefreshCw className={`h-4 w-4 ${chaptersQ.isFetching ? "animate-spin" : ""}`} />
+              <RefreshCw className={`h-3.5 w-3.5 ${chaptersQ.isFetching ? "animate-spin" : ""}`} />
               Refresh
             </Button>
 
@@ -594,17 +599,11 @@ export const ChapterList = React.memo(function ChapterList({
                 }
                 setDownloadModalOpen(true);
               }}
-              title={isVip ? "Download Chapters" : "Download Chapters (VIP)"}
-              aria-label={isVip ? "Download Chapters" : "Download Chapters (VIP)"}
-              className="relative h-9 w-9 rounded-lg border-[var(--border-theme)] bg-[var(--surface-2)] text-foreground hover:bg-primary/15 hover:text-primary transition-colors cursor-pointer"
+              title="Download Chapters Offline"
+              aria-label="Download Chapters Offline"
+              className="relative h-9 w-9 rounded-lg border-[var(--border)] bg-[var(--surface-1)] text-foreground hover:bg-[var(--surface-2)] transition-colors cursor-pointer"
             >
               <DownloadSvgIcon className="h-4 w-4" />
-              {!isVip && (
-                <Crown
-                  className="absolute -top-1 -right-1 h-3 w-3 rounded-full bg-[var(--surface-1)] p-0.5"
-                  style={{ color: "var(--accent-highlight)" }}
-                />
-              )}
             </Button>
 
             {canManage && (
@@ -613,9 +612,9 @@ export const ChapterList = React.memo(function ChapterList({
                 size="sm"
                 onClick={() => setLiveCreateOpen(true)}
                 title="Add New Chapter Live (Admin)"
-                className="gap-2 border-purple-500/50 bg-purple-950/20 text-purple-400 hover:bg-purple-950/40 transition-all cursor-pointer font-bold shadow-sm"
+                className="gap-1.5 border-[var(--accent-border)] bg-[var(--accent-soft)] text-foreground hover:bg-primary hover:text-primary-foreground transition-all cursor-pointer font-semibold shadow-sm"
               >
-                <Plus className="h-4 w-4 text-purple-400" />
+                <Plus className="h-4 w-4" />
                 <span className="text-xs">Add Chapter</span>
               </Button>
             )}
@@ -623,8 +622,8 @@ export const ChapterList = React.memo(function ChapterList({
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
-          {/* atsu.moe Chapters | Volumes Segmented Switcher */}
-          <div className="inline-flex items-center rounded-xl border border-white/10 bg-[#141419] p-1">
+          {/* Chapters | Volumes Segmented Switcher */}
+          <div className="inline-flex items-center rounded-xl border border-[var(--border)] bg-[var(--surface-1)] p-1">
             {(["chapters", "volumes"] as const).map((mode) => (
               <button
                 key={mode}
@@ -632,8 +631,8 @@ export const ChapterList = React.memo(function ChapterList({
                 onClick={() => setViewMode(mode)}
                 className={`rounded-lg px-3.5 py-1.5 type-control font-semibold capitalize cursor-pointer transition-colors ${
                   viewMode === mode
-                    ? "bg-white/14 text-white shadow-sm"
-                    : "text-neutral-400 hover:text-white"
+                    ? "bg-[var(--surface-2)] text-foreground shadow-sm border border-[var(--border)]"
+                    : "text-muted-foreground hover:text-foreground"
                 }`}
               >
                 {mode}
@@ -656,8 +655,8 @@ export const ChapterList = React.memo(function ChapterList({
                 onClick={() => setReadFilter(f.id)}
                 className={`shrink-0 rounded-full border px-3.5 py-1.5 type-control font-medium tabular-nums cursor-pointer transition-colors ${
                   readFilter === f.id
-                    ? "border-purple-500/55 bg-purple-500/20 text-purple-100"
-                    : "border-white/10 bg-[#141419] text-neutral-400 hover:text-white"
+                    ? "border-[var(--accent-border)] bg-[var(--accent-soft)] text-foreground font-semibold"
+                    : "border-[var(--border)] bg-[var(--surface-1)] text-muted-foreground hover:text-foreground"
                 }`}
               >
                 {f.label}
@@ -667,13 +666,13 @@ export const ChapterList = React.memo(function ChapterList({
         </div>
 
         <div className="relative">
-          <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400 stroke-[1.8]" />
+          <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground stroke-[1.8]" />
           <Input
             type="text"
             placeholder="Search chapters by number or title..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-10 h-10 rounded-[4px] bg-surface-1/90 border border-hairline focus:border-purple-500 focus:ring-1 focus:ring-purple-500/30 text-white placeholder:text-neutral-500 type-control transition-all"
+            className="pl-10 h-10 rounded-xl bg-[var(--surface-1)] border border-[var(--border)] focus:border-primary focus:ring-1 focus:ring-primary/30 text-foreground placeholder:text-muted-foreground type-control transition-all"
           />
         </div>
       </div>
@@ -1099,7 +1098,7 @@ export const ChapterList = React.memo(function ChapterList({
 
           {/* Pagination */}
           {totalPages > 1 && (
-            <div className="mt-3 flex flex-col items-center justify-between gap-4 rounded-lg border border-border/40 bg-card px-4 py-4 sm:flex-row md:mt-0 md:rounded-t-none md:border-t-0">
+            <div data-no-snow className="mt-3 flex flex-col items-center justify-between gap-4 rounded-lg border border-border/40 bg-card px-4 py-4 sm:flex-row md:mt-0 md:rounded-t-none md:border-t-0">
               <p className="type-control tabular-nums text-muted-foreground">
                 Showing <span className="font-semibold text-foreground">{(currentPage - 1) * ITEMS_PER_PAGE + 1}</span> to{" "}
                 <span className="font-semibold text-foreground">

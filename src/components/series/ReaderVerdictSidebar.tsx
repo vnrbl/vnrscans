@@ -356,7 +356,7 @@ export function ReaderVerdictSidebar({
             <h3 className="text-lg font-extrabold tracking-tight text-foreground">Reader verdict</h3>
             <span
               className="rounded-full border border-[var(--border)] bg-[var(--surface-2)] px-2 py-0.5 text-[10px] font-mono text-[var(--muted-foreground)]"
-              title="All star ratings (1★=2/10 .. 5★=10/10) and written reviews share a unified 1–10 scale"
+              title="All quick scores and written reviews share a unified 1–10 numeric scale"
             >
               1–10 scale ·{" "}
               {totalRatings === 0

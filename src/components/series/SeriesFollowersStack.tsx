@@ -164,7 +164,10 @@ export function SeriesFollowersStack({
 
   return (
     <>
-      <div className={cn("inline-flex items-center gap-2 flex-wrap text-xs font-sans", className)}>
+      <div
+        data-no-snow
+        className={cn("inline-flex items-center gap-2 flex-wrap text-xs font-sans", className)}
+      >
         {showText && (
           <span className="text-[var(--text-muted)] font-medium select-none">
             Followed by
