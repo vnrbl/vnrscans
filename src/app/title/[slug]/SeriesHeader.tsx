@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { FormattedText } from "@/components/FormattedText";
 import { ExternalTrackerLogos } from "@/components/series/ExternalTrackerLogos";
+import { SeriesOriginFlag } from "@/components/series/SeriesOriginFlag";
 import { formatAppDate } from "@/lib/date";
 
 /* ------------------------------------------------------------------ */
@@ -264,18 +265,22 @@ export const SeriesHeader = React.memo(function SeriesHeader({
         )}
       </div>
 
-      {/* 4. atsu.moe 5-Column Horizontal Key-Value Metadata Row (Desktop sm+) */}
+      {/* 4. atsu.moe Horizontal Key-Value Metadata Row (Desktop sm+) */}
       <div
         data-no-snow
         className="hidden sm:block border-b border-[var(--border-subtle)] pb-3.5"
       >
-        <div className="grid grid-cols-3 lg:grid-cols-5 gap-4 text-left">
+        <div className="grid grid-cols-3 lg:grid-cols-6 gap-4 text-left">
           <div className="min-w-0">
             <div className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
-              Type
+              Origin
             </div>
-            <div className="mt-0.5 text-[13px] font-medium text-foreground capitalize truncate">
-              {s.type || "Manhwa"}
+            <div className="mt-1 flex items-center">
+              <SeriesOriginFlag
+                type={s.type}
+                alternativeTitles={s.alternative_titles}
+                size="sm"
+              />
             </div>
           </div>
 
@@ -301,11 +306,24 @@ export const SeriesHeader = React.memo(function SeriesHeader({
             <div className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
               Author
             </div>
-            <div className="mt-0.5 text-[13px] font-medium text-foreground truncate">
+            <div className="mt-0.5 text-[13px] font-medium text-foreground truncate" title={authors.join(", ")}>
               {authors.length > 0
                 ? authors.join(", ")
                 : artists.length > 0
                   ? artists.join(", ")
+                  : "Studio Staff"}
+            </div>
+          </div>
+
+          <div className="min-w-0">
+            <div className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
+              Artist
+            </div>
+            <div className="mt-0.5 text-[13px] font-medium text-foreground truncate" title={artists.join(", ")}>
+              {artists.length > 0
+                ? artists.join(", ")
+                : authors.length > 0
+                  ? authors.join(", ")
                   : "Studio Staff"}
             </div>
           </div>
@@ -320,7 +338,7 @@ export const SeriesHeader = React.memo(function SeriesHeader({
                 onClick={() => setShowOtherNames((v) => !v)}
                 className="mt-0.5 inline-flex items-center gap-1 text-[13px] font-medium text-foreground hover:text-primary cursor-pointer transition-colors"
               >
-                <span>{showOtherNames ? "Hide" : "Show all"}</span>
+                <span>{showOtherNames ? "Hide" : `Show (${altNamesList.length})`}</span>
                 {showOtherNames ? (
                   <ChevronUp className="h-3.5 w-3.5 text-[var(--text-muted)]" />
                 ) : (
@@ -344,6 +362,32 @@ export const SeriesHeader = React.memo(function SeriesHeader({
               </span>
             ))}
           </div>
+        )}
+      </div>
+
+      {/* Mobile Compact Series Metadata + Genre Strip */}
+      <div
+        data-no-snow
+        className="sm:hidden flex flex-wrap items-center gap-x-3 gap-y-1 border-y border-[var(--border-subtle)] py-2 text-xs text-[var(--text-secondary)]"
+      >
+        <span>
+          Status: <strong className="text-foreground font-medium">{statusLabel(s.status || "ongoing")}</strong>
+        </span>
+        {s.release_year && (
+          <>
+            <span aria-hidden="true" className="text-[var(--text-muted)]">·</span>
+            <span className="tabular-nums">
+              Year: <strong className="text-foreground font-medium">{s.release_year}</strong>
+            </span>
+          </>
+        )}
+        {artists.length > 0 && (
+          <>
+            <span aria-hidden="true" className="text-[var(--text-muted)]">·</span>
+            <span className="truncate">
+              Art: <strong className="text-foreground font-medium">{artists[0]}</strong>
+            </span>
+          </>
         )}
       </div>
 

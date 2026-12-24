@@ -100,9 +100,10 @@ export const ChapterList = React.memo(function ChapterList({
   initialChaptersData,
 }: ChapterListProps) {
   const { user } = useAuth();
-  const { isVip } = useVipAccess();
+  const { isVip, isLoading: vipLoading } = useVipAccess();
   const { isAdmin, isMod, isUploader } = useIsAdmin();
   const canManage = isAdmin || isMod || isUploader;
+  const hasOfflineVipAccess = isVip || isAdmin;
   const qc = useQueryClient();
   const { settings } = useReaderSettings();
 
@@ -394,7 +395,12 @@ export const ChapterList = React.memo(function ChapterList({
       return;
     }
 
-    if (!isVip) {
+    if (vipLoading && user) {
+      toast.info("Verifying your account access...");
+      return;
+    }
+
+    if (!hasOfflineVipAccess) {
       toast.error("Offline chapter downloads require VIP", {
         description: "Upgrade from $1/mo to save chapters offline and read anywhere.",
         action: {
@@ -585,7 +591,11 @@ export const ChapterList = React.memo(function ChapterList({
               variant="outline"
               size="icon"
               onClick={() => {
-                if (!isVip) {
+                if (vipLoading && user) {
+                  toast.info("Verifying your account access...");
+                  return;
+                }
+                if (!hasOfflineVipAccess) {
                   toast.error("Batch offline downloads require VIP", {
                     description: "Upgrade from $1/mo to unlock offline chapter downloads.",
                     action: {

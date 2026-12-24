@@ -216,7 +216,7 @@ export async function fetchMyVipStatus(userId: string): Promise<MyVipStatus> {
   if (!isSupabaseConfigured() || !userId) {
     return { isVip: false, vipTier: null, vipExpiresAt: null, subscriptions: [] };
   }
-  const [profRes, subsRes] = await Promise.all([
+  const [profRes, subsRes, rolesRes] = await Promise.all([
     supabase
       .from("profiles")
       .select("is_vip, vip_tier, vip_expires_at")
@@ -228,13 +228,42 @@ export async function fetchMyVipStatus(userId: string): Promise<MyVipStatus> {
       .eq("user_id", userId)
       .order("created_at", { ascending: false })
       .limit(10),
+    supabase
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", userId),
   ]);
 
+  const subscriptions = (subsRes.data ?? []) as VipSubscription[];
+  const isAdminRole = (rolesRes.data ?? []).some((r: any) => r?.role === "admin");
+  const activeSub = subscriptions.find((sub) => {
+    if (sub.status !== "active") return false;
+    if (sub.billing_cycle === "lifetime" || !sub.expires_at) return true;
+    const ts = new Date(sub.expires_at).getTime();
+    return Number.isFinite(ts) && ts > Date.now();
+  });
+
+  const profExpiresAt = profRes.data?.vip_expires_at ?? null;
+  const profValid = Boolean(
+    profRes.data?.is_vip &&
+      (!profExpiresAt || new Date(profExpiresAt).getTime() > Date.now())
+  );
+
+  const isVip = Boolean(isAdminRole || profValid || activeSub);
+  const vipTier =
+    profRes.data?.vip_tier ??
+    activeSub?.plan_id ??
+    (isAdminRole ? "founder" : null);
+  const vipExpiresAt =
+    isAdminRole || activeSub?.billing_cycle === "lifetime"
+      ? null
+      : (profExpiresAt ?? activeSub?.expires_at ?? null);
+
   return {
-    isVip: Boolean(profRes.data?.is_vip),
-    vipTier: profRes.data?.vip_tier ?? null,
-    vipExpiresAt: profRes.data?.vip_expires_at ?? null,
-    subscriptions: (subsRes.data ?? []) as VipSubscription[],
+    isVip,
+    vipTier: isVip ? vipTier : null,
+    vipExpiresAt: isVip ? vipExpiresAt : null,
+    subscriptions,
   };
 }
 

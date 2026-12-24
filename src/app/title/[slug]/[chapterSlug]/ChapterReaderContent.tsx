@@ -225,9 +225,28 @@ export default function Reader({
   const [liveEditOpen, setLiveEditOpen] = useState(false);
   const [liveCreateOpen, setLiveCreateOpen] = useState(false);
   const [atsuSettingsOpen, setAtsuSettingsOpen] = useState(false);
+  const [novelSettingsOpen, setNovelSettingsOpen] = useState(false);
   const [activePageIndex, setActivePageIndex] = useState(0);
   const [scrollPercent, setScrollPercent] = useState(0);
   const visitedPagesRef = useRef<Set<number>>(new Set([0]));
+  const cancelPendingPagedTapRef = useRef<(() => void) | null>(null);
+  const readerPointerDownRef = useRef<{
+    id: number;
+    x: number;
+    y: number;
+    time: number;
+  } | null>(null);
+  const lastReaderTouchTapRef = useRef<{ x: number; y: number; time: number } | null>(null);
+  const lastTouchDoubleTapAtRef = useRef<number>(0);
+
+  const isInteractiveReaderTarget = useCallback((target: EventTarget | null): boolean => {
+    if (!(target instanceof Element)) return false;
+    return Boolean(
+      target.closest(
+        "a, input, textarea, select, label, [role='dialog'], [data-reader-overlay], [data-reader-interactive], #comments-section, button:not([data-paged-nav-zone])"
+      )
+    );
+  }, []);
 
   // Track vertical reading scroll percentage for AtsuReaderHud progress pill & edge bar
   useEffect(() => {
@@ -1395,57 +1414,67 @@ export default function Reader({
   return (
     <div
       ref={readerWrapperRef}
-      style={{ backgroundColor: isNovel ? undefined : "var(--reader-canvas-bg)" }}
+      data-reader-canvas
+      style={{
+        backgroundColor: isNovel ? undefined : "var(--reader-canvas-bg)",
+        touchAction: "pan-x pan-y",
+      }}
+      onPointerDownCapture={(e) => {
+        if (e.pointerType !== "touch" && e.pointerType !== "pen") return;
+        readerPointerDownRef.current = {
+          id: e.pointerId,
+          x: e.clientX,
+          y: e.clientY,
+          time: performance.now(),
+        };
+      }}
+      onPointerUpCapture={(e) => {
+        if (e.pointerType !== "touch" && e.pointerType !== "pen") return;
+        const down = readerPointerDownRef.current;
+        readerPointerDownRef.current = null;
+        if (!down || down.id !== e.pointerId) return;
+        const now = performance.now();
+        if (now - down.time > 380 || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 22) {
+          return;
+        }
+        if (isInteractiveReaderTarget(e.target)) return;
+        const prevTap = lastReaderTouchTapRef.current;
+        if (
+          prevTap &&
+          now - prevTap.time <= 340 &&
+          Math.hypot(e.clientX - prevTap.x, e.clientY - prevTap.y) <= 60
+        ) {
+          lastReaderTouchTapRef.current = null;
+          lastTouchDoubleTapAtRef.current = Date.now();
+          cancelPendingPagedTapRef.current?.();
+          if (isNovel) setNovelSettingsOpen((v) => !v);
+          else setAtsuSettingsOpen((v) => !v);
+        } else {
+          lastReaderTouchTapRef.current = { x: e.clientX, y: e.clientY, time: now };
+        }
+      }}
+      onDoubleClick={(e) => {
+        if (Date.now() - lastTouchDoubleTapAtRef.current < 500) return;
+        if (isInteractiveReaderTarget(e.target)) return;
+        cancelPendingPagedTapRef.current?.();
+        if (!isNovel && typeof window !== "undefined") {
+          window.getSelection?.()?.removeAllRanges();
+        }
+        if (isNovel) setNovelSettingsOpen((v) => !v);
+        else setAtsuSettingsOpen((v) => !v);
+      }}
       className={`min-h-screen w-full max-w-full overflow-x-clip ${
         isNovel ? "bg-background" : ""
       } ${isFullscreen && isPseudoFullscreenRef.current ? "reader-fullscreen-wrapper" : ""} ${
-        !isNovel && settings.hideCursorWhileReading && !atsuSettingsOpen && !controlsVisible
+        !isNovel && settings.hideCursorWhileReading && !atsuSettingsOpen
           ? "cursor-none"
           : ""
       }`}
     >
-      {/* Top Bar - Auto-hide */}
-      <div
-        data-reader-topbar
-        className={`sticky top-0 z-30 w-full transition-transform duration-300 ${
-          controlsVisible && (!settings.hideControls || atsuSettingsOpen)
-            ? "translate-y-0"
-            : "-translate-y-full"
-        }`}
-      >
-        <ReaderTopBar
-          title={distinctSequenceTitle}
-          seriesTitle={c.series?.title ?? ""}
-          seriesSlug={c.series?.slug ?? ""}
-          isNovel={isNovel}
-          allChapters={navChapters}
-          currentChapterSlug={getCleanChapterSlug(c)}
-          alternateGroups={uniqueAlternateGroups}
-          currentGroup={activeScanlationGroup ? canonicalScanlationGroup(activeScanlationGroup) : null}
-          currentFilter={currentFilter}
-          onCycleFilter={cycleFilter}
-          focusMode={settings.focusMode}
-          onToggleFocusMode={() => {
-            const nextFocus = !settings.focusMode;
-            updateSettings({ focusMode: nextFocus });
-            toast.info(
-              nextFocus
-                ? "Focus Mode On — reactions, comments & clutter hidden"
-                : "Focus Mode Off",
-              { duration: 1400 }
-            );
-          }}
-          isDownloading={isDownloading}
-          downloadProgress={downloadProgress}
-          isDownloaded={isDownloaded}
-          onDownload={handleDownload}
-          isSampleChapter={!manifestReport.isEligibleForPaidDownload}
-          canManage={canManage}
-          onLiveEdit={() => setLiveEditOpen(true)}
-          onLiveCreate={() => setLiveCreateOpen(true)}
-          onOpenSettings={() => setAtsuSettingsOpen(true)}
-        />
-      </div>
+      {/* Screen-reader-only h1 for accessibility & SEO — zero visible chrome at top of screen */}
+      <h1 className="sr-only">
+        Read {c.series?.title ?? ""} {distinctSequenceTitle} Online Free
+      </h1>
 
 
 
@@ -1513,32 +1542,6 @@ export default function Reader({
                   </span>
                 </div>
               )}
-              {manifestReport.status !== "ready" && !settings.focusMode && (
-                <div
-                  role="status"
-                  data-testid="chapter-manifest-banner"
-                  className="mx-auto my-2.5 max-w-3xl px-3"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-400/35 bg-amber-950/35 px-3.5 py-2.5 text-xs text-amber-100">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span className="shrink-0 rounded-full border border-amber-400/45 bg-amber-500/20 px-2 py-0.5 text-[10px] font-mono font-bold uppercase tracking-wider text-amber-200">
-                        {manifestReport.badgeLabel || "Sample Preview"}
-                      </span>
-                      <span className="leading-snug text-amber-100/90">
-                        {manifestReport.readerNotice}
-                      </span>
-                    </div>
-                    {canManage && (
-                      <NextLink
-                        href={`/admin/upload?series=${encodeURIComponent(seriesSlug)}`}
-                        className="shrink-0 rounded-lg border border-amber-300/35 bg-amber-500/15 hover:bg-amber-500/25 px-2.5 py-1 text-[11px] font-semibold text-amber-100 transition-colors"
-                      >
-                        Upload Real Scans →
-                      </NextLink>
-                    )}
-                  </div>
-                </div>
-              )}
               {isNovel ? (
             <NovelView
               content={c.novel_content ?? ""}
@@ -1569,6 +1572,8 @@ export default function Reader({
               chapterSlug={getCleanChapterSlug(c)}
               illustrations={pagesQ.data?.map((p: any) => p.image_url) ?? []}
               allChapters={navChapters}
+              settingsOpen={novelSettingsOpen}
+              onSettingsOpenChange={setNovelSettingsOpen}
             />
           ) : (
             <ImageView
@@ -1601,14 +1606,44 @@ export default function Reader({
               chapterSlug={getCleanChapterSlug(c)}
               activePageIndex={activePageIndex}
               onActivePageChange={setActivePageIndex}
+              registerCancelPagedTap={(fn) => {
+                cancelPendingPagedTapRef.current = fn;
+              }}
             />
+          )}
+          {manifestReport.status !== "ready" && !settings.focusMode && (
+            <div
+              role="status"
+              data-reader-interactive="true"
+              data-testid="chapter-manifest-banner"
+              className="mx-auto my-4 max-w-3xl px-3"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-400/35 bg-amber-950/35 px-3.5 py-2.5 text-xs text-amber-100">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="shrink-0 rounded-full border border-amber-400/45 bg-amber-500/20 px-2 py-0.5 text-[10px] font-mono font-bold uppercase tracking-wider text-amber-200">
+                    {manifestReport.badgeLabel || "Sample Preview"}
+                  </span>
+                  <span className="leading-snug text-amber-100/90">
+                    {manifestReport.readerNotice}
+                  </span>
+                </div>
+                {canManage && (
+                  <NextLink
+                    href={`/admin/upload?series=${encodeURIComponent(seriesSlug)}`}
+                    className="shrink-0 rounded-lg border border-amber-300/35 bg-amber-500/15 hover:bg-amber-500/25 px-2.5 py-1 text-[11px] font-semibold text-amber-100 transition-colors"
+                  >
+                    Upload Real Scans →
+                  </NextLink>
+                )}
+              </div>
+            </div>
           )}
         </>
       )}
     </div>
   </div>
 
-      {/* Unified atsu.moe In-Reader Settings HUD for Manga/Manhwa Chapters */}
+      {/* Unified atsu.moe In-Reader Settings Drawer (Opened via Double-Tap on screen area or S key) */}
       {!isNovel && (
         <>
           <AtsuReaderHud
@@ -1619,6 +1654,14 @@ export default function Reader({
             chapterNumber={c.chapter_number}
             totalChapters={navChapters.length}
             currentChapterIndex={currentChapterSeqIndex}
+            allChapters={navChapters}
+            currentChapterSlug={getCleanChapterSlug(c)}
+            onSelectChapter={(targetChSlug) =>
+              navigate({
+                to: "/title/$titleSlug/$chapterSlug",
+                params: { titleSlug: seriesSlug, chapterSlug: getCleanChapterSlug(targetChSlug) },
+              })
+            }
             hasPrev={!!prev}
             hasNext={!!next}
             onPrevChapter={() =>
@@ -1656,14 +1699,21 @@ export default function Reader({
               pagesQ.refetch();
               toast.info("Reloading chapter pages…", { duration: 1200 });
             }}
+            isDownloading={isDownloading}
+            downloadProgress={downloadProgress}
+            isDownloaded={isDownloaded}
+            onDownload={handleDownload}
+            canManage={canManage}
+            onLiveEdit={() => setLiveEditOpen(true)}
+            onLiveCreate={() => setLiveCreateOpen(true)}
           />
 
-          {/* Quick Chapters Drawer triggered from Reader Dock / Mobile Bottom Bar */}
+          {/* Quick Chapters Drawer triggered from Reader Settings */}
           {showChapters && (
             <div
               data-reader-overlay
               data-no-snow
-              className="fixed inset-x-3 bottom-16 md:inset-x-auto md:bottom-auto md:right-16 md:top-16 z-[65] md:w-80 max-h-[65vh] md:max-h-[70vh] overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] shadow-2xl"
+              className="fixed inset-x-3 bottom-6 md:inset-x-auto md:bottom-auto md:right-6 md:top-16 z-[65] md:w-80 max-h-[65vh] md:max-h-[70vh] overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] shadow-2xl"
             >
               <div className="sticky top-0 flex items-center justify-between border-b border-[var(--border)] bg-[var(--surface-1)]/98 px-4 py-3">
                 <span className="text-sm font-bold text-foreground">Chapters ({navChapters.length})</span>
@@ -1708,142 +1758,9 @@ export default function Reader({
         </>
       )}
 
-      {/* Legacy Floating Controls Sidebar (Novel reader only — manga uses AtsuReaderHud) */}
-      {isNovel && (
-        <div
-          data-reader-floating
-          className={`transition-opacity duration-300 ${
-            controlsVisible ? "opacity-100" : "opacity-0 pointer-events-none"
-          }`}
-        >
-          <FloatingControls
-            isFullscreen={isFullscreen}
-            toggleFullscreen={toggleFullscreen}
-            hasPrev={!!prev}
-            hasNext={!!next}
-            onPrev={() =>
-              prev &&
-              navigate({
-                to: "/title/$titleSlug/$chapterSlug",
-                params: { titleSlug: seriesSlug, chapterSlug: getCleanChapterSlug(prev) },
-              })
-            }
-            onNext={() => {
-              saveCompletion();
-              if (next) {
-                navigate({
-                  to: "/title/$titleSlug/$chapterSlug",
-                  params: { titleSlug: seriesSlug, chapterSlug: getCleanChapterSlug(next) },
-                });
-              }
-            }}
-            seriesSlug={seriesSlug}
-            allChapters={navChapters}
-            currentChapterSlug={getCleanChapterSlug(chapterSlug)}
-            chapterId={c.id}
-            seriesId={c.series_id}
-            seriesTitle={c.series?.title ?? ""}
-            showChapters={showChapters}
-            setShowChapters={setShowChapters}
-            showSpeedControl={showSpeedControl}
-            setShowSpeedControl={setShowSpeedControl}
-            canManage={canManage}
-            onLiveEdit={() => setLiveEditOpen(true)}
-            onLiveCreate={() => setLiveCreateOpen(true)}
-          />
-        </div>
-      )}
-
-      {/* Unified Mobile Bottom Dock (Single clean bar with inline progress — zero collision) */}
-      <nav
-        data-reader-bottomnav
-        data-no-snow
-        className={`fixed bottom-0 left-0 right-0 z-30 border-t border-[var(--border)] bg-[var(--surface-1)]/96 backdrop-blur-md md:hidden transition-transform duration-300 pb-[max(0.5rem,env(safe-area-inset-bottom,0px))] shadow-2xl ${
-          controlsVisible && (!settings.hideControls || atsuSettingsOpen)
-            ? "translate-y-0"
-            : "translate-y-full"
-        }`}
-      >
-        <div className="w-full max-w-md mx-auto flex items-center justify-between gap-2 px-3 py-2">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={!prev}
-            onClick={() =>
-              prev &&
-              navigate({
-                to: "/title/$titleSlug/$chapterSlug",
-                params: { titleSlug: seriesSlug, chapterSlug: getCleanChapterSlug(prev) },
-              })
-            }
-            className="shrink-0 h-9 px-3 text-xs font-semibold rounded-full border-[var(--border)] bg-[var(--surface-2)] text-foreground hover:bg-[var(--accent-soft)]"
-          >
-            <ChevronLeft className="h-4 w-4 mr-0.5" />
-            Prev
-          </Button>
-
-          <div className="flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface-2)]/90 px-1.5 py-1 min-w-0">
-            {!isNovel && (
-              <button
-                type="button"
-                onClick={() => setShowChapters((s) => !s)}
-                title="Chapters & Reading Progress"
-                aria-label="Open chapters list"
-                className="inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold text-foreground hover:bg-[var(--accent-soft)] cursor-pointer transition-colors tabular-nums"
-              >
-                <List className="h-3.5 w-3.5 text-primary shrink-0" />
-                <span className="truncate">
-                  Ch. {c.chapter_number}
-                  {" · "}
-                  {settings.readingMode === "webtoon"
-                    ? `${Math.max(0, Math.min(100, Math.round(scrollPercent)))}%`
-                    : `${Math.min(Math.max(1, pagesQ.data?.length || 1), activePageIndex + 1)}/${Math.max(1, pagesQ.data?.length || 1)}`}
-                </span>
-              </button>
-            )}
-            {!isNovel && (
-              <button
-                type="button"
-                onClick={() => setAtsuSettingsOpen(true)}
-                title="Reader Settings"
-                aria-label="Open reader settings"
-                className="grid h-7 w-7 place-items-center rounded-full bg-[var(--accent-soft)] border border-[var(--accent-border)] text-foreground hover:bg-primary hover:text-primary-foreground cursor-pointer transition-colors shrink-0"
-              >
-                <Settings className="h-3.5 w-3.5" />
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={toggleFullscreen}
-              title={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
-              aria-label="Toggle fullscreen"
-              className="grid h-7 w-7 place-items-center rounded-full text-muted-foreground hover:bg-[var(--surface-1)] hover:text-foreground cursor-pointer transition-colors shrink-0"
-            >
-              {isFullscreen ? <Minimize className="h-3.5 w-3.5" /> : <Maximize className="h-3.5 w-3.5" />}
-            </button>
-          </div>
-
-          <Button
-            size="sm"
-            disabled={!next}
-            onClick={() =>
-              next &&
-              navigate({
-                to: "/title/$titleSlug/$chapterSlug",
-                params: { titleSlug: seriesSlug, chapterSlug: getCleanChapterSlug(next) },
-              })
-            }
-            className="shrink-0 h-9 px-3 text-xs font-semibold rounded-full bg-primary hover:opacity-90 text-primary-foreground"
-          >
-            Next
-            <ChevronRight className="h-4 w-4 ml-0.5" />
-          </Button>
-        </div>
-      </nav>
-
-      {/* Auto-scroll Speed Control - Mobile only */}
+      {/* Auto-scroll Speed Control - Mobile only (only when actively auto-scrolling) */}
       {isAutoScrolling && (
-        <div data-reader-overlay className="fixed bottom-[calc(4.25rem+env(safe-area-inset-bottom,0px))] left-1/2 z-40 -translate-x-1/2 rounded-full bg-background px-4 py-2 shadow-lg md:hidden">
+        <div data-reader-overlay className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] left-1/2 z-40 -translate-x-1/2 rounded-full bg-background px-4 py-2 shadow-lg md:hidden">
           <div className="flex items-center gap-3">
             <span className="text-xs text-muted-foreground">Speed:</span>
             <div className="flex items-center gap-2">
@@ -1869,9 +1786,7 @@ export default function Reader({
                 +
               </Button>
             </div>
-            {/* Divider */}
             <div className="h-6 w-px bg-border"></div>
-            {/* Pause Button */}
             <Button
               variant="ghost"
               size="sm"
@@ -1884,21 +1799,6 @@ export default function Reader({
           </div>
         </div>
       )}
-
-      {/* Scroll to Top Button - Both Mobile and Desktop */}
-      <button
-        data-reader-overlay
-        onClick={scrollToTop}
-        className={`fixed bottom-20 right-6 z-40 rounded-full bg-primary p-3 text-primary-foreground shadow-lg transition-all duration-300 hover:scale-110 hover:shadow-xl md:bottom-6 ${
-          showScrollTop
-            ? "opacity-100 translate-y-0"
-            : "opacity-0 translate-y-10 pointer-events-none"
-        }`}
-        title="Scroll to top"
-        aria-label="Scroll to top"
-      >
-        <ArrowUp className="h-5 w-5" />
-      </button>
     </div>
   );
 }
@@ -2657,6 +2557,7 @@ function ImageView({
   chapterSlug,
   activePageIndex = 0,
   onActivePageChange,
+  registerCancelPagedTap,
 }: {
   pages?: any[];
   loading: boolean;
@@ -2673,11 +2574,25 @@ function ImageView({
   chapterSlug?: string;
   activePageIndex?: number;
   onActivePageChange?: (idx: number) => void;
+  registerCancelPagedTap?: (cancelFn: () => void) => void;
 }) {
   // ALL HOOKS MUST BE AT THE TOP - BEFORE ANY CONDITIONAL RETURNS
   const { user } = useAuth();
   const { settings, updateSettings } = useReaderSettings();
   const [viewportWidth, setViewportWidth] = useState(1280);
+  const pagedTapTimerRef = useRef<number | null>(null);
+
+  const clearPendingPagedTap = useCallback(() => {
+    if (pagedTapTimerRef.current != null) {
+      window.clearTimeout(pagedTapTimerRef.current);
+      pagedTapTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    registerCancelPagedTap?.(clearPendingPagedTap);
+    return () => clearPendingPagedTap();
+  }, [registerCancelPagedTap, clearPendingPagedTap]);
 
   useEffect(() => {
     const syncViewport = () => setViewportWidth(window.innerWidth);
@@ -2728,24 +2643,6 @@ function ImageView({
   useEffect(() => {
     return () => clearHold();
   }, [clearHold]);
-
-  useEffect(() => {
-    if (settings.focusMode) return;
-    if (typeof window === "undefined") return;
-    try {
-      if (sessionStorage.getItem("vnr-moment-hold-tip")) return;
-      sessionStorage.setItem("vnr-moment-hold-tip", "1");
-      const timer = window.setTimeout(() => {
-        toast.info("Hold any panel in the reader to capture a Moment.", {
-          id: "vnr-moment-hold-tip",
-          duration: 2800,
-        });
-      }, 1400);
-      return () => window.clearTimeout(timer);
-    } catch {
-      return;
-    }
-  }, [settings.focusMode]);
 
   // Resolve ?momentId=<id> and/or #rs=p:<page>;o:<offset> anchors once pages are ready.
   useEffect(() => {
@@ -3299,12 +3196,12 @@ function ImageView({
 
   return (
     <>
-      {/* Top-Docked Continue Where You Left Off Prompt (Zero overlap with bottom pagination/strip) */}
+      {/* Subtle Bottom-Docked Continue Where You Left Off Prompt (Zero UI at top of screen) */}
       {continuePrompt && (
         <div
           data-reader-overlay
           data-no-snow
-          className="fixed top-16 left-1/2 -translate-x-1/2 z-40 animate-in fade-in slide-in-from-top-3 duration-250 pointer-events-auto select-none max-w-[calc(100vw-1.5rem)]"
+          className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 animate-in fade-in slide-in-from-bottom-3 duration-250 pointer-events-auto select-none max-w-[calc(100vw-1.5rem)]"
         >
           <div className="flex items-center gap-1.5 sm:gap-2 px-3 sm:pl-3.5 sm:pr-2 py-2 rounded-full bg-[var(--surface-1)]/96 text-foreground shadow-xl border border-[var(--accent-border)] backdrop-blur-md transition-all">
             <button
@@ -3451,17 +3348,33 @@ function ImageView({
                     );
                   })}
 
-                  {/* Tap Left / Right Invisible Navigation Zones */}
+                  {/* Tap Left / Right Invisible Navigation Zones (220ms deferred so double-tap opens Settings without turning page) */}
                   <button
                     type="button"
+                    data-paged-nav-zone="left"
                     aria-label="Tap left page zone"
-                    onClick={isRtlPaged ? goNextPage : goPrevPage}
+                    onClick={() => {
+                      clearPendingPagedTap();
+                      pagedTapTimerRef.current = window.setTimeout(() => {
+                        pagedTapTimerRef.current = null;
+                        if (isRtlPaged) goNextPage();
+                        else goPrevPage();
+                      }, 220);
+                    }}
                     className="absolute inset-y-0 left-0 w-1/3 cursor-w-resize bg-transparent"
                   />
                   <button
                     type="button"
+                    data-paged-nav-zone="right"
                     aria-label="Tap right page zone"
-                    onClick={isRtlPaged ? goPrevPage : goNextPage}
+                    onClick={() => {
+                      clearPendingPagedTap();
+                      pagedTapTimerRef.current = window.setTimeout(() => {
+                        pagedTapTimerRef.current = null;
+                        if (isRtlPaged) goPrevPage();
+                        else goNextPage();
+                      }, 220);
+                    }}
                     className="absolute inset-y-0 right-0 w-1/3 cursor-e-resize bg-transparent"
                   />
                 </div>
@@ -3469,6 +3382,7 @@ function ImageView({
                 {/* Inline Page Stepper */}
                 <div
                   data-no-snow
+                  data-reader-interactive="true"
                   className="mt-5 flex items-center gap-3 rounded-full border border-[var(--border)] bg-[var(--surface-1)]/95 px-4 py-1.5 text-xs font-mono text-foreground shadow-sm"
                 >
                   <button
@@ -3496,7 +3410,7 @@ function ImageView({
             );
           })()}
 
-          <div className="w-full max-w-3xl mt-6">
+          <div data-reader-interactive="true" className="w-full max-w-3xl mt-6">
             <ChapterNavigation
               hasPrev={hasPrev}
               hasNext={hasNext}
@@ -3557,30 +3471,31 @@ function ImageView({
           {/* Chapter bottom completion anchor - triggers Qi when reaching the end */}
           <div id="chapter-bottom-completion-anchor" className="h-4 w-full" />
 
-          {/* Chapter Navigation Buttons - Above Reactions */}
-          <ChapterNavigation
-            hasPrev={hasPrev}
-            hasNext={hasNext}
-            onPrev={onPrev}
-            onNext={onNext}
-            seriesSlug={seriesSlug}
-          />
+          {/* Chapter Navigation & Reactions - Marked interactive so double-clicking comments won't open Settings */}
+          <div data-reader-interactive="true">
+            <ChapterNavigation
+              hasPrev={hasPrev}
+              hasNext={hasNext}
+              onPrev={onPrev}
+              onNext={onNext}
+              seriesSlug={seriesSlug}
+            />
 
-          {/* Like & Memes Section (hidden in Focus Mode) */}
-          {settings.focusMode ? (
-            <div className="my-4 flex justify-center pb-8">
-              <button
-                type="button"
-                onClick={() => updateSettings({ focusMode: false })}
-                className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] hover:bg-white/[0.12] px-4 py-1.5 text-xs font-semibold text-neutral-200 cursor-pointer transition-colors"
-              >
-                <Eye className="h-3.5 w-3.5" />
-                Exit Focus Mode to view reactions &amp; comments
-              </button>
-            </div>
-          ) : (
-            <ChapterLikeAndMemes chapterId={chapterId} seriesId={seriesId} />
-          )}
+            {settings.focusMode ? (
+              <div className="my-4 flex justify-center pb-8">
+                <button
+                  type="button"
+                  onClick={() => updateSettings({ focusMode: false })}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] hover:bg-white/[0.12] px-4 py-1.5 text-xs font-semibold text-neutral-200 cursor-pointer transition-colors"
+                >
+                  <Eye className="h-3.5 w-3.5" />
+                  Exit Focus Mode to view reactions &amp; comments
+                </button>
+              </div>
+            ) : (
+              <ChapterLikeAndMemes chapterId={chapterId} seriesId={seriesId} />
+            )}
+          </div>
         </div>
       )}
       </div>
@@ -3673,6 +3588,8 @@ function NovelView({
   illustrations = [],
   chapterSlug,
   allChapters = [],
+  settingsOpen,
+  onSettingsOpenChange,
 }: {
   content: string;
   chapterId: string;
@@ -3688,11 +3605,21 @@ function NovelView({
   illustrations?: string[];
   chapterSlug?: string;
   allChapters?: Array<{ id: string; slug: string; chapter_number: number; title?: string | null }>;
+  settingsOpen?: boolean;
+  onSettingsOpenChange?: (open: boolean) => void;
 }) {
   const navigate = useNavigate();
   const { user } = useAuth();
   const [settings, setSettings] = useState<NovelReaderSettings>(DEFAULT_NOVEL_SETTINGS);
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [internalSettingsOpen, setInternalSettingsOpen] = useState(false);
+  const isSettingsOpen = settingsOpen ?? internalSettingsOpen;
+  const setIsSettingsOpen = useCallback(
+    (next: boolean) => {
+      setInternalSettingsOpen(next);
+      onSettingsOpenChange?.(next);
+    },
+    [onSettingsOpenChange]
+  );
   const [scrollProgress, setScrollProgress] = useState(0);
   const [isBookmarked, setIsBookmarked] = useState(false);
 
@@ -4133,12 +4060,12 @@ function NovelView({
         ["--accent-foreground" as any]: "#ffffff",
       }}
     >
-      {/* Top-Docked Continue Where You Left Off Prompt */}
+      {/* Subtle Bottom-Docked Continue Where You Left Off Prompt (Zero UI at top of screen) */}
       {continuePrompt && (
         <div
           data-reader-overlay
           data-no-snow
-          className="fixed top-16 left-1/2 -translate-x-1/2 z-40 animate-in fade-in slide-in-from-top-3 duration-250 pointer-events-auto select-none max-w-[calc(100vw-1.5rem)]"
+          className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 animate-in fade-in slide-in-from-bottom-3 duration-250 pointer-events-auto select-none max-w-[calc(100vw-1.5rem)]"
         >
           <div
             className="flex items-center gap-1.5 sm:gap-2 px-3 sm:pl-3.5 sm:pr-2 py-2 rounded-full text-white shadow-xl border border-white/20 backdrop-blur-md transition-all"
@@ -4174,17 +4101,6 @@ function NovelView({
           </div>
         </div>
       )}
-
-      {/* Top Reading Progress Bar with Selected Accent Color */}
-      <div className="fixed top-0 left-0 w-full h-1 bg-transparent z-40 pointer-events-none">
-        <div
-          className="h-full transition-all duration-150 ease-out"
-          style={{
-            width: `${scrollProgress}%`,
-            backgroundColor: activeAccent.hex,
-          }}
-        />
-      </div>
 
       {/* Dynamic Max-Width Container */}
       <div
@@ -4330,6 +4246,7 @@ function NovelView({
         <div id="chapter-bottom-completion-anchor" className="h-4 w-full" />
 
         <div
+          data-reader-interactive="true"
           className="mt-8 border-t pt-6"
           style={{ borderColor: activeTheme.borderHex }}
         >

@@ -34,6 +34,7 @@ import {
 import { LiveSeriesEditor } from "@/components/admin/LiveSeriesEditor";
 import { ExternalTrackerLogos } from "@/components/series/ExternalTrackerLogos";
 import { SeriesFollowersStack } from "@/components/series/SeriesFollowersStack";
+import { SeriesOriginFlag } from "@/components/series/SeriesOriginFlag";
 import { uploadMediaFile } from "@/lib/media-upload";
 import { revalidateCatalog, seriesCacheTags } from "@/lib/catalog-revalidate";
 import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
@@ -132,9 +133,10 @@ export const SeriesActions = React.memo(function SeriesActions({
   const [localBookmarkStatus, setLocalBookmarkStatus] = React.useState<string>("none");
   const [hasLocalHistory, setHasLocalHistory] = React.useState(false);
 
-  // atsu.moe inline Rate 0-10 input state
-  const [isEditingRate, setIsEditingRate] = React.useState(false);
+  // Direct typeable numeric score input (0–10, zero dropdowns or number lists)
+  const scoreInputId = React.useId();
   const [rateDraft, setRateDraft] = React.useState<string>("");
+  const [rateDirty, setRateDirty] = React.useState(false);
 
   React.useEffect(() => {
     try {
@@ -584,7 +586,8 @@ export const SeriesActions = React.memo(function SeriesActions({
       return clamped;
     },
     onSuccess: (saved) => {
-      setIsEditingRate(false);
+      setRateDirty(false);
+      setRateDraft(saved === null ? "" : String(saved));
       qc.invalidateQueries({ queryKey: ["rating", slug] });
       qc.invalidateQueries({ queryKey: ["series-ratings-summary", seriesId] });
       qc.invalidateQueries({ queryKey: ["reader-verdict", seriesId] });
@@ -624,38 +627,39 @@ export const SeriesActions = React.memo(function SeriesActions({
     setIsGalleryOpen(true);
   };
 
-  const handleOpenRateEditor = () => {
+  React.useEffect(() => {
+    if (!rateDirty) {
+      setRateDraft(myRating.data != null ? String(Number(myRating.data)) : "");
+    }
+  }, [myRating.data, rateDirty]);
+
+  const handleCommitRate = (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
     if (!user) {
-      toast.info("Sign in to rate this series");
+      toast.info("Sign in to score this series");
       return;
     }
-    setRateDraft(myRating.data != null ? String(Number(myRating.data)) : "");
-    setIsEditingRate(true);
-  };
-
-  const handleCommitRate = () => {
-    const trimmed = rateDraft.trim();
+    const trimmed = rateDraft.trim().replace(",", ".");
     if (!trimmed) {
       if (myRating.data != null) rate.mutate(null);
-      else setIsEditingRate(false);
+      else setRateDirty(false);
       return;
     }
     const parsed = Number(trimmed);
-    if (!Number.isFinite(parsed) || parsed < 0.5 || parsed > 10) {
-      toast.error("Enter a rating between 0.5 and 10");
+    if (!Number.isFinite(parsed) || parsed < 0 || parsed > 10) {
+      toast.error("Type a score between 0 and 10");
+      return;
+    }
+    if (parsed === 0) {
+      if (myRating.data != null) rate.mutate(null);
+      else {
+        setRateDraft("");
+        setRateDirty(false);
+      }
       return;
     }
     rate.mutate(parsed);
   };
-
-  const mobileStatusLabel =
-    seriesStatus === "ongoing"
-      ? "Ongoing"
-      : seriesStatus === "completed"
-        ? "Completed"
-        : seriesStatus === "hiatus"
-          ? "Hiatus"
-          : seriesStatus || "Ongoing";
 
   const safeCoverIdx = Math.max(0, Math.min(Math.max(0, allCovers.length - 1), activeCoverIdx));
 
@@ -769,37 +773,28 @@ export const SeriesActions = React.memo(function SeriesActions({
           )}
         </div>
 
-        {/* Mobile-only Title, Author & Clean Stats Lockup beside Cover */}
+        {/* Mobile-only Title, Origin Flag, Author & Clean Stats Lockup beside Cover (No Manhwa/Completed/Year top pills!) */}
         <div className="min-w-0 space-y-1.5 sm:hidden">
-          <div className="flex flex-wrap items-center justify-between gap-1.5">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {seriesType && (
-                <span className="rounded-md border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2 py-0.5 type-meta font-semibold capitalize text-[var(--accent-text)]">
-                  {seriesType}
-                </span>
-              )}
-              <span className="inline-flex items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--surface-1)]/85 px-2 py-0.5 type-meta font-medium text-[var(--text-secondary)]">
-                {seriesStatus === "ongoing" && (
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                )}
-                {mobileStatusLabel}
-              </span>
-              {releaseYear && (
-                <span className="type-meta font-mono tabular-nums text-[var(--text-muted)]">
-                  {releaseYear}
-                </span>
-              )}
+          {seriesRecord && (
+            <div className="flex items-center justify-end">
+              <LiveSeriesEditor series={seriesRecord} slug={slug} />
             </div>
-            {seriesRecord && <LiveSeriesEditor series={seriesRecord} slug={slug} />}
-          </div>
+          )}
 
-          <p
-            aria-hidden="true"
-            style={{ textWrap: "balance" }}
-            className="font-display text-[clamp(1.375rem,5.4vw,1.75rem)] font-bold leading-[1.12] tracking-[-0.015em] text-foreground line-clamp-3"
-          >
-            {title}
-          </p>
+          <div className="flex items-center gap-2 min-w-0">
+            <SeriesOriginFlag
+              type={seriesType}
+              alternativeTitles={alternativeTitles}
+              size="sm"
+            />
+            <p
+              aria-hidden="true"
+              style={{ textWrap: "balance" }}
+              className="font-display text-[clamp(1.375rem,5.4vw,1.75rem)] font-bold leading-[1.12] tracking-[-0.015em] text-foreground line-clamp-3"
+            >
+              {title}
+            </p>
+          </div>
 
           {(authorName || alternativeTitles) && (
             <div className="space-y-0.5">
@@ -1042,83 +1037,81 @@ export const SeriesActions = React.memo(function SeriesActions({
           </div>
         </div>
 
-        {/* 3. atsu.moe Single-Row Inline Rate (0–10) Input Button (Zero stars, zero keypad!) */}
-        <div data-no-snow>
-          {!isEditingRate ? (
-            <button
-              type="button"
-              onClick={handleOpenRateEditor}
-              className="flex h-[42px] w-full items-center justify-between gap-2 rounded-xl border border-[var(--border-default)] bg-[var(--surface-1)] hover:bg-[var(--surface-2)] px-3.5 type-control font-medium text-[var(--text-primary)] transition-colors cursor-pointer"
-              title="Click to rate 0.5–10"
-            >
-              <span>{myRating.data != null ? "Rated" : "Rate"}</span>
-              <span className="inline-flex items-center gap-1.5 font-mono text-xs text-[var(--text-secondary)] tabular-nums">
-                {myRating.data != null ? (
-                  <strong className="text-foreground font-bold">
-                    {Number(myRating.data)}/10
-                  </strong>
-                ) : (
-                  <span className="text-[var(--text-muted)]">0–10</span>
-                )}
-                <Gauge className="h-4 w-4 text-[var(--text-muted)]" />
-              </span>
-            </button>
-          ) : (
-            <div className="flex h-[42px] w-full items-center gap-1.5 rounded-xl border border-[var(--accent-border)] bg-[var(--surface-1)] px-2.5">
-              <input
-                type="number"
-                min={0.5}
-                max={10}
-                step={0.5}
-                autoFocus
-                value={rateDraft}
-                onChange={(e) => setRateDraft(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    handleCommitRate();
-                  } else if (e.key === "Escape") {
-                    setIsEditingRate(false);
-                  }
-                }}
-                placeholder="Rate 0–10"
-                aria-label="Rate series from 0.5 to 10"
-                className="min-w-0 flex-1 bg-transparent px-1 text-sm font-mono text-foreground placeholder:text-[var(--text-muted)] focus:outline-none tabular-nums"
-              />
+        {/* 3. Pure Typeable Numeric Score Input (0–10, zero dropdowns, zero spinner arrows, zero preset number grid!) */}
+        <form
+          data-no-snow
+          onSubmit={handleCommitRate}
+          className="flex h-[42px] w-full items-center justify-between gap-1.5 rounded-xl border border-[var(--border-default)] focus-within:border-[var(--accent-border)] bg-[var(--surface-1)] px-3.5 transition-colors"
+        >
+          <label
+            htmlFor={scoreInputId}
+            className="type-control font-medium text-[var(--text-primary)] select-none cursor-text shrink-0"
+          >
+            Score
+          </label>
+          <div className="flex items-center justify-end gap-1 min-w-0 flex-1">
+            <input
+              id={scoreInputId}
+              name="series_score"
+              type="text"
+              inputMode="decimal"
+              enterKeyHint="done"
+              autoComplete="off"
+              autoCorrect="off"
+              spellCheck={false}
+              maxLength={4}
+              value={rateDraft}
+              onFocus={() => {
+                if (!user) {
+                  toast.info("Sign in to score this series");
+                }
+              }}
+              onChange={(e) => {
+                const cleaned = e.target.value.replace(/[^0-9.,]/g, "");
+                setRateDraft(cleaned);
+                setRateDirty(true);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  if (e.nativeEvent.isComposing || (e as any).keyCode === 229) return;
+                  handleCommitRate();
+                } else if (e.key === "Escape") {
+                  setRateDirty(false);
+                  setRateDraft(myRating.data != null ? String(Number(myRating.data)) : "");
+                  (e.currentTarget as HTMLInputElement).blur();
+                }
+              }}
+              placeholder="—"
+              className="w-[58px] bg-transparent text-right text-xs font-mono font-semibold text-foreground placeholder:text-[var(--text-muted)] placeholder:font-normal focus:outline-none tabular-nums"
+            />
+            <span className="text-xs font-mono text-[var(--text-muted)] select-none shrink-0">
+              /10
+            </span>
+            {rateDirty ? (
               <button
-                type="button"
-                onClick={handleCommitRate}
+                type="submit"
                 disabled={rate.isPending}
-                title="Save rating"
-                aria-label="Save rating"
-                className="grid h-7 w-7 place-items-center rounded-lg bg-primary text-primary-foreground hover:opacity-90 cursor-pointer shrink-0"
+                title="Save score"
+                aria-label="Save score"
+                className="ml-1 grid h-6 w-6 place-items-center rounded-md bg-primary text-primary-foreground hover:opacity-90 cursor-pointer shrink-0"
               >
                 <Check className="h-3.5 w-3.5" />
               </button>
-              {myRating.data != null && (
-                <button
-                  type="button"
-                  onClick={() => rate.mutate(null)}
-                  disabled={rate.isPending}
-                  title="Remove rating"
-                  aria-label="Remove rating"
-                  className="grid h-7 w-7 place-items-center rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-2)] text-[var(--text-muted)] hover:text-destructive cursor-pointer shrink-0"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
-              )}
+            ) : myRating.data != null ? (
               <button
                 type="button"
-                onClick={() => setIsEditingRate(false)}
-                title="Cancel"
-                aria-label="Cancel rating"
-                className="grid h-7 w-7 place-items-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--surface-2)] hover:text-foreground cursor-pointer shrink-0"
+                onClick={() => rate.mutate(null)}
+                disabled={rate.isPending}
+                title="Clear score"
+                aria-label="Clear score"
+                className="ml-1 grid h-6 w-6 place-items-center rounded-md text-[var(--text-muted)] hover:bg-[var(--surface-2)] hover:text-destructive cursor-pointer shrink-0"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
-            </div>
-          )}
-        </div>
+            ) : null}
+          </div>
+        </form>
 
         {/* 4. atsu.moe Avatar-Stack Followers Pill (Icons + Avatars ONLY — zero "Followed by" / "TOP FOLLOWERS" words!) */}
         <SeriesFollowersStack

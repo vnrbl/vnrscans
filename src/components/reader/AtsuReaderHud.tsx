@@ -3,18 +3,24 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
+  ArrowLeft,
   BookOpen,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Download,
   Eye,
   EyeOff,
   Home,
   LayoutGrid,
   List,
+  Loader2,
   Maximize,
   Minimize,
   Monitor,
   MousePointerClick,
+  Pencil,
+  Plus,
   RefreshCw,
   RotateCcw,
   SlidersHorizontal,
@@ -87,6 +93,9 @@ export interface AtsuReaderHudProps {
   chapterNumber: number;
   totalChapters: number;
   currentChapterIndex: number;
+  allChapters?: Array<{ id: string; slug: string; chapter_number: number; title?: string | null }>;
+  currentChapterSlug?: string;
+  onSelectChapter?: (chapterSlug: string) => void;
   hasPrev: boolean;
   hasNext: boolean;
   onPrevChapter: () => void;
@@ -99,6 +108,13 @@ export interface AtsuReaderHudProps {
   onToggleFullscreen: () => void;
   onOpenChapters: () => void;
   onReloadPages: () => void;
+  isDownloading?: boolean;
+  downloadProgress?: number;
+  isDownloaded?: boolean;
+  onDownload?: () => void;
+  canManage?: boolean;
+  onLiveEdit?: () => void;
+  onLiveCreate?: () => void;
 }
 
 type DrawerTab = "layout" | "display" | "filters";
@@ -153,6 +169,9 @@ export function AtsuReaderHud({
   chapterNumber,
   totalChapters,
   currentChapterIndex,
+  allChapters = [],
+  currentChapterSlug,
+  onSelectChapter,
   hasPrev,
   hasNext,
   onPrevChapter,
@@ -165,6 +184,13 @@ export function AtsuReaderHud({
   onToggleFullscreen,
   onOpenChapters,
   onReloadPages,
+  isDownloading,
+  downloadProgress = 0,
+  isDownloaded,
+  onDownload,
+  canManage,
+  onLiveEdit,
+  onLiveCreate,
 }: AtsuReaderHudProps) {
   const { settings, updateSettings } = useReaderSettings();
   const [activeTab, setActiveTab] = useState<DrawerTab>("layout");
@@ -297,370 +323,305 @@ export function AtsuReaderHud({
     toast.success("Reader settings reset to defaults", { duration: 1300 });
   };
 
+  // Nothing floats on top of the screen while reading — double-tap (or S key) opens Settings
+  if (!open) return null;
+
   return (
-    <>
-      {/* Thin Top Edge Progress Bar */}
-      {settings.showProgressBar && (
-        <div
-          data-reader-overlay
-          className="fixed top-0 left-0 right-0 h-[2px] z-[60] pointer-events-none bg-black/20"
-        >
-          <div
-            className="h-full bg-primary transition-[width] duration-150 ease-out"
-            style={{ width: `${computedPct}%` }}
-          />
-        </div>
-      )}
-
-      {/* Desktop Top-Right Compact Floating Dock */}
-      <div
-        data-reader-overlay
-        data-no-snow
-        className={`fixed right-3 top-16 z-40 hidden md:flex flex-col items-center gap-1 rounded-2xl border border-[var(--border)] bg-[var(--surface-1)]/95 backdrop-blur-md p-1.5 shadow-xl transition-opacity duration-200 ${
-          (settings.hideControls || settings.focusMode) && !open
-            ? "opacity-20 hover:opacity-100 focus-within:opacity-100"
-            : "opacity-100"
-        }`}
+    <div
+      data-reader-overlay
+      data-no-snow
+      className="fixed inset-0 z-[70] bg-black/50 backdrop-blur-[2px] flex justify-end"
+      onClick={() => onOpenChange(false)}
+    >
+      <aside
+        data-lenis-prevent
+        onClick={(e) => e.stopPropagation()}
+        className="h-full w-[344px] sm:w-[376px] max-w-[94vw] overflow-y-auto border-l border-[var(--border)] bg-[var(--surface-1)] text-foreground shadow-2xl flex flex-col"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Reader Settings"
       >
-        <button
-          type="button"
-          onClick={() => onOpenChange(!open)}
-          title="Reader Settings (S)"
-          aria-label="Toggle reader settings"
-          className={`grid h-8 w-8 place-items-center rounded-xl cursor-pointer transition-colors ${
-            open
-              ? "bg-primary text-primary-foreground shadow-sm"
-              : "text-muted-foreground hover:bg-[var(--surface-2)] hover:text-foreground"
-          }`}
-        >
-          <SlidersHorizontal className="h-4 w-4" />
-        </button>
+        {/* Sticky Header with Series Return, Progress, Quick Actions & Chapter Switcher */}
+        <div className="sticky top-0 z-10 border-b border-[var(--border)] bg-[var(--surface-1)]/98 backdrop-blur-md px-4 pt-3.5 pb-3 space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <h2 className="text-[15px] font-semibold text-foreground tracking-tight">
+                Reader Settings
+              </h2>
+              <p className="text-xs text-muted-foreground truncate tabular-nums">
+                {sequenceSummary} · {computedPct}% read
+              </p>
+            </div>
+            <div className="flex items-center gap-1 shrink-0">
+              <Link
+                href="/home"
+                title="Reader Home"
+                aria-label="Reader Home"
+                className="grid h-8 w-8 place-items-center rounded-lg border border-[var(--border)] bg-[var(--surface-2)] text-muted-foreground hover:text-foreground transition-colors"
+              >
+                <Home className="h-3.5 w-3.5" />
+              </Link>
+              <button
+                type="button"
+                onClick={handleResetAll}
+                title="Reset reader settings"
+                aria-label="Reset reader settings"
+                className="inline-flex h-8 items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] hover:bg-[var(--accent-soft)] px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground cursor-pointer transition-colors"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span>Reset</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenChange(false)}
+                aria-label="Close settings drawer"
+                className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:bg-[var(--surface-2)] hover:text-foreground cursor-pointer transition-colors"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            const nextFocus = !settings.focusMode;
-            updateSettings({ focusMode: nextFocus });
-            toast.info(
-              nextFocus
-                ? "Focus Mode On — reactions, comments & chrome hidden"
-                : "Focus Mode Off",
-              { duration: 1400 }
-            );
-          }}
-          title={settings.focusMode ? "Exit Focus Mode (Z)" : "Focus Mode (Z)"}
-          aria-label={settings.focusMode ? "Exit Focus Mode" : "Enable Focus Mode"}
-          aria-pressed={settings.focusMode}
-          className={`grid h-8 w-8 place-items-center rounded-xl cursor-pointer transition-colors ${
-            settings.focusMode
-              ? "bg-emerald-600 text-white"
-              : "text-muted-foreground hover:bg-[var(--surface-2)] hover:text-foreground"
-          }`}
-        >
-          {settings.focusMode ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-        </button>
+          {/* Back to Series + Quick Utility Controls */}
+          <div className="flex items-center gap-1.5">
+            <Link
+              href={`/title/${seriesSlug}`}
+              className="inline-flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-2)]/80 hover:bg-[var(--surface-2)] px-2.5 text-xs font-medium text-foreground transition-colors"
+            >
+              <ArrowLeft className="h-3.5 w-3.5 shrink-0 text-primary" />
+              <span className="truncate">{seriesTitle || "Back to Series"}</span>
+            </Link>
 
-        <button
-          type="button"
-          onClick={onOpenChapters}
-          title="Chapters List"
-          aria-label="Open chapters list"
-          className="grid h-8 w-8 place-items-center rounded-xl text-muted-foreground hover:bg-[var(--surface-2)] hover:text-foreground cursor-pointer transition-colors"
-        >
-          <List className="h-4 w-4" />
-        </button>
+            <button
+              type="button"
+              onClick={() => {
+                const nextFocus = !settings.focusMode;
+                updateSettings({ focusMode: nextFocus });
+                toast.info(
+                  nextFocus
+                    ? "Focus Mode On — reactions & comments hidden"
+                    : "Focus Mode Off",
+                  { duration: 1400 }
+                );
+              }}
+              title={settings.focusMode ? "Exit Focus Mode (Z)" : "Focus Mode (Z)"}
+              aria-label="Toggle Focus Mode"
+              className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg border cursor-pointer transition-colors ${
+                settings.focusMode
+                  ? "border-emerald-500/50 bg-emerald-600/20 text-emerald-300"
+                  : "border-[var(--border)] bg-[var(--surface-2)] text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {settings.focusMode ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+            </button>
 
-        <button
-          type="button"
-          onClick={onToggleFullscreen}
-          title={isFullscreen ? "Exit Fullscreen (F)" : "Fullscreen (F)"}
-          aria-label="Toggle fullscreen"
-          className="grid h-8 w-8 place-items-center rounded-xl text-muted-foreground hover:bg-[var(--surface-2)] hover:text-foreground cursor-pointer transition-colors"
-        >
-          {isFullscreen ? <Minimize className="h-4 w-4" /> : <Maximize className="h-4 w-4" />}
-        </button>
+            <button
+              type="button"
+              onClick={onToggleFullscreen}
+              title={isFullscreen ? "Exit Fullscreen (F)" : "Fullscreen (F)"}
+              aria-label="Toggle Fullscreen"
+              className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-[var(--border)] bg-[var(--surface-2)] text-muted-foreground hover:text-foreground cursor-pointer transition-colors"
+            >
+              {isFullscreen ? <Minimize className="h-3.5 w-3.5" /> : <Maximize className="h-3.5 w-3.5" />}
+            </button>
 
-        <Link
-          href={`/title/${seriesSlug}`}
-          title="Series Details"
-          aria-label="Back to series details"
-          className="grid h-8 w-8 place-items-center rounded-xl text-muted-foreground hover:bg-[var(--surface-2)] hover:text-foreground transition-colors"
-        >
-          <BookOpen className="h-4 w-4" />
-        </Link>
+            {onDownload && (
+              <button
+                type="button"
+                onClick={onDownload}
+                disabled={isDownloading || isDownloaded}
+                title={isDownloaded ? "Saved Offline" : `Save Offline${isDownloading ? ` (${downloadProgress}%)` : ""}`}
+                aria-label="Save Chapter Offline"
+                className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg border cursor-pointer transition-colors ${
+                  isDownloaded
+                    ? "border-emerald-500/50 bg-emerald-950/35 text-emerald-400"
+                    : "border-[var(--border)] bg-[var(--surface-2)] text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {isDownloading ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
+                ) : isDownloaded ? (
+                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+                ) : (
+                  <Download className="h-3.5 w-3.5" />
+                )}
+              </button>
+            )}
 
-        <Link
-          href="/home"
-          title="Reader Home"
-          aria-label="Go home"
-          className="grid h-8 w-8 place-items-center rounded-xl text-muted-foreground hover:bg-[var(--surface-2)] hover:text-foreground transition-colors"
-        >
-          <Home className="h-4 w-4" />
-        </Link>
+            <button
+              type="button"
+              onClick={onReloadPages}
+              title="Reload Pages"
+              aria-label="Reload Pages"
+              className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-[var(--border)] bg-[var(--surface-2)] text-muted-foreground hover:text-foreground cursor-pointer transition-colors"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+            </button>
+          </div>
 
-        <button
-          type="button"
-          onClick={onReloadPages}
-          title="Reload Pages"
-          aria-label="Reload chapter pages"
-          className="grid h-8 w-8 place-items-center rounded-xl text-muted-foreground hover:bg-[var(--surface-2)] hover:text-foreground cursor-pointer transition-colors"
-        >
-          <RefreshCw className="h-3.5 w-3.5" />
-        </button>
-
-        <div className="my-0.5 h-px w-5 bg-[var(--border)]" />
-
-        <button
-          type="button"
-          onClick={onPrevChapter}
-          disabled={!hasPrev}
-          title="Previous Chapter"
-          aria-label="Previous chapter"
-          className="grid h-7 w-8 place-items-center rounded-xl text-muted-foreground hover:bg-[var(--surface-2)] hover:text-foreground disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed transition-colors"
-        >
-          <ChevronLeft className="h-4 w-4" />
-        </button>
-        <button
-          type="button"
-          onClick={onNextChapter}
-          disabled={!hasNext}
-          title="Next Chapter"
-          aria-label="Next chapter"
-          className="grid h-7 w-8 place-items-center rounded-xl text-muted-foreground hover:bg-[var(--surface-2)] hover:text-foreground disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed transition-colors"
-        >
-          <ChevronRight className="h-4 w-4" />
-        </button>
-      </div>
-
-      {/* Desktop Floating Corner Progress Pill (Hidden on mobile where bottom bar carries live progress) */}
-      {!settings.focusMode && (settings.showPageProgress || settings.showChapterProgress) && (
-        <button
-          type="button"
-          data-reader-overlay
-          data-no-snow
-          onClick={() => onOpenChange(true)}
-          title={`${sequenceSummary} — Open Reader Settings`}
-          aria-label={`Reading progress ${computedPct} percent, ${sequenceSummary}. Open Reader Settings`}
-          className={`fixed z-30 hidden md:inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface-1)]/92 backdrop-blur-md hover:bg-[var(--surface-2)] px-3 py-1.5 text-xs font-mono text-foreground shadow-lg cursor-pointer transition-opacity ${resolvedCornerClass} ${
-            settings.hideControls && !open
-              ? "opacity-35 hover:opacity-100 focus-visible:opacity-100"
-              : "opacity-92 hover:opacity-100"
-          }`}
-        >
-          <span className="font-bold text-primary tabular-nums">{computedPct}%</span>
-          {settings.showPageProgress && (
-            <>
-              <span className="text-muted-foreground/60">·</span>
-              <span className="tabular-nums text-muted-foreground">
-                p. {clampedPage + 1}/{totalPages}
-              </span>
-            </>
+          {canManage && (onLiveEdit || onLiveCreate) && (
+            <div className="flex items-center gap-1.5">
+              {onLiveEdit && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onOpenChange(false);
+                    onLiveEdit();
+                  }}
+                  className="inline-flex h-7 flex-1 items-center justify-center gap-1.5 rounded-lg border border-amber-500/35 bg-amber-950/25 px-2.5 text-[11px] font-semibold text-amber-200 hover:bg-amber-900/35 cursor-pointer transition-colors"
+                >
+                  <Pencil className="h-3 w-3" />
+                  <span>Edit Chapter</span>
+                </button>
+              )}
+              {onLiveCreate && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onOpenChange(false);
+                    onLiveCreate();
+                  }}
+                  className="inline-flex h-7 flex-1 items-center justify-center gap-1.5 rounded-lg border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2.5 text-[11px] font-semibold text-foreground hover:opacity-90 cursor-pointer transition-colors"
+                >
+                  <Plus className="h-3 w-3" />
+                  <span>Add Chapter</span>
+                </button>
+              )}
+            </div>
           )}
-          {settings.showChapterProgress && (
-            <>
-              <span className="text-muted-foreground/60">·</span>
-              <span className="tabular-nums text-muted-foreground">{sequenceSummary}</span>
-            </>
-          )}
-        </button>
-      )}
 
-      {/* Desktop Paged Mode Bottom Thumbnail Strip (Hidden on mobile to prevent 3-bar collision) */}
-      {showDesktopThumbStrip && (
-        <div
-          data-reader-overlay
-          data-no-snow
-          className={`fixed bottom-3 left-1/2 -translate-x-1/2 z-30 hidden md:block max-w-[720px] rounded-2xl border border-[var(--border)] bg-[var(--surface-1)]/95 backdrop-blur-md px-2.5 py-2 shadow-xl transition-opacity duration-200 ${
-            settings.previewStripMode === "hover"
-              ? "opacity-20 hover:opacity-100 focus-within:opacity-100"
-              : "opacity-100"
-          }`}
-        >
+          {/* Pinned Reading Mode Switcher */}
+          <div className="grid grid-cols-3 gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/80 p-1">
+            {(
+              [
+                { id: "rtl", label: "RTL Paged" },
+                { id: "vertical", label: "Vertical" },
+                { id: "ltr", label: "LTR Paged" },
+              ] as const
+            ).map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => setReadingModePreset(m.id)}
+                className={`rounded-lg py-1.5 text-xs font-semibold cursor-pointer transition-colors ${
+                  activeModeKey === m.id
+                    ? "bg-primary text-primary-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+
+          {/* 3-Tab Navigation: Layout | Display | Filters */}
           <div
-            data-lenis-prevent
-            className="flex items-center gap-1.5 overflow-x-auto no-scrollbar"
+            role="tablist"
+            aria-label="Reader setting categories"
+            className="grid grid-cols-3 gap-1 border-t border-[var(--border)]/70 pt-2.5"
           >
-            {pages.map((p, idx) => {
-              const active = idx === clampedPage;
+            {(
+              [
+                { id: "layout", label: "Layout", icon: LayoutGrid },
+                { id: "display", label: "Display", icon: Eye },
+                { id: "filters", label: "Filters", icon: SunMoon, dot: hasActiveFilter },
+              ] as const
+            ).map((tab) => {
+              const Icon = tab.icon;
+              const active = activeTab === tab.id;
               return (
                 <button
-                  key={p.id || idx}
+                  key={tab.id}
                   type="button"
-                  onClick={() => onSelectPage(idx)}
-                  className={`relative h-12 w-9 shrink-0 overflow-hidden rounded-md border-2 cursor-pointer transition-all ${
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold cursor-pointer transition-colors ${
                     active
-                      ? "border-primary scale-105 shadow-sm"
-                      : "border-[var(--border)] opacity-60 hover:opacity-100"
+                      ? "bg-[var(--accent-soft)] text-foreground border border-[var(--accent-border)]"
+                      : "text-muted-foreground hover:text-foreground border border-transparent"
                   }`}
-                  title={`Page ${idx + 1}`}
                 >
-                  <img
-                    src={p.image_url}
-                    alt={`Page ${idx + 1}`}
-                    loading="lazy"
-                    className="h-full w-full object-cover"
-                  />
-                  <span className="absolute bottom-0 inset-x-0 bg-black/75 text-[9px] font-mono text-white text-center leading-tight tabular-nums">
-                    {idx + 1}
-                  </span>
+                  <Icon className="h-3.5 w-3.5" />
+                  <span>{tab.label}</span>
+                  {"dot" in tab && tab.dot && (
+                    <span className="h-1.5 w-1.5 rounded-full bg-primary" />
+                  )}
                 </button>
               );
             })}
           </div>
         </div>
-      )}
 
-      {/* Right-Docked Cohesive 3-Tab Reader Settings Drawer */}
-      {open && (
-        <div
-          data-reader-overlay
-          data-no-snow
-          className="fixed inset-0 z-[70] bg-black/50 backdrop-blur-[2px] flex justify-end"
-          onClick={() => onOpenChange(false)}
-        >
-          <aside
-            data-lenis-prevent
-            onClick={(e) => e.stopPropagation()}
-            className="h-full w-[340px] sm:w-[368px] max-w-[94vw] overflow-y-auto border-l border-[var(--border)] bg-[var(--surface-1)] text-foreground shadow-2xl flex flex-col"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Reader Settings"
-          >
-            {/* Sticky Header */}
-            <div className="sticky top-0 z-10 border-b border-[var(--border)] bg-[var(--surface-1)]/98 backdrop-blur-md px-4 pt-3.5 pb-3 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <h2 className="text-[15px] font-semibold text-foreground tracking-tight">
-                    Reader Settings
-                  </h2>
-                  <p className="text-xs text-muted-foreground truncate tabular-nums">
-                    {seriesTitle} · {sequenceSummary}
-                  </p>
+        {/* Tab Panels */}
+        <div className="p-4 space-y-4 flex-1">
+          {activeTab === "layout" && (
+            <>
+              {/* Chapter & Page Quick Stepper */}
+              <section className="space-y-2">
+                <div className="text-xs font-semibold text-muted-foreground">
+                  Chapter &amp; Page
                 </div>
-                <div className="flex items-center gap-1 shrink-0">
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/70 p-1.5">
                   <button
                     type="button"
-                    onClick={handleResetAll}
-                    title="Reset reader settings"
-                    aria-label="Reset reader settings"
-                    className="inline-flex h-8 items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] hover:bg-[var(--accent-soft)] px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground cursor-pointer transition-colors"
+                    disabled={!hasPrev}
+                    onClick={onPrevChapter}
+                    className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[var(--surface-1)] hover:bg-[var(--accent-soft)] text-foreground disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed transition-colors"
+                    aria-label="Previous chapter"
                   >
-                    <RotateCcw className="h-3.5 w-3.5" />
-                    <span>Reset</span>
+                    <ChevronLeft className="h-4 w-4" />
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => onOpenChange(false)}
-                    aria-label="Close settings drawer"
-                    className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:bg-[var(--surface-2)] hover:text-foreground cursor-pointer transition-colors"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                </div>
-              </div>
-
-              {/* Pinned Reading Mode Switcher */}
-              <div className="grid grid-cols-3 gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/80 p-1">
-                {(
-                  [
-                    { id: "rtl", label: "RTL Paged" },
-                    { id: "vertical", label: "Vertical" },
-                    { id: "ltr", label: "LTR Paged" },
-                  ] as const
-                ).map((m) => (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => setReadingModePreset(m.id)}
-                    className={`rounded-lg py-1.5 text-xs font-semibold cursor-pointer transition-colors ${
-                      activeModeKey === m.id
-                        ? "bg-primary text-primary-foreground shadow-sm"
-                        : "text-muted-foreground hover:text-foreground"
-                    }`}
-                  >
-                    {m.label}
-                  </button>
-                ))}
-              </div>
-
-              {/* 3-Tab Navigation: Layout | Display | Filters */}
-              <div
-                role="tablist"
-                aria-label="Reader setting categories"
-                className="grid grid-cols-3 gap-1 border-t border-[var(--border)]/70 pt-2.5"
-              >
-                {(
-                  [
-                    { id: "layout", label: "Layout", icon: LayoutGrid },
-                    { id: "display", label: "Display", icon: Eye },
-                    { id: "filters", label: "Filters", icon: SunMoon, dot: hasActiveFilter },
-                  ] as const
-                ).map((tab) => {
-                  const Icon = tab.icon;
-                  const active = activeTab === tab.id;
-                  return (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={active}
-                      onClick={() => setActiveTab(tab.id)}
-                      className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold cursor-pointer transition-colors ${
-                        active
-                          ? "bg-[var(--accent-soft)] text-foreground border border-[var(--accent-border)]"
-                          : "text-muted-foreground hover:text-foreground border border-transparent"
-                      }`}
+                  {allChapters.length > 0 && onSelectChapter ? (
+                    <select
+                      aria-label="Select chapter"
+                      value={currentChapterSlug || ""}
+                      onChange={(e) => {
+                        onSelectChapter(e.target.value);
+                        onOpenChange(false);
+                      }}
+                      className="min-w-0 flex-1 bg-transparent text-center text-xs font-semibold text-foreground focus:outline-none cursor-pointer tabular-nums"
                     >
-                      <Icon className="h-3.5 w-3.5" />
-                      <span>{tab.label}</span>
-                      {"dot" in tab && tab.dot && (
-                        <span className="h-1.5 w-1.5 rounded-full bg-primary" />
-                      )}
+                      {allChapters.map((ch) => {
+                        const val = ch.slug || `chapter-${ch.chapter_number}`;
+                        const cleanSubtitle =
+                          ch.title && !/^chapter\s+\d+(?:\.\d+)?$/i.test(ch.title.trim())
+                            ? ` — ${ch.title.trim()}`
+                            : "";
+                        return (
+                          <option
+                            key={ch.id}
+                            value={val}
+                            className="bg-[var(--surface-1)] text-foreground"
+                          >
+                            Chapter {ch.chapter_number}
+                            {cleanSubtitle}
+                          </option>
+                        );
+                      })}
+                    </select>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onOpenChange(false);
+                        onOpenChapters();
+                      }}
+                      className="text-xs font-semibold text-foreground hover:text-primary cursor-pointer tabular-nums"
+                    >
+                      Chapter {chapterNumber}
                     </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Tab Panels */}
-            <div className="p-4 space-y-4 flex-1">
-              {activeTab === "layout" && (
-                <>
-                  {/* Chapter & Page Quick Stepper */}
-                  <section className="space-y-2">
-                    <div className="text-xs font-semibold text-muted-foreground">
-                      Quick Jump
-                    </div>
-                    <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/70 p-1.5">
-                      <button
-                        type="button"
-                        disabled={!hasPrev}
-                        onClick={onPrevChapter}
-                        className="grid h-8 w-8 place-items-center rounded-lg bg-[var(--surface-1)] hover:bg-[var(--accent-soft)] text-foreground disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed transition-colors"
-                        aria-label="Previous chapter"
-                      >
-                        <ChevronLeft className="h-4 w-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onOpenChange(false);
-                          onOpenChapters();
-                        }}
-                        className="text-xs font-semibold text-foreground hover:text-primary cursor-pointer tabular-nums"
-                      >
-                        Chapter {chapterNumber}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={!hasNext}
-                        onClick={onNextChapter}
-                        className="grid h-8 w-8 place-items-center rounded-lg bg-[var(--surface-1)] hover:bg-[var(--accent-soft)] text-foreground disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed transition-colors"
-                        aria-label="Next chapter"
-                      >
-                        <ChevronRight className="h-4 w-4" />
-                      </button>
-                    </div>
+                  )}
+                  <button
+                    type="button"
+                    disabled={!hasNext}
+                    onClick={onNextChapter}
+                    className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[var(--surface-1)] hover:bg-[var(--accent-soft)] text-foreground disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed transition-colors"
+                    aria-label="Next chapter"
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
+                </div>
 
                     {!isVertical && pages.length > 0 && (
                       <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/70 p-1.5">
@@ -1420,16 +1381,20 @@ export function AtsuReaderHud({
               )}
             </div>
 
-            {/* Compact Keyboard Shortcut Footer */}
-            <div className="border-t border-[var(--border)] bg-[var(--surface-2)]/50 px-3 py-2 text-center text-[11px] font-mono text-muted-foreground whitespace-nowrap">
-              <span className="text-foreground font-semibold">S</span> Settings ·{" "}
-              <span className="text-foreground font-semibold">Z</span> Focus ·{" "}
-              <span className="text-foreground font-semibold">F</span> Full ·{" "}
-              <span className="text-foreground font-semibold">Esc</span> Close
-            </div>
-          </aside>
+        {/* Compact Double-Tap & Keyboard Shortcut Footer */}
+        <div className="border-t border-[var(--border)] bg-[var(--surface-2)]/50 px-3 py-2 text-center text-[11px] font-mono text-muted-foreground">
+          <span className="sm:hidden">
+            <span className="text-foreground font-semibold">Double-tap</span> screen to toggle Settings
+          </span>
+          <span className="hidden sm:inline">
+            <span className="text-foreground font-semibold">Double-click</span> or{" "}
+            <span className="text-foreground font-semibold">S</span> Settings ·{" "}
+            <span className="text-foreground font-semibold">Z</span> Focus ·{" "}
+            <span className="text-foreground font-semibold">F</span> Full ·{" "}
+            <span className="text-foreground font-semibold">Esc</span>
+          </span>
         </div>
-      )}
-    </>
+      </aside>
+    </div>
   );
 }

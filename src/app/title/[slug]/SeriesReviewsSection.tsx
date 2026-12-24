@@ -78,8 +78,9 @@ export function SeriesReviewsSection({
   const canModerate = isAdmin || isMod;
   const qc = useQueryClient();
 
+  const reviewScoreInputId = React.useId();
   const [reviewBody, setReviewBody] = useState("");
-  const [selectedRating, setSelectedRating] = useState<number>(10);
+  const [ratingText, setRatingText] = useState<string>("");
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [isSpoiler, setIsSpoiler] = useState(false);
 
@@ -579,35 +580,33 @@ export function SeriesReviewsSection({
             Write a Series Review
           </span>
 
-          {/* Clean 1–10 Numeric Dropdown (Replaces multi-button row) */}
+          {/* Pure Typeable Numeric Score Input (0–10, zero dropdowns or preset choices!) */}
           <div data-no-snow className="flex items-center gap-2">
-            <span className="text-xs font-medium text-muted-foreground">Rating:</span>
-            <Select
-              value={String(selectedRating)}
-              onValueChange={(v) => setSelectedRating(Number(v))}
+            <label
+              htmlFor={reviewScoreInputId}
+              className="text-xs font-medium text-muted-foreground select-none"
             >
-              <SelectTrigger className="h-8 w-[156px] text-xs font-mono bg-[var(--surface-2)] border-[var(--border)]">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent className="bg-[var(--surface-1)] border-[var(--border)]">
-                {[
-                  { v: 10, l: "10 — Masterpiece" },
-                  { v: 9, l: "9 — Great" },
-                  { v: 8, l: "8 — Very Good" },
-                  { v: 7, l: "7 — Good" },
-                  { v: 6, l: "6 — Fine" },
-                  { v: 5, l: "5 — Average" },
-                  { v: 4, l: "4 — Poor" },
-                  { v: 3, l: "3 — Bad" },
-                  { v: 2, l: "2 — Horrible" },
-                  { v: 1, l: "1 — Appalling" },
-                ].map((opt) => (
-                  <SelectItem key={opt.v} value={String(opt.v)} className="text-xs font-mono">
-                    {opt.l}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              Score:
+            </label>
+            <div className="flex h-8 items-center gap-1 rounded-lg border border-[var(--border)] focus-within:border-[var(--accent-border)] bg-[var(--surface-2)] px-2.5">
+              <input
+                id={reviewScoreInputId}
+                name="review_score"
+                type="text"
+                inputMode="decimal"
+                enterKeyHint="done"
+                autoComplete="off"
+                autoCorrect="off"
+                spellCheck={false}
+                maxLength={4}
+                disabled={!user}
+                value={ratingText}
+                onChange={(e) => setRatingText(e.target.value.replace(/[^0-9.,]/g, ""))}
+                placeholder="—"
+                className="w-[52px] bg-transparent text-right text-xs font-mono font-semibold text-foreground placeholder:text-muted-foreground placeholder:font-normal focus:outline-none tabular-nums disabled:opacity-50"
+              />
+              <span className="text-xs font-mono text-muted-foreground select-none">/10</span>
+            </div>
           </div>
         </div>
 
@@ -791,16 +790,28 @@ export function SeriesReviewsSection({
           <Button
             type="button"
             size="sm"
-            onClick={() =>
+            onClick={() => {
+              const cleanScore = ratingText.trim().replace(",", ".");
+              let parsedRating: number | undefined = undefined;
+              if (cleanScore) {
+                const n = Number(cleanScore);
+                if (!Number.isFinite(n) || n < 0 || n > 10) {
+                  toast.error("Type a score between 0 and 10");
+                  return;
+                }
+                if (n > 0) {
+                  parsedRating = Math.round(Math.max(0.5, Math.min(10, n)) * 2) / 2;
+                }
+              }
               postReviewMutation.mutate({
                 body: reviewBody,
-                rating: selectedRating,
+                rating: parsedRating,
                 attachUrl: serializedAttachmentUrl,
                 attachType: attachmentType,
                 attachAlt: attachmentAlt,
                 spoiler: isSpoiler,
-              })
-            }
+              });
+            }}
             disabled={
               !user ||
               (!reviewBody.trim() && attachmentUrls.length === 0) ||

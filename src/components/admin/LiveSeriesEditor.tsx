@@ -832,6 +832,31 @@ export function LiveSeriesEditor({ series: initialSeries, slug, trigger }: LiveS
         }
       }
 
+      // 3. Link any imported genres & tags from atsu.moe / comick.dev
+      if (importedGenres.length > 0 || importedTags.length > 0) {
+        try {
+          const session = (await supabase.auth.getSession()).data.session;
+          if (session?.access_token) {
+            await $importComickMetadataToSeries({
+              data: {
+                seriesId: initialSeries.id,
+                accessToken: session.access_token,
+                importSynopsis: false,
+                importAlternativeTitles: false,
+                importGenresAndTags: true,
+                overrideMetadata: {
+                  slug: slug || initialSeries.slug,
+                  genres: importedGenres,
+                  tags: importedTags,
+                },
+              },
+            });
+          }
+        } catch (taxErr) {
+          console.warn("Failed to attach imported genres/tags on save:", taxErr);
+        }
+      }
+
       await logAdminAction("update", "series", initialSeries.id, { title });
     },
     onSuccess: () => {
@@ -1255,11 +1280,11 @@ export function LiveSeriesEditor({ series: initialSeries, slug, trigger }: LiveS
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <Globe className="h-4 w-4 text-emerald-400" />
-                      <h3 className="text-sm font-bold text-emerald-200">1-Click Comick.dev Auto-Fill</h3>
+                      <h3 className="text-sm font-bold text-emerald-200">1-Click atsu.moe &amp; comick.dev Metadata Import</h3>
                     </div>
                   </div>
                   <p className="text-xs text-muted-foreground leading-relaxed">
-                    Search by series title to automatically fill description with paragraph breaks intact, alternative titles, genres, and cover art.
+                    Search by title or paste an atsu.moe / comick.dev URL to import genres, tags, synopsis, author, artist, and other language names.
                   </p>
                   <div className="pt-1">
                     <ComickMetadataImporter
@@ -1270,11 +1295,13 @@ export function LiveSeriesEditor({ series: initialSeries, slug, trigger }: LiveS
                         if (meta.title && (!title || isCreatingNew)) setTitle(meta.title);
                         if (meta.description) setDescription(meta.description);
                         if (meta.alternativeTitles) setAlternativeTitles(meta.alternativeTitles);
-                        if (meta.coverUrl) setCoverUrl(meta.coverUrl);
+                        if (meta.author) setAuthor(meta.author);
+                        if (meta.artist) setArtist(meta.artist);
+                        if (meta.type) setType(meta.type);
                         if (meta.status) setStatus(meta.status);
                         if (meta.releaseYear) setReleaseYear(String(meta.releaseYear));
-                        if (meta.genres) setImportedGenres(meta.genres);
-                        if (meta.tags) setImportedTags(meta.tags);
+                        if (meta.genres?.length) setImportedGenres(meta.genres);
+                        if (meta.tags?.length) setImportedTags(meta.tags);
                       }}
                     />
                   </div>

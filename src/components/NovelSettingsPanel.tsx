@@ -517,24 +517,7 @@ export default function NovelSettingsPanel({
 
   return (
     <>
-      {/* ─── FLOATING ACTION BUTTON (Visible on bottom-left when drawer is closed) ─── */}
-      {!isOpen && (
-        <div className="fixed bottom-6 left-6 z-40 animate-in fade-in zoom-in-75 duration-200">
-          <button
-            onClick={onOpen}
-            className="flex items-center justify-center w-12 h-12 rounded-full shadow-2xl text-white border border-white/10 backdrop-blur-xl transition-all duration-300 transform hover:scale-105 active:scale-95 group cursor-pointer"
-            style={{
-              backgroundColor: activeAccent.hex,
-              boxShadow: `0 10px 25px -5px ${activeAccent.glowHex}`,
-            }}
-            title="Reader Preferences"
-          >
-            <Settings className="h-5 w-5 transition-transform group-hover:rotate-45" />
-          </button>
-        </div>
-      )}
-
-      {/* ─── DRAWER OVERLAY & SIDEBAR (LEFT) ─── */}
+      {/* ─── DRAWER OVERLAY & SIDEBAR (LEFT — Opened via Double-Tap on screen) ─── */}
       {isOpen && (
         <div className="fixed inset-0 z-50 flex justify-start pointer-events-none">
           {/* Transparent Backdrop (no blur, no darkening, so preview layout is 100% visible live) */}

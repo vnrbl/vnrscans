@@ -50,13 +50,15 @@ import {
 import { useDragScroll, DRAG_SCROLL_CONTAINER_CLASS } from "@/hooks/useDragScroll";
 import { TITLE_CARD_WIDTH, TITLE_COVER_CLASS } from "@/components/titleCardStyles";
 import Link from "next/link";
-import { Breadcrumbs, formatTypeLabel } from "@/components/Breadcrumbs";
+import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { formatAppDate } from "@/lib/date";
 import { fetchSeriesBySlug } from "@/lib/series-slug";
 import { getCleanChapterSlug } from "@/lib/chapter-utils";
 
 import { TopFollowersWidget } from "@/components/series/SeriesFollowersStack";
 import { ReaderVerdictSidebar } from "@/components/series/ReaderVerdictSidebar";
+import { SeriesOriginFlag } from "@/components/series/SeriesOriginFlag";
+import { SeriesMetadataImportDialog } from "@/components/admin/ComickMetadataImporter";
 
 function SideWidgets({
   seriesId,
@@ -132,6 +134,8 @@ export default function TitleDetailPageContent({
   initialChaptersData?: any[];
 }) {
   const { user } = useAuth();
+  const { isAdmin, isMod, isUploader } = useIsAdmin();
+  const canManageSeries = isAdmin || isMod || isUploader;
   const qc = useQueryClient();
 
   const seriesQ = useQuery({
@@ -511,17 +515,16 @@ export default function TitleDetailPageContent({
       </div>
 
       <div className="mx-auto w-full max-w-[1080px] px-4 sm:px-6 lg:px-8 py-6 lg:py-8 relative z-10">
-        {/* Top Navigation & Utility Bar (Breadcrumb on left, Share & Admin Live Edit on right) */}
+        {/* Top Navigation & Utility Bar (Breadcrumb on left, Share, Import Metadata & Live Edit on right) */}
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <Breadcrumbs
             items={[
               { label: "Home", href: "/home" },
-              { label: formatTypeLabel(s.type), href: `/browse?type=${s.type}` },
               { label: s.title },
             ]}
           />
 
-          <div data-no-snow className="flex items-center gap-2">
+          <div data-no-snow className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => {
@@ -542,14 +545,26 @@ export default function TitleDetailPageContent({
               <Share2 className="h-3.5 w-3.5" />
               <span>Share</span>
             </button>
+            {canManageSeries && (
+              <SeriesMetadataImportDialog
+                seriesId={s.id}
+                seriesTitle={liveSeries.title || s.title}
+                slug={slug}
+              />
+            )}
             <div className="hidden sm:block">
               <LiveSeriesEditor series={liveSeries} slug={slug} />
             </div>
           </div>
         </div>
 
-        {/* atsu.moe Full-Width Desktop Series Title Directly Above the 2-Column <article> */}
-        <div className="hidden sm:block mb-5">
+        {/* atsu.moe Full-Width Desktop Series Title + Origin Flag Directly Above the 2-Column <article> */}
+        <div className="hidden sm:flex items-center gap-3 mb-5">
+          <SeriesOriginFlag
+            type={liveSeries.type}
+            alternativeTitles={liveSeries.alternative_titles}
+            size="md"
+          />
           <p
             aria-hidden="true"
             className="type-series-title text-foreground tracking-tight"

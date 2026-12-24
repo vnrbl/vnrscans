@@ -129,7 +129,7 @@ export async function loadVerifiedProgressionStats(
 }
 
 export async function loadUserCosmeticsState(userId: string): Promise<FullUserCosmeticsPayload> {
-  const [profileRes, rolesRes, userAchRes] = await Promise.all([
+  const [profileRes, rolesRes, userAchRes, vipSubsRes] = await Promise.all([
     supabaseAdmin
       .from("profiles")
       .select(
@@ -142,14 +142,33 @@ export async function loadUserCosmeticsState(userId: string): Promise<FullUserCo
       .from("user_achievements")
       .select("achievement_type, rule_version, unlocked_at, achievements(name,slug)")
       .eq("user_id", userId),
+    supabaseAdmin
+      .from("vip_subscriptions")
+      .select("plan_id, billing_cycle, status, expires_at")
+      .eq("user_id", userId)
+      .eq("status", "active")
+      .order("created_at", { ascending: false })
+      .limit(10),
   ]);
 
   if (profileRes.error || !profileRes.data || userAchRes.error)
     throw new Error("Profile or achievements unavailable");
   const prof = profileRes.data as Record<string, any> | null;
+  const isAdminUser = (rolesRes.data ?? []).some((r: any) => r?.role === "admin");
+  const activeSub = ((vipSubsRes.data ?? []) as Array<Record<string, any>>).find((sub) => {
+    if (sub.billing_cycle === "lifetime" || !sub.expires_at) return true;
+    const ts = new Date(sub.expires_at).getTime();
+    return Number.isFinite(ts) && ts > Date.now();
+  });
   const expiresAt = (prof?.vip_expires_at as string | null) ?? null;
   const notExpired = !expiresAt || new Date(expiresAt).getTime() > Date.now();
-  const activeVipTier = prof?.is_vip && notExpired ? normalizeVipTier(prof?.vip_tier) : null;
+  const activeVipTier = isAdminUser
+    ? normalizeVipTier(prof?.vip_tier || activeSub?.plan_id || "founder")
+    : prof?.is_vip && notExpired
+      ? normalizeVipTier(prof?.vip_tier || activeSub?.plan_id)
+      : activeSub
+        ? normalizeVipTier(activeSub.plan_id || prof?.vip_tier)
+        : null;
 
   const [stats, access, quests] = await Promise.all([
     loadVerifiedProgressionStats(userId),
