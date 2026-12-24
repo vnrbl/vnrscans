@@ -84,6 +84,7 @@ export interface ReaderSettings {
   sizePreset: ReaderSizePreset;
   deviceWidths: ReaderDeviceWidths;
   snowfallEnabled: boolean;
+  focusMode: boolean;
 }
 
 const defaultSettings: ReaderSettings = {
@@ -145,6 +146,7 @@ const defaultSettings: ReaderSettings = {
     desktop: 780,
   },
   snowfallEnabled: true,
+  focusMode: false,
 };
 
 export function detectReaderDevice(viewportWidth: number): ReaderDeviceType {
@@ -403,6 +405,12 @@ function applyGlobalAppearance(settings: ReaderSettings) {
     root.setAttribute("data-reduced-motion", "true");
   } else {
     root.removeAttribute("data-reduced-motion");
+  }
+
+  if (settings.focusMode) {
+    root.setAttribute("data-reader-focus", "true");
+  } else {
+    root.removeAttribute("data-reader-focus");
   }
 }
 

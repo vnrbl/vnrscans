@@ -39,6 +39,7 @@ import {
   getOfflineChapters,
   isOfflineStorageSupported,
 } from "@/lib/offlineStorage";
+import { analyzeChapterManifest } from "@/lib/chapter-integrity";
 import { canonicalScanlationGroup, normalizeScanlationGroup } from "@/lib/import-source-utils";
 
 export interface ChapterItem {
@@ -259,6 +260,7 @@ export function DownloadChaptersModal({
     abortControllerRef.current = controller;
 
     let successfulCount = 0;
+    let skippedSampleCount = 0;
 
     for (let i = 0; i < queue.length; i++) {
       if (controller.signal.aborted) break;
@@ -277,6 +279,15 @@ export function DownloadChaptersModal({
 
         if (error) throw error;
         if (!pages || pages.length === 0) continue;
+
+        const manifestCheck = analyzeChapterManifest({
+          chapterType: "image",
+          pages,
+        });
+        if (!manifestCheck.isEligibleForPaidDownload) {
+          skippedSampleCount++;
+          continue;
+        }
 
         // 6x Parallel Download Pool
         await saveChapterOffline(
@@ -316,9 +327,17 @@ export function DownloadChaptersModal({
 
     if (successfulCount > 0) {
       toast.success(`⚡ Download Complete!`, {
-        description: `Successfully saved ${successfulCount} chapters offline. Ready to read!`,
+        description:
+          skippedSampleCount > 0
+            ? `Saved ${successfulCount} verified chapters offline (${skippedSampleCount} sample preview chapters skipped).`
+            : `Successfully saved ${successfulCount} chapters offline. Ready to read!`,
       });
       refreshDownloaded();
+    } else if (skippedSampleCount > 0) {
+      toast.error("Selected chapters are Sample Previews", {
+        description:
+          "Shared placeholder preview chapters are excluded from offline VIP downloads until official scan pages are uploaded.",
+      });
     }
   };
 

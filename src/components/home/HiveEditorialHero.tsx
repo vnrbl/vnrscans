@@ -11,7 +11,7 @@ import {
   Share2,
 } from "lucide-react";
 import { toast } from "sonner";
-import { useLiveSiteSettings } from "@/lib/site-settings-store";
+import { getConfiguredSocialUrl, useLiveSiteSettings } from "@/lib/site-settings-store";
 import { useReaderSettings } from "@/contexts/ReaderSettingsContext";
 import { SITE_COLOR_THEMES, migrateThemeKey } from "@/config/template";
 import { IsometricDiceIcon } from "@/components/IsometricDiceIcon";
@@ -261,9 +261,10 @@ export function HiveEditorialHero({
     ? `/title/${activeSlide.slug}/${activeSlide.firstChapterSlug}`
     : `/title/${activeSlide.slug}`;
   const readLabel =
-    activeSlide.firstChapterNumber != null && activeSlide.firstChapterNumber !== 1
+    activeSlide.firstChapterNumber != null
       ? `Read Ch. ${activeSlide.firstChapterNumber}`
-      : "Read Series";
+      : "Explore Series";
+  const configuredDiscordUrl = getConfiguredSocialUrl(liveSettings.discordUrl, "discord");
 
   const featuredGlassBg = isLight
     ? "var(--surface-1)"
@@ -896,42 +897,81 @@ export function HiveEditorialHero({
             </span>
           </button>
 
-          <a
-            href={liveSettings.discordUrl || "/profile"}
-            target={liveSettings.discordUrl ? "_blank" : undefined}
-            rel={liveSettings.discordUrl ? "noopener noreferrer" : undefined}
-            className="editorial-card group relative flex items-center gap-3.5 overflow-hidden rounded-2xl border border-white/[0.08] bg-gradient-to-br from-[var(--surface-2)] to-[var(--surface-1)] p-4 transition-all duration-300 hover:-translate-y-0.5"
-          >
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -top-10 -left-10 h-28 w-28 rounded-full opacity-55 group-hover:opacity-100 transition-opacity"
-              style={{ background: "radial-gradient(circle, var(--accent-highlight-glow), transparent 70%)" }}
-            />
-            <div
-              className="relative grid h-12 w-12 shrink-0 place-items-center rounded-2xl text-white shadow-lg transition-transform group-hover:-rotate-3"
-              style={{
-                background: "linear-gradient(135deg, var(--accent-highlight), color-mix(in srgb, var(--accent-highlight) 70%, #000))",
-                boxShadow: "0 8px 20px var(--accent-highlight-glow)",
-              }}
+          {configuredDiscordUrl ? (
+            <a
+              href={configuredDiscordUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="editorial-card group relative flex items-center gap-3.5 overflow-hidden rounded-2xl border border-white/[0.08] bg-gradient-to-br from-[var(--surface-2)] to-[var(--surface-1)] p-4 transition-all duration-300 hover:-translate-y-0.5"
             >
-              <MessageCircle className="h-5 w-5" />
-            </div>
-            <div className="relative min-w-0 flex-1">
-              <div className="text-[9px] font-mono font-bold uppercase tracking-[0.14em] text-[var(--accent-highlight)]">
-                Join the Community
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -top-10 -left-10 h-28 w-28 rounded-full opacity-55 group-hover:opacity-100 transition-opacity"
+                style={{ background: "radial-gradient(circle, var(--accent-highlight-glow), transparent 70%)" }}
+              />
+              <div
+                className="relative grid h-12 w-12 shrink-0 place-items-center rounded-2xl text-white shadow-lg transition-transform group-hover:-rotate-3"
+                style={{
+                  background: "linear-gradient(135deg, var(--accent-highlight), color-mix(in srgb, var(--accent-highlight) 70%, #000))",
+                  boxShadow: "0 8px 20px var(--accent-highlight-glow)",
+                }}
+              >
+                <MessageCircle className="h-5 w-5" />
               </div>
-              <div className="text-sm font-bold text-white truncate">
-                {liveSettings.siteName} Discord
+              <div className="relative min-w-0 flex-1">
+                <div className="text-[9px] font-mono font-bold uppercase tracking-[0.14em] text-[var(--accent-highlight)]">
+                  Join the Community
+                </div>
+                <div className="text-sm font-bold text-white truncate">
+                  {liveSettings.siteName} Discord
+                </div>
+                <div className="text-[11px] text-neutral-400 truncate">
+                  Chat, discuss chapters &amp; meet readers.
+                </div>
               </div>
-              <div className="text-[11px] text-neutral-400 truncate">
-                Chat, discuss chapters &amp; meet readers.
+              <span className="relative shrink-0 inline-flex items-center gap-1 rounded-full border border-[var(--accent-highlight-border)] bg-[var(--accent-highlight-soft)] group-hover:bg-[var(--accent-highlight)] px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--accent-highlight)] group-hover:text-black transition-colors">
+                <span className="hidden sm:inline">Join</span>
+                <ArrowRight className="h-3 w-3" />
+              </span>
+            </a>
+          ) : (
+            <button
+              type="button"
+              onClick={() =>
+                toast.info(`Official ${liveSettings.siteName} Discord invite link is not configured yet.`)
+              }
+              aria-label={`${liveSettings.siteName} Discord invite unavailable`}
+              className="editorial-card group relative flex items-center gap-3.5 overflow-hidden rounded-2xl border border-white/[0.08] bg-gradient-to-br from-[var(--surface-2)] to-[var(--surface-1)] p-4 text-left cursor-pointer transition-all duration-300 opacity-90 hover:opacity-100"
+            >
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -top-10 -left-10 h-28 w-28 rounded-full opacity-40"
+                style={{ background: "radial-gradient(circle, var(--accent-highlight-glow), transparent 70%)" }}
+              />
+              <div
+                className="relative grid h-12 w-12 shrink-0 place-items-center rounded-2xl text-white shadow-lg"
+                style={{
+                  background: "linear-gradient(135deg, var(--accent-highlight), color-mix(in srgb, var(--accent-highlight) 70%, #000))",
+                }}
+              >
+                <MessageCircle className="h-5 w-5" />
               </div>
-            </div>
-            <span className="relative shrink-0 inline-flex items-center gap-1 rounded-full border border-[var(--accent-highlight-border)] bg-[var(--accent-highlight-soft)] group-hover:bg-[var(--accent-highlight)] px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--accent-highlight)] group-hover:text-black transition-colors">
-              <span className="hidden sm:inline">Join</span>
-              <ArrowRight className="h-3 w-3" />
-            </span>
-          </a>
+              <div className="relative min-w-0 flex-1">
+                <div className="text-[9px] font-mono font-bold uppercase tracking-[0.14em] text-[var(--accent-highlight)]">
+                  Community Server
+                </div>
+                <div className="text-sm font-bold text-white truncate">
+                  {liveSettings.siteName} Discord
+                </div>
+                <div className="text-[11px] text-neutral-400 truncate">
+                  Official community invite coming soon.
+                </div>
+              </div>
+              <span className="relative shrink-0 inline-flex items-center rounded-full border border-white/15 bg-white/[0.05] px-2.5 py-1 text-[10px] font-mono font-semibold uppercase tracking-wider text-neutral-300">
+                Unavailable
+              </span>
+            </button>
+          )}
 
           <Link
             href="/vip"

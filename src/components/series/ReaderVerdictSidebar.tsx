@@ -100,8 +100,9 @@ export function ReaderVerdictSidebar({
       let notRecommended = 0;
 
       for (const r of ratingRows) {
-        const val = Math.max(1, Math.min(10, Math.round(Number(r.rating))));
-        if (!Number.isFinite(val)) continue;
+        const rawNum = Number(r.rating);
+        if (!Number.isFinite(rawNum) || rawNum <= 0) continue;
+        const val = Math.max(1, Math.min(10, Math.round(rawNum)));
         ratingByUser.set(r.user_id, val);
         histogram[val - 1] += 1;
         if (val >= 7) recommended += 1;
@@ -351,7 +352,20 @@ export function ReaderVerdictSidebar({
         className="rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] p-4 sm:p-5 space-y-4"
       >
         <div className="space-y-2.5">
-          <h3 className="text-lg font-extrabold tracking-tight text-foreground">Reader verdict</h3>
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <h3 className="text-lg font-extrabold tracking-tight text-foreground">Reader verdict</h3>
+            <span
+              className="rounded-full border border-[var(--border)] bg-[var(--surface-2)] px-2 py-0.5 text-[10px] font-mono text-[var(--muted-foreground)]"
+              title="All star ratings (1★=2/10 .. 5★=10/10) and written reviews share a unified 1–10 scale"
+            >
+              1–10 scale ·{" "}
+              {totalRatings === 0
+                ? "0 votes"
+                : totalRatings < 5
+                  ? `Early (${totalRatings})`
+                  : `Verified (${totalRatings})`}
+            </span>
+          </div>
 
           {verdictQ.isLoading ? (
             <div className="space-y-2 animate-pulse">

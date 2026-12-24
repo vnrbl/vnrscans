@@ -14,6 +14,7 @@
     "format": "prettier --write .",
     "test:security": "npx tsx --test tests/security/*.test.ts",
     "test:cosmetics": "npx tsx --test tests/cosmetics/*.test.ts",
+    "test:quality": "npx tsx --test tests/quality/*.test.ts",
     "migrate:r2": "npx tsx scripts/migrate-supabase-storage-to-r2.ts",
     "seed:demo": "npx tsx scripts/seed-template-demo.ts",
     "seed:demo:clear": "npx tsx scripts/seed-template-demo.ts --clear",

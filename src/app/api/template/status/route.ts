@@ -1,10 +1,107 @@
 import { NextResponse } from "next/server";
 import { TEMPLATE_CONFIG } from "@/config/template";
-import { isSupabaseConfigured } from "@/integrations/supabase/client";
+import { isSupabaseConfigured, supabase } from "@/integrations/supabase/client";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { DEMO_SERIES } from "@/data/demo-catalog";
 import { NO_STORE_HEADERS, verifySupabaseStaffRequest } from "@/lib/security";
 
 export const dynamic = "force-dynamic";
+
+async function probePublicCatalogHealth() {
+  if (!isSupabaseConfigured()) {
+    return {
+      databaseReachable: false,
+      publishedSeries: 0,
+      publishedNovels: 0,
+      publishedChapters: 0,
+      verifiedReadyChapters: 0,
+      samplePlaceholderChapters: 0,
+      manifestReadiness: "demo-fallback" as const,
+    };
+  }
+
+  const client = supabaseAdmin || supabase;
+  try {
+    const [seriesRes, novelsRes, chaptersRes] = await Promise.all([
+      client
+        .from("series")
+        .select("id", { count: "exact", head: true })
+        .eq("is_hidden", false),
+      client
+        .from("series")
+        .select("id", { count: "exact", head: true })
+        .eq("is_hidden", false)
+        .eq("type", "novel"),
+      client
+        .from("chapters")
+        .select("id", { count: "exact", head: true })
+        .eq("status", "published"),
+    ]);
+
+    if (seriesRes.error || chaptersRes.error) {
+      return {
+        databaseReachable: false,
+        publishedSeries: 0,
+        publishedNovels: 0,
+        publishedChapters: 0,
+        verifiedReadyChapters: 0,
+        samplePlaceholderChapters: 0,
+        manifestReadiness: "degraded" as const,
+      };
+    }
+
+    // Paginate in 1,000-row windows (PostgREST max_rows=1000) to count distinct sample chapters accurately
+    const sampleChapterSet = new Set<string>();
+    const BATCH = 1000;
+    for (let offset = 0; offset < 20000; offset += BATCH) {
+      const { data: pageRows, error: pageErr } = await client
+        .from("chapter_pages")
+        .select("chapter_id")
+        .ilike("image_url", "%/chapters/shared/%")
+        .order("id", { ascending: true })
+        .range(offset, offset + BATCH - 1);
+      if (pageErr || !pageRows || pageRows.length === 0) break;
+      for (const r of pageRows as Array<{ chapter_id?: string }>) {
+        if (r.chapter_id) sampleChapterSet.add(r.chapter_id);
+      }
+      if (pageRows.length < BATCH) break;
+    }
+
+    const publishedSeries = seriesRes.count ?? 0;
+    const publishedNovels = novelsRes.count ?? 0;
+    const publishedChapters = chaptersRes.count ?? 0;
+    const samplePlaceholderChapters = Math.min(publishedChapters, sampleChapterSet.size);
+    const verifiedReadyChapters = Math.max(0, publishedChapters - samplePlaceholderChapters);
+    const manifestReadiness =
+      publishedChapters === 0
+        ? ("empty" as const)
+        : samplePlaceholderChapters === 0
+          ? ("ready" as const)
+          : verifiedReadyChapters > 0
+            ? ("partial-sample" as const)
+            : ("sample-preview" as const);
+
+    return {
+      databaseReachable: true,
+      publishedSeries,
+      publishedNovels,
+      publishedChapters,
+      verifiedReadyChapters,
+      samplePlaceholderChapters,
+      manifestReadiness,
+    };
+  } catch {
+    return {
+      databaseReachable: false,
+      publishedSeries: 0,
+      publishedNovels: 0,
+      publishedChapters: 0,
+      verifiedReadyChapters: 0,
+      samplePlaceholderChapters: 0,
+      manifestReadiness: "degraded" as const,
+    };
+  }
+}
 
 export async function GET(req: Request) {
   const supabaseConfigured = isSupabaseConfigured();
@@ -15,7 +112,10 @@ export async function GET(req: Request) {
     isAdmin = auth.ok;
   }
 
+  const catalogHealth = await probePublicCatalogHealth();
+
   const basePayload = {
+    checkedAt: new Date().toISOString(),
     templateVersion: TEMPLATE_CONFIG.templateMeta.version,
     licenseType: TEMPLATE_CONFIG.templateMeta.licenseType,
     siteName: TEMPLATE_CONFIG.siteName,
@@ -24,6 +124,7 @@ export async function GET(req: Request) {
     siteUrl: TEMPLATE_CONFIG.siteUrl,
     defaultAccent: TEMPLATE_CONFIG.defaultAccent,
     features: TEMPLATE_CONFIG.features,
+    catalogHealth,
     demoCatalog: {
       seriesCount: DEMO_SERIES.length,
       chapterCount: DEMO_SERIES.reduce((sum, s) => sum + s.chapters.length, 0),
@@ -38,7 +139,7 @@ export async function GET(req: Request) {
   if (!isAdmin) {
     return NextResponse.json(basePayload, {
       headers: {
-        "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",
+        "Cache-Control": "public, s-maxage=30, stale-while-revalidate=120",
       },
     });
   }

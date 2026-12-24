@@ -45,6 +45,7 @@ import { DownloadChaptersModal } from "@/components/DownloadChaptersModal";
 import { useReaderSettings } from "@/contexts/ReaderSettingsContext";
 import { formatAppDate } from "@/lib/date";
 import { getCleanChapterSlug } from "@/lib/chapter-utils";
+import { analyzeChapterManifest } from "@/lib/chapter-integrity";
 import {
   Tooltip,
   TooltipTrigger,
@@ -426,6 +427,18 @@ export const ChapterList = React.memo(function ChapterList({
         throw new Error("No pages found for this chapter.");
       }
 
+      const manifestCheck = analyzeChapterManifest({
+        chapterType: seriesType === "novel" ? "novel" : "image",
+        pages,
+      });
+      if (!manifestCheck.isEligibleForPaidDownload) {
+        toast.error(`Chapter ${chapter.chapter_number} is a Sample Preview`, {
+          description:
+            "Sample chapters use shared placeholder panels and are excluded from VIP offline downloads until official scan pages are uploaded.",
+        });
+        return;
+      }
+
       const chapterMeta = {
         id: chapter.id,
         chapter_number: chapter.chapter_number,
@@ -487,6 +500,13 @@ export const ChapterList = React.memo(function ChapterList({
           .order("page_number");
 
         if (pages && pages.length > 0) {
+          const check = analyzeChapterManifest({
+            chapterType: seriesType === "novel" ? "novel" : "image",
+            pages,
+          });
+          if (!check.isEligibleForPaidDownload) {
+            continue;
+          }
           await saveChapterOffline(
             {
               id: ch.id,

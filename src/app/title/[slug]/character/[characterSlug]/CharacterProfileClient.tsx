@@ -398,7 +398,7 @@ export default function CharacterProfileClient({
       </nav>
 
       {/* ─── Main Content Tabs ─────────────────────────────────────────── */}
-      <main className="container mx-auto px-4 py-8 space-y-10 max-w-6xl">
+      <div className="container mx-auto px-4 py-8 space-y-10 max-w-6xl">
         {/* TAB 1: OVERVIEW & LORE */}
         {activeTab === "LORE" && (
           <div className="space-y-8 animate-in fade-in duration-300">
@@ -748,7 +748,7 @@ export default function CharacterProfileClient({
             </div>
           </div>
         )}
-      </main>
+      </div>
     </div>
   );
 }

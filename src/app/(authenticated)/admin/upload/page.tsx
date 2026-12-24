@@ -38,6 +38,8 @@ import {
   type StudioStage,
 } from "@/lib/studio-store";
 import { createDbChapterWithPages, uploadAdminMedia } from "@/lib/admin-db";
+import { analyzeChapterManifest } from "@/lib/chapter-integrity";
+import { ContentIntegrityPanel } from "@/components/admin/ContentIntegrityPanel";
 import { isSupabaseConfigured } from "@/integrations/supabase/client";
 import { useLiveSiteSettings } from "@/lib/site-settings-store";
 import { appendAdminActivity, useAdminProfile } from "@/lib/admin-profile-store";
@@ -242,7 +244,36 @@ function UploadStudioInner() {
     const chNum = Number(chapterNumber) || nextChapterNum;
     const chTitle = chapterTitle.trim() || `Chapter ${chNum}`;
 
-    let uploadedPages: Array<{ url: string; key: string; width?: number; height?: number }> = [];
+    // Pre-publish SHA-256 content-hash & ordering validation
+    const preflight = analyzeChapterManifest({
+      chapterType: "image",
+      chapterStatus: stage === "published" ? "published" : "draft",
+      pages: pages.map((p, idx) => ({
+        page_number: idx + 1,
+        image_url: p.name,
+        width: p.width,
+        height: p.height,
+        content_sha256: p.contentSha256 ?? null,
+        is_credit_page: Boolean(p.isCredit),
+      })),
+    });
+    if (
+      stage === "published" &&
+      preflight.duplicateHashesWithinChapter.length > 0
+    ) {
+      toast.warning(
+        `Detected ${preflight.duplicateHashesWithinChapter.length} duplicate panel(s) by SHA-256 content hash. Check page order if unintentional.`
+      );
+    }
+
+    let uploadedPages: Array<{
+      url: string;
+      key: string;
+      width?: number;
+      height?: number;
+      contentSha256?: string;
+      isCredit?: boolean;
+    }> = [];
     if (isSupabaseConfigured()) {
       try {
         toast.loading(`Uploading ${pages.length} page(s) to Cloudflare R2...`, { id: "ch-upload" });
@@ -256,7 +287,14 @@ function UploadStudioInner() {
             type: blob.type || "image/webp",
           });
           const up = await uploadAdminMedia(file, prefix);
-          uploadedPages.push({ url: up.url, key: up.key, width: p.width, height: p.height });
+          uploadedPages.push({
+            url: up.url,
+            key: up.key,
+            width: p.width,
+            height: p.height,
+            contentSha256: p.contentSha256,
+            isCredit: Boolean(p.isCredit),
+          });
         }
         await createDbChapterWithPages({
           seriesSlug: selectedSeries.slug,
@@ -475,6 +513,9 @@ function UploadStudioInner() {
           ))}
         </div>
       </div>
+
+      {/* Actionable Manifest & Missing-Asset Readiness Report */}
+      <ContentIntegrityPanel defaultExpanded={false} />
 
       {/* Shared Metadata + Credits Bar */}
       <div className="rounded-2xl border border-white/10 bg-[var(--surface-1)]/90 p-5 space-y-4">

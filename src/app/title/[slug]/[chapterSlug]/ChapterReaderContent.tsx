@@ -72,6 +72,7 @@ import {
   resolveReaderContainerLayout,
 } from "@/contexts/ReaderSettingsContext";
 import { AtsuReaderHud, buildReaderImageFilter } from "@/components/reader/AtsuReaderHud";
+import { analyzeChapterManifest } from "@/lib/chapter-integrity";
 import { isChapterSavedOffline, saveChapterOffline } from "@/lib/offlineStorage";
 import {
   Select,
@@ -226,6 +227,7 @@ export default function Reader({
   const [atsuSettingsOpen, setAtsuSettingsOpen] = useState(false);
   const [activePageIndex, setActivePageIndex] = useState(0);
   const [scrollPercent, setScrollPercent] = useState(0);
+  const visitedPagesRef = useRef<Set<number>>(new Set([0]));
 
   // Track vertical reading scroll percentage for AtsuReaderHud progress pill & edge bar
   useEffect(() => {
@@ -525,9 +527,40 @@ export default function Reader({
     }
   }, [chapterQ.data?.id]);
 
+  const manifestReport = useMemo(
+    () =>
+      analyzeChapterManifest({
+        chapterType: chapterQ.data?.chapter_type,
+        novelContent: chapterQ.data?.novel_content,
+        chapterStatus: chapterQ.data?.status,
+        isSampleFlag: (chapterQ.data as any)?.is_sample,
+        manifestStatus: (chapterQ.data as any)?.manifest_status,
+        pages: pagesQ.data,
+      }),
+    [chapterQ.data, pagesQ.data]
+  );
+
+  useEffect(() => {
+    setActivePageIndex(0);
+    setScrollPercent(0);
+    visitedPagesRef.current = new Set([0]);
+  }, [chapterQ.data?.id, chapterSlug]);
+
+  useEffect(() => {
+    visitedPagesRef.current.add(activePageIndex);
+  }, [activePageIndex]);
+
   const handleDownload = async () => {
     if (!chapterQ.data || !pagesQ.data || pagesQ.data.length === 0) {
       toast.error("Chapter pages still loading. Please wait.");
+      return;
+    }
+    if (!manifestReport.isEligibleForPaidDownload) {
+      toast.error("Sample preview chapter cannot be packaged offline", {
+        description:
+          manifestReport.readerNotice ||
+          "This chapter currently uses shared placeholder panels and awaits official scan uploads.",
+      });
       return;
     }
     setIsDownloading(true);
@@ -578,7 +611,10 @@ export default function Reader({
   }, [chapterQ.data?.id, chapterSlug,user?.id]);
 
   useChapterProof(
-    user?.id, chapterQ.data?.id, activePageIndex, pagesQ.data?.length ?? 0,
+    manifestReport.isEligibleForProgression ? user?.id : undefined,
+    chapterQ.data?.id,
+    activePageIndex,
+    pagesQ.data?.length ?? 0,
     pagesQ.data?.[activePageIndex]?.id,
   );
   // Save reading history with scroll progress
@@ -658,7 +694,19 @@ export default function Reader({
   // Completion updates history. Only the verified reading checkpoint credits Qi.
   const completedRef = useRef<string | null>(null);
   const saveCompletion = useCallback(async () => {
-    if (!user || !chapterQ.data) return;
+    if (!user || !chapterQ.data || !manifestReport.isEligibleForProgression) return;
+    const isImageChapter = chapterQ.data.chapter_type !== "novel";
+    const totalPgs = pagesQ.data?.length ?? 0;
+    if (isImageChapter && totalPgs > 1) {
+      const minRequiredVisited = Math.min(totalPgs, Math.max(2, Math.ceil(totalPgs * 0.6)));
+      if (visitedPagesRef.current.size < minRequiredVisited) {
+        return;
+      }
+      const stepSize = settings.readingMode === "page" && settings.pageLayout === "spread" ? 2 : 1;
+      if (settings.readingMode === "page" && activePageIndex + stepSize < totalPgs) {
+        return;
+      }
+    }
     const chapterId = chapterQ.data.id;
     const key = user.id + ":" + chapterId;
     if (completedRef.current === key) return;
@@ -671,33 +719,36 @@ export default function Reader({
     for (const name of ["chapter-reader-counts", "read-chapters", "reading-history"]) {
       void qc.invalidateQueries({ queryKey: [name] });
     }
-  }, [user, chapterQ.data, qc]);
+  }, [
+    user,
+    chapterQ.data,
+    manifestReport.isEligibleForProgression,
+    pagesQ.data?.length,
+    settings.readingMode,
+    settings.pageLayout,
+    activePageIndex,
+    qc,
+  ]);
 
   useEffect(() => {
-    if (!user || !chapterQ.data) return;
-
-    // Check if user has reached the very bottom/end of the chapter
-    const checkCompletion = () => {
-      const scrollTop = window.pageYOffset || document.documentElement.scrollTop;
-      const scrollHeight = document.documentElement.scrollHeight - window.innerHeight;
-
-      // Only check when content has fully loaded and rendered
-      if (scrollHeight > 400) {
-        const reachedBottom = (scrollTop >= scrollHeight - 120) || ((scrollTop / scrollHeight) * 100 >= 98.5);
-        if (reachedBottom) {
-          saveCompletion();
-        }
+    if (!user || !chapterQ.data || !manifestReport.isEligibleForProgression) return;
+    if (settings.readingMode === "page" && chapterQ.data.chapter_type !== "novel") {
+      const totalPgs = pagesQ.data?.length ?? 0;
+      const stepSize = settings.pageLayout === "spread" ? 2 : 1;
+      if (totalPgs > 0 && activePageIndex + stepSize >= totalPgs) {
+        void saveCompletion();
       }
-    };
+      return;
+    }
 
-    // IntersectionObserver strictly on the end-of-chapter anchor element
+    // IntersectionObserver strictly on the end-of-chapter anchor element in vertical/novel modes
     let observer: IntersectionObserver | null = null;
     if (typeof IntersectionObserver !== "undefined") {
       observer = new IntersectionObserver(
         (entries) => {
           for (const entry of entries) {
             if (entry.isIntersecting) {
-              saveCompletion();
+              void saveCompletion();
             }
           }
         },
@@ -713,7 +764,16 @@ export default function Reader({
     return () => {
       if (observer) observer.disconnect();
     };
-  }, [user, chapterQ.data, saveCompletion]);
+  }, [
+    user,
+    chapterQ.data,
+    manifestReport.isEligibleForProgression,
+    settings.readingMode,
+    settings.pageLayout,
+    pagesQ.data?.length,
+    activePageIndex,
+    saveCompletion,
+  ]);
 
 
   useEffect(() => {
@@ -1321,6 +1381,16 @@ export default function Reader({
 
   const c = chapterQ.data;
   const isNovel = c.chapter_type === "novel";
+  const currentChapterSeqIndex = navChapters.findIndex(
+    (ch) =>
+      ch.id === c.id ||
+      Number(ch.chapter_number) === Number(c.chapter_number) ||
+      getCleanChapterSlug(ch) === getCleanChapterSlug(chapterSlug)
+  );
+  const distinctSequenceTitle =
+    currentChapterSeqIndex >= 0 && navChapters.length > 0
+      ? `Chapter ${c.chapter_number} · ${currentChapterSeqIndex + 1} of ${navChapters.length} available`
+      : `Chapter ${c.chapter_number}`;
 
   return (
     <div
@@ -1344,20 +1414,32 @@ export default function Reader({
         }`}
       >
         <ReaderTopBar
-          title={`Ch. ${c.chapter_number}`}
+          title={distinctSequenceTitle}
           seriesTitle={c.series?.title ?? ""}
           seriesSlug={c.series?.slug ?? ""}
           isNovel={isNovel}
           allChapters={navChapters}
-          currentChapterSlug={chapterSlug}
+          currentChapterSlug={getCleanChapterSlug(c)}
           alternateGroups={uniqueAlternateGroups}
           currentGroup={activeScanlationGroup ? canonicalScanlationGroup(activeScanlationGroup) : null}
           currentFilter={currentFilter}
           onCycleFilter={cycleFilter}
+          focusMode={settings.focusMode}
+          onToggleFocusMode={() => {
+            const nextFocus = !settings.focusMode;
+            updateSettings({ focusMode: nextFocus });
+            toast.info(
+              nextFocus
+                ? "Focus Mode On — reactions, comments & clutter hidden"
+                : "Focus Mode Off",
+              { duration: 1400 }
+            );
+          }}
           isDownloading={isDownloading}
           downloadProgress={downloadProgress}
           isDownloaded={isDownloaded}
           onDownload={handleDownload}
+          isSampleChapter={!manifestReport.isEligibleForPaidDownload}
           canManage={canManage}
           onLiveEdit={() => setLiveEditOpen(true)}
           onLiveCreate={() => setLiveCreateOpen(true)}
@@ -1429,6 +1511,32 @@ export default function Reader({
                     <strong>Viewing as Admin:</strong> Chapter {c.chapter_number} is currently on hold for regular readers until{" "}
                     {new Date(c.scheduled_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}. Only you have bypass access.
                   </span>
+                </div>
+              )}
+              {manifestReport.status !== "ready" && !settings.focusMode && (
+                <div
+                  role="status"
+                  data-testid="chapter-manifest-banner"
+                  className="mx-auto my-2.5 max-w-3xl px-3"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-400/35 bg-amber-950/35 px-3.5 py-2.5 text-xs text-amber-100">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="shrink-0 rounded-full border border-amber-400/45 bg-amber-500/20 px-2 py-0.5 text-[10px] font-mono font-bold uppercase tracking-wider text-amber-200">
+                        {manifestReport.badgeLabel || "Sample Preview"}
+                      </span>
+                      <span className="leading-snug text-amber-100/90">
+                        {manifestReport.readerNotice}
+                      </span>
+                    </div>
+                    {canManage && (
+                      <NextLink
+                        href={`/admin/upload?series=${encodeURIComponent(seriesSlug)}`}
+                        className="shrink-0 rounded-lg border border-amber-300/35 bg-amber-500/15 hover:bg-amber-500/25 px-2.5 py-1 text-[11px] font-semibold text-amber-100 transition-colors"
+                      >
+                        Upload Real Scans →
+                      </NextLink>
+                    )}
+                  </div>
                 </div>
               )}
               {isNovel ? (
@@ -1510,9 +1618,7 @@ export default function Reader({
             seriesTitle={c.series?.title ?? ""}
             chapterNumber={c.chapter_number}
             totalChapters={navChapters.length}
-            currentChapterIndex={navChapters.findIndex(
-              (ch) => getCleanChapterSlug(ch) === getCleanChapterSlug(chapterSlug)
-            )}
+            currentChapterIndex={currentChapterSeqIndex}
             hasPrev={!!prev}
             hasNext={!!next}
             onPrevChapter={() =>
@@ -1800,10 +1906,13 @@ function ReaderTopBar({
   currentGroup,
   currentFilter,
   onCycleFilter,
+  focusMode,
+  onToggleFocusMode,
   isDownloading,
   downloadProgress,
   isDownloaded,
   onDownload,
+  isSampleChapter,
   canManage,
   onLiveEdit,
   onLiveCreate,
@@ -1824,10 +1933,13 @@ function ReaderTopBar({
   currentGroup: string | null;
   currentFilter?: string;
   onCycleFilter?: () => void;
+  focusMode?: boolean;
+  onToggleFocusMode?: () => void;
   isDownloading?: boolean;
   downloadProgress?: number;
   isDownloaded?: boolean;
   onDownload?: () => void;
+  isSampleChapter?: boolean;
   canManage?: boolean;
   onLiveEdit?: () => void;
   onLiveCreate?: () => void;
@@ -1862,12 +1974,36 @@ function ReaderTopBar({
             type="button"
             onClick={() => window.dispatchEvent(new Event("open-global-search"))}
             title="Search (Ctrl+K)"
+            aria-label="Open search"
             className="h-8 w-8 sm:h-9 sm:w-9 grid place-items-center rounded-lg border border-border/50 bg-background/50 hover:bg-secondary/60 text-muted-foreground hover:text-foreground transition-colors cursor-pointer shrink-0"
           >
             <Search className="h-3.5 w-3.5" />
           </button>
 
-
+          {/* Focus Mode Toggle */}
+          {onToggleFocusMode && (
+            <button
+              type="button"
+              onClick={onToggleFocusMode}
+              title={focusMode ? "Exit Focus Mode (Z)" : "Focus Mode — hide clutter & comments (Z)"}
+              aria-label={focusMode ? "Exit Focus Mode" : "Enable Focus Mode"}
+              aria-pressed={Boolean(focusMode)}
+              className={`flex items-center justify-center gap-1 text-xs h-8 sm:h-9 px-2 sm:px-2.5 rounded-lg border transition-colors cursor-pointer shrink-0 ${
+                focusMode
+                  ? "border-emerald-500/50 bg-emerald-950/35 text-emerald-300"
+                  : "border-border/50 bg-background/50 hover:bg-secondary/60 text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {focusMode ? (
+                <EyeOff className="h-3.5 w-3.5 shrink-0" />
+              ) : (
+                <Eye className="h-3.5 w-3.5 shrink-0" />
+              )}
+              <span className="hidden min-[560px]:inline text-[11px] font-medium">
+                {focusMode ? "Focused" : "Focus"}
+              </span>
+            </button>
+          )}
 
           {/* Eye Comfort Filter Toggle */}
           {onCycleFilter && (
@@ -1875,6 +2011,7 @@ function ReaderTopBar({
               type="button"
               onClick={onCycleFilter}
               title={`Eye Comfort Filter: ${currentFilter?.toUpperCase()}`}
+              aria-label={`Eye comfort filter: ${currentFilter}`}
               className="flex items-center justify-center gap-1 text-xs h-8 sm:h-9 px-2 sm:px-2.5 rounded-lg border border-border/50 bg-background/50 hover:bg-secondary/60 text-muted-foreground hover:text-foreground transition-colors cursor-pointer shrink-0"
             >
               <SunMoon className="h-3.5 w-3.5 text-amber-400 shrink-0" />
@@ -1888,6 +2025,7 @@ function ReaderTopBar({
               type="button"
               onClick={onOpenSettings}
               title="Reader Settings (Modes, Width, Filters)"
+              aria-label="Open reader settings"
               className="flex items-center justify-center gap-1.5 text-xs h-8 sm:h-9 px-2 sm:px-2.5 rounded-lg border border-purple-500/40 bg-purple-600/15 hover:bg-purple-600/25 text-purple-200 transition-colors cursor-pointer shrink-0"
             >
               <Settings className="h-3.5 w-3.5 shrink-0" />
@@ -1901,11 +2039,20 @@ function ReaderTopBar({
               type="button"
               onClick={onDownload}
               disabled={isDownloading || isDownloaded}
-              title={isDownloaded ? "Saved Offline" : "Save Chapter Offline"}
+              title={
+                isDownloaded
+                  ? "Saved Offline"
+                  : isSampleChapter
+                    ? "Sample Preview — official scans required for offline download"
+                    : "Save Chapter Offline"
+              }
+              aria-label={isDownloaded ? "Saved Offline" : "Save Chapter Offline"}
               className={`flex items-center justify-center gap-1 text-xs h-8 sm:h-9 px-2 sm:px-2.5 rounded-lg border transition-colors cursor-pointer shrink-0 ${
                 isDownloaded
                   ? "border-emerald-500/50 bg-emerald-950/30 text-emerald-400"
-                  : "border-border/50 bg-background/50 hover:bg-secondary/60 text-muted-foreground hover:text-foreground"
+                  : isSampleChapter
+                    ? "border-amber-500/35 bg-amber-950/20 text-amber-300/80"
+                    : "border-border/50 bg-background/50 hover:bg-secondary/60 text-muted-foreground hover:text-foreground"
               }`}
             >
               {isDownloading ? (
@@ -2517,7 +2664,7 @@ function ImageView({
 }) {
   // ALL HOOKS MUST BE AT THE TOP - BEFORE ANY CONDITIONAL RETURNS
   const { user } = useAuth();
-  const { settings } = useReaderSettings();
+  const { settings, updateSettings } = useReaderSettings();
   const [viewportWidth, setViewportWidth] = useState(1280);
 
   useEffect(() => {
@@ -2539,6 +2686,7 @@ function ImageView({
   const isPagedMode = settings.readingMode === "page";
   const isRtlPaged = isPagedMode && settings.readingDirection === "rtl";
   const spreadStep = settings.pageLayout === "spread" ? 2 : 1;
+  const prevIsPagedRef = useRef<boolean>(isPagedMode);
 
   // ---------------------------------------------------------------
   // Moments: hold-any-panel capture + deep-link highlighting
@@ -2570,6 +2718,7 @@ function ImageView({
   }, [clearHold]);
 
   useEffect(() => {
+    if (settings.focusMode) return;
     if (typeof window === "undefined") return;
     try {
       if (sessionStorage.getItem("vnr-moment-hold-tip")) return;
@@ -2584,7 +2733,7 @@ function ImageView({
     } catch {
       return;
     }
-  }, []);
+  }, [settings.focusMode]);
 
   // Resolve ?momentId=<id> and/or #rs=p:<page>;o:<offset> anchors once pages are ready.
   useEffect(() => {
@@ -2863,6 +3012,35 @@ function ImageView({
     },
     []
   );
+
+  // Retain exact logical page position when switching between Vertical, LTR Paged, and RTL Paged (including Spreads)
+  useEffect(() => {
+    if (prevIsPagedRef.current === isPagedMode) return;
+    prevIsPagedRef.current = isPagedMode;
+    if (!pages || pages.length === 0) return;
+
+    const targetIdx = Math.max(0, Math.min(pages.length - 1, activePageIndex));
+    activePageRef.current = targetIdx;
+
+    if (isPagedMode) {
+      window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+      return;
+    }
+
+    let attempts = 0;
+    let cancelled = false;
+    const syncToVerticalPanel = () => {
+      if (cancelled) return;
+      const ok = performScrollToTarget(targetIdx, undefined, undefined, false);
+      if (!ok && attempts++ < 12) {
+        window.requestAnimationFrame(syncToVerticalPanel);
+      }
+    };
+    window.requestAnimationFrame(syncToVerticalPanel);
+    return () => {
+      cancelled = true;
+    };
+  }, [isPagedMode, pages, activePageIndex, performScrollToTarget]);
 
   // Native high-performance IntersectionObserver: track visible page with 0 layout thrashing
   useEffect(() => {
@@ -3287,7 +3465,6 @@ function ImageView({
           })()}
 
           <div className="w-full max-w-3xl mt-6">
-            <div id="chapter-bottom-completion-anchor" className="h-4 w-full" />
             <ChapterNavigation
               hasPrev={hasPrev}
               hasNext={hasNext}
@@ -3295,7 +3472,20 @@ function ImageView({
               onNext={onNext}
               seriesSlug={seriesSlug}
             />
-            <ChapterLikeAndMemes chapterId={chapterId} seriesId={seriesId} />
+            {settings.focusMode ? (
+              <div className="my-4 flex justify-center">
+                <button
+                  type="button"
+                  onClick={() => updateSettings({ focusMode: false })}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] hover:bg-white/[0.12] px-4 py-1.5 text-xs font-semibold text-neutral-200 cursor-pointer transition-colors"
+                >
+                  <Eye className="h-3.5 w-3.5" />
+                  Exit Focus Mode to view reactions &amp; comments
+                </button>
+              </div>
+            ) : (
+              <ChapterLikeAndMemes chapterId={chapterId} seriesId={seriesId} />
+            )}
           </div>
         </div>
       ) : (
@@ -3344,8 +3534,21 @@ function ImageView({
             seriesSlug={seriesSlug}
           />
 
-          {/* Like & Memes Section */}
-          <ChapterLikeAndMemes chapterId={chapterId} seriesId={seriesId} />
+          {/* Like & Memes Section (hidden in Focus Mode) */}
+          {settings.focusMode ? (
+            <div className="my-4 flex justify-center pb-8">
+              <button
+                type="button"
+                onClick={() => updateSettings({ focusMode: false })}
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] hover:bg-white/[0.12] px-4 py-1.5 text-xs font-semibold text-neutral-200 cursor-pointer transition-colors"
+              >
+                <Eye className="h-3.5 w-3.5" />
+                Exit Focus Mode to view reactions &amp; comments
+              </button>
+            </div>
+          ) : (
+            <ChapterLikeAndMemes chapterId={chapterId} seriesId={seriesId} />
+          )}
         </div>
       )}
       </div>
@@ -4154,16 +4357,20 @@ function ChapterNavigation({
 
       {/* Series Info Button (Middle) */}
       {seriesSlug && (
-        <Link to="/title/$slug" params={{ slug: seriesSlug }}>
-          <Button
-            variant="secondary"
-            size="lg"
-            className="h-10 sm:h-11 px-3 sm:px-5 shrink-0"
+        <Button
+          asChild
+          variant="secondary"
+          size="lg"
+          className="h-10 sm:h-11 px-3 sm:px-5 shrink-0"
+        >
+          <NextLink
+            href={`/title/${seriesSlug}`}
             title="Series Info"
+            aria-label="Back to series info"
           >
             <BookOpen className="h-4 w-4 sm:h-5 sm:w-5" />
-          </Button>
-        </Link>
+          </NextLink>
+        </Button>
       )}
 
       {/* Next Chapter or Home Button */}
@@ -4178,12 +4385,16 @@ function ChapterNavigation({
           <ChevronRight className="ml-1 sm:ml-2 h-4 w-4 sm:h-5 sm:w-5 shrink-0" />
         </Button>
       ) : (
-        <Link to="/home" className="flex-1">
-          <Button size="lg" className="w-full h-10 sm:h-11 px-2.5 sm:px-4 text-xs sm:text-sm font-semibold">
+        <Button
+          asChild
+          size="lg"
+          className="flex-1 h-10 sm:h-11 px-2.5 sm:px-4 text-xs sm:text-sm font-semibold"
+        >
+          <NextLink href="/home">
             <Home className="mr-1 sm:mr-2 h-4 w-4 sm:h-5 sm:w-5 shrink-0" />
             <span>Home</span>
-          </Button>
-        </Link>
+          </NextLink>
+        </Button>
       )}
     </div>
   );

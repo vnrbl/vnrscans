@@ -130,6 +130,14 @@ export function LeaderboardClient() {
         <MemberPortrait id={r.user_id} avatarUrl={r.avatar_url} displayName={name} size={size} />
         <MemberName id={r.user_id} name={name} rank fullSigns />
         <b>
+          {r.is_admin && (
+            <small
+              title="Platform Administrator / Creator role entitlement"
+              className="mr-1.5 inline-block rounded border border-amber-400/35 bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-mono font-bold uppercase tracking-wider text-amber-200 align-middle"
+            >
+              Staff
+            </small>
+          )}
           {category === "cultivation" && r.is_admin ? (
             <>
               <small>{ancestor.name} · Lv. ∞ · </small>∞ <small>{units[category]}</small>
@@ -263,7 +271,7 @@ export function LeaderboardClient() {
       )}
       <p>
         {season
-          ? "Only new verified reads and achievements earned during this season count. Finish every eligible episode of a completed series within the season. The episode list freezes at first completion."
+          ? "Verified non-sample chapters count at most once per season toward seasonal rankings (rereads in a new season grant 0 extra lifetime Qi). Finish every eligible episode of a completed series within the season; the episode list freezes at first completion."
           : category === "supporter"
             ? "Current paid members · Days since the earliest active verified settlement. Podium minimum " +
               (thresholds?.supporter ?? "…") +

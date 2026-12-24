@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { getCleanChapterSlug } from "@/lib/chapter-utils";
 
 /**
  * Chapter sitemap (paginated).
@@ -56,7 +57,7 @@ export async function GET(
       const { data } = await supabase
         .from("chapters")
         .select(
-          "slug, created_at, updated_at, scheduled_at, series_id, series:series_id(slug, is_hidden)"
+          "slug, chapter_number, scanlation_group, created_at, updated_at, scheduled_at, series_id, series:series_id(slug, is_hidden)"
         )
         .eq("status", "published")
         .not("slug", "is", null)
@@ -70,10 +71,11 @@ export async function GET(
         if (!series?.slug || series.is_hidden) continue;
         // Skip future-scheduled chapters.
         if (item.scheduled_at && new Date(item.scheduled_at).getTime() > now) continue;
+        const cleanChapterSlug = getCleanChapterSlug(item);
 
         lines.push("  <url>");
         lines.push(
-          `    <loc>${escapeXml(`${BASE_URL}/title/${series.slug}/${item.slug}`)}</loc>`
+          `    <loc>${escapeXml(`${BASE_URL}/title/${series.slug}/${cleanChapterSlug}`)}</loc>`
         );
         lines.push(`    <lastmod>${formatDate(item.updated_at || item.created_at)}</lastmod>`);
         lines.push("    <changefreq>monthly</changefreq>");

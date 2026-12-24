@@ -111,9 +111,9 @@ export default function TagDetailPageContent({
         <div className="text-center">
           <h1 className="text-2xl font-bold">Tag not found</h1>
           <p className="mt-2 text-muted-foreground">This tag doesn't exist</p>
-          <Link href="/tags" className="mt-4 inline-block">
-            <Button variant="outline">Browse All Tags</Button>
-          </Link>
+          <Button asChild variant="outline" className="mt-4">
+            <Link href="/tags">Browse All Tags</Link>
+          </Button>
         </div>
       </div>
     );

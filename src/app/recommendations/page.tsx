@@ -207,11 +207,13 @@ export default function RecommendationsPage() {
           <p className="mb-6 text-sm text-muted-foreground leading-relaxed">
             Get personalized series suggestions and reading matches based on your story bookmarks and history.
           </p>
-          <Link to="/auth">
-            <Button size="lg" className="w-full bg-primary hover:bg-primary/95 text-primary-foreground font-semibold shadow-md">
-              Sign In
-            </Button>
-          </Link>
+          <Button
+            asChild
+            size="lg"
+            className="w-full bg-primary hover:bg-primary/95 text-primary-foreground font-semibold shadow-md"
+          >
+            <Link to="/auth">Sign In</Link>
+          </Button>
         </Card>
       </div>
     );
@@ -270,11 +272,12 @@ export default function RecommendationsPage() {
               <p className="text-muted-foreground text-sm">
                 Start reading some series to get personalized recommendations!
               </p>
-              <Link to="/browse">
-                <Button className="mt-4 bg-primary hover:bg-primary/95 text-primary-foreground font-semibold shadow-sm">
-                  Browse Series
-                </Button>
-              </Link>
+              <Button
+                asChild
+                className="mt-4 bg-primary hover:bg-primary/95 text-primary-foreground font-semibold shadow-sm"
+              >
+                <Link to="/browse">Browse Series</Link>
+              </Button>
             </Card>
           )}
         </section>

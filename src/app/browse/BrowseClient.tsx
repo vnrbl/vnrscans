@@ -118,6 +118,10 @@ function BrowsePageContent({ initialData }: { initialData?: BrowseInitialData })
   const urlGenre = searchParams.get("genre") || "";
   const urlTag = searchParams.get("tag") || "";
   const urlType = searchParams.get("type") || "";
+  const urlStatus = searchParams.get("status") || "all";
+  const urlRating = searchParams.get("rating") || "all";
+  const urlSort = searchParams.get("sort") || "latest";
+  const urlDuration = searchParams.get("duration") || "all";
   const urlPage = parseInt(searchParams.get("page") || "1", 10);
 
   const [searchQuery, setSearchQuery] = useState(urlSearch);
@@ -140,13 +144,21 @@ function BrowsePageContent({ initialData }: { initialData?: BrowseInitialData })
     setGroupFilter(urlGroup);
   }, [urlGroup]);
 
-  const [typeFilters, setTypeFilters] = useState<string[]>(urlType ? [urlType] : []);
-  const [statusFilter, setStatusFilter] = useState("all");
-  const [contentRating, setContentRating] = useState("all");
-  const [genreFilters, setGenreFilters] = useState<string[]>(urlGenre ? [urlGenre] : []);
-  const [tagFilters, setTagFilters] = useState<string[]>(urlTag ? [urlTag] : []);
-  const [sortBy, setSortBy] = useState("latest");
-  const [duration, setDuration] = useState("all");
+  const [typeFilters, setTypeFilters] = useState<string[]>(
+    urlType ? urlType.split(",").filter(Boolean) : []
+  );
+  const [statusFilter, setStatusFilter] = useState(urlStatus);
+  const [contentRating, setContentRating] = useState(urlRating);
+  const [genreFilters, setGenreFilters] = useState<string[]>(
+    urlGenre ? urlGenre.split(",").filter(Boolean) : []
+  );
+  const [tagFilters, setTagFilters] = useState<string[]>(
+    urlTag ? urlTag.split(",").filter(Boolean) : []
+  );
+  const [sortBy, setSortBy] = useState(
+    urlSort === "views" ? "popular" : urlSort
+  );
+  const [duration, setDuration] = useState(urlDuration);
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
 
   // Pagination and Infinite Scroll states
@@ -366,46 +378,63 @@ function BrowsePageContent({ initialData }: { initialData?: BrowseInitialData })
     gcTime: 1000 * 60 * 30,
   });
 
+  const updateUrlParams = (patch: Record<string, string | null>) => {
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete("page");
+    for (const [k, v] of Object.entries(patch)) {
+      if (!v || v === "all" || (k === "sort" && v === "latest")) {
+        params.delete(k);
+      } else {
+        params.set(k, v);
+      }
+    }
+    const qs = params.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  };
+
+  // Sync debounced search query to URL without stealing focus or jumping scroll
+  useEffect(() => {
+    if (isInitialMountRef.current) return;
+    const currentUrlSearch = searchParams.get("search") || "";
+    const trimmed = debouncedSearchQuery.trim();
+    if (trimmed === currentUrlSearch) return;
+    updateUrlParams({ search: trimmed || null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [debouncedSearchQuery]);
+
   // Toggle type filter
   const toggleType = (type: string) => {
-    setTypeFilters(prev => 
-      prev.includes(type) 
-        ? prev.filter(t => t !== type)
-        : [...prev, type]
-    );
-    resetPageToFirst();
+    setTypeFilters((prev) => {
+      const next = prev.includes(type) ? prev.filter((t) => t !== type) : [...prev, type];
+      updateUrlParams({ type: next.length > 0 ? next.join(",") : null });
+      return next;
+    });
+    setCurrentPage(1);
+    setInfiniteCount(pageSize);
   };
 
   // Toggle genre filter
   const toggleGenre = (slug: string) => {
-    setGenreFilters(prev => {
+    setGenreFilters((prev) => {
       const exists = prev.includes(slug);
-      const next = exists ? prev.filter(g => g !== slug) : [...prev, slug];
-      if (exists && urlGenre === slug) {
-        const params = new URLSearchParams(searchParams.toString());
-        params.delete("genre");
-        const qs = params.toString();
-        router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
-      }
+      const next = exists ? prev.filter((g) => g !== slug) : [...prev, slug];
+      updateUrlParams({ genre: next.length > 0 ? next.join(",") : null });
       return next;
     });
-    resetPageToFirst();
+    setCurrentPage(1);
+    setInfiniteCount(pageSize);
   };
 
   // Toggle tag filter
   const toggleTag = (slug: string) => {
-    setTagFilters(prev => {
+    setTagFilters((prev) => {
       const exists = prev.includes(slug);
-      const next = exists ? prev.filter(t => t !== slug) : [...prev, slug];
-      if (exists && urlTag === slug) {
-        const params = new URLSearchParams(searchParams.toString());
-        params.delete("tag");
-        const qs = params.toString();
-        router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
-      }
+      const next = exists ? prev.filter((t) => t !== slug) : [...prev, slug];
+      updateUrlParams({ tag: next.length > 0 ? next.join(",") : null });
       return next;
     });
-    resetPageToFirst();
+    setCurrentPage(1);
+    setInfiniteCount(pageSize);
   };
 
   // Clear all filters
@@ -416,42 +445,62 @@ function BrowsePageContent({ initialData }: { initialData?: BrowseInitialData })
     setStatusFilter("all");
     setContentRating("all");
     setDuration("all");
+    setSortBy("latest");
     setGroupFilter("");
-    
-    // Clear URL parameters
-    const params = new URLSearchParams(searchParams.toString());
-    params.delete("group");
-    params.delete("genre");
-    params.delete("tag");
-    params.delete("type");
-    params.delete("page");
-    const qs = params.toString();
-    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
-    resetPageToFirst();
+    setSearchQuery("");
+    setDebouncedSearchQuery("");
+
+    router.replace(pathname, { scroll: false });
+    setCurrentPage(1);
+    setInfiniteCount(pageSize);
   };
 
   const handleStatusChange = (val: string) => {
     setStatusFilter(val);
-    resetPageToFirst();
+    updateUrlParams({ status: val });
+    setCurrentPage(1);
+    setInfiniteCount(pageSize);
   };
 
   const handleRatingChange = (val: string) => {
     setContentRating(val);
-    resetPageToFirst();
+    updateUrlParams({ rating: val });
+    setCurrentPage(1);
+    setInfiniteCount(pageSize);
   };
 
   const handleDurationChange = (val: string) => {
     setDuration(val);
-    resetPageToFirst();
+    updateUrlParams({ duration: val });
+    setCurrentPage(1);
+    setInfiniteCount(pageSize);
   };
 
   const handleSortChange = (val: string) => {
     setSortBy(val);
-    resetPageToFirst();
+    updateUrlParams({ sort: val });
+    setCurrentPage(1);
+    setInfiniteCount(pageSize);
   };
 
-  const hasActiveFilters = typeFilters.length > 0 || genreFilters.length > 0 || tagFilters.length > 0 || 
-    statusFilter !== "all" || contentRating !== "all" || duration !== "all" || !!groupFilter;
+  const hasActiveFilters =
+    typeFilters.length > 0 ||
+    genreFilters.length > 0 ||
+    tagFilters.length > 0 ||
+    statusFilter !== "all" ||
+    contentRating !== "all" ||
+    duration !== "all" ||
+    sortBy !== "latest" ||
+    !!groupFilter ||
+    !!debouncedSearchQuery.trim();
+
+  const mediaNoun =
+    typeFilters.length === 1
+      ? typeFilters[0] === "novel"
+        ? "novels"
+        : typeFilters[0]
+      : "series";
+  const mediaNounCapitalized = mediaNoun.charAt(0).toUpperCase() + mediaNoun.slice(1);
 
   // Type options
   const typeOptions = [
@@ -628,9 +677,27 @@ function BrowsePageContent({ initialData }: { initialData?: BrowseInitialData })
       }
 
       // Fetch all series from DB without artificial small limits
-      const { data, error } = await query.abortSignal(signal);
+      let { data, error } = await query.abortSignal(signal);
       if (error) throw error;
-      
+
+      // Fallback for genre-name searches (e.g. "Action", "Martial Arts") or 1-typo queries (e.g. "solo levling")
+      // when direct column ILIKE returns 0 rows: pull bounded filter-matched candidate pool and evaluate via rankSeriesResults
+      if ((!data || data.length === 0) && preparedSearch.primaryTerm) {
+        let fallbackQ = supabase
+          .from("series")
+          .select("id,slug,title,alternative_titles,description,cover_url,type,rating_average,status,author,artist,release_year,created_at,updated_at,view_count,content_rating,chapter_count,series_genres(genre:genres(id,name,slug)),series_tags(tag:tags(id,name,slug))")
+          .eq("is_hidden", false)
+          .limit(300);
+        if (typeFilters.length > 0) fallbackQ = fallbackQ.in("type", typeFilters as any);
+        if (statusFilter !== "all") fallbackQ = fallbackQ.eq("status", statusFilter as any);
+        if (contentRating !== "all") fallbackQ = fallbackQ.eq("content_rating", contentRating as any);
+        if (dateFilter) fallbackQ = fallbackQ.gte("updated_at", dateFilter);
+        const fbRes = await fallbackQ.abortSignal(signal);
+        if (!fbRes.error && fbRes.data) {
+          data = fbRes.data;
+        }
+      }
+
       const fetchedSeries = data ?? [];
       const chapterCountBySeries = new Map<string, number>();
       
@@ -808,12 +875,13 @@ function BrowsePageContent({ initialData }: { initialData?: BrowseInitialData })
         </div>
 
         {/* Search Bar */}
-        <div className="mb-6">
+        <search className="mb-6 block">
           <div className="relative">
             <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400 stroke-[1.8]" />
             <Input
-              type="text"
-              placeholder="Search manga by title, author or genre..."
+              type="search"
+              aria-label="Search series catalog"
+              placeholder="Search series by title, alternate title, author, or genre..."
               value={searchQuery}
               onChange={(e) => {
                 const val = e.target.value;
@@ -833,7 +901,7 @@ function BrowsePageContent({ initialData }: { initialData?: BrowseInitialData })
               className="h-12 pl-11 pr-4 rounded-[4px] bg-surface-1/90 border border-hairline focus:border-purple-500 focus:ring-1 focus:ring-purple-500/30 text-white placeholder:text-neutral-500 text-sm transition-all"
             />
           </div>
-        </div>
+        </search>
 
         {/* All Filters in One Row */}
         <div className="mb-6 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
@@ -1090,7 +1158,7 @@ function BrowsePageContent({ initialData }: { initialData?: BrowseInitialData })
           <div>
             <div className="flex items-center gap-2">
               <p className="text-sm font-semibold text-white">
-                {totalItems} manga found
+                {totalItems} {mediaNoun} found
               </p>
               {totalItems > 0 && (
                 <span className="text-xs text-muted-foreground">
@@ -1164,6 +1232,7 @@ function BrowsePageContent({ initialData }: { initialData?: BrowseInitialData })
                 className="h-7 w-7 rounded-md cursor-pointer"
                 onClick={() => setViewMode("grid")}
                 title="Grid View"
+                aria-label="Grid View"
               >
                 <LayoutGrid className="h-3.5 w-3.5" />
               </Button>
@@ -1173,6 +1242,7 @@ function BrowsePageContent({ initialData }: { initialData?: BrowseInitialData })
                 className="h-7 w-7 rounded-md cursor-pointer"
                 onClick={() => setViewMode("list")}
                 title="List View"
+                aria-label="List View"
               >
                 <List className="h-3.5 w-3.5" />
               </Button>
@@ -1180,12 +1250,64 @@ function BrowsePageContent({ initialData }: { initialData?: BrowseInitialData })
           </div>
         </div>
 
-        {/* Manhwa Grid/List */}
-        {viewMode === "grid" ? (
+        {/* Distinct Error / Empty Catalog / No Filter Results / Grid-List Rendering */}
+        {allManhwa.isError ? (
+          <div
+            role="alert"
+            className="rounded-2xl border border-destructive/35 bg-card p-10 text-center max-w-lg mx-auto my-8 space-y-3"
+          >
+            <h2 className="text-base font-bold text-foreground">Unable to load catalog</h2>
+            <p className="text-xs text-muted-foreground">
+              A network or database timeout occurred while loading {mediaNoun}.
+            </p>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => void allManhwa.refetch()}
+              className="cursor-pointer"
+            >
+              Retry
+            </Button>
+          </div>
+        ) : !allManhwa.isLoading && totalItems === 0 ? (
+          <div
+            data-testid={hasActiveFilters ? "browse-no-results" : "browse-empty-catalog"}
+            className="rounded-2xl border border-border/45 bg-card/80 p-10 sm:p-12 text-center max-w-xl mx-auto my-8 space-y-3"
+          >
+            <BookOpen className="h-10 w-10 text-muted-foreground mx-auto" />
+            <h2 className="text-lg font-bold text-foreground">
+              {typeFilters.length === 1 && typeFilters[0] === "novel" && !debouncedSearchQuery.trim()
+                ? "No light novels published yet"
+                : hasActiveFilters
+                  ? `No matching ${mediaNoun} found`
+                  : `No ${mediaNoun} published in the catalog yet`}
+            </h2>
+            <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+              {typeFilters.length === 1 && typeFilters[0] === "novel" && !debouncedSearchQuery.trim()
+                ? "Light novels are coming soon to MommyScans. Switch back to All Types to browse active Manhwa, Manga, and Manhua."
+                : hasActiveFilters
+                  ? "No titles matched your current search or filter combination. Try broadening or resetting your filters."
+                  : "Check back soon as new series are added to the library."}
+            </p>
+            {hasActiveFilters && (
+              <div className="pt-1">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={clearFilters}
+                  className="cursor-pointer"
+                >
+                  Reset All Filters
+                </Button>
+              </div>
+            )}
+          </div>
+        ) : viewMode === "grid" ? (
           <SeriesGrid 
             items={paginatedItems} 
             loading={allManhwa.isLoading} 
-            emptyMessage="No manga found. Try adjusting your filters or search query."
+            emptyMessage={`No ${mediaNoun} found. Try adjusting your filters or search query.`}
             showRank={sortBy === "popular" || sortBy === "rating"}
             rankOffset={rankOffset}
           />
@@ -1198,7 +1320,7 @@ function BrowsePageContent({ initialData }: { initialData?: BrowseInitialData })
         )}
 
         {/* Pagination Controls / Infinite Scroll Sentinel */}
-        {!allManhwa.isLoading && totalItems > 0 && (
+        {!allManhwa.isLoading && !allManhwa.isError && totalItems > 0 && (
           browseMode === "paged" ? (
             <SectionPagination
               currentPage={activePage}
@@ -1215,7 +1337,7 @@ function BrowsePageContent({ initialData }: { initialData?: BrowseInitialData })
                 router.push(`${pathname}?${params.toString()}`, { scroll: false });
                 window.scrollTo({ top: 0, behavior: "smooth" });
               }}
-              itemLabel="manga"
+              itemLabel={mediaNoun}
               accentColor="#8B5CF6"
             />
           ) : (
@@ -1224,7 +1346,7 @@ function BrowsePageContent({ initialData }: { initialData?: BrowseInitialData })
                 <div ref={sentinelRef} className="py-8 flex flex-col items-center justify-center gap-3">
                   <div className="flex items-center gap-2 text-xs font-medium text-purple-300">
                     <Loader2 className="h-4 w-4 animate-spin text-purple-400" />
-                    <span>Loading more series ({Math.min(infiniteCount, totalItems)} of {totalItems})...</span>
+                    <span>Loading more {mediaNoun} ({Math.min(infiniteCount, totalItems)} of {totalItems})...</span>
                   </div>
                   <Button
                     variant="outline"
@@ -1232,15 +1354,15 @@ function BrowsePageContent({ initialData }: { initialData?: BrowseInitialData })
                     onClick={() => setInfiniteCount((prev) => Math.min(prev + pageSize, totalItems))}
                     className="h-8 text-xs cursor-pointer border-purple-500/30 hover:bg-purple-950/30"
                   >
-                    Load More Manga
+                    Load More {mediaNounCapitalized}
                   </Button>
                 </div>
               ) : (
                 <div className="mt-12 flex flex-col sm:flex-row items-center justify-between gap-4 py-6 border-t border-border/30 text-xs text-muted-foreground">
                   <div className="flex items-center gap-2">
                     <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_var(--accent-secondary-glow)]" />
-                    <span className="font-medium text-foreground">You've reached the end</span>
-                    <span>• All {totalItems} manga loaded</span>
+                    <span className="font-medium text-foreground">You&apos;ve reached the end</span>
+                    <span>• All {totalItems} {mediaNoun} loaded</span>
                   </div>
                   <Button
                     variant="ghost"

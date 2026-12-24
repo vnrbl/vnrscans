@@ -45,6 +45,7 @@ import {
   type AdminCarouselItem,
 } from "@/lib/admin-db";
 import { isSupabaseConfigured } from "@/integrations/supabase/client";
+import { ContentIntegrityPanel } from "@/components/admin/ContentIntegrityPanel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -392,6 +393,9 @@ export default function AdminCatalogPage() {
           Add Series
         </Button>
       </div>
+
+      {/* Content Integrity, SHA-256 Asset Audit & Publication Readiness */}
+      <ContentIntegrityPanel defaultExpanded={true} />
 
       {/* Big Card Deck / Hero Spotlight Manager (Up to 20 Slides) */}
       <div className="rounded-2xl border border-white/10 bg-[var(--surface-1)]/90 overflow-hidden">

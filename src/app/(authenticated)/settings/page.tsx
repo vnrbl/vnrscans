@@ -380,7 +380,7 @@ function SettingsConsoleInner() {
           </aside>
 
           {/* Main Content Pane */}
-          <main className="space-y-6 min-w-0">
+          <div className="space-y-6 min-w-0">
             {/* TAB 1: CONTENT PREFERENCES */}
             {activeTab === "content" && (
               <div className="editorial-card rounded-2xl border border-white/10 bg-[var(--surface-1)]/95 p-6 space-y-6">
@@ -992,7 +992,7 @@ function SettingsConsoleInner() {
                 />
               </div>
             )}
-          </main>
+          </div>
         </div>
       </div>
     </div>

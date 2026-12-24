@@ -48,7 +48,6 @@ const STATIC_PAGES: SitemapEntry[] = [
   { path: "", changefreq: "daily", priority: "1.0" },
   { path: "/home", changefreq: "daily", priority: "0.9" },
   { path: "/browse", changefreq: "daily", priority: "0.9" },
-  { path: "/novels", changefreq: "daily", priority: "0.9" },
   { path: "/rankings", changefreq: "daily", priority: "0.7" },
   { path: "/leaderboard", changefreq: "daily", priority: "0.7" },
   { path: "/recommendations", changefreq: "weekly", priority: "0.6" },
@@ -75,21 +74,38 @@ export async function GET() {
   const now = new Date().toISOString().split("T")[0];
   const entries: SitemapEntry[] = [...STATIC_PAGES, ...ARTICLE_PAGES];
 
-  // Tag detail pages: /tags/{slug} — strong discovery signals for Google
+  // Tag detail pages: /tags/{slug} — canonical indexable tag pages (never query-param URLs)
   const supabase = createAdminClient();
   if (supabase) {
     try {
-      const { data: tags } = await supabase
-        .from("tags")
-        .select("slug, updated_at")
-        .not("slug", "is", null)
-        .order("usage_count", { ascending: false })
-        .limit(5000);
+      const [{ data: tags }, { count: novelCount }] = await Promise.all([
+        supabase
+          .from("tags")
+          .select("slug, updated_at")
+          .not("slug", "is", null)
+          .gt("usage_count", 0)
+          .order("usage_count", { ascending: false })
+          .limit(5000),
+        supabase
+          .from("series")
+          .select("id", { count: "exact", head: true })
+          .eq("is_hidden", false)
+          .eq("type", "novel"),
+      ]);
+
+      if ((novelCount ?? 0) > 0) {
+        entries.push({
+          path: "/novels",
+          changefreq: "daily",
+          priority: "0.8",
+          lastmod: now,
+        });
+      }
 
       for (const tag of tags ?? []) {
         if (!tag.slug) continue;
         entries.push({
-          path: `/browse?tag=${tag.slug}`,
+          path: `/tags/${tag.slug}`,
           changefreq: "weekly",
           priority: "0.6",
           lastmod: tag.updated_at

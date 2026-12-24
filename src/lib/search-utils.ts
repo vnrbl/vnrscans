@@ -10,6 +10,8 @@ export type SearchSeriesLike = {
   rating_average?: number | string | null;
   is_trending?: boolean | null;
   is_featured?: boolean | null;
+  series_genres?: Array<{ genre?: { name?: string | null; slug?: string | null } | null }> | null;
+  series_tags?: Array<{ tag?: { name?: string | null; slug?: string | null } | null }> | null;
 };
 
 export type PreparedSearch = {
@@ -90,6 +92,57 @@ export function buildSeriesSearchOrFilter(terms: string[]): string {
   return Array.from(new Set(clauses)).join(",");
 }
 
+function collectTaxonomyText(item: SearchSeriesLike): string {
+  const parts: string[] = [];
+  for (const sg of item.series_genres || []) {
+    if (sg?.genre?.name) parts.push(sg.genre.name);
+    if (sg?.genre?.slug) parts.push(sg.genre.slug.replace(/-/g, " "));
+  }
+  for (const st of item.series_tags || []) {
+    if (st?.tag?.name) parts.push(st.tag.name);
+    if (st?.tag?.slug) parts.push(st.tag.slug.replace(/-/g, " "));
+  }
+  return normalizeSearchText(parts.join(" "));
+}
+
+function isWithinSingleTypo(a: string, b: string): boolean {
+  if (a.length < 4 || b.length < 4 || Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  let j = 0;
+  let edits = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) {
+      i++;
+      j++;
+      continue;
+    }
+    // Transposition (e.g. "levleing" / "redaer")
+    if (i + 1 < a.length && j + 1 < b.length && a[i] === b[j + 1] && a[i + 1] === b[j]) {
+      edits++;
+      i += 2;
+      j += 2;
+      if (edits > 1) return false;
+      continue;
+    }
+    edits++;
+    if (edits > 1) return false;
+    if (a.length > b.length) i++;
+    else if (b.length > a.length) j++;
+    else {
+      i++;
+      j++;
+    }
+  }
+  if (i < a.length || j < b.length) edits++;
+  return edits <= 1;
+}
+
+function matchesTokenOrFuzzy(words: string[], hay: string, tok: string): boolean {
+  if (hay.includes(tok)) return true;
+  if (tok.length < 5) return false;
+  return words.some((w) => isWithinSingleTypo(w, tok));
+}
+
 export function isGenuineSeriesMatch(
   item: SearchSeriesLike,
   terms: string[],
@@ -101,8 +154,12 @@ export function isGenuineSeriesMatch(
   const author = normalizeSearchText(item.author ?? "");
   const artist = normalizeSearchText(item.artist ?? "");
   const description = normalizeSearchText(item.description ?? "");
+  const taxonomy = collectTaxonomyText(item);
+  const titleAndMetaWords = `${title} ${slug} ${alternativeTitles} ${author} ${artist} ${taxonomy}`
+    .split(/\s+/)
+    .filter((w) => w.length >= 4);
 
-  // 1. Direct phrase or prefix match in any main field (including description and alternative titles)
+  // 1. Direct phrase or prefix match in any main field (including genres, tags, author, alt titles)
   for (const term of terms) {
     if (!term || term.length < 2) continue;
     if (
@@ -111,31 +168,29 @@ export function isGenuineSeriesMatch(
       alternativeTitles.includes(term) ||
       author.includes(term) ||
       artist.includes(term) ||
+      taxonomy.includes(term) ||
       description.includes(term)
     ) {
       return true;
     }
   }
 
-  // 2. Multi-token relevance check:
-  const significantTokens = tokens.filter((t) => t.length >= 3 && !STOP_WORDS.has(t));
+  // 2. Multi-token relevance check (with 1-typo tolerance on >=5-char words):
+  const significantTokens = tokens.filter((t) => t.length >= 2 && !STOP_WORDS.has(t));
   if (significantTokens.length >= 2) {
-    const searchTarget = `${title} ${slug} ${alternativeTitles} ${author} ${artist} ${description}`;
-    const matchedTokens = significantTokens.filter((tok) => searchTarget.includes(tok));
+    const searchTarget = `${title} ${slug} ${alternativeTitles} ${author} ${artist} ${taxonomy} ${description}`;
+    const matchedTokens = significantTokens.filter((tok) =>
+      matchesTokenOrFuzzy(titleAndMetaWords, searchTarget, tok)
+    );
     const minRequired = significantTokens.length === 2 ? 2 : Math.ceil(significantTokens.length * 0.65);
 
     if (matchedTokens.length >= minRequired) {
       return true;
     }
   } else if (significantTokens.length === 1) {
-    // Single word query: title, slug, alt titles, or description must contain it
     const tok = significantTokens[0];
-    if (
-      title.includes(tok) ||
-      slug.includes(tok) ||
-      alternativeTitles.includes(tok) ||
-      description.includes(tok)
-    ) {
+    const searchTarget = `${title} ${slug} ${alternativeTitles} ${author} ${artist} ${taxonomy} ${description}`;
+    if (matchesTokenOrFuzzy(titleAndMetaWords, searchTarget, tok)) {
       return true;
     }
   }
@@ -289,6 +344,7 @@ function scoreSeriesResult(
   const author = normalizeSearchText(item.author ?? "");
   const artist = normalizeSearchText(item.artist ?? "");
   const description = normalizeSearchText(item.description ?? "");
+  const taxonomy = collectTaxonomyText(item);
 
   let score = 0;
   if (item.is_trending) score += 10;
@@ -315,9 +371,11 @@ function scoreSeriesResult(
     else if (alternativeTitles.includes(` ${term} `) || alternativeTitles.startsWith(`${term} `) || alternativeTitles.endsWith(` ${term}`)) score += 250;
     else if (alternativeTitles.includes(term)) score += 180;
 
-    // Author / Artist
-    if (author === term || artist === term) score += 200;
-    else if (author.includes(term) || artist.includes(term)) score += 80;
+    // Author / Artist / Genre / Tag
+    if (author === term || artist === term) score += 220;
+    else if (author.includes(term) || artist.includes(term)) score += 110;
+    if (taxonomy.includes(` ${term} `) || taxonomy.startsWith(`${term} `) || taxonomy === term) score += 160;
+    else if (taxonomy.includes(term)) score += 90;
 
     // Description match
     if (description.includes(` ${term} `) || description.startsWith(`${term} `)) score += 150;

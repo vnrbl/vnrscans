@@ -340,7 +340,9 @@ export default function VipPage() {
         </h1>
         <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
           Unlock offline chapter downloads, animated GIF/video avatars &amp; banners, reader Auto
-          Scroll &amp; Double-Page Spread — from just <strong className="text-foreground">$1/mo</strong>.
+          Scroll &amp; Double-Page Spread — from{" "}
+          <strong className="text-foreground">$1.00/mo</strong> billed monthly (or{" "}
+          <strong className="text-foreground">$0.75/mo equivalent</strong> at $9.00/year).
         </p>
 
         {/* Always-on discount offer banner */}
@@ -353,7 +355,9 @@ export default function VipPage() {
           }}
         >
           <Sparkles className="h-3.5 w-3.5 shrink-0" />
-          <span>Special Offer Active — Plans from $1/mo • Save up to 63%</span>
+          <span>
+            Promotional Discount vs Standard List Price — $1/mo monthly (-50%) or $9/yr annual (-63%)
+          </span>
         </div>
 
         {/* Billing Toggle */}
@@ -444,6 +448,17 @@ export default function VipPage() {
         <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-1)] p-4 flex items-center justify-center gap-2.5 text-sm font-semibold text-foreground">
           <Loader2 className="h-4 w-4 animate-spin text-[var(--accent-primary)]" />
           Confirming your payment and activating VIP...
+        </div>
+      )}
+
+      {/* Public gateway availability notice when selected payment provider is not yet live */}
+      {!isAdmin && gatewayQ.isSuccess && !activeGatewayReady && (
+        <div
+          role="status"
+          className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-1)] p-4 text-center text-xs text-muted-foreground"
+        >
+          <strong className="text-foreground">{activeGatewayMeta.name}</strong> checkout is currently
+          being configured by staff. Try another enabled payment method above or check back shortly.
         </div>
       )}
 
@@ -633,7 +648,10 @@ export default function VipPage() {
 
               <div className="space-y-1">
                 <div className="flex items-baseline gap-2 flex-wrap">
-                  <span className="text-lg font-bold text-muted-foreground line-through tabular-nums">
+                  <span
+                    className="text-lg font-bold text-muted-foreground line-through tabular-nums"
+                    title="Standard undiscounted list price"
+                  >
                     {formatUsdCents(offer.originalCents, plan.currency)}
                   </span>
                   <span className="text-4xl font-black text-foreground tabular-nums">
@@ -649,8 +667,8 @@ export default function VipPage() {
                 >
                   {localEst ? `${localEst} • ` : ""}
                   {billing === "yearly"
-                    ? `Just ${formatUsdCents(monthlyEq, plan.currency)}/mo • Save ${formatUsdCents(offer.savingsCents, plan.currency)}/yr`
-                    : `Save ${formatUsdCents(offer.savingsCents, plan.currency)}/mo — Special offer applied`}
+                    ? `Charged ${formatUsdCents(offer.priceCents, plan.currency)}/yr today (${formatUsdCents(monthlyEq, plan.currency)}/mo eq. • Save ${formatUsdCents(offer.savingsCents, plan.currency)} vs list)`
+                    : `Charged ${formatUsdCents(offer.priceCents, plan.currency)}/mo today (Save ${formatUsdCents(offer.savingsCents, plan.currency)}/mo vs list)`}
                 </p>
               </div>
 
@@ -701,10 +719,10 @@ export default function VipPage() {
                     </>
                   )}
                 </Button>
-                <p className="text-center text-[10px] text-muted-foreground font-mono">
+                <p className="text-center text-[10px] text-muted-foreground font-mono leading-relaxed">
                   {isTimedVip
-                    ? "Stacks onto your current expiry as 1 active VIP"
-                    : `${activeGatewayMeta.shortLabel} • Instant activation • No manual TX ID`}
+                    ? "Extends your current VIP expiry date as 1 continuous membership"
+                    : `${activeGatewayMeta.shortLabel} • Cancel anytime before renewal • Instant activation`}
                 </p>
               </div>
             </div>
@@ -712,14 +730,14 @@ export default function VipPage() {
         })}
       </div>
 
-      {/* Secure Payment Trust Bar */}
-      <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-1)] px-5 py-3.5 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-[11px] font-mono text-muted-foreground">
+      {/* Secure Payment & Transparent Billing Terms Bar */}
+      <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-1)] px-5 py-3.5 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-[11px] font-mono text-muted-foreground text-center">
         <span className="inline-flex items-center gap-1.5 text-foreground font-semibold">
           <Lock className="h-3.5 w-3.5 text-[var(--accent-secondary)]" />
           Supported: {enabledNamesSummary}
         </span>
-        <span>Instant automatic verification</span>
-        <span>Zero manual receipt pasting</span>
+        <span>Card subscriptions auto-renew per cycle (cancel anytime in 1 click)</span>
+        <span>Wallet &amp; crypto checkouts are non-recurring fixed terms</span>
       </div>
 
       {/* Exclusive VIP Collectible Collections Preview (preserves real DB tier names & pricing) */}

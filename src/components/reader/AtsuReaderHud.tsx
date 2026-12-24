@@ -234,11 +234,20 @@ export function AtsuReaderHud({
       } else if (e.key.toLowerCase() === "f") {
         e.preventDefault();
         onToggleFullscreen();
+      } else if (e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        updateSettings({ focusMode: !settings.focusMode });
+        toast.info(
+          !settings.focusMode
+            ? "Focus Mode On — reactions, comments & clutter hidden"
+            : "Focus Mode Off",
+          { duration: 1400 }
+        );
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, advancedOpen, onOpenChange, onToggleFullscreen]);
+  }, [open, advancedOpen, onOpenChange, onToggleFullscreen, settings.focusMode, updateSettings]);
 
   const cornerMeta =
     CORNER_POSITIONS.find((c) => c.id === settings.progressPosition) || CORNER_POSITIONS[5];
@@ -249,7 +258,13 @@ export function AtsuReaderHud({
     ? Math.max(0, Math.min(100, Math.round(scrollPercent)))
     : Math.round(((clampedPage + 1) / totalPages) * 100);
 
-  const displayChapterIdx = currentChapterIndex >= 0 ? currentChapterIndex + 1 : chapterNumber;
+  const safeTotalChapters = Math.max(1, totalChapters);
+  const sequencePosition =
+    currentChapterIndex >= 0 ? Math.min(safeTotalChapters, currentChapterIndex + 1) : null;
+  const sequenceSummary =
+    sequencePosition != null
+      ? `Chapter ${chapterNumber} · ${sequencePosition} of ${safeTotalChapters} available`
+      : `Chapter ${chapterNumber}`;
 
   const handleResetFilters = () => {
     updateSettings({
@@ -289,13 +304,15 @@ export function AtsuReaderHud({
       <div
         data-reader-overlay
         className={`fixed right-2.5 sm:right-3.5 top-16 z-40 hidden md:flex flex-col items-center gap-1 rounded-2xl border border-white/12 bg-[var(--surface-1)] p-1.5 shadow-2xl transition-opacity duration-200 ${
-          settings.hideControls && !open ? "opacity-15 hover:opacity-100" : "opacity-100"
+          (settings.hideControls || settings.focusMode) && !open
+            ? "opacity-20 hover:opacity-100 focus-within:opacity-100"
+            : "opacity-100"
         }`}
       >
         <button
           type="button"
           onClick={() => onOpenChange(!open)}
-          title="Reader Settings"
+          title="Reader Settings (S)"
           aria-label="Toggle reader settings"
           className={`grid h-9 w-9 place-items-center rounded-xl cursor-pointer transition-colors ${
             open
@@ -304,6 +321,30 @@ export function AtsuReaderHud({
           }`}
         >
           <SlidersHorizontal className="h-4 w-4" />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            const nextFocus = !settings.focusMode;
+            updateSettings({ focusMode: nextFocus });
+            toast.info(
+              nextFocus
+                ? "Focus Mode On — reactions, comments & clutter hidden"
+                : "Focus Mode Off",
+              { duration: 1400 }
+            );
+          }}
+          title={settings.focusMode ? "Exit Focus Mode (Z)" : "Focus Mode (Z)"}
+          aria-label={settings.focusMode ? "Exit Focus Mode" : "Enable Focus Mode"}
+          aria-pressed={settings.focusMode}
+          className={`grid h-9 w-9 place-items-center rounded-xl cursor-pointer transition-colors ${
+            settings.focusMode
+              ? "bg-emerald-600 text-white"
+              : "text-neutral-300 hover:bg-white/10 hover:text-white"
+          }`}
+        >
+          {settings.focusMode ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
         </button>
 
         <button
@@ -379,14 +420,15 @@ export function AtsuReaderHud({
       </div>
 
       {/* Floating 6-Corner Translucent Progress Pill */}
-      {(settings.showPageProgress || settings.showChapterProgress) && (
+      {!settings.focusMode && (settings.showPageProgress || settings.showChapterProgress) && (
         <button
           type="button"
           data-reader-overlay
           onClick={() => onOpenChange(true)}
-          title="Open Reader Settings"
+          title={`${sequenceSummary} — Open Reader Settings`}
+          aria-label={`Reading progress ${computedPct} percent, ${sequenceSummary}. Open Reader Settings`}
           className={`fixed z-40 inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-black/80 hover:bg-black/90 px-3 py-1 text-[11px] font-mono text-neutral-200 shadow-lg cursor-pointer transition-all ${cornerMeta.className} ${
-            settings.hideControls && !open ? "opacity-25 hover:opacity-100" : "opacity-90 hover:opacity-100"
+            settings.hideControls && !open ? "opacity-35 hover:opacity-100 focus-visible:opacity-100" : "opacity-90 hover:opacity-100"
           }`}
         >
           <span className="font-bold text-purple-300 tabular-nums">{computedPct}%</span>
@@ -402,7 +444,8 @@ export function AtsuReaderHud({
             <>
               <span className="text-neutral-600">•</span>
               <span className="tabular-nums">
-                ch. {displayChapterIdx}/{Math.max(1, totalChapters)}
+                Ch. {chapterNumber}
+                {sequencePosition != null ? ` · ${sequencePosition}/${safeTotalChapters}` : ""}
               </span>
             </>
           )}
@@ -472,7 +515,7 @@ export function AtsuReaderHud({
               <div className="min-w-0">
                 <h2 className="text-sm font-bold text-white tracking-tight">Reader Settings</h2>
                 <p className="text-[11px] text-neutral-400 truncate">
-                  {seriesTitle} • Ch. {chapterNumber}
+                  {seriesTitle} • {sequenceSummary}
                 </p>
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
@@ -970,6 +1013,12 @@ export function AtsuReaderHud({
                 </div>
 
                 <ToggleRow
+                  label="Focus mode"
+                  description="Hide reactions, comments, badges & nonessential chrome (Z)"
+                  checked={settings.focusMode}
+                  onChange={(v) => updateSettings({ focusMode: v })}
+                />
+                <ToggleRow
                   label="Hide controls"
                   description="Fade floating dock & pill until hovered"
                   checked={settings.hideControls}
@@ -1295,6 +1344,7 @@ export function AtsuReaderHud({
             </div>
             <div className="text-center text-[10px] font-mono text-neutral-500">
               Shortcuts: <span className="text-neutral-300">S</span> Settings •{" "}
+              <span className="text-neutral-300">Z</span> Focus Mode •{" "}
               <span className="text-neutral-300">F</span> Fullscreen •{" "}
               <span className="text-neutral-300">Esc</span> Close
             </div>

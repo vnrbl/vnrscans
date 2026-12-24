@@ -288,7 +288,8 @@ export function ChristmasThemeOverlay({ snowfall = true }: { snowfall?: boolean 
   const enabled =
     settings.themeMode !== "system" &&
     effectiveTheme.startsWith("christmas-") &&
-    !isReaderLayoutPath(pathname);
+    !isReaderLayoutPath(pathname) &&
+    !settings.focusMode;
 
   const showEffects =
     enabled &&

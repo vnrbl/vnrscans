@@ -31,6 +31,8 @@ interface SeriesHeaderProps {
   ratingsCount: number;
   followersCount: number;
   uniqueChapterCount: number;
+  earliestChapterNumber?: number | null;
+  latestChapterNumber?: number | null;
   totalLikesCount?: number;
 }
 
@@ -46,6 +48,8 @@ export const SeriesHeader = React.memo(function SeriesHeader({
   ratingsCount,
   followersCount,
   uniqueChapterCount,
+  earliestChapterNumber = null,
+  latestChapterNumber = null,
   totalLikesCount = 0,
 }: SeriesHeaderProps) {
   const { user } = useAuth();
@@ -160,8 +164,18 @@ export const SeriesHeader = React.memo(function SeriesHeader({
     return { coreGenres: core, tropeTags: tropes };
   }, [genres, tags, CORE_GENRES_SET]);
 
+  const hasHostedRange =
+    earliestChapterNumber != null && latestChapterNumber != null && uniqueChapterCount > 0;
+  const isPartialHostedArchive =
+    hasHostedRange && earliestChapterNumber! > 1;
+  const hostedRangeText = hasHostedRange
+    ? earliestChapterNumber === latestChapterNumber
+      ? `Ch. ${earliestChapterNumber}`
+      : `Ch. ${earliestChapterNumber}–${latestChapterNumber}`
+    : `${uniqueChapterCount} chs`;
+
   return (
-    <main className="min-w-0 flex-1 text-left">
+    <div className="min-w-0 flex-1 text-left">
       <div className="mb-2 sm:mb-3 flex flex-wrap items-center justify-between gap-2">
         {/* Breadcrumb lives at the page level (TitleDetailPageContent) — intentionally empty here */}
 
@@ -210,12 +224,28 @@ export const SeriesHeader = React.memo(function SeriesHeader({
             {s.release_year}
           </span>
         )}
-        <span className="inline-flex items-center gap-1.5 rounded-full capitalize text-[10px] font-mono font-bold tracking-wider px-2 py-0.5 border border-white/10 bg-white/5 text-neutral-300">
+        <span
+          className="inline-flex items-center gap-1.5 rounded-full text-[10px] font-mono font-bold tracking-wider px-2 py-0.5 border border-white/10 bg-white/5 text-neutral-300"
+          title="Original publication status of the series"
+        >
           {s.status === "ongoing" && (
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
           )}
-          {statusLabel(s.status)}
+          Original: {statusLabel(s.status)}
         </span>
+        {hasHostedRange && (
+          <span
+            className="inline-flex items-center gap-1 rounded-full text-[10px] font-mono font-bold tracking-wider px-2 py-0.5 border border-purple-500/30 bg-purple-950/35 text-purple-200"
+            title={
+              isPartialHostedArchive
+                ? `Hosted on site: ${uniqueChapterCount} chapters (${hostedRangeText}). Earlier chapters 1–${Math.floor(earliestChapterNumber!) - 1} are not hosted here.`
+                : `Hosted on site: ${uniqueChapterCount} chapters (${hostedRangeText})`
+            }
+          >
+            Hosted: {uniqueChapterCount} chs ({hostedRangeText})
+            {isPartialHostedArchive ? " · Partial" : ""}
+          </span>
+        )}
         {s.universe && (
           <a
             href="#shared-universe"
@@ -251,12 +281,17 @@ export const SeriesHeader = React.memo(function SeriesHeader({
             <span className="tabular-nums">#{seriesRank.toLocaleString()}</span>
           </span>
         )}
-        <span className="inline-flex items-center gap-1 text-[var(--text-secondary)]">
+        <span
+          className="inline-flex items-center gap-1 text-[var(--text-secondary)]"
+          title="Unified 10-point community rating scale"
+        >
           <Star className="h-3.5 w-3.5 fill-[var(--accent-highlight)] text-[var(--accent-highlight)]" />
           <span className="font-mono font-bold text-[var(--text-primary)] tabular-nums">
-            {ratingsCount > 0 ? Number(s.rating_average || 0).toFixed(1) : "0"}
+            {ratingsCount > 0 ? `${Number(s.rating_average || 0).toFixed(1)}/10` : "0/10"}
           </span>
-          <span className="text-[11px] text-[var(--text-muted)] font-sans tabular-nums">({ratingsCount?.toLocaleString() ?? 0})</span>
+          <span className="text-[11px] text-[var(--text-muted)] font-sans tabular-nums">
+            ({ratingsCount?.toLocaleString() ?? 0} {ratingsCount === 1 ? "rating" : "ratings"})
+          </span>
         </span>
         <Link
           href={`/title/${slug}/followers`}
@@ -302,12 +337,14 @@ export const SeriesHeader = React.memo(function SeriesHeader({
           <div className="mt-0.5 text-xs font-semibold text-[var(--text-primary)] capitalize truncate">{s.type || "Manhwa"}</div>
         </div>
         <div className="min-w-0">
-          <div className="text-[9px] font-mono font-bold uppercase tracking-widest text-[var(--text-muted)]">Status</div>
+          <div className="text-[9px] font-mono font-bold uppercase tracking-widest text-[var(--text-muted)]">Original Run</div>
           <div className="mt-0.5 text-xs font-semibold text-[var(--accent-secondary)] truncate">{statusLabel(s.status || "ongoing")}</div>
         </div>
         <div className="min-w-0">
-          <div className="text-[9px] font-mono font-bold uppercase tracking-widest text-[var(--text-muted)]">Year</div>
-          <div className="mt-0.5 text-xs font-semibold text-[var(--text-primary)] font-mono truncate">{s.release_year || "2024"}</div>
+          <div className="text-[9px] font-mono font-bold uppercase tracking-widest text-[var(--text-muted)]">On This Site</div>
+          <div className="mt-0.5 text-xs font-semibold text-[var(--text-primary)] font-mono truncate">
+            {hasHostedRange ? `${uniqueChapterCount} (${hostedRangeText})` : `${uniqueChapterCount} chs`}
+          </div>
         </div>
         <div className="min-w-0">
           <div className="text-[9px] font-mono font-bold uppercase tracking-widest text-[var(--text-muted)]">Author</div>
@@ -406,7 +443,7 @@ export const SeriesHeader = React.memo(function SeriesHeader({
           <MetaPill className="capitalize">{s.type}</MetaPill>
         </MetaSection>
       </div>
-    </main>
+    </div>
   );
 });
 

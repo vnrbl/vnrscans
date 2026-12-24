@@ -184,7 +184,7 @@ export default function HomeHistoryContent({
 
   if (!sectionKey || !meta) {
     return (
-      <main className="container mx-auto min-h-screen px-4 py-24">
+      <div className="container mx-auto min-h-screen px-4 py-24">
         <Button asChild variant="ghost" className="mb-6 gap-2">
           <Link to="/home">
             <ArrowLeft className="h-4 w-4" />
@@ -192,7 +192,7 @@ export default function HomeHistoryContent({
           </Link>
         </Button>
         <h1 className="text-2xl font-bold">Section not found</h1>
-      </main>
+      </div>
     );
   }
 
@@ -250,7 +250,7 @@ export default function HomeHistoryContent({
   }, [historyMode, infiniteCount, totalItems, isLoadingMore]);
 
   return (
-    <main className="container mx-auto min-h-screen px-4 py-20 sm:px-6 md:px-8 lg:px-12 xl:px-16">
+    <div className="container mx-auto min-h-screen px-4 py-20 sm:px-6 md:px-8 lg:px-12 xl:px-16">
       <Button asChild variant="ghost" className="mb-6 gap-2">
         <Link to="/home">
           <ArrowLeft className="h-4 w-4" />
@@ -440,7 +440,7 @@ export default function HomeHistoryContent({
           No entries found for this period.
         </div>
       )}
-    </main>
+    </div>
   );
 }
 

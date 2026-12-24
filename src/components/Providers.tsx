@@ -152,7 +152,9 @@ function AppShell({ children }: { children: ReactNode }) {
         <ChristmasThemeOverlay snowfall={!isReaderLayoutPath(pathname)} />
         <NavigationProgress />
         <WebVitalsReporter />
-        {children}
+        <main id="main-content" tabIndex={-1} className="outline-none">
+          {children}
+        </main>
         <Toaster />
         <CommandSearchModal />
         <PwaInstallPrompt />

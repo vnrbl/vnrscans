@@ -22,8 +22,8 @@ export function buildChapterSlug(
 
 /**
  * Normalizes any chapter slug, chapter record, or chapter number into the clean format:
- * `chapter-${chapterNumber}` (or `chapter-${chapterNumber}-${group}`).
- * Strips out chapter title names from URL slugs.
+ * `chapter-${chapterNumber}` (preserving explicit multi-group suffixes only when stored in `chapter.slug`).
+ * Strips out arbitrary chapter title names from URL slugs without inventing phantom group suffixes.
  */
 export function getCleanChapterSlug(
   chapter:
@@ -41,29 +41,44 @@ export function getCleanChapterSlug(
     return `chapter-${chapter}`;
   }
   if (typeof chapter === "string") {
-    const match = chapter.match(/^(chapter-[0-9]+(?:\.[0-9]+)?)(?:-.*)?$/i);
+    const trimmed = chapter.trim();
+    const match = trimmed.match(/^(chapter-[0-9]+(?:\.[0-9]+)?)(?:-.*)?$/i);
     if (match) {
       return match[1].toLowerCase();
     }
-    const numMatch = chapter.match(/^([0-9]+(?:\.[0-9]+)?)$/);
+    const numMatch = trimmed.match(/^([0-9]+(?:\.[0-9]+)?)$/);
     if (numMatch) {
       return `chapter-${numMatch[1]}`;
     }
-    return chapter;
+    return trimmed;
   }
 
   const num = chapter.chapter_number ?? chapter.chapterNumber;
-  if (num != null && !isNaN(Number(num))) {
-    const group = chapter.scanlation_group ?? chapter.scanlationGroup;
-    return buildChapterSlug(Number(num), { scanlationGroup: group });
-  }
+  const rawSlug = typeof chapter.slug === "string" ? chapter.slug.trim().toLowerCase() : "";
+  const group = (chapter.scanlation_group ?? chapter.scanlationGroup ?? "").trim();
 
-  if (chapter.slug) {
-    const match = chapter.slug.match(/^(chapter-[0-9]+(?:\.[0-9]+)?)(?:-.*)?$/i);
+  if (rawSlug) {
+    // 1. Exact clean canonical slug in DB (e.g. "chapter-181", "chapter-12.5", "chapter-12-5")
+    if (/^chapter-[0-9]+(?:[.-][0-9]+)?$/i.test(rawSlug)) {
+      return rawSlug;
+    }
+    // 2. Explicit multi-group slug stored in DB (e.g. "chapter-181-asura-scans")
+    if (num != null && !isNaN(Number(num)) && group) {
+      const groupSlug = buildChapterSlug(Number(num), { scanlationGroup: group }).toLowerCase();
+      if (rawSlug === groupSlug) {
+        return rawSlug;
+      }
+    }
+    // 3. Strip trailing title words (e.g. "chapter-181-arise-from-shadows" -> "chapter-181")
+    const match = rawSlug.match(/^(chapter-[0-9]+(?:\.[0-9]+)?)(?:-.*)?$/i);
     if (match) {
       return match[1].toLowerCase();
     }
-    return chapter.slug;
+    return rawSlug;
+  }
+
+  if (num != null && !isNaN(Number(num))) {
+    return `chapter-${Number(num)}`;
   }
 
   return "chapter-1";

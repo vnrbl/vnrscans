@@ -6,6 +6,7 @@
  */
 
 import { isSupabaseConfigured, supabase } from "@/integrations/supabase/client";
+import { analyzeChapterManifest } from "@/lib/chapter-integrity";
 import type { DiscordRole, LocalMemberRecord } from "@/lib/roles-store";
 import type { StudioAnnouncement, StudioChapter, StudioSeries, StudioStage } from "@/lib/studio-store";
 
@@ -193,8 +194,47 @@ export async function createDbChapterWithPages(input: {
   isNovel?: boolean;
   novelContent?: string;
   credits?: Record<string, string>;
-  pages?: Array<{ url: string; key: string; width?: number; height?: number }>;
+  pages?: Array<{
+    url: string;
+    key: string;
+    width?: number;
+    height?: number;
+    contentSha256?: string;
+    isCredit?: boolean;
+  }>;
 }): Promise<string> {
+  if (!Number.isFinite(input.chapterNumber) || input.chapterNumber < 0) {
+    throw new Error("Valid chapter number is required.");
+  }
+
+  const manifestReport = analyzeChapterManifest({
+    chapterType: input.isNovel ? "novel" : "image",
+    novelContent: input.novelContent,
+    chapterStatus: input.stage === "published" ? "published" : "draft",
+    pages: (input.pages || []).map((p, idx) => ({
+      page_number: idx + 1,
+      image_url: p.url,
+      storage_key: p.key,
+      width: p.width ?? null,
+      height: p.height ?? null,
+      content_sha256: p.contentSha256 ?? null,
+      is_credit_page: Boolean(p.isCredit),
+    })),
+  });
+
+  if (input.stage === "published" && manifestReport.status === "incomplete") {
+    throw new Error(
+      manifestReport.issues[0]?.message ||
+        "Cannot publish an incomplete chapter manifest (missing pages or text)."
+    );
+  }
+  if (input.stage === "published" && manifestReport.status === "corrupted") {
+    throw new Error(
+      manifestReport.issues[0]?.message ||
+        "Cannot publish chapter: page manifest has ordering or URL errors."
+    );
+  }
+
   const { data: series, error: sErr } = await supabase
     .from("series")
     .select("id")
@@ -206,35 +246,69 @@ export async function createDbChapterWithPages(input: {
   const status =
     input.stage === "published" ? "published" : input.stage === "scheduled" ? "scheduled" : "draft";
 
-  const { data: ch, error: cErr } = await supabase
+  const baseChapterPayload = {
+    series_id: series.id,
+    slug,
+    chapter_number: input.chapterNumber,
+    title: input.title || `Chapter ${input.chapterNumber}`,
+    chapter_type: (input.isNovel ? "novel" : "image") as "novel" | "image",
+    novel_content: input.isNovel ? input.novelContent || "" : null,
+    status: status as "published" | "scheduled" | "draft",
+    workflow_stage: input.stage,
+    scheduled_at: input.scheduledAt || null,
+    credits: input.credits || {},
+    scanlation_group: "MommyScans",
+  };
+
+  let { data: ch, error: cErr } = await supabase
     .from("chapters")
     .insert({
-      series_id: series.id,
-      slug,
-      chapter_number: input.chapterNumber,
-      title: input.title || `Chapter ${input.chapterNumber}`,
-      chapter_type: input.isNovel ? "novel" : "image",
-      novel_content: input.isNovel ? input.novelContent || "" : null,
-      status,
-      workflow_stage: input.stage,
-      scheduled_at: input.scheduledAt || null,
-      credits: input.credits || {},
-      scanlation_group: "MommyScans",
-    })
+      ...baseChapterPayload,
+      is_sample: manifestReport.isSample,
+      manifest_status:
+        manifestReport.status === "corrupted" ? "incomplete" : manifestReport.status,
+    } as any)
     .select("id")
     .single();
+
+  if (cErr && (cErr.code === "42703" || /manifest_status|is_sample/i.test(cErr.message || ""))) {
+    const fallbackCh = await supabase
+      .from("chapters")
+      .insert(baseChapterPayload)
+      .select("id")
+      .single();
+    ch = fallbackCh.data;
+    cErr = fallbackCh.error;
+  }
   if (cErr || !ch) throw cErr || new Error("Failed to insert chapter");
 
   if (!input.isNovel && input.pages && input.pages.length > 0) {
-    const rows = input.pages.map((p, idx) => ({
+    const extendedRows = input.pages.map((p, idx) => ({
       chapter_id: ch.id,
       page_number: idx + 1,
       image_url: p.url,
       storage_key: p.key,
       width: p.width ?? null,
       height: p.height ?? null,
+      content_sha256: p.contentSha256 ?? null,
+      is_credit_page: Boolean(p.isCredit),
     }));
-    const { error: pErr } = await supabase.from("chapter_pages").insert(rows);
+    let { error: pErr } = await supabase.from("chapter_pages").insert(extendedRows as any);
+    if (
+      pErr &&
+      (pErr.code === "42703" || /content_sha256|is_credit_page/i.test(pErr.message || ""))
+    ) {
+      const legacyRows = input.pages.map((p, idx) => ({
+        chapter_id: ch.id,
+        page_number: idx + 1,
+        image_url: p.url,
+        storage_key: p.key,
+        width: p.width ?? null,
+        height: p.height ?? null,
+      }));
+      const fbPages = await supabase.from("chapter_pages").insert(legacyRows);
+      pErr = fbPages.error;
+    }
     if (pErr) throw pErr;
   }
 

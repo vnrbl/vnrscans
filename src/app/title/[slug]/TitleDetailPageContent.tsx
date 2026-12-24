@@ -97,7 +97,7 @@ function SideWidgets({
       <ShareWidget />
 
       {/* Feature 2: Personal Reading Progress Tracker */}
-      <ReadingProgressWidget seriesId={seriesId} totalChapters={totalChapters} chapters={chapters} />
+      <ReadingProgressWidget seriesId={seriesId} slug={slug} totalChapters={totalChapters} chapters={chapters} />
 
       {/* Feature 3: Live Top Followers */}
       <TopFollowersWidget seriesId={seriesId} slug={slug} followersCount={followersCount} />
@@ -422,7 +422,18 @@ export default function TitleDetailPageContent({
     ? { slug: matchedChapter.slug, chapter_number: matchedChapter.chapter_number }
     : rawLastRead;
 
-  const firstChapter = initialChaptersData?.[initialChaptersData.length - 1];
+  // Deterministically resolve earliest and latest hosted chapters by numeric chapter_number
+  const sortedHostedChapters = (initialChaptersData ?? [])
+    .filter((c) => c && c.chapter_number != null && !Number.isNaN(Number(c.chapter_number)))
+    .sort((a, b) => Number(a.chapter_number) - Number(b.chapter_number));
+  const firstChapter = sortedHostedChapters[0];
+  const latestChapter = sortedHostedChapters[sortedHostedChapters.length - 1];
+  const earliestChapterNumber =
+    firstChapter != null ? Number(firstChapter.chapter_number) : null;
+  const latestChapterNumber =
+    latestChapter != null ? Number(latestChapter.chapter_number) : null;
+  const latestChapterSlug = latestChapter ? getCleanChapterSlug(latestChapter) : undefined;
+
   const isContinue = !!lastReadChapter;
   const readChapterSlug = isContinue
     ? (lastReadChapter ? getCleanChapterSlug(lastReadChapter) : undefined)
@@ -505,6 +516,9 @@ export default function TitleDetailPageContent({
             title={s.title}
             readChapterSlug={readChapterSlug}
             readButtonText={readButtonText}
+            readChapterNumber={readChapterNumber != null ? Number(readChapterNumber) : null}
+            latestChapterSlug={latestChapterSlug}
+            latestChapterNumber={latestChapterNumber}
             hasChapters={(initialChaptersData?.length ?? 0) > 0}
           />
 
@@ -521,6 +535,8 @@ export default function TitleDetailPageContent({
             ratingsCount={ratingsCount.data ?? 0}
             followersCount={followersCount.data ?? 0}
             uniqueChapterCount={uniqueChapterCount}
+            earliestChapterNumber={earliestChapterNumber}
+            latestChapterNumber={latestChapterNumber}
           />
         </div>
 
@@ -733,10 +749,12 @@ function ShareWidget() {
 
 function ReadingProgressWidget({
   seriesId,
+  slug,
   totalChapters,
   chapters,
 }: {
   seriesId: string;
+  slug?: string;
   totalChapters: number;
   chapters?: Array<{ id: string; chapter_number: number }>;
 }) {
@@ -795,7 +813,13 @@ function ReadingProgressWidget({
 
       {!user && (
         <p className="text-[10px] text-neutral-500 text-center font-sans">
-          <Link href="/login" className="text-purple-400 hover:underline font-semibold">Sign in</Link> to track your reading progress
+          <Link
+            href={slug ? `/auth?redirect=${encodeURIComponent(`/title/${slug}`)}` : "/auth"}
+            className="text-purple-400 hover:underline font-semibold"
+          >
+            Sign in
+          </Link>{" "}
+          to track your reading progress
         </p>
       )}
     </div>

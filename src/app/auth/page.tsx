@@ -140,8 +140,12 @@ export default function AuthPage() {
   const getSafeRedirect = (fallback: string) => {
     if (typeof window === "undefined") return fallback;
     try {
-      const raw = new URLSearchParams(window.location.search).get("redirect");
-      return isSafeInternalRedirect(raw) ?? fallback;
+      const sp = new URLSearchParams(window.location.search);
+      const raw = sp.get("redirect") || sp.get("returnTo") || sp.get("next");
+      const safe = isSafeInternalRedirect(raw);
+      if (safe && !safe.startsWith("/auth") && !safe.startsWith("/login")) {
+        return safe;
+      }
     } catch {}
     return fallback;
   };
@@ -480,7 +484,7 @@ export default function AuthPage() {
       </aside>
 
       {/* ─── Right Auth Column (45% Desktop / Full Mobile) ─── */}
-      <main
+      <div
         className="relative flex flex-1 flex-col items-center justify-center px-4 py-8 sm:px-8 lg:px-10 overflow-y-auto overscroll-contain safe-area-top safe-area-bottom"
         style={{
           background:
@@ -958,7 +962,7 @@ export default function AuthPage() {
             </p>
           </div>
         </div>
-      </main>
+      </div>
     </div>
   );
 }

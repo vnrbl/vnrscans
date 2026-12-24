@@ -113,11 +113,14 @@ export default function AboutPage() {
               Publish your original manga, manhwa, or web novels on MommyScans and connect with thousands of active daily readers.
             </p>
           </div>
-          <Link href="/contact">
-            <Button className="font-bold text-xs bg-primary text-primary-foreground hover:bg-primary/90 rounded-xl h-11 px-6 shadow-md hover:translate-y-[-1px] transition-transform">
+          <Button
+            asChild
+            className="font-bold text-xs bg-primary text-primary-foreground hover:bg-primary/90 rounded-xl h-11 px-6 shadow-md hover:translate-y-[-1px] transition-transform"
+          >
+            <Link href="/contact">
               Join as Partner <Star className="ml-1.5 h-3.5 w-3.5 fill-current" />
-            </Button>
-          </Link>
+            </Link>
+          </Button>
         </div>
       </div>
     </div>

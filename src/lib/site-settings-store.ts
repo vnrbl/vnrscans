@@ -57,6 +57,59 @@ export interface LiveSiteSettings {
 export const LIVE_SITE_SETTINGS_STORAGE_KEY = "mommyscans_admin_site_settings_v1";
 export const LIVE_SITE_SETTINGS_EVENT = "mommyscans-site-settings-change";
 
+/**
+ * Validates that a community social URL points to an actual invite or account profile,
+ * not a bare placeholder root domain like "https://discord.com" or "https://x.com".
+ */
+export function getConfiguredSocialUrl(
+  rawUrl: string | null | undefined,
+  platform: "discord" | "twitter"
+): string | null {
+  if (!rawUrl || typeof rawUrl !== "string") return null;
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return null;
+
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return null;
+    const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
+    const cleanPath = parsed.pathname.replace(/^\/+|\/+$/g, "");
+
+    if (platform === "discord") {
+      if (host === "discord.gg") {
+        return cleanPath.length >= 2 ? parsed.toString() : null;
+      }
+      if (host === "discord.com" || host === "discordapp.com") {
+        if (
+          /^invite\/[a-z0-9_-]{2,}$/i.test(cleanPath) ||
+          /^channels\/[0-9]+/i.test(cleanPath)
+        ) {
+          return parsed.toString();
+        }
+        return null;
+      }
+      return cleanPath.length > 0 ? parsed.toString() : null;
+    }
+
+    if (platform === "twitter") {
+      if (host === "x.com" || host === "twitter.com") {
+        if (
+          cleanPath.length >= 1 &&
+          !["home", "explore", "login", "i"].includes(cleanPath.toLowerCase())
+        ) {
+          return parsed.toString();
+        }
+        return null;
+      }
+      return cleanPath.length > 0 ? parsed.toString() : null;
+    }
+  } catch {
+    return null;
+  }
+
+  return null;
+}
+
 export const DEFAULT_LIVE_SITE_SETTINGS: LiveSiteSettings = {
   siteName: TEMPLATE_CONFIG.siteName,
   shortName: TEMPLATE_CONFIG.shortName,
@@ -64,8 +117,8 @@ export const DEFAULT_LIVE_SITE_SETTINGS: LiveSiteSettings = {
   footerNote: "Curated manhwa, manga, and manhua scanlations crafted by our team.",
   contactEmail: TEMPLATE_CONFIG.contactEmail,
   dmcaEmail: TEMPLATE_CONFIG.dmcaEmail,
-  discordUrl: TEMPLATE_CONFIG.socials.discord || "https://discord.com",
-  twitterUrl: TEMPLATE_CONFIG.socials.twitter || "https://x.com",
+  discordUrl: TEMPLATE_CONFIG.socials.discord || "",
+  twitterUrl: TEMPLATE_CONFIG.socials.twitter || "",
   logoUrl: "/brand/opt/logo-crest-192.webp",
   heroBannerUrl: "/brand/mommyscans-hero.jpg?v=manhwa2k",
   footerBgUrl: "/brand/opt/mommyscans-footer-bg-960.webp",

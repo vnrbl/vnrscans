@@ -1,6 +1,7 @@
 "use client";
 
 import { unzipSync } from "fflate";
+import { computeContentSha256 } from "@/lib/chapter-integrity";
 
 const IMAGE_EXT_RE = /\.(jpe?g|png|webp|avif|gif)$/i;
 
@@ -15,6 +16,7 @@ export interface ProcessedPage {
   optimizedBytes: number;
   wasSplit: boolean;
   isCredit?: boolean;
+  contentSha256?: string;
 }
 
 export interface PipelineOptions {
@@ -217,6 +219,7 @@ export async function processPageFile(
 
   if (!shouldSplit) {
     const webp = await canvasToWebP(fullCanvas, q);
+    const contentSha256 = await computeContentSha256(webp);
     return [
       {
         id: `pg-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -228,6 +231,7 @@ export async function processPageFile(
         originalBytes: blob.size,
         optimizedBytes: webp.size,
         wasSplit: false,
+        contentSha256,
       },
     ];
   }
@@ -258,6 +262,7 @@ export async function processPageFile(
     if (!sCtx) continue;
     sCtx.drawImage(fullCanvas, 0, y0, outW, h, 0, 0, outW, h);
     const webp = await canvasToWebP(sc, q);
+    const contentSha256 = await computeContentSha256(webp);
     const partLabel = String(i + 1).padStart(2, "0");
     results.push({
       id: `pg-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 7)}`,
@@ -269,6 +274,7 @@ export async function processPageFile(
       originalBytes: Math.round(blob.size / sliceCount),
       optimizedBytes: webp.size,
       wasSplit: true,
+      contentSha256,
     });
   }
   return results;
@@ -372,6 +378,7 @@ export async function generateGroupCreditPage(params: {
   ctx.fillText(params.signature || `Read more on ${params.siteName}`, W / 2, H - 150);
 
   const webp = await canvasToWebP(canvas, 0.9);
+  const contentSha256 = await computeContentSha256(webp);
   return {
     id: `credit-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     name: "00_mommyscans_credits.webp",
@@ -383,5 +390,6 @@ export async function generateGroupCreditPage(params: {
     optimizedBytes: webp.size,
     wasSplit: false,
     isCredit: true,
+    contentSha256,
   };
 }

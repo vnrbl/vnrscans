@@ -43,6 +43,9 @@ interface SeriesActionsProps {
   title: string;
   readChapterSlug: string | undefined;
   readButtonText: string;
+  readChapterNumber?: number | null;
+  latestChapterSlug?: string;
+  latestChapterNumber?: number | null;
   hasChapters: boolean;
 }
 
@@ -53,6 +56,9 @@ export const SeriesActions = React.memo(function SeriesActions({
   title,
   readChapterSlug,
   readButtonText,
+  readChapterNumber = null,
+  latestChapterSlug,
+  latestChapterNumber = null,
   hasChapters,
 }: SeriesActionsProps) {
   const { user } = useAuth();
@@ -615,18 +621,28 @@ export const SeriesActions = React.memo(function SeriesActions({
         {/* Action stack: right column on mobile, directly below cover on sm+ */}
         <div className="min-w-0 sm:mt-4 space-y-2 sm:space-y-2.5">
           {hasChapters && readChapterSlug && (
-            <Link
-              href={`/title/${slug}/${readChapterSlug}`}
-              className="block"
-            >
+            <div className="space-y-1.5">
               <Button
+                asChild
                 className="h-10 sm:h-11 w-full bg-[var(--accent-primary)] text-xs sm:text-sm font-semibold hover:brightness-110 text-[var(--text-on-primary)] px-3 truncate rounded-xl cursor-pointer transition-all"
                 style={{ boxShadow: "0 8px 24px color-mix(in srgb, var(--accent-primary) 28%, transparent)" }}
               >
-                <BookOpen className="mr-1.5 sm:mr-2 h-4 w-4 shrink-0" />
-                <span className="truncate">{readButtonText}</span>
+                <Link href={`/title/${slug}/${readChapterSlug}`}>
+                  <BookOpen className="mr-1.5 sm:mr-2 h-4 w-4 shrink-0" />
+                  <span className="truncate">{readButtonText}</span>
+                </Link>
               </Button>
-            </Link>
+              {latestChapterSlug &&
+                latestChapterNumber != null &&
+                latestChapterNumber !== readChapterNumber && (
+                  <Link
+                    href={`/title/${slug}/${latestChapterSlug}`}
+                    className="flex items-center justify-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-1)]/80 hover:bg-[var(--surface-2)] py-1.5 text-[11px] font-mono font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+                  >
+                    <span>Latest Available: Ch. {latestChapterNumber}</span>
+                  </Link>
+                )}
+            </div>
           )}
 
           {/* atsu.moe Bookmark Status Dropdown */}
@@ -718,14 +734,15 @@ export const SeriesActions = React.memo(function SeriesActions({
             )}
 
             {!user && (
-              <Link href={`/auth?redirect=${encodeURIComponent(`/title/${slug}`)}`} className="block min-w-0">
-                <Button
-                  className="h-9 sm:h-10 w-full rounded-xl bg-[var(--surface-2)] font-semibold hover:brightness-110 text-[var(--text-primary)] border border-[var(--border-default)] text-xs px-2 cursor-pointer"
-                >
+              <Button
+                asChild
+                className="h-9 sm:h-10 w-full rounded-xl bg-[var(--surface-2)] font-semibold hover:brightness-110 text-[var(--text-primary)] border border-[var(--border-default)] text-xs px-2 cursor-pointer"
+              >
+                <Link href={`/auth?redirect=${encodeURIComponent(`/title/${slug}`)}`}>
                   <UserPlus className="mr-1.5 h-3.5 w-3.5 shrink-0" />
                   <span className="truncate">Follow</span>
-                </Button>
-              </Link>
+                </Link>
+              </Button>
             )}
 
             {/* Mark as Favorite Button */}
@@ -755,35 +772,50 @@ export const SeriesActions = React.memo(function SeriesActions({
             </Button>
           </div>
 
-          {/* Inline 5-star quick rating bar */}
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-1)]/80 px-2.5 py-1.5 sm:mt-1 sm:justify-center sm:border-0 sm:bg-transparent sm:p-0">
-            <span className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)] sm:hidden">
-              {myRating.data ? `Rated ${myRating.data}/5` : "Rate"}
-            </span>
-            <div className="flex items-center gap-1 sm:gap-1.5">
-              {[1, 2, 3, 4, 5].map((n) => (
-                <button
-                  key={n}
-                  type="button"
-                  onClick={() => {
-                    if (!user) {
-                      toast.info("Sign in to rate this series");
-                      return;
-                    }
-                    rate.mutate(n);
-                  }}
-                  className="cursor-pointer p-0.5 transition-transform active:scale-90"
-                  aria-label={`Rate ${n}`}
-                >
-                  <Star
-                    className={`h-4 w-4 sm:h-5 sm:w-5 transition duration-200 ${
-                      (myRating.data ?? 0) >= n
-                        ? "fill-[var(--accent-highlight)] text-[var(--accent-highlight)]"
-                        : "text-[var(--text-muted)] hover:text-[var(--accent-highlight)]"
-                    }`}
-                  />
-                </button>
-              ))}
+          {/* Inline 5-star quick rating bar — normalized to canonical 10-point DB scale (1★ = 2/10 .. 5★ = 10/10) */}
+          <div className="flex flex-col gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-1)]/80 px-2.5 py-1.5 sm:mt-1 sm:items-center sm:border-0 sm:bg-transparent sm:p-0">
+            <div className="flex w-full items-center justify-between gap-2 sm:justify-center">
+              <span className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
+                {myRating.data
+                  ? `${Number(myRating.data) <= 5 ? Number(myRating.data) * 2 : Number(myRating.data)}/10`
+                  : "Rate (/10)"}
+              </span>
+              <div className="flex items-center gap-1 sm:gap-1.5">
+                {[1, 2, 3, 4, 5].map((n) => {
+                  const tenPointScore = n * 2;
+                  const normalizedExisting =
+                    myRating.data != null
+                      ? Number(myRating.data) <= 5
+                        ? Number(myRating.data) * 2
+                        : Number(myRating.data)
+                      : 0;
+                  const filled = normalizedExisting >= tenPointScore - 1;
+                  return (
+                    <button
+                      key={n}
+                      type="button"
+                      onClick={() => {
+                        if (!user) {
+                          toast.info("Sign in to rate this series");
+                          return;
+                        }
+                        rate.mutate(tenPointScore);
+                      }}
+                      className="cursor-pointer p-0.5 transition-transform active:scale-90"
+                      title={`Rate ${tenPointScore}/10 (${n} of 5 stars)`}
+                      aria-label={`Rate ${tenPointScore} out of 10 (${n} of 5 stars)`}
+                    >
+                      <Star
+                        className={`h-4 w-4 sm:h-5 sm:w-5 transition duration-200 ${
+                          filled
+                            ? "fill-[var(--accent-highlight)] text-[var(--accent-highlight)]"
+                            : "text-[var(--text-muted)] hover:text-[var(--accent-highlight)]"
+                        }`}
+                      />
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
 
