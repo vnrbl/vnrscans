@@ -450,7 +450,7 @@ export default function TitleDetailPageContent({
         : "Start Reading";
 
   return (
-    <div className="min-h-screen bg-background relative pb-24 sm:pb-12">
+    <div className="min-h-screen bg-background relative pb-28 md:pb-12">
       {/* Background decorations container (clipped internally without breaking page scroll) */}
       <div className="absolute inset-0 pointer-events-none overflow-hidden select-none z-0">
         {/* Widescreen official banner backdrop (fallback to cover_url) */}
@@ -512,8 +512,21 @@ export default function TitleDetailPageContent({
           <SeriesActions
             slug={slug}
             seriesId={s.id}
-            coverUrl={s.cover_url}
-            title={s.title}
+            coverUrl={liveSeries.cover_url || s.cover_url}
+            title={liveSeries.title || s.title}
+            alternativeTitles={liveSeries.alternative_titles}
+            seriesType={liveSeries.type}
+            seriesStatus={liveSeries.status}
+            releaseYear={liveSeries.release_year}
+            authorName={authors[0] || artists[0] || null}
+            seriesRank={seriesRank.data}
+            ratingAverage={liveSeries.rating_average}
+            ratingsCount={ratingsCount.data ?? 0}
+            followersCount={followersCount.data ?? 0}
+            viewCount={liveSeries.view_count}
+            uniqueChapterCount={uniqueChapterCount}
+            earliestChapterNumber={earliestChapterNumber}
+            seriesRecord={liveSeries}
             readChapterSlug={readChapterSlug}
             readButtonText={readButtonText}
             readChapterNumber={readChapterNumber != null ? Number(readChapterNumber) : null}

@@ -3,7 +3,8 @@
 import React from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeft, BookOpen, UserPlus, UserCheck, Star, Bookmark, Bell, BellRing, BellOff, ChevronLeft, ChevronRight, Heart, Trash2, Globe, ExternalLink, RotateCcw } from "lucide-react";
+import { ArrowLeft, BookOpen, UserPlus, UserCheck, Star, Bookmark, Bell, BellRing, BellOff, ChevronLeft, ChevronRight, Heart, Trash2, Globe, ExternalLink, RotateCcw, Trophy, Users, Eye } from "lucide-react";
+import { LiveSeriesEditor } from "@/components/admin/LiveSeriesEditor";
 import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -41,6 +42,19 @@ interface SeriesActionsProps {
   seriesId: string;
   coverUrl: string | null;
   title: string;
+  alternativeTitles?: string | null;
+  seriesType?: string | null;
+  seriesStatus?: string | null;
+  releaseYear?: number | string | null;
+  authorName?: string | null;
+  seriesRank?: number | null;
+  ratingAverage?: number | null;
+  ratingsCount?: number;
+  followersCount?: number;
+  viewCount?: number | null;
+  uniqueChapterCount?: number;
+  earliestChapterNumber?: number | null;
+  seriesRecord?: any;
   readChapterSlug: string | undefined;
   readButtonText: string;
   readChapterNumber?: number | null;
@@ -54,6 +68,19 @@ export const SeriesActions = React.memo(function SeriesActions({
   seriesId,
   coverUrl,
   title,
+  alternativeTitles,
+  seriesType,
+  seriesStatus,
+  releaseYear,
+  authorName,
+  seriesRank,
+  ratingAverage,
+  ratingsCount = 0,
+  followersCount = 0,
+  viewCount = 0,
+  uniqueChapterCount = 0,
+  earliestChapterNumber = null,
+  seriesRecord,
   readChapterSlug,
   readButtonText,
   readChapterNumber = null,
@@ -475,10 +502,26 @@ export const SeriesActions = React.memo(function SeriesActions({
     onError: (e: Error) => toast.error(e.message),
   });
 
+  const mobileStatusLabel =
+    seriesStatus === "ongoing"
+      ? "Releasing"
+      : seriesStatus === "completed"
+        ? "Completed"
+        : seriesStatus === "hiatus"
+          ? "Hiatus"
+          : seriesStatus || "Releasing";
+
+  const mobileHostedLabel =
+    earliestChapterNumber != null && latestChapterNumber != null && uniqueChapterCount > 0
+      ? earliestChapterNumber === latestChapterNumber
+        ? `Ch. ${earliestChapterNumber}`
+        : `Ch. ${earliestChapterNumber}–${latestChapterNumber}`
+      : `${uniqueChapterCount} chs`;
+
   return (
     <aside className="w-full shrink-0 sm:mx-0 sm:sticky sm:top-20 sm:w-[236px] lg:w-[252px]">
-      {/* Mobile: balanced side-by-side cover + compact action panel. Desktop (sm+): classic stacked sidebar. */}
-      <div className="grid grid-cols-[120px_minmax(0,1fr)] gap-3.5 items-start sm:block">
+      {/* Mobile (<sm): Art-led Poster + Title Identity Hero side-by-side. Desktop (sm+): Classic Cover Sidebar. */}
+      <div className="grid grid-cols-[118px_minmax(0,1fr)] gap-3.5 items-center sm:block">
         <div
           onClick={() => {
             if (allCovers.length > 0) {
@@ -618,17 +661,101 @@ export const SeriesActions = React.memo(function SeriesActions({
           )}
         </div>
 
-        {/* Action stack: right column on mobile, directly below cover on sm+ */}
-        <div className="min-w-0 sm:mt-4 space-y-2 sm:space-y-2.5">
+        {/* Mobile-only Title, Author & Live Stats Hero Lockup right beside Cover */}
+        <div className="min-w-0 space-y-1.5 sm:hidden">
+          <div className="flex flex-wrap items-center justify-between gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {seriesType && (
+                <span className="rounded-md border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2 py-0.5 type-meta font-semibold capitalize text-[var(--accent-text)]">
+                  {seriesType}
+                </span>
+              )}
+              <span className="inline-flex items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--surface-1)]/85 px-2 py-0.5 type-meta font-medium text-[var(--text-secondary)]">
+                {seriesStatus === "ongoing" && (
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                )}
+                {mobileStatusLabel}
+              </span>
+              {releaseYear && (
+                <span className="type-meta font-mono tabular-nums text-[var(--text-muted)]">
+                  {releaseYear}
+                </span>
+              )}
+            </div>
+            {seriesRecord && <LiveSeriesEditor series={seriesRecord} slug={slug} />}
+          </div>
+
+          <p
+            aria-hidden="true"
+            style={{ textWrap: "balance" }}
+            className="font-display text-[clamp(1.375rem,5.4vw,1.75rem)] font-bold leading-[1.12] tracking-[-0.015em] text-foreground line-clamp-3"
+          >
+            {title}
+          </p>
+
+          {(authorName || alternativeTitles) && (
+            <div className="space-y-0.5">
+              {authorName && (
+                <p className="type-meta font-medium text-[var(--text-secondary)] truncate">
+                  by <span className="text-foreground font-semibold">{authorName}</span>
+                </p>
+              )}
+              {alternativeTitles && (
+                <p className="type-meta text-[var(--text-muted)] line-clamp-1">
+                  {alternativeTitles}
+                </p>
+              )}
+            </div>
+          )}
+
+          <div className="pt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 type-meta tabular-nums text-[var(--text-secondary)]">
+            {seriesRank != null && (
+              <span
+                className="inline-flex items-center gap-1 font-mono font-bold"
+                style={{ color: "var(--accent-highlight)" }}
+              >
+                <Trophy className="h-3.5 w-3.5" />#{seriesRank}
+              </span>
+            )}
+            <span className="inline-flex items-center gap-1 font-mono font-semibold text-foreground">
+              <Star className="h-3.5 w-3.5 fill-[var(--accent-highlight)] text-[var(--accent-highlight)]" />
+              {ratingsCount > 0 ? `${Number(ratingAverage || 0).toFixed(1)}/10` : "0/10"}
+            </span>
+            <Link
+              href={`/title/${slug}/followers`}
+              className="inline-flex items-center gap-1 hover:text-foreground transition-colors"
+            >
+              <Users className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+              <span className="font-mono font-semibold text-foreground">
+                {followersCount.toLocaleString()}
+              </span>
+            </Link>
+            <span className="inline-flex items-center gap-1">
+              <Eye className="h-3.5 w-3.5 text-[var(--accent-secondary)]" />
+              <span className="font-mono font-semibold text-foreground">
+                {Number(viewCount || 0).toLocaleString()}
+              </span>
+            </span>
+            {uniqueChapterCount > 0 && (
+              <span className="rounded border border-[var(--border-subtle)] bg-[var(--surface-1)]/80 px-1.5 py-0.5 font-mono text-[var(--text-secondary)]">
+                {mobileHostedLabel}
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Action Dock: Full-width clean bar below Cover+Title on mobile (<sm), stacked under Cover on sm+ */}
+      <div className="mt-3.5 sm:mt-4 space-y-2 sm:space-y-2.5">
           {hasChapters && readChapterSlug && (
             <div className="space-y-1.5">
               <Button
                 asChild
-                className="h-10 sm:h-11 w-full bg-[var(--accent-primary)] text-xs sm:text-sm font-semibold hover:brightness-110 text-[var(--text-on-primary)] px-3 truncate rounded-xl cursor-pointer transition-all"
+                className="h-11 w-full bg-[var(--accent-primary)] type-control font-semibold tabular-nums hover:brightness-110 text-[var(--text-on-primary)] px-4 truncate rounded-xl cursor-pointer transition-all"
                 style={{ boxShadow: "0 8px 24px color-mix(in srgb, var(--accent-primary) 28%, transparent)" }}
               >
                 <Link href={`/title/${slug}/${readChapterSlug}`}>
-                  <BookOpen className="mr-1.5 sm:mr-2 h-4 w-4 shrink-0" />
+                  <BookOpen className="mr-2 h-4 w-4 shrink-0" />
                   <span className="truncate">{readButtonText}</span>
                 </Link>
               </Button>
@@ -637,7 +764,7 @@ export const SeriesActions = React.memo(function SeriesActions({
                 latestChapterNumber !== readChapterNumber && (
                   <Link
                     href={`/title/${slug}/${latestChapterSlug}`}
-                    className="flex items-center justify-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-1)]/80 hover:bg-[var(--surface-2)] py-1.5 text-[11px] font-mono font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+                    className="flex items-center justify-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-1)]/80 hover:bg-[var(--surface-2)] py-1.5 type-meta font-mono font-semibold tabular-nums text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
                   >
                     <span>Latest Available: Ch. {latestChapterNumber}</span>
                   </Link>
@@ -645,19 +772,21 @@ export const SeriesActions = React.memo(function SeriesActions({
             </div>
           )}
 
+          {/* Mobile: single balanced row [Bookmark Select | Follow | ♥] with 44px touch targets. Desktop (sm+): stacked controls */}
+          <div className="grid grid-cols-[minmax(0,1.15fr)_minmax(0,0.95fr)_44px] gap-2 sm:block sm:space-y-2.5">
           {/* atsu.moe Bookmark Status Dropdown */}
           <Select
             value={user && isFollowing.data ? (libraryStatus.data ?? "reading") : localBookmarkStatus}
             onValueChange={handleLocalBookmarkChange}
           >
-            <SelectTrigger className="h-9 sm:h-10 w-full rounded-xl border-[var(--border-default)] bg-[var(--surface-1)] text-xs font-semibold text-[var(--text-primary)]">
+            <SelectTrigger className="h-11 sm:h-10 w-full rounded-xl border-[var(--border-default)] bg-[var(--surface-1)] type-control font-semibold text-[var(--text-primary)]">
               <div className="flex items-center gap-1.5 sm:gap-2 truncate">
                 <Bookmark className="h-3.5 w-3.5 text-[var(--accent-primary)] shrink-0" />
-                <SelectValue placeholder="Bookmark Status" />
+                <SelectValue placeholder="Bookmark" />
               </div>
             </SelectTrigger>
             <SelectContent className="bg-[var(--surface-1)] border-[var(--border-default)] text-[var(--text-primary)]">
-              <SelectItem value="none">Add to Bookmarks</SelectItem>
+              <SelectItem value="none">Bookmark</SelectItem>
               <SelectItem value="reading">Reading</SelectItem>
               <SelectItem value="rereading">Rereading</SelectItem>
               <SelectItem value="plan_to_read">Planned</SelectItem>
@@ -667,11 +796,11 @@ export const SeriesActions = React.memo(function SeriesActions({
             </SelectContent>
           </Select>
 
-          {/* Compact 2-column row on mobile, vertical stack on sm+ */}
-          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-col sm:gap-2.5">
+          {/* Follow + Favorite controls */}
+          <div className="contents sm:flex sm:flex-col sm:gap-2.5">
             {user && !isFollowing.data && (
               <Button
-                className="h-9 sm:h-10 w-full rounded-xl bg-[var(--surface-2)] font-semibold hover:brightness-110 text-[var(--text-primary)] border border-[var(--border-default)] text-xs px-2 cursor-pointer"
+                className="h-11 sm:h-10 w-full rounded-xl bg-[var(--surface-2)] font-semibold hover:brightness-110 text-[var(--text-primary)] border border-[var(--border-default)] type-control px-2.5 cursor-pointer"
                 onClick={() => toggleFollow.mutate(undefined)}
               >
                 <UserPlus className="mr-1.5 h-3.5 w-3.5 shrink-0" />
@@ -684,10 +813,10 @@ export const SeriesActions = React.memo(function SeriesActions({
               <div className="flex gap-1.5 sm:gap-2 min-w-0">
                 <Button
                   variant="outline"
-                  className="h-9 sm:h-10 flex-1 min-w-0 rounded-xl border-[var(--border-default)] bg-[var(--surface-2)] text-[var(--text-primary)] text-xs px-2 cursor-pointer"
+                  className="h-11 sm:h-10 flex-1 min-w-0 rounded-xl border-[var(--border-default)] bg-[var(--surface-2)] text-[var(--text-primary)] type-control px-2.5 cursor-pointer"
                   onClick={() => toggleFollow.mutate(undefined)}
                 >
-                  <UserCheck className="mr-1 h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" />
+                  <UserCheck className="mr-1.5 h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" />
                   <span className="truncate">Following</span>
                 </Button>
 
@@ -736,7 +865,7 @@ export const SeriesActions = React.memo(function SeriesActions({
             {!user && (
               <Button
                 asChild
-                className="h-9 sm:h-10 w-full rounded-xl bg-[var(--surface-2)] font-semibold hover:brightness-110 text-[var(--text-primary)] border border-[var(--border-default)] text-xs px-2 cursor-pointer"
+                className="h-11 sm:h-10 w-full rounded-xl bg-[var(--surface-2)] font-semibold hover:brightness-110 text-[var(--text-primary)] border border-[var(--border-default)] type-control px-2.5 cursor-pointer"
               >
                 <Link href={`/auth?redirect=${encodeURIComponent(`/title/${slug}`)}`}>
                   <UserPlus className="mr-1.5 h-3.5 w-3.5 shrink-0" />
@@ -745,11 +874,13 @@ export const SeriesActions = React.memo(function SeriesActions({
               </Button>
             )}
 
-            {/* Mark as Favorite Button */}
+            {/* Mark as Favorite Button — 44×44 compact icon square on mobile, full labeled pill on sm+ */}
             <Button
               variant="outline"
               onClick={() => toggleFavorite.mutate()}
-              className={`h-9 sm:h-10 w-full min-w-0 rounded-xl font-semibold transition-all duration-200 gap-1.5 px-2 text-xs cursor-pointer ${
+              aria-label={isFavorited.data ? "Remove from favorites" : "Mark as favorite"}
+              title={isFavorited.data ? "Favorited" : "Mark as Favorite"}
+              className={`h-11 w-11 sm:h-10 sm:w-full min-w-0 rounded-xl font-semibold transition-all duration-200 gap-1.5 p-0 sm:px-3 type-control cursor-pointer ${
                 isFavorited.data
                   ? "text-[var(--accent-primary)] border-[var(--border-default)]"
                   : "border-[var(--border-default)] bg-[var(--surface-1)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
@@ -763,59 +894,57 @@ export const SeriesActions = React.memo(function SeriesActions({
               }
             >
               <Heart
-                className={`h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0 transition-transform duration-200 ${
+                className={`h-4 w-4 shrink-0 transition-transform duration-200 ${
                   isFavorited.data ? "fill-current scale-110" : ""
                 }`}
               />
-              <span className="sm:hidden truncate">{isFavorited.data ? "Favorited" : "Favorite"}</span>
               <span className="hidden sm:inline truncate">{isFavorited.data ? "Favorited" : "Mark as Favorite"}</span>
             </Button>
           </div>
+          </div>
 
-          {/* Inline 5-star quick rating bar — normalized to canonical 10-point DB scale (1★ = 2/10 .. 5★ = 10/10) */}
-          <div className="flex flex-col gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-1)]/80 px-2.5 py-1.5 sm:mt-1 sm:items-center sm:border-0 sm:bg-transparent sm:p-0">
-            <div className="flex w-full items-center justify-between gap-2 sm:justify-center">
-              <span className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
-                {myRating.data
-                  ? `${Number(myRating.data) <= 5 ? Number(myRating.data) * 2 : Number(myRating.data)}/10`
-                  : "Rate (/10)"}
-              </span>
-              <div className="flex items-center gap-1 sm:gap-1.5">
-                {[1, 2, 3, 4, 5].map((n) => {
-                  const tenPointScore = n * 2;
-                  const normalizedExisting =
-                    myRating.data != null
-                      ? Number(myRating.data) <= 5
-                        ? Number(myRating.data) * 2
-                        : Number(myRating.data)
-                      : 0;
-                  const filled = normalizedExisting >= tenPointScore - 1;
-                  return (
-                    <button
-                      key={n}
-                      type="button"
-                      onClick={() => {
-                        if (!user) {
-                          toast.info("Sign in to rate this series");
-                          return;
-                        }
-                        rate.mutate(tenPointScore);
-                      }}
-                      className="cursor-pointer p-0.5 transition-transform active:scale-90"
-                      title={`Rate ${tenPointScore}/10 (${n} of 5 stars)`}
-                      aria-label={`Rate ${tenPointScore} out of 10 (${n} of 5 stars)`}
-                    >
-                      <Star
-                        className={`h-4 w-4 sm:h-5 sm:w-5 transition duration-200 ${
-                          filled
-                            ? "fill-[var(--accent-highlight)] text-[var(--accent-highlight)]"
-                            : "text-[var(--text-muted)] hover:text-[var(--accent-highlight)]"
-                        }`}
-                      />
-                    </button>
-                  );
-                })}
-              </div>
+          {/* Inline 5-star quick rating bar — sleek single horizontal row */}
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-1)]/75 px-3 py-1.5 sm:mt-1 sm:justify-center sm:border-0 sm:bg-transparent sm:p-0">
+            <span className="type-meta font-mono text-[var(--text-muted)] tabular-nums">
+              {myRating.data
+                ? `Your rating: ${Number(myRating.data) <= 5 ? Number(myRating.data) * 2 : Number(myRating.data)}/10`
+                : "Rate series"}
+            </span>
+            <div className="flex items-center gap-1">
+              {[1, 2, 3, 4, 5].map((n) => {
+                const tenPointScore = n * 2;
+                const normalizedExisting =
+                  myRating.data != null
+                    ? Number(myRating.data) <= 5
+                      ? Number(myRating.data) * 2
+                      : Number(myRating.data)
+                    : 0;
+                const filled = normalizedExisting >= tenPointScore - 1;
+                return (
+                  <button
+                    key={n}
+                    type="button"
+                    onClick={() => {
+                      if (!user) {
+                        toast.info("Sign in to rate this series");
+                        return;
+                      }
+                      rate.mutate(tenPointScore);
+                    }}
+                    className="cursor-pointer p-1.5 sm:p-0.5 transition-transform active:scale-90"
+                    title={`Rate ${tenPointScore}/10 (${n} of 5 stars)`}
+                    aria-label={`Rate ${tenPointScore} out of 10 (${n} of 5 stars)`}
+                  >
+                    <Star
+                      className={`h-4 w-4 sm:h-5 sm:w-5 transition duration-200 ${
+                        filled
+                          ? "fill-[var(--accent-highlight)] text-[var(--accent-highlight)]"
+                          : "text-[var(--text-muted)] hover:text-[var(--accent-highlight)]"
+                      }`}
+                    />
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -823,28 +952,27 @@ export const SeriesActions = React.memo(function SeriesActions({
             <button
               type="button"
               onClick={handleClearHistory}
-              className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-1)] hover:brightness-110 py-1.5 sm:py-2 text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
+              className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-1)] hover:brightness-110 py-1.5 sm:py-2 type-meta font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
             >
               <RotateCcw className="h-3 w-3" />
               Clear history
             </button>
           )}
-        </div>
       </div>
 
-      {/* atsu.moe External Tracker Links — 4-col compact single row on mobile, 2x2 on desktop */}
-      <div className="mt-3 sm:mt-4 pt-3 border-t border-[var(--border-subtle)] space-y-1.5">
-        <div className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)] text-left">
+      {/* External Tracker Links — shown in sidebar on desktop (sm+), tucked under details on mobile */}
+      <div className="hidden sm:block mt-4 pt-3 border-t border-[var(--border-subtle)] space-y-1.5">
+        <div className="type-meta font-mono text-[var(--text-muted)] text-left">
           External Trackers
         </div>
-        <div className="grid grid-cols-4 sm:grid-cols-2 gap-1.5">
+        <div className="grid grid-cols-2 gap-1.5">
           {externalTrackers.map((tr) => (
             <a
               key={tr.label}
               href={tr.href}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center justify-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-1)] hover:text-[var(--text-primary)] px-2 py-1.5 text-[11px] font-medium text-[var(--text-secondary)] transition-colors"
+              className="inline-flex items-center justify-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-1)] hover:text-[var(--text-primary)] px-2 py-1.5 type-meta font-medium text-[var(--text-secondary)] transition-colors"
             >
               <span className="truncate">{tr.label}</span>
               <ExternalLink className="h-2.5 w-2.5 opacity-60 shrink-0" />

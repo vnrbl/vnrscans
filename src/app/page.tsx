@@ -5,7 +5,6 @@ import {
   BookOpen,
   Clock,
   Crown,
-  Layers,
   Palette,
   Sparkles,
   Star,
@@ -17,14 +16,13 @@ import { supabase, isSupabaseConfigured } from "@/integrations/supabase/client";
 import { TEMPLATE_CONFIG, isDemoFallbackEnabled } from "@/config/template";
 import { getDemoShowcaseSeries, getDemoStats } from "@/data/demo-catalog";
 import { BrandLogo } from "@/components/BrandLogo";
-import {
-  LivingArchiveHero,
-  type LivingArchiveFeaturedSeries,
-} from "@/components/home/LivingArchiveHero";
-import { SecondaryDiscoveryStrip } from "@/components/home/SecondaryDiscoveryStrip";
 import { getCleanChapterSlug } from "@/lib/chapter-utils";
 import { formatTimeAgo } from "@/lib/date";
 import { LandingNewYearStrip } from "@/components/home/LandingNewYearStrip";
+import {
+  LandingMotionBackdrop,
+  LandingMotionToggle,
+} from "@/components/home/LandingMotionBackdrop";
 import { MOMMYSCANS_FAQ_ITEMS } from "@/lib/faq-content";
 
 const LandingFaq = nextDynamic(
@@ -97,30 +95,12 @@ async function getLandingData() {
     const demoStats = isDemoFallbackEnabled()
       ? getDemoStats()
       : { chapters: 0, series: 0, readers: 0 };
-    const heroFeatured: LivingArchiveFeaturedSeries[] = demoSeries
-      .slice(0, 5)
-      .map((s: any) => ({
-        id: String(s.id),
-        slug: String(s.slug),
-        title: String(s.title),
-        coverUrl: String(s.cover_url || "/brand/opt/logo-crest-384.webp"),
-        type: String(s.type || "manhwa"),
-        status: String(s.status || "ongoing"),
-        genres: Array.isArray(s.genreSlugs) ? s.genreSlugs : [],
-        synopsis: s.description ?? null,
-        chapterCount: Array.isArray(s.chapters) ? s.chapters.length : 0,
-        firstChapterSlug: s.chapters?.[0]?.slug || null,
-        firstChapterNumber: s.chapters?.[0]?.chapter_number ?? null,
-        latestChapterSlug: s.chapters?.[s.chapters.length - 1]?.slug || null,
-        latestChapterNumber: s.chapters?.[s.chapters.length - 1]?.chapter_number ?? null,
-      }));
     return {
       series: demoSeries.map((s: any) => ({
         ...s,
         rating_average: null,
         chapter_count: null,
       })) as LandingSeries[],
-      heroFeatured,
       latestChapters: [] as LandingRecentChapter[],
       stats: {
         series: demoStats.series,
@@ -133,7 +113,6 @@ async function getLandingData() {
 
   try {
     const [
-      carouselRes,
       featuredRes,
       latestChaptersRes,
       seriesCountRes,
@@ -142,31 +121,6 @@ async function getLandingData() {
       cosmeticCountRes,
     ] = await Promise.all([
       supabase
-        .from("carousel_items")
-        .select(`
-          id,
-          position,
-          headline_top,
-          headline_bottom,
-          accent_tagline,
-          banner_url,
-          series:series_id(
-            id,
-            title,
-            slug,
-            cover_url,
-            description,
-            type,
-            status,
-            rating_average,
-            chapter_count,
-            series_genres(genres(name))
-          )
-        `)
-        .eq("is_active", true)
-        .order("position", { ascending: true })
-        .limit(20),
-      supabase
         .from("series")
         .select(
           "id, slug, title, description, cover_url, type, status, rating_average, chapter_count, view_count"
@@ -174,7 +128,7 @@ async function getLandingData() {
         .eq("is_hidden", false)
         .order("view_count", { ascending: false })
         .order("rating_average", { ascending: false })
-        .limit(20),
+        .limit(8),
       supabase
         .from("chapters")
         .select(
@@ -199,94 +153,7 @@ async function getLandingData() {
         .eq("is_active", true),
     ]);
 
-    const allFeatured = (featuredRes.data ?? []) as LandingSeries[];
-    const series = allFeatured.slice(0, 8);
-
-    const rawCarousel = ((carouselRes.data ?? []) as any[]).filter((item) => item.series);
-    const seenSlugs = new Set<string>();
-    const combinedDeckRows: any[] = [];
-
-    for (const item of rawCarousel) {
-      const slug = String(item.series?.slug || "").trim();
-      if (!slug || seenSlugs.has(slug)) continue;
-      seenSlugs.add(slug);
-      const rawGenres = Array.isArray(item.series?.series_genres)
-        ? item.series.series_genres
-            .map((sg: any) => sg?.genres?.name)
-            .filter((name: unknown): name is string => typeof name === "string" && name.length > 0)
-        : [];
-      combinedDeckRows.push({
-        ...item.series,
-        headline_top: item.headline_top ?? null,
-        headline_bottom: item.headline_bottom ?? null,
-        accent_tagline: item.accent_tagline ?? null,
-        banner_url: item.banner_url ?? null,
-        genres: rawGenres,
-      });
-    }
-
-    for (const item of allFeatured) {
-      if (combinedDeckRows.length >= 5) break;
-      if (!item.slug || seenSlugs.has(item.slug)) continue;
-      seenSlugs.add(item.slug);
-      combinedDeckRows.push(item);
-    }
-
-    const curatedRows = combinedDeckRows.slice(0, 5);
-    const chapterBoundPairs = await Promise.all(
-      curatedRows.map(async (s) => {
-        try {
-          const [firstRes, latestRes] = await Promise.all([
-            supabase
-              .from("chapters")
-              .select("slug,chapter_number,scanlation_group")
-              .eq("series_id", s.id)
-              .eq("status", "published")
-              .order("chapter_number", { ascending: true })
-              .limit(1),
-            supabase
-              .from("chapters")
-              .select("slug,chapter_number,scanlation_group")
-              .eq("series_id", s.id)
-              .eq("status", "published")
-              .order("chapter_number", { ascending: false })
-              .limit(1),
-          ]);
-          return [
-            s.id,
-            {
-              first: firstRes.data?.[0] ?? null,
-              latest: latestRes.data?.[0] ?? null,
-            },
-          ] as const;
-        } catch {
-          return [s.id, { first: null, latest: null }] as const;
-        }
-      })
-    );
-    const boundsMap = new Map(chapterBoundPairs);
-
-    const heroFeatured: LivingArchiveFeaturedSeries[] = curatedRows.map((row) => {
-      const bounds = boundsMap.get(row.id);
-      return {
-        id: String(row.id),
-        slug: String(row.slug),
-        title: String(row.title),
-        coverUrl: String(row.cover_url || "/brand/opt/logo-crest-384.webp"),
-        type: String(row.type || "manhwa"),
-        status: String(row.status || "ongoing"),
-        genres: Array.isArray(row.genres) ? row.genres : [],
-        synopsis: typeof row.description === "string" ? row.description : null,
-        chapterCount: Number(row.chapter_count) || 0,
-        firstChapterSlug: bounds?.first?.slug ? getCleanChapterSlug(bounds.first) : null,
-        firstChapterNumber:
-          bounds?.first?.chapter_number != null ? Number(bounds.first.chapter_number) : null,
-        latestChapterSlug: bounds?.latest?.slug ? getCleanChapterSlug(bounds.latest) : null,
-        latestChapterNumber:
-          bounds?.latest?.chapter_number != null ? Number(bounds.latest.chapter_number) : null,
-      };
-    });
-
+    const series = (featuredRes.data ?? []) as LandingSeries[];
     const latestChapters = ((latestChaptersRes.data ?? []) as any[])
       .map((row) => ({
         id: String(row.id),
@@ -300,10 +167,9 @@ async function getLandingData() {
 
     return {
       series,
-      heroFeatured,
       latestChapters,
       stats: {
-        series: seriesCountRes.count ?? allFeatured.length,
+        series: seriesCountRes.count ?? series.length,
         chapters: chapterCountRes.count ?? 0,
         genres: genreCountRes.count ?? 0,
         cosmetics: cosmeticCountRes.count || 368,
@@ -312,7 +178,6 @@ async function getLandingData() {
   } catch {
     return {
       series: [] as LandingSeries[],
-      heroFeatured: [] as LivingArchiveFeaturedSeries[],
       latestChapters: [] as LandingRecentChapter[],
       stats: { series: 0, chapters: 0, genres: 0, cosmetics: 368 },
     };
@@ -320,7 +185,8 @@ async function getLandingData() {
 }
 
 export default async function RootLandingPage() {
-  const { series, heroFeatured, latestChapters, stats } = await getLandingData();
+  const { series, latestChapters, stats } = await getLandingData();
+  const heroCovers = series.filter((s) => s.cover_url).slice(0, 4);
 
   const websiteLd = {
     "@context": "https://schema.org",
@@ -366,97 +232,158 @@ export default async function RootLandingPage() {
         dangerouslySetInnerHTML={{ __html: safeJsonLd(faqLd) }}
       />
 
-      {/* ─── 1. The Living Archive Theme-Adaptive Hero ─── */}
-      {heroFeatured.length > 0 && (
-        <div className="relative">
-          <div aria-hidden className="winter-bough" />
-          <LivingArchiveHero featuredSeries={heroFeatured} />
-        </div>
-      )}
+      {/* ─── 1. Restored Editorial Front-Door Hero (268566b) + 3D Motion Backdrop ─── */}
+      <section className="relative overflow-hidden border-b border-[var(--border)] pt-8 pb-14 sm:pt-14 sm:pb-20">
+        <div aria-hidden="true" className="winter-bough" />
+        <LandingMotionBackdrop />
 
-      <section className="relative border-b border-[var(--border)] py-8 sm:py-10">
-        <div className="container mx-auto max-w-6xl px-4 sm:px-6 lg:px-10 space-y-6">
-          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5">
-            <div className="space-y-2.5 max-w-2xl">
-              <div className="inline-flex items-center gap-2.5 rounded-full border border-[var(--border)] bg-[var(--surface-1)] px-3.5 py-1.5 text-xs text-[var(--text-secondary)]">
-                <BrandLogo size="xs" />
-                <span className="font-medium text-foreground">{TEMPLATE_CONFIG.siteName}</span>
-                <span aria-hidden="true" className="text-[var(--muted-foreground)]">
-                  ·
-                </span>
-                <span>Manhwa, Manga, Manhua &amp; Novels</span>
+        <div className="container relative z-10 mx-auto max-w-6xl px-4 sm:px-6 lg:px-10 space-y-8">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+            <div className="lg:col-span-7 space-y-5">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <div className="inline-flex items-center gap-2.5 rounded-full border border-[var(--border)] bg-[var(--surface-1)]/85 backdrop-blur-sm px-3.5 py-1.5 type-meta text-[var(--text-secondary)]">
+                  <BrandLogo size="xs" />
+                  <span className="font-medium text-foreground">{TEMPLATE_CONFIG.siteName}</span>
+                  <span aria-hidden="true" className="text-[var(--muted-foreground)]">
+                    ·
+                  </span>
+                  <span>Manhwa, Manga, Manhua &amp; Novels</span>
+                </div>
+                <LandingMotionToggle />
               </div>
-              <h2 className="type-section text-foreground">
+
+              <h1
+                className="type-hero text-foreground"
+                style={{ textWrap: "balance" }}
+              >
                 High-resolution chapters, curated themes &amp; a living reader archive
-              </h2>
-              <p className="type-body text-[var(--text-secondary)]">
-                Instant vertical &amp; paginated reading, cloud-synced bookmarks and progress, 19 WCAG-verified themes, and collectible profile decorations.
+              </h1>
+
+              <p className="type-body text-[var(--text-secondary)] max-w-xl">
+                Read vertical manhwa, manhua, manga, and light novels with instant chapter navigation, cloud-synced bookmarks and reading progress, 19 WCAG-verified color themes, and collectible profile decorations.
               </p>
+
+              <div className="pt-1 flex flex-wrap items-center gap-3">
+                <Link
+                  href="/home"
+                  data-christmas-cta="true"
+                  className="christmas-special-btn type-control inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-primary px-6 py-2.5 font-semibold text-primary-foreground transition-opacity hover:opacity-95 shadow-md"
+                >
+                  <BookOpen className="h-4 w-4" aria-hidden="true" />
+                  <span>Open Reader Home</span>
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Link>
+
+                <Link
+                  href="/browse"
+                  className="type-control inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-1)]/88 backdrop-blur-sm px-5 py-2.5 font-semibold text-foreground hover:bg-[var(--surface-2)] transition-colors"
+                >
+                  <span>Browse Full Catalog</span>
+                </Link>
+
+                <Link
+                  href="/leaderboard"
+                  className="type-control inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-1)]/88 backdrop-blur-sm px-4 py-2.5 font-medium text-[var(--text-secondary)] hover:text-foreground hover:bg-[var(--surface-2)] transition-colors"
+                >
+                  <Trophy className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
+                  <span>Leaderboards</span>
+                </Link>
+              </div>
+
+              {/* Real Database Counts (Zero Fabricated Numbers, Aligned Tabular Numerals) */}
+              <dl className="pt-3 grid grid-cols-2 sm:grid-cols-4 gap-3">
+                {[
+                  {
+                    label: "Curated Series",
+                    value: stats.series.toLocaleString(),
+                    href: "/browse",
+                  },
+                  {
+                    label: "Published Chapters",
+                    value: stats.chapters.toLocaleString(),
+                    href: "/home",
+                  },
+                  {
+                    label: "Indexed Genres",
+                    value: stats.genres.toLocaleString(),
+                    href: "/tags",
+                  },
+                  {
+                    label: "Profile Collectibles",
+                    value: stats.cosmetics.toLocaleString(),
+                    href: "/collections",
+                  },
+                ].map((metric) => (
+                  <Link
+                    key={metric.label}
+                    href={metric.href}
+                    className="rounded-xl border border-[var(--border)] bg-[var(--surface-1)]/84 backdrop-blur-sm px-3.5 py-3 hover:bg-[var(--surface-2)] transition-colors"
+                  >
+                    <dd className="type-stat text-foreground">
+                      {metric.value}
+                    </dd>
+                    <dt className="type-meta text-[var(--muted-foreground)] mt-0.5">
+                      {metric.label}
+                    </dt>
+                  </Link>
+                ))}
+              </dl>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-              <Link
-                href="/home"
-                data-christmas-cta="true"
-                className="christmas-special-btn type-control inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-primary px-5 py-2 font-semibold text-primary-foreground transition-opacity hover:opacity-95"
-              >
-                <BookOpen className="h-4 w-4" />
-                <span>Open Reader Home</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-              <Link
-                href="/browse"
-                className="type-control inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-4 py-2 font-semibold text-foreground hover:bg-[var(--surface-2)] transition-colors"
-              >
-                <span>Browse Catalog</span>
-              </Link>
-              <Link
-                href="/articles"
-                className="type-control inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-4 py-2 font-medium text-[var(--text-secondary)] hover:text-foreground hover:bg-[var(--surface-2)] transition-colors"
-              >
-                <span>Editorial Guides</span>
-              </Link>
+            {/* Right 4-Cover Live Archive Mosaic */}
+            <div className="lg:col-span-5">
+              {heroCovers.length > 0 ? (
+                <div className="grid grid-cols-2 gap-3 sm:gap-3.5">
+                  {heroCovers.map((item, idx) => (
+                    <Link
+                      key={item.id}
+                      href={`/title/${item.slug}`}
+                      className={`series-christmas-card group relative overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface-1)] aspect-[2/3] shadow-xl ${
+                        idx % 2 === 1 ? "sm:translate-y-4" : ""
+                      }`}
+                    >
+                      <img
+                        src={item.cover_url!}
+                        alt={item.title}
+                        width={320}
+                        height={480}
+                        decoding="async"
+                        fetchPriority={idx === 0 ? "high" : "low"}
+                        loading={idx < 2 ? "eager" : "lazy"}
+                        referrerPolicy="no-referrer"
+                        className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03]"
+                      />
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/88 via-black/45 to-transparent p-3 pt-10"
+                      >
+                        <span className="inline-block rounded bg-black/75 px-2 py-0.5 type-meta font-semibold capitalize text-white">
+                          {item.type}
+                        </span>
+                        <p className="mt-1 line-clamp-1 type-card-title text-white">
+                          {item.title}
+                        </p>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              ) : (
+                <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-1)]/88 backdrop-blur-sm p-8 text-center space-y-3">
+                  <BookOpen className="h-8 w-8 mx-auto text-[var(--accent-text)]" />
+                  <p className="type-subheading text-foreground">
+                    Catalog ready to explore
+                  </p>
+                  <Link
+                    href="/browse"
+                    className="type-control inline-flex items-center gap-1.5 font-semibold text-[var(--accent-text)] hover:underline"
+                  >
+                    <span>Open Catalog</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                </div>
+              )}
             </div>
           </div>
-
-          {/* Real Database Counts (Zero Fabricated Numbers, Aligned Tabular Numerals) */}
-          <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            {[
-              {
-                label: "Curated Series",
-                value: stats.series.toLocaleString(),
-                href: "/browse",
-              },
-              {
-                label: "Published Chapters",
-                value: stats.chapters.toLocaleString(),
-                href: "/home",
-              },
-              {
-                label: "Indexed Genres",
-                value: stats.genres.toLocaleString(),
-                href: "/tags",
-              },
-              {
-                label: "Profile Collectibles",
-                value: stats.cosmetics.toLocaleString(),
-                href: "/collections",
-              },
-            ].map((metric) => (
-              <Link
-                key={metric.label}
-                href={metric.href}
-                className="rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-4 py-3.5 hover:bg-[var(--surface-2)] transition-colors"
-              >
-                <dd className="type-stat text-foreground">
-                  {metric.value}
-                </dd>
-                <dt className="type-meta text-[var(--muted-foreground)] mt-1">
-                  {metric.label}
-                </dt>
-              </Link>
-            ))}
-          </dl>
 
           {/* Live Winter Solstice & New Year 2027 Countdown + Preview Strip */}
           <LandingNewYearStrip />
@@ -531,9 +458,6 @@ export default async function RootLandingPage() {
           </div>
         </section>
       )}
-
-      {/* ─── 2b. Secondary Discovery Tools (3D Fate Roller, Share, Community & Support) ─── */}
-      <SecondaryDiscoveryStrip />
 
       {/* ─── 3. Featured Series in the Catalog ─── */}
       {series.length > 0 && (
@@ -634,7 +558,7 @@ export default async function RootLandingPage() {
               },
               {
                 icon: Palette,
-                title: "18 Curated Color Themes",
+                title: "19 Curated Color Themes",
                 desc: "Switch instantly between Obsidian, Midnight OLED, Paper Light, Manga Sepia, Catppuccin, Nord, Tokyo Night, and Christmas editions.",
                 href: "/settings?tab=appearance",
                 cta: "Customize Theme",

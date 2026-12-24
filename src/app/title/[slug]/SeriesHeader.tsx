@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { Star, BookOpen, Trophy, Users, Heart, ChevronDown, ChevronUp, Tag, Clock, Eye } from "lucide-react";
+import { Star, BookOpen, Trophy, Users, Heart, ChevronDown, ChevronUp, Tag, Clock, Eye, ExternalLink } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { LiveSeriesEditor } from "@/components/admin/LiveSeriesEditor";
 import { FormattedText } from "@/components/FormattedText";
@@ -176,7 +176,7 @@ export const SeriesHeader = React.memo(function SeriesHeader({
 
   return (
     <div className="min-w-0 flex-1 text-left">
-      <div className="mb-2 sm:mb-3 flex flex-wrap items-center justify-between gap-2">
+      <div className="hidden sm:flex mb-3 flex-wrap items-center justify-between gap-2">
         {/* Breadcrumb lives at the page level (TitleDetailPageContent) — intentionally empty here */}
 
         <div className="flex items-center gap-2">
@@ -202,7 +202,7 @@ export const SeriesHeader = React.memo(function SeriesHeader({
         </div>
       </div>
 
-      <div className="mb-2 flex flex-wrap items-center justify-start gap-1.5">
+      <div className="hidden sm:flex mb-2 flex-wrap items-center justify-start gap-1.5">
         <span className="rounded-full uppercase text-[10px] font-mono font-bold tracking-wider px-2 py-0.5 bg-purple-950/50 text-purple-300 border border-purple-500/30">
           {s.type}
         </span>
@@ -260,15 +260,15 @@ export const SeriesHeader = React.memo(function SeriesHeader({
         )}
       </div>
 
-      <h1 className="type-series-title text-foreground">
+      <h1 className="sr-only sm:not-sr-only type-series-title text-foreground">
         {s.title}
       </h1>
 
       {s.alternative_titles && (
-        <p className="mt-2 text-sm sm:text-[0.9375rem] leading-relaxed text-[var(--text-secondary)] font-sans font-normal">{s.alternative_titles}</p>
+        <p className="hidden sm:block mt-2 text-sm sm:text-[0.9375rem] leading-relaxed text-[var(--text-secondary)] font-sans font-normal">{s.alternative_titles}</p>
       )}
 
-      <div className="mt-3 flex flex-wrap items-center justify-start gap-x-3 sm:gap-x-4 gap-y-2 text-xs font-sans">
+      <div className="hidden sm:flex mt-3 flex-wrap items-center justify-start gap-x-4 gap-y-2 text-xs font-sans">
         {seriesRank && (
           <span
             className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border-subtle)] px-2 py-0.5 text-xs font-mono font-bold"
@@ -330,8 +330,8 @@ export const SeriesHeader = React.memo(function SeriesHeader({
         })()}
       </div>
 
-      {/* atsu.moe 5-Column Metadata Strip */}
-      <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-1)]/90 p-3.5 sm:p-4 text-left">
+      {/* atsu.moe 5-Column Metadata Strip (Desktop/Tablet sm+ — mobile already displays Type, Status, Chapters, Author & Alt Title beside the Cover) */}
+      <div className="hidden sm:grid mt-4 sm:grid-cols-3 lg:grid-cols-5 gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-1)]/90 p-3.5 sm:p-4 text-left">
         <div className="min-w-0">
           <div className="type-meta font-semibold text-[var(--text-muted)]">Type</div>
           <div className="mt-0.5 text-sm font-semibold text-[var(--text-primary)] capitalize truncate">{s.type || "Manhwa"}</div>
@@ -360,6 +360,27 @@ export const SeriesHeader = React.memo(function SeriesHeader({
         </div>
       </div>
 
+      {/* Mobile Compact Genre Strip — visible at a glance without tapping a toggle */}
+      {coreGenres.length > 0 && (
+        <div className="sm:hidden flex flex-wrap items-center gap-1.5">
+          {coreGenres.slice(0, 6).map((genre) => (
+            <Link
+              key={genre.id}
+              href={`/browse?genre=${encodeURIComponent(genre.slug)}`}
+              className="inline-flex items-center rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-1)]/85 px-2.5 py-1 type-meta font-medium text-[var(--text-secondary)] hover:text-foreground transition-colors"
+            >
+              {genre.name}
+            </Link>
+          ))}
+        </div>
+      )}
+
+      {s.description && (
+        <div className="mt-3 sm:mt-4 max-w-3xl">
+          <ExpandableSynopsis text={s.description} />
+        </div>
+      )}
+
       {/* Series followed by ElasticStack */}
       <div className="mt-3 flex items-center justify-start">
         <SeriesFollowersStack
@@ -367,34 +388,50 @@ export const SeriesHeader = React.memo(function SeriesHeader({
           seriesTitle={s.title}
           slug={slug}
           followersCount={followersCount}
-          itemSize={30}
+          itemSize={28}
         />
       </div>
 
-      {s.description && (
-        <div className="mt-4 max-w-3xl">
-          <ExpandableSynopsis text={s.description} />
-        </div>
-      )}
-
-      {/* Mobile Toggle Button for Metadata (Genres, Tags, Authors, Artists, Details) */}
-      <div className="sm:hidden mt-3 flex items-center justify-start">
+      {/* Mobile Toggle Button for Additional Metadata & External Trackers */}
+      <div className="sm:hidden mt-3 flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[var(--border-subtle)]">
         <button
           type="button"
           onClick={() => setShowMobileMetadata((prev) => !prev)}
-          className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-sans font-semibold border border-purple-500/30 bg-purple-950/40 text-purple-200 hover:bg-purple-900/50 hover:text-white transition-all shadow-sm active:scale-95 cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl type-meta font-semibold border border-[var(--border-subtle)] bg-[var(--surface-1)] text-[var(--text-secondary)] hover:text-foreground transition-all cursor-pointer"
         >
-          <Tag className="h-3.5 w-3.5 text-purple-400" />
-          <span>{showMobileMetadata ? "Hide Details & Tags" : "Show Details & Tags"}</span>
-          <span className="rounded-full bg-purple-900/60 px-1.5 py-0.5 text-[10px] font-mono text-purple-300">
-            {coreGenres.length + tropeTags.length}
-          </span>
+          <Tag className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+          <span>{showMobileMetadata ? "Hide Tags & Details" : "More Tags & Details"}</span>
+          {coreGenres.length + tropeTags.length > 0 && (
+            <span className="rounded-md bg-[var(--surface-2)] px-1.5 py-0.5 font-mono text-[var(--text-muted)] tabular-nums">
+              {coreGenres.length + tropeTags.length}
+            </span>
+          )}
           {showMobileMetadata ? (
-            <ChevronUp className="h-3.5 w-3.5 text-purple-400" />
+            <ChevronUp className="h-3.5 w-3.5" />
           ) : (
-            <ChevronDown className="h-3.5 w-3.5 text-purple-400" />
+            <ChevronDown className="h-3.5 w-3.5" />
           )}
         </button>
+
+        {/* Quiet inline External Trackers on mobile — never above the title */}
+        <div className="flex items-center gap-1">
+          {[
+            { label: "AniList", href: `https://anilist.co/search/manga?search=${encodeURIComponent(s.title)}` },
+            { label: "MAL", href: `https://myanimelist.net/manga.php?q=${encodeURIComponent(s.title)}` },
+            { label: "MU", href: `https://www.mangaupdates.com/site/search/result?search=${encodeURIComponent(s.title)}` },
+          ].map((tr) => (
+            <a
+              key={tr.label}
+              href={tr.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-0.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-1)]/75 px-2 py-1 type-meta font-medium text-[var(--text-muted)] hover:text-foreground transition-colors"
+            >
+              <span>{tr.label}</span>
+              <ExternalLink className="h-2.5 w-2.5 opacity-60" />
+            </a>
+          ))}
+        </div>
       </div>
 
       {/* Metadata Container: Collapsible on mobile, always visible on desktop */}
@@ -600,11 +637,11 @@ function LimitedTagPills({
 
 function ExpandableSynopsis({ text }: { text: string }) {
   const [expanded, setExpanded] = React.useState(false);
-  const isLong = text.length > 320;
+  const isLong = text.length > 220;
 
   const displayText = React.useMemo(() => {
     if (expanded || !isLong) return text;
-    let cut = text.slice(0, 320);
+    let cut = text.slice(0, 220);
 
     // If truncation cuts inside an open markdown link [label](url), slice before the link starts
     const lastOpenBracket = cut.lastIndexOf("[");

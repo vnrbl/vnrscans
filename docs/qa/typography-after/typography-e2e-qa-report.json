@@ -1,0 +1,741 @@
+{
+  "executedAt": "2026-12-24T14:51:48.602Z",
+  "themes19": [
+    {
+      "themeKey": "obsidian",
+      "expectedDisplay": "Barlow Condensed",
+      "dataColorTheme": "obsidian",
+      "dataDisplayFont": "barlow-condensed",
+      "h1FontFamily": "\"Barlow Condensed\", \"Barlow Condensed Fallback\", \"Arial Narrow\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Apple SD Gothic Neo\", \"Malgun Gothic\", \"Hiragino Sans\", \"Noto Sans KR\", \"Noto Sans JP\", \"Noto Sans SC\", sans-serif",
+      "h1FontSize": "65.4784px",
+      "h1FontWeight": "700",
+      "h1LineHeight": "70.7167px",
+      "bodyFontFamily": "Inter, \"Inter Fallback\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Apple SD Gothic Neo\", \"Malgun Gothic\", \"Hiragino Sans\", \"Noto Sans KR\", \"Noto Sans JP\", \"Noto Sans SC\", sans-serif",
+      "bodyFontSize": "14px",
+      "woff2Count": 4,
+      "woff2Files": [
+        "inter-300-800-latin.woff2",
+        "barlow-condensed-700-latin.woff2",
+        "jetbrains-mono-400-700-latin.woff2",
+        "barlow-condensed-600-latin.woff2"
+      ],
+      "passed": true
+    },
+    {
+      "themeKey": "atsu-default",
+      "expectedDisplay": "Barlow Condensed",
+      "dataColorTheme": "atsu-default",
+      "dataDisplayFont": "barlow-condensed",
+      "h1FontFamily": "\"Barlow Condensed\", \"Barlow Condensed Fallback\", \"Arial Narrow\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Apple SD Gothic Neo\", \"Malgun Gothic\", \"Hiragino Sans\", \"Noto Sans KR\", \"Noto Sans JP\", \"Noto Sans SC\", sans-serif",
+      "h1FontSize": "65.4784px",
+      "h1FontWeight": "700",
+      "h1LineHeight": "70.7167px",
+      "bodyFontFamily": "Inter, \"Inter Fallback\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Apple SD Gothic Neo\", \"Malgun Gothic\", \"Hiragino Sans\", \"Noto Sans KR\", \"Noto Sans JP\", \"Noto Sans SC\", sans-serif",
+      "bodyFontSize": "14px",
+      "woff2Count": 4,
+      "woff2Files": [
+        "inter-300-800-latin.woff2",
+        "barlow-condensed-700-latin.woff2",
+        "jetbrains-mono-400-700-latin.woff2",
+        "barlow-condensed-600-latin.woff2"
+      ],
+      "passed": true
+    },
+    {
+      "themeKey": "midnight-oled",
+      "expectedDisplay": "Manrope",
+      "dataColorTheme": "midnight-oled",
+      "dataDisplayFont": "manrope",
+      "h1FontFamily": "Manrope, \"Manrope Fallback\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Apple SD Gothic Neo\", \"Malgun Gothic\", \"Hiragino Sans\", \"Noto Sans KR\", \"Noto Sans JP\", \"Noto Sans SC\", sans-serif",
+      "h1FontSize": "60.4416px",
+      "h1FontWeight": "700",
+      "h1LineHeight": "65.2769px",
+      "bodyFontFamily": "Inter, \"Inter Fallback\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Apple SD Gothic Neo\", \"Malgun Gothic\", \"Hiragino Sans\", \"Noto Sans KR\", \"Noto Sans JP\", \"Noto Sans SC\", sans-serif",
+      "bodyFontSize": "14px",
+      "woff2Count": 3,
+      "woff2Files": [
+        "inter-300-800-latin.woff2",
+        "manrope-400-800-latin.woff2",
+        "jetbrains-mono-400-700-latin.woff2"
+      ],
+      "passed": true
+    },
+    {
+      "themeKey": "monochrome-studio",
+      "expectedDisplay": "Manrope",
+      "dataColorTheme": "monochrome-studio",
+      "dataDisplayFont": "manrope",
+      "h1FontFamily": "Manrope, \"Manrope Fallback\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Apple SD Gothic Neo\", \"Malgun Gothic\", \"Hiragino Sans\", \"Noto Sans KR\", \"Noto Sans JP\", \"Noto Sans SC\", sans-serif",
+      "h1FontSize": "60.4416px",
+      "h1FontWeight": "700",
+      "h1LineHeight": "65.2769px",
+      "bodyFontFamily": "Inter, \"Inter Fallback\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Apple SD Gothic Neo\", \"Malgun Gothic\", \"Hiragino Sans\", \"Noto Sans KR\", \"Noto Sans JP\", \"Noto Sans SC\", sans-serif",
+      "bodyFontSize": "14px",
+      "woff2Count": 3,
+      "woff2Files": [
+        "inter-300-800-latin.woff2",
+        "manrope-400-800-latin.woff2",
+        "jetbrains-mono-400-700-latin.woff2"
+      ],
+      "passed": true
+    },
+    {
+      "themeKey": "crimson-noir",
+      "expectedDisplay": "Cinzel",
+      "dataColorTheme": "crimson-noir",
+      "dataDisplayFont": "cinzel",
+      "h1FontFamily": "Cinzel, \"Cinzel Fallback\", \"Noto Serif KR\", \"Noto Serif JP\", \"Noto Serif SC\", \"Source Han Serif K\", \"Yu Mincho\", Batang, Georgia, \"Times New Roman\", serif",
+      "h1FontSize": "57.9232px",
+      "h1FontWeight": "600",
+      "h1LineHeight": "62.5571px",
+      "bodyFontFamily": "Inter, \"Inter Fallback\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Apple SD Gothic Neo\", \"Malgun Gothic\", \"Hiragino Sans\", \"Noto Sans KR\", \"Noto Sans JP\", \"Noto Sans SC\", sans-serif",
+      "bodyFontSize": "14px",
+      "woff2Count": 3,
+      "woff2Files": [
+        "inter-300-800-latin.woff2",
+        "cinzel-400-800-latin.woff2",
+        "jetbrains-mono-400-700-latin.woff2"
+      ],
+      "passed": true
+    },
+    {
+      "themeKey": "obsidian-violet",
+      "expectedDisplay": "Cinzel",
+      "dataColorTheme": "obsidian-violet",
+      "dataDisplayFont": "cinzel",
+      "h1FontFamily": "Cinzel, \"Cinzel Fallback\", \"Noto Serif KR\", \"Noto Serif JP\", \"Noto Serif SC\", \"Source Han Serif K\", \"Yu Mincho\", Batang, Georgia, \"Times New Roman\", serif",
+      "h1FontSize": "57.9232px",
+      "h1FontWeight": "600",
+      "h1LineHeight": "62.5571px",
+      "bodyFontFamily": "Inter, \"Inter Fallback\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Apple SD Gothic Neo\", \"Malgun Gothic\", \"Hiragino Sans\", \"Noto Sans KR\", \"Noto Sans JP\", \"Noto Sans SC\", sans-serif",
+      "bodyFontSize": "14px",
+      "woff2Count": 3,
+      "woff2Files": [
+        "inter-300-800-latin.woff2",
+        "cinzel-400-800-latin.woff2",
+        "jetbrains-mono-400-700-latin.woff2"
+      ],
+      "passed": true
+    },
+    {
+      "themeKey": "solar-amber",
+      "expectedDisplay": "Cinzel",
+      "dataColorTheme": "solar-amber",
+      "dataDisplayFont": "cinzel",
+      "h1FontFamily": "Cinzel, \"Cinzel Fallback\", \"Noto Serif KR\", \"Noto Serif JP\", \"Noto Serif SC\", \"Source Han Serif K\", \"Yu Mincho\", Batang, Georgia, \"Times New Roman\", serif",
+      "h1FontSize": "57.9232px",
+      "h1FontWeight": "600",
+      "h1LineHeight": "62.5571px",
+      "bodyFontFamily": "Inter, \"Inter Fallback\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Apple SD Gothic Neo\", \"Malgun Gothic\", \"Hiragino Sans\", \"Noto Sans KR\", \"Noto Sans JP\", \"Noto Sans SC\", sans-serif",
+      "bodyFontSize": "14px",
+      "woff2Count": 3,
+      "woff2Files": [
+        "inter-300-800-latin.woff2",
+        "cinzel-400-800-latin.woff2",
+        "jetbrains-mono-400-700-latin.woff2"
+      ],
+      "passed": true
+    },
+    {
+      "themeKey": "christmas-noir",
+      "expectedDisplay": "Cormorant Garamond",
+      "dataColorTheme": "christmas-noir",
+      "dataDisplayFont": "cormorant-garamond",
+      "h1FontFamily": "\"Cormorant Garamond\", \"Cormorant Fallback\", \"Noto Serif KR\", \"Noto Serif JP\", \"Noto Serif SC\", \"Source Han Serif K\", \"Yu Mincho\", Batang, Georgia, \"Times New Roman\", serif",
+      "h1FontSize": "67.9968px",
+      "h1FontWeight": "700",
+      "h1LineHeight": "73.4365px",
+      "bodyFontFamily": "Inter, \"Inter Fallback\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Apple SD Gothic Neo\", \"Malgun Gothic\", \"Hiragino Sans\", \"Noto Sans KR\", \"Noto Sans JP\", \"Noto Sans SC\", sans-serif",
+      "bodyFontSize": "14px",
+      "woff2Count": 5,
+      "woff2Files": [
+        "inter-300-800-latin.woff2",
+        "jetbrains-mono-400-700-latin.woff2",
+        "cormorant-garamond-700-latin.woff2",
+        "cormorant-garamond-600-latin.woff2",
+        "cormorant-garamond-500-latin.woff2"
+      ],
+      "passed": true
+    },
+    {
+      "themeKey": "christmas-ivory",
+      "expectedDisplay": "Cormorant Garamond",
+      "dataColorTheme": "christmas-ivory",
+      "dataDisplayFont": "cormorant-garamond",
+      "h1FontFamily": "\"Cormorant Garamond\", \"Cormorant Fallback\", \"Noto Serif KR\", \"Noto Serif JP\", \"Noto Serif SC\", \"Source Han Serif K\", \"Yu Mincho\", Batang, Georgia, \"Times New Roman\", serif",
+      "h1FontSize": "67.9968px",
+      "h1FontWeight": "700",
+      "h1LineHeight": "73.4365px",
+      "bodyFontFamily": "Inter, \"Inter Fallback\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Apple SD Gothic Neo\", \"Malgun Gothic\", \"Hiragino Sans\", \"Noto Sans KR\", \"Noto Sans JP\", \"Noto Sans SC\", sans-serif",
+      "bodyFontSize": "14px",
+      "woff2Count": 5,
+      "woff2Files": [
+        "inter-300-800-latin.woff2",
+        "cormorant-garamond-600-latin.woff2",
+        "cormorant-garamond-700-latin.woff2",
+        "jetbrains-mono-400-700-latin.woff2",
+        "cormorant-garamond-500-latin.woff2"
+      ],
+      "passed": true
+    },
+    {
+      "themeKey": "dracula",
+      "expectedDisplay": "Cormorant Garamond",
+      "dataColorTheme": "dracula",
+      "dataDisplayFont": "cormorant-garamond",
+      "h1FontFamily": "\"Cormorant Garamond\", \"Cormorant Fallback\", \"Noto Serif KR\", \"Noto Serif JP\", \"Noto Serif SC\", \"Source Han Serif K\", \"Yu Mincho\", Batang, Georgia, \"Times New Roman\", serif",
+      "h1FontSize": "66.7376px",
+      "h1FontWeight": "700",
+      "h1LineHeight": "72.0766px",
+      "bodyFontFamily": "Inter, \"Inter Fallback\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Apple SD Gothic Neo\", \"Malgun Gothic\", \"Hiragino Sans\", \"Noto Sans KR\", \"Noto Sans JP\", \"Noto Sans SC\", sans-serif",
+      "bodyFontSize": "14px",
+      "woff2Count": 4,
+      "woff2Files": [
+        "inter-300-800-latin.woff2",
+        "jetbrains-mono-400-700-latin.woff2",
+        "cormorant-garamond-600-latin.woff2",
+        "cormorant-garamond-700-latin.woff2"
+      ],
+      "passed": true
+    },
+    {
+      "themeKey": "paper-light",
+      "expectedDisplay": "Source Serif 4",
+      "dataColorTheme": "paper-light",
+      "dataDisplayFont": "source-serif-4",
+      "h1FontFamily": "\"Source Serif 4\", \"Source Serif Fallback\", \"Noto Serif KR\", \"Noto Serif JP\", \"Noto Serif SC\", \"Source Han Serif K\", \"Yu Mincho\", Batang, Georgia, \"Times New Roman\", serif",
+      "h1FontSize": "61.7008px",
+      "h1FontWeight": "700",
+      "h1LineHeight": "66.6369px",
+      "bodyFontFamily": "Inter, \"Inter Fallback\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Apple SD Gothic Neo\", \"Malgun Gothic\", \"Hiragino Sans\", \"Noto Sans KR\", \"Noto Sans JP\", \"Noto Sans SC\", sans-serif",
+      "bodyFontSize": "14px",
+      "woff2Count": 3,
+      "woff2Files": [
+        "inter-300-800-latin.woff2",
+        "jetbrains-mono-400-700-latin.woff2",
+        "source-serif-4-400-700-latin.woff2"
+      ],
+      "passed": true
+    },
+    {
+      "themeKey": "manga-sepia",
+      "expectedDisplay": "Lora",
+      "dataColorTheme": "manga-sepia",
+      "dataDisplayFont": "lora",
+      "h1FontFamily": "Lora, \"Lora Fallback\", \"Noto Serif KR\", \"Noto Serif JP\", \"Noto Serif SC\", \"Source Han Serif K\", \"Yu Mincho\", Batang, Georgia, \"Times New Roman\", serif",
+      "h1FontSize": "61.7008px",
+      "h1FontWeight": "700",
+      "h1LineHeight": "66.6369px",
+      "bodyFontFamily": "Inter, \"Inter Fallback\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Apple SD Gothic Neo\", \"Malgun Gothic\", \"Hiragino Sans\", \"Noto Sans KR\", \"Noto Sans JP\", \"Noto Sans SC\", sans-serif",
+      "bodyFontSize": "14px",
+      "woff2Count": 3,
+      "woff2Files": [
+        "inter-300-800-latin.woff2",
+        "lora-400-700-latin.woff2",
+        "jetbrains-mono-400-700-latin.woff2"
+      ],
+      "passed": true
+    },
+    {
+      "themeKey": "gruvbox",
+      "expectedDisplay": "Lora",
+      "dataColorTheme": "gruvbox",
+      "dataDisplayFont": "lora",
+      "h1FontFamily": "Lora, \"Lora Fallback\", \"Noto Serif KR\", \"Noto Serif JP\", \"Noto Serif SC\", \"Source Han Serif K\", \"Yu Mincho\", Batang, Georgia, \"Times New Roman\", serif",
+      "h1FontSize": "61.7008px",
+      "h1FontWeight": "700",
+      "h1LineHeight": "66.6369px",
+      "bodyFontFamily": "Inter, \"Inter Fallback\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Apple SD Gothic Neo\", \"Malgun Gothic\", \"Hiragino Sans\", \"Noto Sans KR\", \"Noto Sans JP\", \"Noto Sans SC\", sans-serif",
+      "bodyFontSize": "14px",
+      "woff2Count": 3,
+      "woff2Files": [
+        "inter-300-800-latin.woff2",
+        "lora-400-700-latin.woff2",
+        "jetbrains-mono-400-700-latin.woff2"
+      ],
+      "passed": true
+    },
+    {
+      "themeKey": "murim-jade",
+      "expectedDisplay": "Noto Serif",
+      "dataColorTheme": "murim-jade",
+      "dataDisplayFont": "noto-serif",
+      "h1FontFamily": "\"Noto Serif\", \"Noto Serif Fallback\", \"Noto Serif KR\", \"Noto Serif JP\", \"Noto Serif SC\", \"Source Han Serif K\", \"Yu Mincho\", Batang, Georgia, \"Times New Roman\", serif",
+      "h1FontSize": "60.4416px",
+      "h1FontWeight": "700",
+      "h1LineHeight": "65.2769px",
+      "bodyFontFamily": "Inter, \"Inter Fallback\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Apple SD Gothic Neo\", \"Malgun Gothic\", \"Hiragino Sans\", \"Noto Sans KR\", \"Noto Sans JP\", \"Noto Sans SC\", sans-serif",
+      "bodyFontSize": "14px",
+      "woff2Count": 3,
+      "woff2Files": [
+        "inter-300-800-latin.woff2",
+        "noto-serif-400-700-latin.woff2",
+        "jetbrains-mono-400-700-latin.woff2"
+      ],
+      "passed": true
+    },
+    {
+      "themeKey": "catppuccin-latte",
+      "expectedDisplay": "Fraunces",
+      "dataColorTheme": "catppuccin-latte",
+      "dataDisplayFont": "fraunces",
+      "h1FontFamily": "Fraunces, \"Fraunces Fallback\", \"Noto Serif KR\", \"Noto Serif JP\", \"Noto Serif SC\", \"Source Han Serif K\", \"Yu Mincho\", Batang, Georgia, \"Times New Roman\", serif",
+      "h1FontSize": "61.0712px",
+      "h1FontWeight": "600",
+      "h1LineHeight": "65.9569px",
+      "bodyFontFamily": "Inter, \"Inter Fallback\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Apple SD Gothic Neo\", \"Malgun Gothic\", \"Hiragino Sans\", \"Noto Sans KR\", \"Noto Sans JP\", \"Noto Sans SC\", sans-serif",
+      "bodyFontSize": "14px",
+      "woff2Count": 3,
+      "woff2Files": [
+        "inter-300-800-latin.woff2",
+        "fraunces-400-700-latin.woff2",
+        "jetbrains-mono-400-700-latin.woff2"
+      ],
+      "passed": true
+    },
+    {
+      "themeKey": "catppuccin-mocha",
+      "expectedDisplay": "Fraunces",
+      "dataColorTheme": "catppuccin-mocha",
+      "dataDisplayFont": "fraunces",
+      "h1FontFamily": "Fraunces, \"Fraunces Fallback\", \"Noto Serif KR\", \"Noto Serif JP\", \"Noto Serif SC\", \"Source Han Serif K\", \"Yu Mincho\", Batang, Georgia, \"Times New Roman\", serif",
+      "h1FontSize": "61.0712px",
+      "h1FontWeight": "600",
+      "h1LineHeight": "65.9569px",
+      "bodyFontFamily": "Inter, \"Inter Fallback\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Apple SD Gothic Neo\", \"Malgun Gothic\", \"Hiragino Sans\", \"Noto Sans KR\", \"Noto Sans JP\", \"Noto Sans SC\", sans-serif",
+      "bodyFontSize": "14px",
+      "woff2Count": 3,
+      "woff2Files": [
+        "inter-300-800-latin.woff2",
+        "fraunces-400-700-latin.woff2",
+        "jetbrains-mono-400-700-latin.woff2"
+      ],
+      "passed": true
+    },
+    {
+      "themeKey": "tokyo-night",
+      "expectedDisplay": "Space Grotesk",
+      "dataColorTheme": "tokyo-night",
+      "dataDisplayFont": "space-grotesk",
+      "h1FontFamily": "\"Space Grotesk\", \"Space Grotesk Fallback\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Apple SD Gothic Neo\", \"Malgun Gothic\", \"Hiragino Sans\", \"Noto Sans KR\", \"Noto Sans JP\", \"Noto Sans SC\", sans-serif",
+      "h1FontSize": "59.812px",
+      "h1FontWeight": "700",
+      "h1LineHeight": "64.597px",
+      "bodyFontFamily": "Inter, \"Inter Fallback\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Apple SD Gothic Neo\", \"Malgun Gothic\", \"Hiragino Sans\", \"Noto Sans KR\", \"Noto Sans JP\", \"Noto Sans SC\", sans-serif",
+      "bodyFontSize": "14px",
+      "woff2Count": 3,
+      "woff2Files": [
+        "inter-300-800-latin.woff2",
+        "space-grotesk-400-700-latin.woff2",
+        "jetbrains-mono-400-700-latin.woff2"
+      ],
+      "passed": true
+    },
+    {
+      "themeKey": "midnight-cyan",
+      "expectedDisplay": "Space Grotesk",
+      "dataColorTheme": "midnight-cyan",
+      "dataDisplayFont": "space-grotesk",
+      "h1FontFamily": "\"Space Grotesk\", \"Space Grotesk Fallback\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Apple SD Gothic Neo\", \"Malgun Gothic\", \"Hiragino Sans\", \"Noto Sans KR\", \"Noto Sans JP\", \"Noto Sans SC\", sans-serif",
+      "h1FontSize": "59.812px",
+      "h1FontWeight": "700",
+      "h1LineHeight": "64.597px",
+      "bodyFontFamily": "Inter, \"Inter Fallback\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Apple SD Gothic Neo\", \"Malgun Gothic\", \"Hiragino Sans\", \"Noto Sans KR\", \"Noto Sans JP\", \"Noto Sans SC\", sans-serif",
+      "bodyFontSize": "14px",
+      "woff2Count": 3,
+      "woff2Files": [
+        "inter-300-800-latin.woff2",
+        "space-grotesk-400-700-latin.woff2",
+        "jetbrains-mono-400-700-latin.woff2"
+      ],
+      "passed": true
+    },
+    {
+      "themeKey": "nord-frost",
+      "expectedDisplay": "Space Grotesk",
+      "dataColorTheme": "nord-frost",
+      "dataDisplayFont": "space-grotesk",
+      "h1FontFamily": "\"Space Grotesk\", \"Space Grotesk Fallback\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Apple SD Gothic Neo\", \"Malgun Gothic\", \"Hiragino Sans\", \"Noto Sans KR\", \"Noto Sans JP\", \"Noto Sans SC\", sans-serif",
+      "h1FontSize": "59.812px",
+      "h1FontWeight": "600",
+      "h1LineHeight": "64.597px",
+      "bodyFontFamily": "Inter, \"Inter Fallback\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Apple SD Gothic Neo\", \"Malgun Gothic\", \"Hiragino Sans\", \"Noto Sans KR\", \"Noto Sans JP\", \"Noto Sans SC\", sans-serif",
+      "bodyFontSize": "14px",
+      "woff2Count": 3,
+      "woff2Files": [
+        "inter-300-800-latin.woff2",
+        "space-grotesk-400-700-latin.woff2",
+        "jetbrains-mono-400-700-latin.woff2"
+      ],
+      "passed": true
+    }
+  ],
+  "viewports7": [
+    {
+      "routePath": "/",
+      "width": 320,
+      "overflowPx": 0,
+      "passed": true
+    },
+    {
+      "routePath": "/",
+      "width": 375,
+      "overflowPx": 0,
+      "passed": true
+    },
+    {
+      "routePath": "/",
+      "width": 430,
+      "overflowPx": 0,
+      "passed": true
+    },
+    {
+      "routePath": "/",
+      "width": 768,
+      "overflowPx": 0,
+      "passed": true
+    },
+    {
+      "routePath": "/",
+      "width": 1024,
+      "overflowPx": 0,
+      "passed": true
+    },
+    {
+      "routePath": "/",
+      "width": 1440,
+      "overflowPx": 0,
+      "passed": true
+    },
+    {
+      "routePath": "/",
+      "width": 1920,
+      "overflowPx": 0,
+      "passed": true
+    },
+    {
+      "routePath": "/home",
+      "width": 320,
+      "overflowPx": 0,
+      "passed": true
+    },
+    {
+      "routePath": "/home",
+      "width": 375,
+      "overflowPx": 0,
+      "passed": true
+    },
+    {
+      "routePath": "/home",
+      "width": 430,
+      "overflowPx": 0,
+      "passed": true
+    },
+    {
+      "routePath": "/home",
+      "width": 768,
+      "overflowPx": 0,
+      "passed": true
+    },
+    {
+      "routePath": "/home",
+      "width": 1024,
+      "overflowPx": 0,
+      "passed": true
+    },
+    {
+      "routePath": "/home",
+      "width": 1440,
+      "overflowPx": 0,
+      "passed": true
+    },
+    {
+      "routePath": "/home",
+      "width": 1920,
+      "overflowPx": 0,
+      "passed": true
+    },
+    {
+      "routePath": "/browse",
+      "width": 320,
+      "overflowPx": 0,
+      "passed": true
+    },
+    {
+      "routePath": "/browse",
+      "width": 375,
+      "overflowPx": 0,
+      "passed": true
+    },
+    {
+      "routePath": "/browse",
+      "width": 430,
+      "overflowPx": 0,
+      "passed": true
+    },
+    {
+      "routePath": "/browse",
+      "width": 768,
+      "overflowPx": 0,
+      "passed": true
+    },
+    {
+      "routePath": "/browse",
+      "width": 1024,
+      "overflowPx": 0,
+      "passed": true
+    },
+    {
+      "routePath": "/browse",
+      "width": 1440,
+      "overflowPx": 0,
+      "passed": true
+    },
+    {
+      "routePath": "/browse",
+      "width": 1920,
+      "overflowPx": 0,
+      "passed": true
+    },
+    {
+      "routePath": "/title/solo-leveling",
+      "width": 320,
+      "overflowPx": 0,
+      "passed": true
+    },
+    {
+      "routePath": "/title/solo-leveling",
+      "width": 375,
+      "overflowPx": 0,
+      "passed": true
+    },
+    {
+      "routePath": "/title/solo-leveling",
+      "width": 430,
+      "overflowPx": 0,
+      "passed": true
+    },
+    {
+      "routePath": "/title/solo-leveling",
+      "width": 768,
+      "overflowPx": 0,
+      "passed": true
+    },
+    {
+      "routePath": "/title/solo-leveling",
+      "width": 1024,
+      "overflowPx": 0,
+      "passed": true
+    },
+    {
+      "routePath": "/title/solo-leveling",
+      "width": 1440,
+      "overflowPx": 0,
+      "passed": true
+    },
+    {
+      "routePath": "/title/solo-leveling",
+      "width": 1920,
+      "overflowPx": 0,
+      "passed": true
+    },
+    {
+      "routePath": "/leaderboard",
+      "width": 320,
+      "overflowPx": 0,
+      "passed": true
+    },
+    {
+      "routePath": "/leaderboard",
+      "width": 375,
+      "overflowPx": 0,
+      "passed": true
+    },
+    {
+      "routePath": "/leaderboard",
+      "width": 430,
+      "overflowPx": 0,
+      "passed": true
+    },
+    {
+      "routePath": "/leaderboard",
+      "width": 768,
+      "overflowPx": 0,
+      "passed": true
+    },
+    {
+      "routePath": "/leaderboard",
+      "width": 1024,
+      "overflowPx": 0,
+      "passed": true
+    },
+    {
+      "routePath": "/leaderboard",
+      "width": 1440,
+      "overflowPx": 0,
+      "passed": true
+    },
+    {
+      "routePath": "/leaderboard",
+      "width": 1920,
+      "overflowPx": 0,
+      "passed": true
+    },
+    {
+      "routePath": "/vip",
+      "width": 320,
+      "overflowPx": 0,
+      "passed": true
+    },
+    {
+      "routePath": "/vip",
+      "width": 375,
+      "overflowPx": 0,
+      "passed": true
+    },
+    {
+      "routePath": "/vip",
+      "width": 430,
+      "overflowPx": 0,
+      "passed": true
+    },
+    {
+      "routePath": "/vip",
+      "width": 768,
+      "overflowPx": 0,
+      "passed": true
+    },
+    {
+      "routePath": "/vip",
+      "width": 1024,
+      "overflowPx": 0,
+      "passed": true
+    },
+    {
+      "routePath": "/vip",
+      "width": 1440,
+      "overflowPx": 0,
+      "passed": true
+    },
+    {
+      "routePath": "/vip",
+      "width": 1920,
+      "overflowPx": 0,
+      "passed": true
+    }
+  ],
+  "wcagContrast": [
+    {
+      "themeKey": "obsidian",
+      "h1Ratio": 17.38,
+      "h2Ratio": 17.38,
+      "bodyRatio": 7.08,
+      "passed": true
+    },
+    {
+      "themeKey": "christmas-noir",
+      "h1Ratio": 14.98,
+      "h2Ratio": 14.98,
+      "bodyRatio": 7.4,
+      "passed": true
+    },
+    {
+      "themeKey": "paper-light",
+      "h1Ratio": 16.12,
+      "h2Ratio": 16.12,
+      "bodyRatio": 5.95,
+      "passed": true
+    },
+    {
+      "themeKey": "manga-sepia",
+      "h1Ratio": 13.18,
+      "h2Ratio": 13.18,
+      "bodyRatio": 6.13,
+      "passed": true
+    },
+    {
+      "themeKey": "catppuccin-latte",
+      "h1Ratio": 9.69,
+      "h2Ratio": 9.69,
+      "bodyRatio": 5.55,
+      "passed": true
+    },
+    {
+      "themeKey": "midnight-oled",
+      "h1Ratio": 18.08,
+      "h2Ratio": 18.08,
+      "bodyRatio": 7.26,
+      "passed": true
+    },
+    {
+      "themeKey": "murim-jade",
+      "h1Ratio": 18.84,
+      "h2Ratio": 18.84,
+      "bodyRatio": 8.61,
+      "passed": true
+    },
+    {
+      "themeKey": "tokyo-night",
+      "h1Ratio": 11.47,
+      "h2Ratio": 11.47,
+      "bodyRatio": 6.93,
+      "passed": true
+    }
+  ],
+  "zoom200AndTextSpacing": [
+    {
+      "routePath": "/",
+      "rootFontPx": 32,
+      "bodyFontPx": 32.384,
+      "h1FontPx": 90.2016,
+      "overflowPx": 0,
+      "passed": true
+    },
+    {
+      "routePath": "/home",
+      "rootFontPx": 32,
+      "bodyFontPx": 32.384,
+      "h1FontPx": 70.4,
+      "overflowPx": 0,
+      "passed": true
+    },
+    {
+      "routePath": "/browse",
+      "rootFontPx": 32,
+      "bodyFontPx": 32.384,
+      "h1FontPx": 68.4288,
+      "overflowPx": 0,
+      "passed": true
+    },
+    {
+      "routePath": "/privacy",
+      "rootFontPx": 32,
+      "bodyFontPx": 32.384,
+      "h1FontPx": 68.4288,
+      "overflowPx": 0,
+      "passed": true
+    }
+  ],
+  "multilingualProofs": {
+    "width": 204,
+    "height": 41,
+    "hasTofu": false,
+    "contained": true,
+    "passed": true
+  },
+  "failedFontResilience": {
+    "h1Visible": true,
+    "h1Text": "ARISE FROMSHADOWS",
+    "cls": 0.0276,
+    "pageErrorCount": 0,
+    "passed": true
+  },
+  "mangaArtworkAndNovelPersistence": {
+    "persistedNovelFont": "source-serif",
+    "persistedNovelSize": 21,
+    "persistedNovelLineHeight": 1.8,
+    "panelElementCount": 3,
+    "passed": true
+  },
+  "failures": []
+}
