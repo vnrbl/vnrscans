@@ -154,6 +154,126 @@ export function ComickMetadataImporter({
   const candidateKeyOf = (item: CandidateItem) =>
     item.atsuId || item.comickHid || (item.anilistId ? `ani-${item.anilistId}` : item.title);
 
+  const enrichViaBrowserAnilist = async (
+    base: FullExtractedMeta
+  ): Promise<FullExtractedMeta> => {
+    if (base.sources.includes("anilist.co") && base.author) return base;
+    try {
+      const hasId = Boolean(base.anilistId && base.anilistId > 0);
+      const gqlQuery = hasId
+        ? `query ($id: Int) { Media(id: $id, type: MANGA) { id title { romaji english native } synonyms genres tags { name rank isMediaSpoiler isGeneralSpoiler } staff(perPage: 16) { edges { role node { name { full } } } } } }`
+        : `query ($search: String) { Media(search: $search, type: MANGA, sort: [SEARCH_MATCH, POPULARITY_DESC]) { id title { romaji english native } synonyms genres tags { name rank isMediaSpoiler isGeneralSpoiler } staff(perPage: 16) { edges { role node { name { full } } } } } }`;
+      const variables = hasId ? { id: base.anilistId } : { search: base.title };
+      const res = await fetch("https://graphql.anilist.co", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ query: gqlQuery, variables }),
+        signal: AbortSignal.timeout(4500),
+      });
+      if (!res.ok) return base;
+      const json = (await res.json()) as any;
+      const media = json?.data?.Media;
+      if (!media) return base;
+
+      // Verify title similarity when falling back to search
+      if (!hasId) {
+        const norm = (s: string) =>
+          s.toLowerCase().replace(/[^a-z0-9\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]+/g, "");
+        const target = norm(base.title);
+        const cands = [
+          media.title?.english,
+          media.title?.romaji,
+          media.title?.native,
+          ...(Array.isArray(media.synonyms) ? media.synonyms : []),
+        ]
+          .map((v: any) => norm(String(v || "")))
+          .filter(Boolean);
+        if (!cands.some((c: string) => c === target || (target.length >= 6 && (c.includes(target) || target.includes(c))))) {
+          return base;
+        }
+      }
+
+      const excludedRoleRe =
+        /\b(translator|translation|lettering|letterer|touch-up|touchup|editing|editor|assistant|localization|proofread|logo|design|publisher|producer)\b/i;
+      const writers: string[] = [];
+      const artists: string[] = [];
+      for (const edge of Array.isArray(media.staff?.edges) ? media.staff.edges : []) {
+        const role = String(edge?.role || "").trim();
+        const name = String(edge?.node?.name?.full || "").trim();
+        if (!name || !role || excludedRoleRe.test(role)) continue;
+        if (/\b(story|original creator|original story|author|writer|script)\b/i.test(role)) {
+          if (!writers.some((w) => w.toLowerCase() === name.toLowerCase())) writers.push(name);
+        }
+        if (/\b(art|artist|illustration|illustrator)\b/i.test(role)) {
+          if (!artists.some((a) => a.toLowerCase() === name.toLowerCase())) artists.push(name);
+        }
+      }
+
+      const genreSet = new Map<string, string>();
+      for (const g of [...base.genres, ...(Array.isArray(media.genres) ? media.genres : [])]) {
+        const clean = String(g || "").trim();
+        if (clean && !genreSet.has(clean.toLowerCase())) genreSet.set(clean.toLowerCase(), clean);
+      }
+
+      const aliasMap: Record<string, string> = {
+        "super power": "Superpowers",
+        "super powers": "Superpowers",
+        dungeon: "Dungeons",
+        necromancy: "Necromancer",
+        "web comic": "Webtoon",
+        "video game": "Game Elements",
+        "video games": "Game Elements",
+        "level system": "System",
+      };
+      const tagSet = new Map<string, string>();
+      for (const t of base.tags) {
+        const clean = String(t || "").trim();
+        if (clean && !genreSet.has(clean.toLowerCase())) tagSet.set(clean.toLowerCase(), clean);
+      }
+      const aniTags = (Array.isArray(media.tags) ? media.tags : [])
+        .filter((t: any) => t && !t.isMediaSpoiler && !t.isGeneralSpoiler && (t.rank ?? 50) >= 45)
+        .sort((a: any, b: any) => Number(b?.rank ?? 0) - Number(a?.rank ?? 0));
+      for (const t of aniTags) {
+        const raw = String(t?.name || "").trim();
+        if (!raw) continue;
+        const mapped = aliasMap[raw.toLowerCase()] || raw;
+        const k = mapped.toLowerCase();
+        if (!genreSet.has(k) && !tagSet.has(k) && tagSet.size < 24) {
+          tagSet.set(k, mapped);
+        }
+      }
+
+      const altSet = new Set<string>(base.altTitlesList);
+      for (const cand of [
+        media.title?.english,
+        media.title?.romaji,
+        media.title?.native,
+        ...(Array.isArray(media.synonyms) ? media.synonyms : []),
+      ]) {
+        const clean = String(cand || "").trim();
+        if (clean && clean.toLowerCase() !== base.title.toLowerCase()) altSet.add(clean);
+      }
+      const mergedAlts = Array.from(altSet);
+      const mergedSources: MetadataProviderSource[] = base.sources.includes("anilist.co")
+        ? base.sources
+        : [...base.sources, "anilist.co"];
+
+      return {
+        ...base,
+        anilistId: Number(media.id) || base.anilistId || null,
+        author: base.author || writers.join(", ") || artists.join(", "),
+        artist: base.artist || artists.join(", ") || writers.join(", "),
+        genres: Array.from(genreSet.values()),
+        tags: Array.from(tagSet.values()),
+        altTitlesList: mergedAlts,
+        alternativeTitles: mergedAlts.join(" | "),
+        sources: mergedSources,
+      };
+    } catch {
+      return base;
+    }
+  };
+
   const handleSelectCandidate = async (item: CandidateItem) => {
     const key = candidateKeyOf(item);
     try {
@@ -179,7 +299,8 @@ export function ComickMetadataImporter({
       if (!res.ok || !json?.metadata) {
         throw new Error(json?.error || "Could not load full metadata");
       }
-      setPreview(json.metadata as FullExtractedMeta);
+      const enriched = await enrichViaBrowserAnilist(json.metadata as FullExtractedMeta);
+      setPreview(enriched);
     } catch (err: any) {
       toast.error(err?.message || "Failed to fetch full metadata");
     } finally {

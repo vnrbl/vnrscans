@@ -585,7 +585,7 @@ async function queryAnilistSafe(
       headers: {
         "Content-Type": "application/json",
         Accept: "application/json",
-        "User-Agent": BROWSER_UA,
+        "User-Agent": "VNRScans/1.0 (+https://vnrscans.com)",
       },
       body: JSON.stringify({ query, variables }),
       signal: AbortSignal.timeout(timeoutMs),
@@ -811,7 +811,7 @@ export async function searchExternalSeriesMetadata(
 
     const sources: MetadataProviderSource[] = ["atsu.moe"];
     if (matchedComick || comickHid) sources.push("comick.dev");
-    if (matchedAnilist || extAnilistId > 0) sources.push("anilist.co");
+    if (matchedAnilist) sources.push("anilist.co");
 
     const docAuthors = Array.isArray(doc.authors)
       ? doc.authors
@@ -892,7 +892,7 @@ export async function searchExternalSeriesMetadata(
       : { writers: [], artists: [] };
 
     const sources: MetadataProviderSource[] = ["comick.dev"];
-    if (matchedAnilist || extAnilistId > 0) sources.push("anilist.co");
+    if (matchedAnilist) sources.push("anilist.co");
 
     results.push({
       atsuId: null,

@@ -225,7 +225,7 @@ const nextConfig: NextConfig = {
           {
             key: "Content-Security-Policy-Report-Only",
             value:
-              "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; media-src 'self' https: blob:; font-src 'self' https://fonts.gstatic.com data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.vnrscans.com; frame-ancestors 'self'; base-uri 'self'; form-action 'self' https://epay.esewa.com.np https://rc-epay.esewa.com.np; object-src 'none'; upgrade-insecure-requests",
+              "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; media-src 'self' https: blob:; font-src 'self' https://fonts.gstatic.com data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.vnrscans.com https://graphql.anilist.co; frame-ancestors 'self'; base-uri 'self'; form-action 'self' https://epay.esewa.com.np https://rc-epay.esewa.com.np; object-src 'none'; upgrade-insecure-requests",
           },
           {
             key: "X-Frame-Options",
