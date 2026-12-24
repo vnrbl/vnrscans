@@ -102,7 +102,7 @@ interface SeriesFollowersStackProps {
   followersCount?: number;
   itemSize?: number;
   className?: string;
-  showText?: boolean;
+  variant?: "inline" | "sidebar";
 }
 
 export function SeriesFollowersStack({
@@ -110,9 +110,9 @@ export function SeriesFollowersStack({
   seriesTitle = "Series",
   slug,
   followersCount,
-  itemSize = 30,
+  itemSize = 28,
   className,
-  showText = true,
+  variant = "inline",
 }: SeriesFollowersStackProps) {
   const router = useRouter();
   const [modalOpen, setModalOpen] = useState(false);
@@ -146,69 +146,94 @@ export function SeriesFollowersStack({
     );
   }, [allFollowers, filterQuery]);
 
-  if (effectiveTotal === 0 && allFollowers.length === 0) {
-    return (
-      <div
-        className={cn(
-          "inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-1)]/70 px-3 py-1 text-[11px] font-medium text-[var(--text-secondary)]",
-          className
-        )}
-      >
-        <Users className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
-        <span>Be the first to follow this series</span>
-      </div>
-    );
+  if (effectiveTotal === 0 && allFollowers.length === 0 && variant !== "sidebar") {
+    return null;
   }
-
-  const previewNames = visibleFollowers.slice(0, 2).map((f) => f.displayName);
 
   return (
     <>
-      <div
-        data-no-snow
-        className={cn("inline-flex items-center gap-2 flex-wrap text-xs font-sans", className)}
-      >
-        {showText && (
-          <span className="text-[var(--text-muted)] font-medium select-none">
-            Followed by
-          </span>
-        )}
-
-        {stackItems.length > 0 && (
-          <ElasticStack
-            items={stackItems}
-            itemSize={itemSize}
-            className="py-0"
-            onItemClick={(item) => {
-              if (item.href) router.push(item.href);
-            }}
-          />
-        )}
-
+      {variant === "sidebar" ? (
         <button
           type="button"
+          data-no-snow
           onClick={() => setModalOpen(true)}
-          className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] font-medium transition-colors cursor-pointer hover:underline underline-offset-2 inline-flex items-center gap-1 text-left"
-        >
-          {previewNames.length > 0 && (
-            <span className="text-[var(--text-primary)] font-semibold">
-              {previewNames.join(", ")}
-            </span>
+          title={`Top Followers (${effectiveTotal.toLocaleString()})`}
+          aria-label={`View top followers (${effectiveTotal.toLocaleString()})`}
+          className={cn(
+            "flex h-[42px] w-full items-center justify-between gap-2 rounded-xl border border-[var(--border-default)] bg-[var(--surface-1)] hover:bg-[var(--surface-2)] px-3 text-xs transition-colors cursor-pointer",
+            className
           )}
-          {remainingCount > 0 ? (
-            <span>
-              &amp; <strong className="text-[var(--text-primary)] font-mono tabular-nums">{remainingCount.toLocaleString()}</strong> {remainingCount === 1 ? "other" : "others"}
+        >
+          <span className="inline-flex items-center gap-1.5 text-[var(--text-secondary)]">
+            <Users className="h-4 w-4 text-[var(--accent-primary)] shrink-0" />
+            <Trophy className="h-3.5 w-3.5 text-[var(--accent-highlight)] shrink-0" />
+            <span className="font-mono font-bold text-foreground tabular-nums">
+              {effectiveTotal.toLocaleString()}
             </span>
-          ) : visibleFollowers.length > 2 ? (
-            <span>
-              &amp; <strong className="text-[var(--text-primary)] font-mono tabular-nums">{visibleFollowers.length - 2}</strong> {visibleFollowers.length - 2 === 1 ? "other" : "others"}
-            </span>
-          ) : null}
-          <span className="ml-0.5 text-[10px] font-mono uppercase tracking-wider text-[var(--accent-primary)]">
-            Top Followers
           </span>
+
+          {visibleFollowers.length > 0 ? (
+            <span className="flex items-center -space-x-2 overflow-hidden py-0.5">
+              {visibleFollowers.slice(0, 4).map((f) => (
+                <span
+                  key={f.userId}
+                  className="inline-flex rounded-full ring-2 ring-[var(--surface-1)] shrink-0"
+                >
+                  <MemberPortrait
+                    id={f.userId}
+                    avatarUrl={f.avatarUrl}
+                    displayName={f.displayName}
+                    size={24}
+                  />
+                </span>
+              ))}
+              {remainingCount > 0 && (
+                <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-[var(--surface-2)] px-1.5 text-[10px] font-mono font-bold text-[var(--text-secondary)] ring-2 ring-[var(--surface-1)]">
+                  +{remainingCount}
+                </span>
+              )}
+            </span>
+          ) : (
+            <span className="text-[11px] font-mono text-[var(--text-muted)]">0</span>
+          )}
         </button>
-      </div>
+      ) : (
+        <div
+          data-no-snow
+          className={cn("inline-flex items-center gap-2 flex-wrap text-xs font-sans", className)}
+        >
+          <span
+            className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--surface-1)] text-[var(--accent-primary)]"
+            title="Followers"
+          >
+            <Users className="h-3.5 w-3.5" />
+          </span>
+
+          {stackItems.length > 0 && (
+            <ElasticStack
+              items={stackItems}
+              itemSize={itemSize}
+              className="py-0"
+              onItemClick={(item) => {
+                if (item.href) router.push(item.href);
+              }}
+            />
+          )}
+
+          <button
+            type="button"
+            onClick={() => setModalOpen(true)}
+            title="View Top Followers"
+            aria-label="View top followers"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-1)]/85 hover:bg-[var(--surface-2)] px-2.5 py-1 text-xs text-[var(--text-secondary)] hover:text-foreground transition-colors cursor-pointer"
+          >
+            <Trophy className="h-3.5 w-3.5 text-[var(--accent-highlight)] shrink-0" />
+            <span className="font-mono font-bold text-foreground tabular-nums">
+              {effectiveTotal.toLocaleString()}
+            </span>
+          </button>
+        </div>
+      )}
 
       {/* Top Followers Modal Dialog */}
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>

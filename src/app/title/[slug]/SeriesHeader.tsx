@@ -6,19 +6,19 @@ import {
   BookOpen,
   ChevronDown,
   ChevronUp,
+  Clock,
   Eye,
+  Gauge,
   Tag,
   Trophy,
   Users,
 } from "lucide-react";
-import { LiveSeriesEditor } from "@/components/admin/LiveSeriesEditor";
 import { FormattedText } from "@/components/FormattedText";
-import { SeriesFollowersStack } from "@/components/series/SeriesFollowersStack";
 import { ExternalTrackerLogos } from "@/components/series/ExternalTrackerLogos";
 import { formatAppDate } from "@/lib/date";
 
 /* ------------------------------------------------------------------ */
-/*  SeriesHeader — clean, deduplicated editorial metadata hierarchy.  */
+/*  SeriesHeader — atsu.moe right-column metadata & synopsis layout   */
 /* ------------------------------------------------------------------ */
 
 interface SeriesHeaderProps {
@@ -52,6 +52,7 @@ export const SeriesHeader = React.memo(function SeriesHeader({
   uniqueChapterCount,
 }: SeriesHeaderProps) {
   const [showMobileMetadata, setShowMobileMetadata] = React.useState(false);
+  const [showOtherNames, setShowOtherNames] = React.useState(false);
 
   const CORE_GENRES_SET = React.useMemo(
     () =>
@@ -84,145 +85,265 @@ export const SeriesHeader = React.memo(function SeriesHeader({
     return { coreGenres: core, tropeTags: tropes };
   }, [genres, tags, CORE_GENRES_SET]);
 
-  const distinctArtists = React.useMemo(() => {
-    const authorSet = new Set(authors.map((a) => a.toLowerCase()));
-    return artists.filter((art) => !authorSet.has(art.toLowerCase()));
-  }, [authors, artists]);
+  const altNamesList = React.useMemo(() => {
+    if (!s.alternative_titles) return [];
+    return String(s.alternative_titles)
+      .split(/[|;/]+/)
+      .map((x) => x.trim())
+      .filter(Boolean);
+  }, [s.alternative_titles]);
 
-  const numericScore = ratingsCount > 0 ? Number(s.rating_average || 0).toFixed(1) : "0";
+  const numericScore =
+    ratingsCount > 0 ? Number(s.rating_average || 0).toFixed(1) : "0";
+
+  const readTimeLabel = React.useMemo(() => {
+    if (uniqueChapterCount <= 0) return null;
+    const totalMin = Math.round(uniqueChapterCount * 3.5);
+    const hrs = Math.floor(totalMin / 60);
+    const mins = totalMin % 60;
+    return hrs > 0 ? `~${hrs}h ${mins}m` : `~${totalMin}m`;
+  }, [uniqueChapterCount]);
 
   return (
-    <div className="min-w-0 flex-1 text-left">
-      {/* Desktop Top Eyebrow Row: Format, Status, Year, Universe & Admin Live Edit */}
-      <div className="hidden sm:flex mb-2.5 flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5">
-          {s.type && (
-            <span className="rounded-md border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2.5 py-0.5 text-[11px] font-mono font-bold uppercase tracking-wider text-foreground">
-              {s.type}
-            </span>
-          )}
-          <span className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--surface-1)]/90 px-2.5 py-0.5 text-[11px] font-mono font-semibold text-[var(--text-secondary)]">
-            {s.status === "ongoing" && (
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-            )}
-            {statusLabel(s.status || "ongoing")}
-          </span>
-          {s.release_year && (
-            <span className="rounded-md border border-[var(--border-subtle)] bg-[var(--surface-1)]/75 px-2 py-0.5 text-[11px] font-mono font-semibold text-[var(--text-muted)] tabular-nums">
-              {s.release_year}
-            </span>
-          )}
+    <div className="min-w-0 text-left space-y-3.5">
+      {/* Screen-reader h1 fallback on mobile (desktop h1 renders full-width above the 2-col article) */}
+      <h1 className="sr-only">{s.title}</h1>
+
+      {/* 1. atsu.moe Dot-Separated Genres Row (Desktop sm+) */}
+      {coreGenres.length > 0 && (
+        <div
+          data-no-snow
+          className="hidden sm:flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] font-medium text-foreground"
+        >
+          {coreGenres.map((genre, idx) => (
+            <React.Fragment key={genre.id || genre.slug}>
+              {idx > 0 && (
+                <span aria-hidden="true" className="text-[var(--text-muted)] select-none">
+                  ·
+                </span>
+              )}
+              <Link
+                href={`/browse?genre=${encodeURIComponent(genre.slug)}`}
+                className="hover:text-primary transition-colors"
+              >
+                {genre.name}
+              </Link>
+            </React.Fragment>
+          ))}
           {contentRating && contentRating !== "safe" && (
-            <span
-              className={`rounded-md uppercase text-[11px] font-mono font-bold tracking-wider px-2 py-0.5 border ${
-                contentRating === "suggestive"
-                  ? "bg-amber-950/40 text-amber-300 border-amber-500/35"
-                  : "bg-red-950/40 text-red-300 border-red-500/35"
-              }`}
-            >
-              {contentRating}
-            </span>
+            <>
+              <span aria-hidden="true" className="text-[var(--text-muted)] select-none">
+                ·
+              </span>
+              <span className="rounded px-1.5 py-0.5 text-[10px] font-mono font-bold uppercase bg-amber-950/40 text-amber-300 border border-amber-500/35">
+                {contentRating}
+              </span>
+            </>
           )}
           {s.universe && (
-            <a
-              href="#shared-universe"
-              className="inline-flex items-center gap-1 rounded-md text-[11px] font-mono font-semibold px-2.5 py-0.5 border border-[var(--accent-border)] bg-[var(--accent-soft)] text-foreground hover:opacity-90 transition-opacity"
-            >
-              <span>{s.universe}</span>
-              {s.universe_role && (
-                <span className="text-[var(--text-muted)] font-normal">({s.universe_role})</span>
-              )}
-            </a>
+            <>
+              <span aria-hidden="true" className="text-[var(--text-muted)] select-none">
+                ·
+              </span>
+              <a
+                href="#shared-universe"
+                className="text-xs font-mono text-primary hover:underline"
+              >
+                {s.universe}
+              </a>
+            </>
           )}
-        </div>
-
-        <LiveSeriesEditor series={s} slug={slug} />
-      </div>
-
-      {/* Main Series Title */}
-      <h1 className="sr-only sm:not-sr-only type-series-title text-foreground">
-        {s.title}
-      </h1>
-
-      {/* Alternative Titles (Rendered once on sm+, since mobile displays it beside the cover) */}
-      {s.alternative_titles && (
-        <div className="hidden sm:block mt-1.5">
-          <p className="text-sm leading-relaxed text-[var(--text-secondary)] font-sans line-clamp-2">
-            {s.alternative_titles}
-          </p>
         </div>
       )}
 
-      {/* Clean Numeric Metrics Strip (1-10 Score — zero stars, zero redundant noise) */}
+      {/* 2. atsu.moe Wrapped Tag Chips Row (Desktop sm+) */}
+      {tropeTags.length > 0 && (
+        <div data-no-snow className="hidden sm:flex flex-wrap items-center gap-1.5">
+          <LimitedTagPills tags={tropeTags} />
+        </div>
+      )}
+
+      {/* 3. atsu.moe Clean Inline Stats Row (Zero boxy red SCORE rectangle!) */}
       <div
         data-no-snow
-        className="hidden sm:flex mt-3.5 flex-wrap items-center gap-x-4 gap-y-2 text-xs font-sans"
+        className="hidden sm:flex flex-wrap items-center gap-x-2.5 gap-y-1.5 border-y border-[var(--border-subtle)] py-2.5 text-xs text-[var(--text-secondary)]"
       >
-        {seriesRank && (
-          <span
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] px-2.5 py-1 text-xs font-mono font-bold"
-            style={{
-              backgroundColor: "color-mix(in srgb, var(--accent-highlight) 14%, transparent)",
-              color: "var(--accent-highlight)",
-            }}
-          >
-            <Trophy className="h-3.5 w-3.5" />
-            <span className="tabular-nums">#{seriesRank.toLocaleString()}</span>
-          </span>
+        {seriesRank != null && (
+          <>
+            <span
+              className="inline-flex items-center gap-1 font-mono font-bold"
+              style={{ color: "var(--accent-highlight)" }}
+              title="Catalog popularity rank"
+            >
+              <Trophy className="h-3.5 w-3.5" />
+              <span className="tabular-nums">#{seriesRank.toLocaleString()}</span>
+            </span>
+            <span aria-hidden="true" className="text-[var(--text-muted)]">
+              ·
+            </span>
+          </>
         )}
 
         <span
-          className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-1)]/85 px-2.5 py-1"
-          title="Community numeric rating (1–10 scale)"
+          className="inline-flex items-center gap-1.5"
+          title="Average reader score (0–10 scale)"
         >
-          <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-primary">
-            Score
+          <Gauge className="h-3.5 w-3.5 text-[var(--accent-primary)] shrink-0" />
+          <span className="tabular-nums">
+            <strong className="font-semibold text-foreground">{numericScore}</strong>
+            <span className="text-[var(--text-muted)]">/10</span>
           </span>
-          <span className="font-mono font-bold text-foreground tabular-nums">
-            {numericScore}/10
+          <span className="text-[var(--text-muted)]">
+            average rating{ratingsCount > 0 ? ` (${ratingsCount.toLocaleString()})` : ""}
           </span>
-          <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
-            ({ratingsCount.toLocaleString()})
-          </span>
+        </span>
+
+        <span aria-hidden="true" className="text-[var(--text-muted)]">
+          ·
+        </span>
+
+        <span className="inline-flex items-center gap-1.5">
+          <Eye className="h-3.5 w-3.5 text-[var(--text-muted)] shrink-0" />
+          <strong className="font-semibold text-foreground tabular-nums">
+            {Number(s.view_count || 0).toLocaleString()}
+          </strong>
+          <span className="text-[var(--text-muted)]">views</span>
+        </span>
+
+        <span aria-hidden="true" className="text-[var(--text-muted)]">
+          ·
         </span>
 
         <Link
           href={`/title/${slug}/followers`}
-          className="inline-flex items-center gap-1.5 text-[var(--text-secondary)] hover:text-foreground transition-colors"
+          title="Followers"
+          className="inline-flex items-center gap-1 hover:text-foreground transition-colors"
         >
-          <Users className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
-          <span className="font-mono font-bold text-foreground tabular-nums">
+          <Users className="h-3.5 w-3.5 text-[var(--text-muted)] shrink-0" />
+          <strong className="font-semibold text-foreground tabular-nums">
             {followersCount.toLocaleString()}
-          </span>
-          <span className="text-[var(--text-muted)]">
-            {followersCount === 1 ? "follower" : "followers"}
-          </span>
+          </strong>
         </Link>
 
-        <span className="inline-flex items-center gap-1.5 text-[var(--text-secondary)]">
-          <Eye className="h-3.5 w-3.5 text-[var(--accent-secondary)]" />
-          <span className="font-mono font-bold text-foreground tabular-nums">
-            {Number(s.view_count || 0).toLocaleString()}
-          </span>
-          <span className="text-[var(--text-muted)]">views</span>
-        </span>
-
         {uniqueChapterCount > 0 && (
-          <button
-            type="button"
-            onClick={() =>
-              document.getElementById("chapters-section")?.scrollIntoView({ behavior: "smooth" })
-            }
-            className="inline-flex items-center gap-1.5 text-[var(--text-secondary)] hover:text-foreground cursor-pointer transition-colors"
-          >
-            <BookOpen className="h-3.5 w-3.5 text-primary" />
-            <span className="font-mono font-bold text-foreground tabular-nums">
-              {uniqueChapterCount}
+          <>
+            <span aria-hidden="true" className="text-[var(--text-muted)]">
+              ·
             </span>
-            <span className="text-[var(--text-muted)]">
-              {uniqueChapterCount === 1 ? "chapter" : "chapters"}
+            <button
+              type="button"
+              onClick={() =>
+                document.getElementById("chapters-section")?.scrollIntoView({ behavior: "smooth" })
+              }
+              className="inline-flex items-center gap-1.5 hover:text-foreground cursor-pointer transition-colors"
+            >
+              <BookOpen className="h-3.5 w-3.5 text-[var(--text-muted)] shrink-0" />
+              <strong className="font-semibold text-foreground tabular-nums">
+                {uniqueChapterCount}
+              </strong>
+              <span className="text-[var(--text-muted)]">
+                {uniqueChapterCount === 1 ? "chapter" : "chapters"}
+              </span>
+            </button>
+          </>
+        )}
+
+        {readTimeLabel && (
+          <>
+            <span aria-hidden="true" className="text-[var(--text-muted)]">
+              ·
             </span>
-          </button>
+            <span className="inline-flex items-center gap-1.5">
+              <Clock className="h-3.5 w-3.5 text-[var(--text-muted)] shrink-0" />
+              <strong className="font-semibold text-foreground tabular-nums">
+                {readTimeLabel}
+              </strong>
+              <span className="text-[var(--text-muted)]">read time</span>
+            </span>
+          </>
+        )}
+      </div>
+
+      {/* 4. atsu.moe 5-Column Horizontal Key-Value Metadata Row (Desktop sm+) */}
+      <div
+        data-no-snow
+        className="hidden sm:block border-b border-[var(--border-subtle)] pb-3.5"
+      >
+        <div className="grid grid-cols-3 lg:grid-cols-5 gap-4 text-left">
+          <div className="min-w-0">
+            <div className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
+              Type
+            </div>
+            <div className="mt-0.5 text-[13px] font-medium text-foreground capitalize truncate">
+              {s.type || "Manhwa"}
+            </div>
+          </div>
+
+          <div className="min-w-0">
+            <div className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
+              Status
+            </div>
+            <div className="mt-0.5 text-[13px] font-medium text-foreground truncate">
+              {statusLabel(s.status || "ongoing")}
+            </div>
+          </div>
+
+          <div className="min-w-0">
+            <div className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
+              Year
+            </div>
+            <div className="mt-0.5 text-[13px] font-medium text-foreground tabular-nums truncate">
+              {s.release_year || formatAppDate(s.updated_at)}
+            </div>
+          </div>
+
+          <div className="min-w-0">
+            <div className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
+              Author
+            </div>
+            <div className="mt-0.5 text-[13px] font-medium text-foreground truncate">
+              {authors.length > 0
+                ? authors.join(", ")
+                : artists.length > 0
+                  ? artists.join(", ")
+                  : "Studio Staff"}
+            </div>
+          </div>
+
+          <div className="min-w-0">
+            <div className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
+              Other Names
+            </div>
+            {altNamesList.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => setShowOtherNames((v) => !v)}
+                className="mt-0.5 inline-flex items-center gap-1 text-[13px] font-medium text-foreground hover:text-primary cursor-pointer transition-colors"
+              >
+                <span>{showOtherNames ? "Hide" : "Show all"}</span>
+                {showOtherNames ? (
+                  <ChevronUp className="h-3.5 w-3.5 text-[var(--text-muted)]" />
+                ) : (
+                  <ChevronDown className="h-3.5 w-3.5 text-[var(--text-muted)]" />
+                )}
+              </button>
+            ) : (
+              <div className="mt-0.5 text-[13px] text-[var(--text-muted)]">—</div>
+            )}
+          </div>
+        </div>
+
+        {showOtherNames && altNamesList.length > 0 && (
+          <div className="mt-2.5 flex flex-wrap gap-1.5 pt-2 border-t border-[var(--border-subtle)]/60">
+            {altNamesList.map((name, i) => (
+              <span
+                key={`${name}-${i}`}
+                className="rounded-md border border-[var(--border-subtle)] bg-[var(--surface-1)] px-2.5 py-1 text-xs text-[var(--text-secondary)]"
+              >
+                {name}
+              </span>
+            ))}
+          </div>
         )}
       </div>
 
@@ -241,63 +362,17 @@ export const SeriesHeader = React.memo(function SeriesHeader({
         </div>
       )}
 
-      {/* Synopsis */}
+      {/* 5. Synopsis */}
       {s.description && (
-        <div className="mt-3.5 sm:mt-4 max-w-3xl">
+        <div className="pt-0.5 max-w-3xl">
           <ExpandableSynopsis text={s.description} />
         </div>
       )}
 
-      {/* Live Followers Avatar Stack (Shown cleanly when followers exist) */}
-      {followersCount > 0 && (
-        <div className="mt-3.5 flex items-center justify-start">
-          <SeriesFollowersStack
-            seriesId={s.id}
-            seriesTitle={s.title}
-            slug={slug}
-            followersCount={followersCount}
-            itemSize={28}
-          />
-        </div>
-      )}
-
-      {/* Single Deduplicated Credits & Publication Strip (Desktop sm+) */}
-      <div className="hidden sm:grid mt-5 sm:grid-cols-2 lg:grid-cols-4 gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-1)]/80 px-4 py-3 text-left">
-        <div className="min-w-0">
-          <div className="text-[11px] font-medium text-[var(--text-muted)]">Author</div>
-          <div className="mt-0.5 text-sm font-semibold text-foreground truncate">
-            {authors.length > 0 ? authors.join(", ") : artists[0] || "Studio Staff"}
-          </div>
-        </div>
-        <div className="min-w-0">
-          <div className="text-[11px] font-medium text-[var(--text-muted)]">Artist</div>
-          <div className="mt-0.5 text-sm font-semibold text-foreground truncate">
-            {distinctArtists.length > 0
-              ? distinctArtists.join(", ")
-              : artists.length > 0
-                ? artists.join(", ")
-                : authors[0] || "Studio Staff"}
-          </div>
-        </div>
-        <div className="min-w-0">
-          <div className="text-[11px] font-medium text-[var(--text-muted)]">Publication</div>
-          <div className="mt-0.5 text-sm font-semibold text-[var(--accent-secondary)] truncate">
-            {statusLabel(s.status || "ongoing")}
-            {s.release_year ? ` · ${s.release_year}` : ""}
-          </div>
-        </div>
-        <div className="min-w-0">
-          <div className="text-[11px] font-medium text-[var(--text-muted)]">Last Updated</div>
-          <div className="mt-0.5 text-sm font-semibold text-foreground tabular-nums truncate">
-            {formatAppDate(s.updated_at)}
-          </div>
-        </div>
-      </div>
-
       {/* Mobile Toggle for Tags, Credits & External Trackers */}
       <div
         data-no-snow
-        className="sm:hidden mt-3.5 flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[var(--border-subtle)]"
+        className="sm:hidden mt-3 flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[var(--border-subtle)]"
       >
         <button
           type="button"
@@ -305,10 +380,10 @@ export const SeriesHeader = React.memo(function SeriesHeader({
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl type-meta font-semibold border border-[var(--border-subtle)] bg-[var(--surface-1)] text-[var(--text-secondary)] hover:text-foreground transition-all cursor-pointer"
         >
           <Tag className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
-          <span>{showMobileMetadata ? "Hide Tags & Credits" : "Tags & Credits"}</span>
-          {coreGenres.length + tropeTags.length > 0 && (
+          <span>{showMobileMetadata ? "Hide Tags & Info" : "Tags & Info"}</span>
+          {tropeTags.length > 0 && (
             <span className="rounded-md bg-[var(--surface-2)] px-1.5 py-0.5 font-mono text-[var(--text-muted)] tabular-nums">
-              {coreGenres.length + tropeTags.length}
+              {tropeTags.length}
             </span>
           )}
           {showMobileMetadata ? (
@@ -318,114 +393,37 @@ export const SeriesHeader = React.memo(function SeriesHeader({
           )}
         </button>
 
-        {/* Mobile External Trackers — Real Brand SVG Logos */}
         <ExternalTrackerLogos title={s.title} compact />
       </div>
 
-      {/* Clean Taxonomy Block (Genres + Tags only — zero repeated Author/Type/Chapter rows) */}
-      <div
-        data-no-snow
-        className={`${showMobileMetadata ? "block" : "hidden"} sm:block mt-4 space-y-3 animate-in fade-in-50 duration-200`}
-      >
-        {coreGenres.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="mr-1 text-xs font-semibold text-[var(--text-muted)]">Genres:</span>
-            <LimitedGenrePills genres={coreGenres} />
-          </div>
-        )}
-
-        {tropeTags.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="mr-1 text-xs font-semibold text-[var(--text-muted)]">Themes:</span>
-            <LimitedTagPills tags={tropeTags} />
-          </div>
-        )}
-
-        {/* Mobile-only expanded credits summary */}
-        <div className="sm:hidden pt-1 text-xs text-[var(--text-muted)] flex flex-wrap gap-x-4 gap-y-1">
-          {authors.length > 0 && (
-            <span>
-              Author: <strong className="text-foreground font-medium">{authors.join(", ")}</strong>
-            </span>
+      {showMobileMetadata && (
+        <div
+          data-no-snow
+          className="sm:hidden space-y-2.5 pt-1 animate-in fade-in-50 duration-200"
+        >
+          {tropeTags.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <LimitedTagPills tags={tropeTags} />
+            </div>
           )}
-          {artists.length > 0 && (
-            <span>
-              Artist: <strong className="text-foreground font-medium">{artists.join(", ")}</strong>
-            </span>
-          )}
-          <span>Updated {formatAppDate(s.updated_at)}</span>
+          <div className="text-xs text-[var(--text-muted)] flex flex-wrap gap-x-4 gap-y-1">
+            {authors.length > 0 && (
+              <span>
+                Author: <strong className="text-foreground font-medium">{authors.join(", ")}</strong>
+              </span>
+            )}
+            {artists.length > 0 && (
+              <span>
+                Artist: <strong className="text-foreground font-medium">{artists.join(", ")}</strong>
+              </span>
+            )}
+            <span>Updated {formatAppDate(s.updated_at)}</span>
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 });
-
-/* ------------------------------------------------------------------ */
-/*  Helper sub-components                                             */
-/* ------------------------------------------------------------------ */
-
-function MetaPill({
-  children,
-  href,
-  search,
-  className = "",
-}: {
-  children: React.ReactNode;
-  href?: string;
-  search?: Record<string, string>;
-  className?: string;
-}) {
-  const pillClass = `inline-flex items-center rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-1)]/85 hover:bg-[var(--surface-2)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)] hover:text-foreground font-sans transition-colors ${className}`;
-
-  if (href) {
-    const searchStr = search ? new URLSearchParams(search).toString() : "";
-    const fullHref = searchStr ? `${href}?${searchStr}` : href;
-    return (
-      <Link href={fullHref} className={pillClass}>
-        {children}
-      </Link>
-    );
-  }
-
-  return <span className={pillClass}>{children}</span>;
-}
-
-function LimitedGenrePills({
-  genres,
-}: {
-  genres: Array<{ id: string; name: string; slug: string }>;
-}) {
-  const [showAll, setShowAll] = React.useState(false);
-  const visible = showAll ? genres : genres.slice(0, 12);
-
-  return (
-    <>
-      {visible.map((genre) => (
-        <MetaPill key={genre.id} href="/browse" search={{ genre: genre.slug }}>
-          {genre.name}
-        </MetaPill>
-      ))}
-      {!showAll && genres.length > 12 && (
-        <button
-          type="button"
-          onClick={() => setShowAll(true)}
-          className="inline-flex items-center rounded-lg border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2.5 py-1 text-xs font-mono font-medium text-foreground cursor-pointer"
-        >
-          +{genres.length - 12} more
-        </button>
-      )}
-      {showAll && genres.length > 12 && (
-        <button
-          type="button"
-          onClick={() => setShowAll(false)}
-          className="inline-flex items-center rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-1)] px-2.5 py-1 text-xs font-mono font-medium text-[var(--text-muted)] hover:text-foreground cursor-pointer"
-        >
-          Show less
-        </button>
-      )}
-    </>
-  );
-}
 
 function LimitedTagPills({
   tags,
@@ -433,30 +431,34 @@ function LimitedTagPills({
   tags: Array<{ id?: string; name: string; slug: string; color?: string; icon?: string }>;
 }) {
   const [showAll, setShowAll] = React.useState(false);
-  const visible = showAll ? tags : tags.slice(0, 8);
+  const visible = showAll ? tags : tags.slice(0, 10);
 
   return (
     <>
       {visible.map((tag) => (
-        <MetaPill key={tag.id || tag.slug} href="/browse" search={{ tag: tag.slug }}>
+        <Link
+          key={tag.id || tag.slug}
+          href={`/browse?tag=${encodeURIComponent(tag.slug)}`}
+          className="inline-flex items-center rounded-md border border-[var(--border-subtle)] bg-[var(--surface-1)] hover:bg-[var(--surface-2)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)] hover:text-foreground transition-colors"
+        >
           {tag.icon && <span className="mr-1">{tag.icon}</span>}
           {tag.name}
-        </MetaPill>
+        </Link>
       ))}
-      {!showAll && tags.length > 8 && (
+      {!showAll && tags.length > 10 && (
         <button
           type="button"
           onClick={() => setShowAll(true)}
-          className="inline-flex items-center rounded-lg border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2.5 py-1 text-xs font-mono font-semibold text-foreground cursor-pointer"
+          className="inline-flex items-center rounded-md border border-[var(--border-default)] bg-[var(--surface-2)] px-2.5 py-1 text-xs font-medium text-foreground hover:border-[var(--accent-border)] cursor-pointer transition-colors"
         >
-          +{tags.length - 8} tags
+          All tags &gt;
         </button>
       )}
-      {showAll && tags.length > 8 && (
+      {showAll && tags.length > 10 && (
         <button
           type="button"
           onClick={() => setShowAll(false)}
-          className="inline-flex items-center rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-1)] px-2.5 py-1 text-xs font-mono font-medium text-[var(--text-muted)] hover:text-foreground cursor-pointer"
+          className="inline-flex items-center rounded-md border border-[var(--border-subtle)] bg-[var(--surface-1)] px-2.5 py-1 text-xs font-medium text-[var(--text-muted)] hover:text-foreground cursor-pointer"
         >
           Show less
         </button>
@@ -467,11 +469,11 @@ function LimitedTagPills({
 
 function ExpandableSynopsis({ text }: { text: string }) {
   const [expanded, setExpanded] = React.useState(false);
-  const isLong = text.length > 260;
+  const isLong = text.length > 340;
 
   const displayText = React.useMemo(() => {
     if (expanded || !isLong) return text;
-    let cut = text.slice(0, 260);
+    let cut = text.slice(0, 340);
 
     const lastOpenBracket = cut.lastIndexOf("[");
     const lastCloseParen = cut.lastIndexOf(")");
@@ -509,7 +511,7 @@ function ExpandableSynopsis({ text }: { text: string }) {
 function statusLabel(status: string): string {
   switch (status) {
     case "ongoing":
-      return "Releasing";
+      return "Ongoing";
     case "completed":
       return "Completed";
     case "hiatus":

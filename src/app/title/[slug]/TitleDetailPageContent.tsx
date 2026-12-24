@@ -81,7 +81,10 @@ function SideWidgets({
   onJumpToReviews: (reviewId?: string) => void;
 }) {
   return (
-    <aside data-no-snow className="space-y-4 sm:space-y-5 min-w-0">
+    <aside
+      data-no-snow
+      className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,0.9fr)] gap-5 items-start min-w-0"
+    >
       {/* Reader Verdict & Featured Collections */}
       <ReaderVerdictSidebar
         seriesId={seriesId}
@@ -92,15 +95,18 @@ function SideWidgets({
         onJumpToReviews={onJumpToReviews}
       />
 
-      {/* Personal Reading Progress Tracker (shown when signed in or active progress exists) */}
-      <ReadingProgressWidget seriesId={seriesId} slug={slug} totalChapters={totalChapters} chapters={chapters} />
+      <div className="space-y-4 min-w-0">
+        {/* Personal Reading Progress Tracker */}
+        <ReadingProgressWidget seriesId={seriesId} slug={slug} totalChapters={totalChapters} chapters={chapters} />
 
-      {/* Live Top Followers */}
-      <TopFollowersWidget seriesId={seriesId} slug={slug} followersCount={followersCount} />
+        {/* Live Top Followers */}
+        <TopFollowersWidget seriesId={seriesId} slug={slug} followersCount={followersCount} />
+      </div>
     </aside>
   );
 }
 
+import { LiveSeriesEditor } from "@/components/admin/LiveSeriesEditor";
 import { SeriesHeader } from "./SeriesHeader";
 import { SeriesActions } from "./SeriesActions";
 import { ChapterList } from "./ChapterList";
@@ -180,16 +186,24 @@ export default function TitleDetailPageContent({
     refetchInterval: 15_000,
   });
 
-  const ratingsCount = useQuery({
-    queryKey: ["ratings-count", slug],
+  const ratingsSummary = useQuery({
+    queryKey: ["series-ratings-summary", seriesQ.data?.id],
     queryFn: async () => {
-      if (!seriesQ.data) return 0;
-      const { count, error } = await supabase
+      if (!seriesQ.data?.id) return { count: 0, avg10: 0 };
+      const { data, error } = await supabase
         .from("ratings")
-        .select("*", { count: "exact", head: true })
+        .select("rating")
         .eq("series_id", seriesQ.data.id);
       if (error) throw error;
-      return count ?? 0;
+      const rows = (data ?? [])
+        .map((r: any) => Number(r.rating))
+        .filter((n) => Number.isFinite(n) && n > 0);
+      if (rows.length === 0) return { count: 0, avg10: 0 };
+      const sum = rows.reduce((a, b) => a + b, 0);
+      return {
+        count: rows.length,
+        avg10: Math.round((sum / rows.length) * 100) / 100,
+      };
     },
     enabled: !!seriesQ.data && isSupabaseConfigured() && !isDemoSeriesId(seriesQ.data?.id),
     staleTime: 0,
@@ -258,7 +272,7 @@ export default function TitleDetailPageContent({
           "postgres_changes",
           { event: "*", schema: "public", table: "ratings", filter: `series_id=eq.${activeSeriesId}` },
           () => {
-            qc.invalidateQueries({ queryKey: ["ratings-count", slug] });
+            qc.invalidateQueries({ queryKey: ["series-ratings-summary", activeSeriesId] });
             qc.invalidateQueries({ queryKey: ["series-live-stats", activeSeriesId] });
           }
         )
@@ -339,19 +353,23 @@ export default function TitleDetailPageContent({
   const liveSeries = React.useMemo(() => {
     const base = seriesQ.data;
     if (!base) return null;
-    const hasRatings = typeof ratingsCount.data === "number" ? ratingsCount.data > 0 : undefined;
     const rawView = liveStatsQ.data
       ? Number(liveStatsQ.data.view_count ?? 0)
       : Number(base.view_count ?? 0);
-    const rawAvg = liveStatsQ.data
-      ? Number(liveStatsQ.data.rating_average ?? 0)
-      : Number(base.rating_average ?? 0);
+    // True 0-10 average computed directly from public.ratings rows (fallback normalizes DB 0-5 column)
+    let resolvedAvg10 = 0;
+    if (ratingsSummary.data) {
+      resolvedAvg10 = ratingsSummary.data.count > 0 ? ratingsSummary.data.avg10 : 0;
+    } else {
+      const dbRaw = Number(liveStatsQ.data?.rating_average ?? base.rating_average ?? 0);
+      resolvedAvg10 = dbRaw > 0 && dbRaw <= 5 ? dbRaw * 2 : dbRaw;
+    }
     return {
       ...base,
       view_count: rawView,
-      rating_average: hasRatings === false ? 0 : rawAvg,
+      rating_average: resolvedAvg10,
     };
-  }, [seriesQ.data, liveStatsQ.data, ratingsCount.data]);
+  }, [seriesQ.data, liveStatsQ.data, ratingsSummary.data]);
 
   const [localLastRead, setLocalLastRead] = React.useState<{ slug: string; chapter_number: number } | null>(null);
 
@@ -492,19 +510,56 @@ export default function TitleDetailPageContent({
         />
       </div>
 
-      <div className="container mx-auto px-4 sm:px-6 md:px-8 lg:px-12 xl:px-16 py-6 lg:py-8 relative z-10">
-        {/* Breadcrumb navigation */}
-        <Breadcrumbs
-          className="mb-4"
-          items={[
-            { label: "Home", href: "/home" },
-            { label: formatTypeLabel(s.type), href: `/browse?type=${s.type}` },
-            { label: s.title },
-          ]}
-        />
+      <div className="mx-auto w-full max-w-[1080px] px-4 sm:px-6 lg:px-8 py-6 lg:py-8 relative z-10">
+        {/* Top Navigation & Utility Bar (Breadcrumb on left, Share & Admin Live Edit on right) */}
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+          <Breadcrumbs
+            items={[
+              { label: "Home", href: "/home" },
+              { label: formatTypeLabel(s.type), href: `/browse?type=${s.type}` },
+              { label: s.title },
+            ]}
+          />
 
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:gap-8 lg:gap-10">
-          {/* Left sidebar — cover & actions (memoized) */}
+          <div data-no-snow className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                if (typeof window === "undefined") return;
+                const url = window.location.href;
+                if (navigator.share) {
+                  navigator.share({ title: document.title, url }).catch(() => {});
+                } else {
+                  navigator.clipboard.writeText(url).then(() => {
+                    toast.success("Series link copied to clipboard");
+                  });
+                }
+              }}
+              title="Share series"
+              aria-label="Share series"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-1)]/90 hover:bg-[var(--surface-2)] px-3 text-xs font-medium text-[var(--text-secondary)] hover:text-foreground transition-colors cursor-pointer"
+            >
+              <Share2 className="h-3.5 w-3.5" />
+              <span>Share</span>
+            </button>
+            <div className="hidden sm:block">
+              <LiveSeriesEditor series={liveSeries} slug={slug} />
+            </div>
+          </div>
+        </div>
+
+        {/* atsu.moe Full-Width Desktop Series Title Directly Above the 2-Column <article> */}
+        <div className="hidden sm:block mb-5">
+          <p
+            aria-hidden="true"
+            className="type-series-title text-foreground tracking-tight"
+          >
+            {liveSeries.title || s.title}
+          </p>
+        </div>
+
+        {/* atsu.moe Unified 2-Column <article>: Sticky Left Cover Sidebar + Right Metadata & Chapters */}
+        <article className="flex flex-col gap-5 sm:grid sm:grid-cols-[220px_minmax(0,1fr)] lg:grid-cols-[232px_minmax(0,1fr)] sm:gap-7 lg:gap-9 items-start">
           <SeriesActions
             slug={slug}
             seriesId={s.id}
@@ -517,7 +572,7 @@ export default function TitleDetailPageContent({
             authorName={authors[0] || artists[0] || null}
             seriesRank={seriesRank.data}
             ratingAverage={liveSeries.rating_average}
-            ratingsCount={ratingsCount.data ?? 0}
+            ratingsCount={ratingsSummary.data?.count ?? 0}
             followersCount={followersCount.data ?? 0}
             viewCount={liveSeries.view_count}
             uniqueChapterCount={uniqueChapterCount}
@@ -529,42 +584,47 @@ export default function TitleDetailPageContent({
             latestChapterSlug={latestChapterSlug}
             latestChapterNumber={latestChapterNumber}
             hasChapters={(initialChaptersData?.length ?? 0) > 0}
+            onJumpToMoments={() => {
+              setCommunityTab("moments");
+              window.setTimeout(() => {
+                document
+                  .getElementById("community-tabs")
+                  ?.scrollIntoView({ behavior: "smooth", block: "start" });
+              }, 60);
+            }}
           />
 
-          {/* Right — metadata (memoized, never re-renders on chapter interactions) */}
-          <SeriesHeader
-            series={liveSeries}
-            slug={slug}
-            genres={genres}
-            tags={tags}
-            authors={authors}
-            artists={artists}
-            contentRating={contentRating}
-            seriesRank={seriesRank.data}
-            ratingsCount={ratingsCount.data ?? 0}
-            followersCount={followersCount.data ?? 0}
-            uniqueChapterCount={uniqueChapterCount}
-            earliestChapterNumber={earliestChapterNumber}
-            latestChapterNumber={latestChapterNumber}
-          />
-        </div>
+          <div className="min-w-0 space-y-7">
+            <SeriesHeader
+              series={liveSeries}
+              slug={slug}
+              genres={genres}
+              tags={tags}
+              authors={authors}
+              artists={artists}
+              contentRating={contentRating}
+              seriesRank={seriesRank.data}
+              ratingsCount={ratingsSummary.data?.count ?? 0}
+              followersCount={followersCount.data ?? 0}
+              uniqueChapterCount={uniqueChapterCount}
+              earliestChapterNumber={earliestChapterNumber}
+              latestChapterNumber={latestChapterNumber}
+            />
 
-        {/* Main layout grid: Narrowed Chapters on Left, Reader Verdict & Collections on Right */}
-        <div className="mt-8 grid gap-6 lg:gap-8 lg:grid-cols-[minmax(0,1fr)_328px] xl:grid-cols-[minmax(0,1fr)_356px] items-start">
-          {/* Chapter list */}
-          <div className="space-y-6 min-w-0">
             <ChapterList
               slug={slug}
               seriesId={s.id}
               seriesTitle={s.title}
-              seriesCoverUrl={s.cover_url}
+              seriesCoverUrl={liveSeries.cover_url || s.cover_url}
               seriesStatus={s.status}
               seriesType={s.type}
               initialChaptersData={initialChaptersData}
             />
           </div>
+        </article>
 
-          {/* Side panel */}
+        {/* Lower Showcase Band (atsu.moe style below <article>: Reader Verdict, Collections & Top Followers) */}
+        <div className="mt-10 pt-8 border-t border-border/40">
           <SideWidgets
             seriesId={s.id}
             slug={slug}
@@ -1055,8 +1115,13 @@ const RecommendationsSection = React.memo(function RecommendationsSection({
                     </div>
                   )}
                   {title.rating_average && Number(title.rating_average) > 0 ? (
-                    <div className="absolute bottom-2 right-2 flex items-center gap-1 rounded-md bg-background/90 border border-border/50 px-1.5 py-0.5 text-[11px] font-mono font-bold tabular-nums backdrop-blur shadow-sm">
-                      <span>{Number(title.rating_average).toFixed(1)}</span>
+                    <div className="absolute bottom-2 right-2 flex items-center gap-0.5 rounded-md bg-background/90 border border-border/50 px-1.5 py-0.5 text-[11px] font-mono font-bold tabular-nums backdrop-blur shadow-sm">
+                      <span>
+                        {(Number(title.rating_average) <= 5
+                          ? Number(title.rating_average) * 2
+                          : Number(title.rating_average)
+                        ).toFixed(1)}
+                      </span>
                       <span className="text-[9px] text-muted-foreground">/10</span>
                     </div>
                   ) : null}

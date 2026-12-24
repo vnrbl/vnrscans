@@ -3379,8 +3379,12 @@ function ImageView({
               }
             };
 
-            const fitClass =
-              settings.pageFit === "height"
+            const isSpread = settings.pageLayout === "spread" && orderedPages.length > 1;
+            const fitClass = isSpread
+              ? settings.pageFit === "height"
+                ? "max-h-[calc(100dvh-6.5rem)] w-auto max-w-full object-contain"
+                : "w-full h-auto max-h-[calc(100dvh-5.5rem)] object-contain"
+              : settings.pageFit === "height"
                 ? "max-h-[calc(100dvh-7.5rem)] w-auto object-contain"
                 : settings.pageFit === "original"
                   ? "max-w-none w-auto h-auto"
@@ -3392,11 +3396,13 @@ function ImageView({
                 style={{ minHeight: "70vh" }}
               >
                 <div
-                  className={`relative flex items-center justify-center ${
-                    settings.pageLayout === "spread" ? "gap-2" : ""
-                  }`}
+                  className="relative flex items-center justify-center gap-0"
                   style={{
-                    maxWidth: settings.pageFit === "original" ? undefined : readerLayout.maxWidthCss,
+                    maxWidth: isSpread
+                      ? "min(96vw, 1520px)"
+                      : settings.pageFit === "original"
+                        ? undefined
+                        : readerLayout.maxWidthCss,
                     filter: imageFilterCss !== "none" ? imageFilterCss : undefined,
                     transform: zoom > 1 ? `scale(${zoom})` : undefined,
                     transformOrigin: "top center",
@@ -3408,10 +3414,15 @@ function ImageView({
                     );
                     const pageIndex = originalIndex >= 0 ? originalIndex : safeIdx + i;
                     const isHighlighted = highlightTarget?.index === pageIndex;
+                    const spineAlignClass = isSpread
+                      ? i === 0
+                        ? "justify-end"
+                        : "justify-start"
+                      : "justify-center";
                     return (
                       <div
                         key={p.id || `${safeIdx}-${i}`}
-                        className="relative flex min-w-0 max-w-full shrink items-center justify-center"
+                        className={`relative flex min-w-0 ${isSpread ? "max-w-[50%]" : "max-w-full"} shrink items-center ${spineAlignClass}`}
                       >
                         <img
                           data-moment-paged="true"
@@ -3421,7 +3432,9 @@ function ImageView({
                           alt={`${seriesTitle} Chapter ${chapterNumber} Page ${safeIdx + i + 1}`}
                           loading="eager"
                           draggable={false}
-                          className={`block select-none rounded-sm shadow-2xl ${fitClass}`}
+                          className={`block select-none shadow-2xl ${isSpread ? "rounded-none" : "rounded-sm"} ${fitClass} ${
+                            isSpread ? (i === 0 ? "object-right" : "object-left") : ""
+                          }`}
                         />
                         {isHighlighted && highlightTarget && (
                           <div
@@ -4366,7 +4379,7 @@ function ChapterNavigation({
   seriesSlug?: string;
 }) {
   return (
-    <div className="my-6 sm:my-8 flex items-center justify-between gap-2 sm:gap-3">
+    <div data-no-snow className="my-6 sm:my-8 flex items-center justify-between gap-2 sm:gap-3">
       {/* Previous Chapter Button */}
       <Button
         variant="outline"

@@ -101,7 +101,11 @@ export function ExternalTrackerLogos({
   return (
     <div
       data-no-snow
-      className={`flex items-center gap-1.5 ${className}`}
+      className={
+        compact
+          ? `flex items-center gap-1.5 ${className}`
+          : `grid grid-cols-4 gap-2 ${className}`
+      }
       role="group"
       aria-label="External series trackers"
     >
@@ -113,8 +117,8 @@ export function ExternalTrackerLogos({
           rel="noopener noreferrer"
           title={`Track on ${tr.name}`}
           aria-label={`Search ${title} on ${tr.name}`}
-          className={`inline-flex items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-1)] text-foreground transition-all duration-150 hover:-translate-y-0.5 ${
-            compact ? "h-8 w-8" : "h-9 flex-1"
+          className={`inline-flex items-center justify-center rounded-xl border border-[var(--border-default)] bg-[var(--surface-1)] text-foreground transition-all duration-150 hover:-translate-y-0.5 ${
+            compact ? "h-8 w-8" : "h-11 w-full"
           } ${tr.hoverBorder}`}
         >
           {tr.logo}

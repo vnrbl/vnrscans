@@ -1421,10 +1421,10 @@ export function AtsuReaderHud({
             </div>
 
             {/* Compact Keyboard Shortcut Footer */}
-            <div className="border-t border-[var(--border)] bg-[var(--surface-2)]/50 px-4 py-2.5 text-center text-[11px] font-mono text-muted-foreground">
+            <div className="border-t border-[var(--border)] bg-[var(--surface-2)]/50 px-3 py-2 text-center text-[11px] font-mono text-muted-foreground whitespace-nowrap">
               <span className="text-foreground font-semibold">S</span> Settings ·{" "}
               <span className="text-foreground font-semibold">Z</span> Focus ·{" "}
-              <span className="text-foreground font-semibold">F</span> Fullscreen ·{" "}
+              <span className="text-foreground font-semibold">F</span> Full ·{" "}
               <span className="text-foreground font-semibold">Esc</span> Close
             </div>
           </aside>

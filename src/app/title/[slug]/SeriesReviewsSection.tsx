@@ -579,37 +579,35 @@ export function SeriesReviewsSection({
             Write a Series Review
           </span>
 
-          {/* 1–10 Numeric Score Picker (Replaces 10-star picker — zero stars) */}
-          <div
-            data-no-snow
-            className="flex flex-wrap items-center gap-1 bg-[var(--surface-2)]/80 px-2.5 py-1.5 rounded-xl border border-[var(--border)]"
-          >
-            <span className="text-[11px] font-semibold text-muted-foreground mr-1">Score:</span>
-            {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((num) => {
-              const isSelected = num === selectedRating;
-              const isFilled = num < selectedRating;
-              return (
-                <button
-                  key={num}
-                  type="button"
-                  onClick={() => setSelectedRating(num)}
-                  aria-pressed={isSelected}
-                  className={`h-6 w-6 rounded-md font-mono text-[11px] font-bold tabular-nums transition-colors cursor-pointer ${
-                    isSelected
-                      ? "bg-primary text-primary-foreground shadow-sm"
-                      : isFilled
-                        ? "bg-[var(--accent-soft)] text-foreground"
-                        : "text-muted-foreground hover:text-foreground hover:bg-[var(--surface-1)]"
-                  }`}
-                  title={`Score ${num}/10`}
-                >
-                  {num}
-                </button>
-              );
-            })}
-            <span className="text-xs font-bold text-primary ml-1.5 font-mono tabular-nums">
-              {selectedRating}/10
-            </span>
+          {/* Clean 1–10 Numeric Dropdown (Replaces multi-button row) */}
+          <div data-no-snow className="flex items-center gap-2">
+            <span className="text-xs font-medium text-muted-foreground">Rating:</span>
+            <Select
+              value={String(selectedRating)}
+              onValueChange={(v) => setSelectedRating(Number(v))}
+            >
+              <SelectTrigger className="h-8 w-[156px] text-xs font-mono bg-[var(--surface-2)] border-[var(--border)]">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent className="bg-[var(--surface-1)] border-[var(--border)]">
+                {[
+                  { v: 10, l: "10 — Masterpiece" },
+                  { v: 9, l: "9 — Great" },
+                  { v: 8, l: "8 — Very Good" },
+                  { v: 7, l: "7 — Good" },
+                  { v: 6, l: "6 — Fine" },
+                  { v: 5, l: "5 — Average" },
+                  { v: 4, l: "4 — Poor" },
+                  { v: 3, l: "3 — Bad" },
+                  { v: 2, l: "2 — Horrible" },
+                  { v: 1, l: "1 — Appalling" },
+                ].map((opt) => (
+                  <SelectItem key={opt.v} value={String(opt.v)} className="text-xs font-mono">
+                    {opt.l}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
         </div>
 
@@ -925,11 +923,11 @@ export function SeriesReviewsSection({
                     </div>
                   </div>
 
-                  {/* Numeric Score Badge for this reviewer (Zero stars) */}
+                  {/* Clean Numeric Rating Pill (Zero stars, zero red SCORE label) */}
                   {userRatingScore && (
-                    <div className="flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[var(--accent-soft)] border border-[var(--accent-border)] text-foreground text-xs font-mono font-bold tabular-nums shrink-0">
-                      <span className="text-[10px] uppercase text-primary">Score</span>
-                      <span>{userRatingScore}/10</span>
+                    <div className="inline-flex items-baseline gap-0.5 px-2.5 py-1 rounded-lg bg-[var(--surface-2)] border border-[var(--border)] text-foreground text-xs font-mono font-bold tabular-nums shrink-0">
+                      <span>{userRatingScore}</span>
+                      <span className="text-[10px] text-muted-foreground font-normal">/10</span>
                     </div>
                   )}
                 </div>
