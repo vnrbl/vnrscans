@@ -1,76 +1,107 @@
 /**
- * Canonical FAQ content for the landing page.
+ * Canonical FAQ content for the MommyScans (`vnrscans.com`) landing page.
  *
- * Kept in a framework-free module so BOTH the client accordion component and
- * server components (FAQPage JSON-LD structured data in src/app/page.tsx) can
- * import it — importing values from a "use client" module into a server
- * component is not possible.
- *
- * Questions deliberately target real search intents around reading manga,
- * manhwa, and manhua online (AnswerThePublic keyword research, 2026-09):
- * free manga sites, manga vs manhwa vs manhua, cultivation/isekai genres,
- * reading trackers, and gamified rewards.
+ * Kept in a framework-free module so BOTH the client editorial FAQ component
+ * and server components (`FAQPage` JSON-LD structured data in `src/app/page.tsx`)
+ * import the exact same source of truth.
  */
+
+export type FaqCategoryId =
+  | "reading"
+  | "tracking"
+  | "progression"
+  | "creators";
 
 export interface FaqItem {
   question: string;
   answer: string;
+  category: FaqCategoryId;
+  cta?: {
+    label: string;
+    href: string;
+  };
 }
+
+export const FAQ_CATEGORIES: ReadonlyArray<{
+  id: "all" | FaqCategoryId;
+  label: string;
+}> = [
+  { id: "all", label: "All Questions" },
+  { id: "reading", label: "Reading & Formats" },
+  { id: "tracking", label: "Library & Themes" },
+  { id: "progression", label: "Cultivation & Regalia" },
+  { id: "creators", label: "Creators & Policy" },
+];
 
 export const MOMMYSCANS_FAQ_ITEMS: FaqItem[] = [
   {
-    question: "Is MommyScans completely free to use?",
+    category: "reading",
+    question: "Is MommyScans free to read without a subscription?",
     answer:
-      "Yes! MommyScans is entirely free for all readers. We do not require any paid subscription to read our indexed series, bookmark your favorites, or keep track of your reading progress.",
+      "Yes. Every published manhwa, manga, manhua, and light novel chapter in our catalog is free to read—even without creating an account. Optional VIP memberships ($1–$4/month) exist strictly for readers who want to support faster releases, unlock supporter regalia sets, and download offline chapter archives.",
+    cta: { label: "Open Reader Home", href: "/home" },
   },
   {
-    question: "Where can I read manhwa, manhua, and manga online for free?",
+    category: "reading",
+    question: "What is the difference between manhwa, manga, and manhua on this site?",
     answer:
-      "Right here. MommyScans is a free manga reader where you can read manhwa, manhua, manga, and web novels online without an account. Browse the catalog by genre or tag, open any series, and start reading the latest chapters instantly in high quality.",
+      "Manhwa are full-color Korean vertical webtoons designed for continuous scrolling. Manga are Japanese comics traditionally read page-by-page (right-to-left or left-to-right), and manhua are full-color Chinese serialized comics often rooted in martial arts and xianxia cultivation. Our reader adapts automatically between seamless vertical strips and paginated spreads.",
+    cta: { label: "Browse Full Catalog", href: "/browse" },
   },
   {
-    question: "Is MommyScans a good site to read manhwa?",
+    category: "reading",
+    question: "How does the zero-shift chapter reader work on mobile and desktop?",
     answer:
-      "Yes — MommyScans is built for manhwa first: a vertical-scroll reader, fast HD pages, automatic reading history, bookmarks, and gamified streak rewards. It also indexes manga, manhua, and novels in the same free catalog, so you can read manhwa online without an account. See our MommyScans vs other manga readers comparison for the full breakdown.",
+      "Each chapter reserves exact panel dimensions before images arrive so pages never jump while loading. You can switch between Vertical, LTR Paged, and RTL Paged modes mid-chapter without losing your logical page, adjust container width or canvas backdrop, and toggle Focus Mode to hide all UI chrome while reading.",
+    cta: { label: "Explore Latest Releases", href: "/home" },
   },
   {
-    question: "What is the difference between manga, manhwa, and manhua?",
+    category: "tracking",
+    question: "How do bookmarks, reading history, and Continue Reading sync?",
     answer:
-      "Manga refers to Japanese comics, traditionally printed black-and-white and read right-to-left. Manhwa is the Korean equivalent — full-color vertical-scroll webtoons designed for phones, which is why manhwa reads top-to-bottom. Manhua is the Chinese counterpart, often drawn in full color as well and rooted in cultivation, xianxia, and martial-arts traditions. MommyScans indexes all three, plus light novels and web novels.",
+      "Guest reading positions save automatically in your browser so you never lose your spot. When signed in, your last-read panel, library statuses (Reading, Planned, Completed, Paused, Dropped), favorites, and release notifications sync across phone, tablet, and desktop.",
+    cta: { label: "Open Personal Library", href: "/library" },
   },
   {
-    question: "What is cultivation manhwa and where should I start?",
+    category: "tracking",
+    question: "Can I customize the site's color theme and novel typography?",
     answer:
-      "Cultivation (xianxia/wuxia) manhwa follows martial artists who meditate, gather Qi, and break through power realms on the path to immortality. It is one of the most popular manhwa genres — titles like the ones in our Martial Arts and Cultivation genre pages are perfect entry points. Filter the browse catalog by the cultivation, martial arts, or xianxia tags to find trending series.",
+      "Yes. MommyScans ships 19 WCAG-verified themes—including Obsidian, Midnight OLED, Paper Light, Manga Sepia, Murim Jade, Tokyo Night, Nord Frost, and seasonal Winter editions—each paired with its own self-hosted display typography. Light novel chapters also include independent font family, size, and line-height controls.",
+    cta: { label: "Appearance Settings", href: "/settings?tab=appearance" },
   },
   {
-    question: "How do I keep track of the manga I am reading?",
+    category: "progression",
+    question: "How do Spiritual Qi, the 10 Cultivation Realms, and verified chapters work?",
     answer:
-      "Your MommyScans account is a built-in manga reading tracker. Every chapter you open is saved to your reading history, you can bookmark series to build a personal library, and the Continue Reading section always picks up exactly where you left off — across devices.",
+      "Authenticated readers earn Spiritual Qi from verified unique chapter completions (validated via server-side reading checkpoints rather than page refreshes). Gathering Qi and meeting breakthrough milestones advances your profile across 10 Cultivation Realms—from Qi Gathering up to Celestial Sovereign.",
+    cta: { label: "View Cultivation Path", href: "/cultivation" },
   },
   {
-    question: "Does MommyScans have rewards for reading daily?",
+    category: "progression",
+    question: "How do I unlock avatar frames, 24K nameplates, and seasonal collectibles?",
     answer:
-      "Yes — MommyScans is a gamified reading platform. Daily reading streaks, Spiritual Qi, cultivation realms, XP, badges, avatar frames, and seasonal leaderboard ranks all reward you for the reading you already do. Read chapters, comment, and keep your streak alive to level up.",
+      "Cosmetic 8-piece sets—covering avatar halos, ornate profile frames, metallic nameplates, lettering styles, tags, titles, seals, and reveal effects—are earned through realm breakthroughs, long-term reading achievements, seasonal leaderboard podiums, limited events, or active VIP tiers.",
+    cta: { label: "Visit Collector's Gallery", href: "/collections" },
   },
   {
-    question: "How does the cultivation realm and Spiritual Qi system work?",
+    category: "progression",
+    question: "What perks are included in Supporter, Empress, and Royal Founder VIP?",
     answer:
-      "As you read chapters, post comments, and maintain your daily reading streaks, you gather Spiritual Qi. Accumulating Qi allows your soul to break through higher Cultivation Realms, unlocking rare badges, exclusive animated avatar frames, custom accent glows, and prestigious seasonal community ranks.",
+      "VIP tiers support hosting and translation workflows while granting ad-free browsing, batch offline chapter downloads, animated avatar/banner support, and tier-exclusive regalia collections (Jade Insignia, Crimson Regent, and Sovereign of the Archive). VIP never grants competitive leaderboard points or fabricated reading ranks.",
+    cta: { label: "Compare VIP Tiers", href: "/vip" },
   },
   {
-    question: "Where does MommyScans get its content?",
+    category: "creators",
+    question: "Can I request a new series or publish independent creator work?",
     answer:
-      "MommyScans does not store any files on its servers. We only link to media hosted on third-party services. If you have copyright concerns, please visit our DMCA registry page.",
+      "Yes. Readers can submit series requests directly through our Request a Series board, and independent authors or scanlation teams can reach out via our Contact page to coordinate authorized hosting and creator attribution.",
+    cta: { label: "Request a Series", href: "/request-series" },
   },
   {
-    question: "What is your DMCA copyright policy?",
+    category: "creators",
+    question: "How do copyright holders submit a DMCA takedown notice?",
     answer:
-      "We take intellectual property ownership extremely seriously. If you are a copyright holder and believe your work is on our platform without authorization, you can file a quick takedown notice on our DMCA page. We review and process verified reports within 5 business days.",
-  },
-  {
-    question: "Can independent creators publish their work here?",
-    answer:
-      "Absolutely! We love supporting independent authors and illustrators. Please reach out to creator@vnrscans.com or use our Contact page form to send us details of your work, and our admin team will assist you in setting up your series.",
+      "We respect intellectual property rights and respond promptly to verified notices. Rights holders or authorized agents can submit an itemized takedown request through our dedicated DMCA page, and our moderation team reviews verified submissions within 5 business days.",
+    cta: { label: "Read DMCA Policy", href: "/dmca" },
   },
 ];

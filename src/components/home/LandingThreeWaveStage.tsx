@@ -27,154 +27,155 @@ const DRIFT_MODE_TO_INT: Record<Hero3DDriftMode, number> = {
 };
 
 /* -------------------------------------------------------------------------- */
-/*  1. Iridescent 3D Silk / Topographic Ribbon Wave Mesh (MotionSites / Three) */
+/*  1. Awwwards Liquid-Metal / Iridescent Glass Core (Smooth High-Subdiv Orb) */
 /* -------------------------------------------------------------------------- */
-const RIBBON_VERTEX_SHADER = /* glsl */ `
+const LIQUID_CORE_VERTEX = /* glsl */ `
   uniform float uTime;
   uniform vec2 uPointer;
 
-  varying vec2 vUv;
-  varying float vElevation;
   varying vec3 vNormalWorld;
   varying vec3 vViewDir;
-
-  void main() {
-    vUv = uv;
-    vec3 pos = position;
-
-    // Multi-octave harmonic silk wave displacement
-    float w1 = sin(pos.x * 0.46 + uTime * 0.72 + pos.y * 0.28) * 0.62;
-    float w2 = cos(pos.x * 0.84 - uTime * 0.54 + pos.y * 0.66) * 0.34;
-    float w3 = sin((pos.x - pos.y) * 1.32 + uTime * 0.95) * 0.16;
-
-    // Pointer-reactive gravity ripple across the 3D surface
-    vec2 pointerWorld = vec2(uPointer.x * 6.5, uPointer.y * 3.2);
-    float dist = length(pos.xy - pointerWorld);
-    float ripple = sin(dist * 2.4 - uTime * 3.1) * exp(-dist * 0.52) * 0.36;
-
-    float elev = w1 + w2 + w3 + ripple;
-    pos.z += elev;
-    vElevation = elev;
-
-    // Analytic tangent-space normal approximation for smooth Fresnel & crest sheen
-    float dx =
-      0.46 * 0.62 * cos(position.x * 0.46 + uTime * 0.72 + position.y * 0.28) -
-      0.84 * 0.34 * sin(position.x * 0.84 - uTime * 0.54 + position.y * 0.66) +
-      1.32 * 0.16 * cos((position.x - position.y) * 1.32 + uTime * 0.95);
-    float dy =
-      0.28 * 0.62 * cos(position.x * 0.46 + uTime * 0.72 + position.y * 0.28) -
-      0.66 * 0.34 * sin(position.x * 0.84 - uTime * 0.54 + position.y * 0.66) -
-      1.32 * 0.16 * cos((position.x - position.y) * 1.32 + uTime * 0.95);
-
-    vec3 localNormal = normalize(vec3(-dx, -dy, 1.0));
-    vec4 worldPos = modelMatrix * vec4(pos, 1.0);
-    vNormalWorld = normalize(mat3(modelMatrix) * localNormal);
-    vViewDir = normalize(cameraPosition - worldPos.xyz);
-
-    gl_Position = projectionMatrix * viewMatrix * worldPos;
-  }
-`;
-
-const RIBBON_FRAGMENT_SHADER = /* glsl */ `
-  uniform float uTime;
-  uniform vec3 uPrimaryColor;
-  uniform vec3 uSecondaryColor;
-  uniform vec3 uHighlightColor;
-  uniform vec3 uFogColor;
-  uniform float uIsLight;
-
-  varying vec2 vUv;
-  varying float vElevation;
-  varying vec3 vNormalWorld;
-  varying vec3 vViewDir;
-
-  void main() {
-    vec3 N = normalize(vNormalWorld);
-    vec3 V = normalize(vViewDir);
-
-    float fresnel = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 2.15);
-    float crest = smoothstep(-0.75, 1.05, vElevation);
-
-    // Subtle sculpted topographic / silk filament lines
-    float contourPhase = abs(fract(vElevation * 3.4 - uTime * 0.12) - 0.5);
-    float contourLine = 1.0 - smoothstep(0.0, 0.055, contourPhase);
-
-    // Longitudinal silk weave strands
-    float strandPhase = abs(fract(vUv.y * 26.0 + sin(vUv.x * 6.2831 + uTime * 0.4) * 0.45) - 0.5);
-    float strand = (1.0 - smoothstep(0.0, 0.09, strandPhase)) * 0.32;
-
-    vec3 ribbonTint = mix(uSecondaryColor, uPrimaryColor, crest);
-    ribbonTint = mix(ribbonTint, uHighlightColor, clamp(fresnel * 0.72 + contourLine * 0.36, 0.0, 1.0));
-
-    // Soft edge vignette so the 3D plane melts seamlessly into the hero canvas
-    float edgeFadeX = smoothstep(0.0, 0.18, vUv.x) * smoothstep(1.0, 0.82, vUv.x);
-    float edgeFadeY = smoothstep(0.0, 0.22, vUv.y) * smoothstep(1.0, 0.74, vUv.y);
-    float mask = edgeFadeX * edgeFadeY;
-
-    float intensity = clamp(0.24 + crest * 0.38 + fresnel * 0.52 + contourLine * 0.28 + strand, 0.0, 1.0);
-    vec3 finalCol = mix(uFogColor, ribbonTint, intensity);
-
-    float baseOpacity = mix(0.68, 0.46, uIsLight);
-    float alpha = mask * baseOpacity * clamp(0.32 + intensity * 0.76, 0.0, 1.0);
-
-    gl_FragColor = vec4(finalCol, alpha);
-  }
-`;
-
-/* -------------------------------------------------------------------------- */
-/*  2. Spline-Style Iridescent Faceted Crystal & Metallic Torus Sculpture     */
-/* -------------------------------------------------------------------------- */
-const SCULPT_VERTEX_SHADER = /* glsl */ `
-  varying vec3 vNormalWorld;
-  varying vec3 vViewDir;
+  varying float vDisplacement;
   varying vec3 vLocalPos;
+
+  // Smooth 3D harmonic wave field (zero jagged polygon edges)
+  float waveField(vec3 p, float t) {
+    float a = sin(p.x * 2.3 + t * 0.95) * cos(p.y * 2.1 - t * 0.75);
+    float b = sin(p.z * 2.7 + t * 1.1) * cos(p.x * 1.9 + p.y * 1.7);
+    float c = sin((p.x + p.y + p.z) * 3.1 - t * 1.35) * 0.45;
+    return (a + b * 0.7 + c) * 0.085;
+  }
 
   void main() {
     vLocalPos = position;
-    vec4 worldPos = modelMatrix * vec4(position, 1.0);
-    vNormalWorld = normalize(mat3(modelMatrix) * normal);
+    vec3 dir = normalize(position);
+
+    // Subtle cursor attraction bulge on the liquid-metal surface
+    vec3 pointerDir = normalize(vec3(uPointer.x * 0.85, uPointer.y * 0.85, 0.9));
+    float cursorInfluence = pow(max(dot(dir, pointerDir), 0.0), 3.0) * 0.095;
+
+    float d = waveField(dir, uTime) + cursorInfluence;
+    vDisplacement = d;
+
+    // Finite-difference smooth normal for true liquid-metal specular reflections
+    float eps = 0.035;
+    vec3 t1 = normalize(cross(dir, abs(dir.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
+    vec3 t2 = normalize(cross(dir, t1));
+    vec3 p0 = dir * (1.0 + d);
+    vec3 p1 = normalize(dir + t1 * eps) * (1.0 + waveField(normalize(dir + t1 * eps), uTime));
+    vec3 p2 = normalize(dir + t2 * eps) * (1.0 + waveField(normalize(dir + t2 * eps), uTime));
+    vec3 displacedNormal = normalize(cross(p1 - p0, p2 - p0));
+    if (dot(displacedNormal, dir) < 0.0) displacedNormal = -displacedNormal;
+
+    vec4 worldPos = modelMatrix * vec4(p0 * length(position), 1.0);
+    vNormalWorld = normalize(mat3(modelMatrix) * displacedNormal);
     vViewDir = normalize(cameraPosition - worldPos.xyz);
+
     gl_Position = projectionMatrix * viewMatrix * worldPos;
   }
 `;
 
-const SCULPT_FRAGMENT_SHADER = /* glsl */ `
+const LIQUID_CORE_FRAGMENT = /* glsl */ `
   uniform float uTime;
   uniform vec3 uCoreColor;
   uniform vec3 uPrimaryColor;
+  uniform vec3 uSecondaryColor;
   uniform vec3 uHighlightColor;
   uniform float uIsLight;
 
   varying vec3 vNormalWorld;
   varying vec3 vViewDir;
+  varying float vDisplacement;
   varying vec3 vLocalPos;
 
   void main() {
     vec3 N = normalize(vNormalWorld);
     vec3 V = normalize(vViewDir);
+    vec3 R = reflect(-V, N);
 
-    float fresnel = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 2.3);
-    float keyLight = 0.3 + 0.7 * clamp(dot(N, normalize(vec3(0.5, 0.8, 0.6))), 0.0, 1.0);
-    float rimBack = pow(clamp(dot(N, normalize(vec3(-0.65, -0.3, 0.45))), 0.0, 1.0), 2.0);
+    // Three-point photographic studio lighting + procedural HDRI softbox reflections
+    vec3 LKey = normalize(vec3(0.58, 0.82, 0.64));
+    vec3 LFill = normalize(vec3(-0.74, -0.35, 0.45));
+    vec3 HKey = normalize(LKey + V);
 
-    float sheen = smoothstep(
-      0.74,
-      0.995,
-      sin(vLocalPos.y * 4.4 - uTime * 1.45 + vLocalPos.x * 3.1)
-    ) * 0.52;
+    float diffKey = clamp(dot(N, LKey), 0.0, 1.0);
+    float diffFill = clamp(dot(N, LFill), 0.0, 1.0);
+    float specPin = pow(clamp(dot(N, HKey), 0.0, 1.0), 72.0);
+    float specCoat = pow(clamp(dot(N, HKey), 0.0, 1.0), 16.0);
+    float fresnel = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 2.8);
 
-    vec3 col = mix(uCoreColor * keyLight, uPrimaryColor, clamp(fresnel * 0.85 + rimBack * 0.35, 0.0, 1.0));
-    col += uHighlightColor * (sheen + fresnel * 0.34);
+    // Procedural studio softbox reflection bands curving over the liquid-metal surface
+    float envBand1 = smoothstep(0.58, 0.94, R.y * 0.65 + R.x * 0.45);
+    float envBand2 = pow(clamp(sin(R.y * 5.2 + R.x * 2.6 - uTime * 0.45) * 0.5 + 0.5, 0.0, 1.0), 6.0);
+    float caustic = smoothstep(0.72, 0.98, sin(vDisplacement * 26.0 - uTime * 0.9)) * 0.28;
 
-    float alpha = mix(0.82, 0.64, uIsLight) * clamp(0.72 + fresnel * 0.28, 0.0, 1.0);
+    // Deep obsidian/emerald interior shadow for luxury chiaroscuro contrast (zero muddy mid-tones)
+    vec3 deepInterior = mix(uCoreColor * 0.22, uCoreColor * 0.72, uIsLight);
+    vec3 litMetal = mix(deepInterior, uPrimaryColor, pow(diffKey, 1.45) * 0.62 + specCoat * 0.38);
+    litMetal = mix(litMetal, uSecondaryColor, diffFill * 0.34);
+
+    vec3 rimCol = mix(uPrimaryColor, uHighlightColor, clamp(fresnel * 0.75 + envBand1 * 0.4, 0.0, 1.0));
+    vec3 col = mix(litMetal, rimCol, clamp(fresnel * 0.88 + envBand2 * 0.32 + caustic, 0.0, 1.0));
+    col += uHighlightColor * (specPin * 1.15 + envBand1 * 0.36 + fresnel * 0.22);
+
+    float alpha = mix(0.94, 0.76, uIsLight);
     gl_FragColor = vec4(col, alpha);
   }
 `;
 
 /* -------------------------------------------------------------------------- */
-/*  3. Atmospheric Theme Particles with 3D Cursor Repulsion                   */
+/*  2. Soft Volumetric Aurora Horizon Ribbon (Zero harsh wireframe gridlines) */
 /* -------------------------------------------------------------------------- */
-const PARTICLE_VERTEX_SHADER = /* glsl */ `
+const AURORA_VERTEX = /* glsl */ `
+  uniform float uTime;
+  uniform vec2 uPointer;
+
+  varying vec2 vUv;
+  varying float vWave;
+
+  void main() {
+    vUv = uv;
+    vec3 pos = position;
+
+    float w1 = sin(pos.x * 0.36 + uTime * 0.48 + pos.y * 0.45) * 0.48;
+    float w2 = cos(pos.x * 0.62 - uTime * 0.34 + pos.y * 0.52) * 0.26;
+    float ripple = exp(-length(pos.xy - uPointer * vec2(5.5, 2.2)) * 0.45) * 0.28;
+
+    pos.z += w1 + w2 + ripple;
+    vWave = w1 + w2;
+
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+  }
+`;
+
+const AURORA_FRAGMENT = /* glsl */ `
+  uniform vec3 uPrimaryColor;
+  uniform vec3 uSecondaryColor;
+  uniform vec3 uHighlightColor;
+  uniform float uIsLight;
+
+  varying vec2 vUv;
+  varying float vWave;
+
+  void main() {
+    float band = smoothstep(-0.65, 0.72, vWave);
+    vec3 col = mix(uSecondaryColor, uPrimaryColor, band);
+    col = mix(col, uHighlightColor, smoothstep(0.35, 0.82, band) * 0.42);
+
+    // Smooth Gaussian falloff on all 4 edges — pure atmospheric glow, zero grid clutter
+    float fadeX = smoothstep(0.0, 0.26, vUv.x) * smoothstep(1.0, 0.74, vUv.x);
+    float fadeY = smoothstep(0.0, 0.34, vUv.y) * smoothstep(1.0, 0.58, vUv.y);
+    float coreBand = exp(-pow((vUv.y - 0.46) * 3.1, 2.0));
+
+    float alpha = fadeX * fadeY * coreBand * mix(0.28, 0.16, uIsLight);
+    gl_FragColor = vec4(col, alpha);
+  }
+`;
+
+/* -------------------------------------------------------------------------- */
+/*  3. Fine Starlight / Seasonal Atmospheric Motes (Restrained & Depth-Faded) */
+/* -------------------------------------------------------------------------- */
+const PARTICLE_VERTEX = /* glsl */ `
   attribute float aSeed;
   attribute float aScale;
 
@@ -192,47 +193,37 @@ const PARTICLE_VERTEX_SHADER = /* glsl */ `
     float t = uTime;
 
     if (uDriftMode < 0.5) {
-      // Sovereign embers
-      pos.y = mod(pos.y + t * (0.16 + aSeed * 0.18) + 3.6, 7.2) - 3.6;
-      pos.x += sin(t * 0.52 + aSeed * 6.2831) * 0.24;
-      pos.z += cos(t * 0.4 + aSeed * 6.2831) * 0.18;
+      pos.y = mod(pos.y + t * (0.12 + aSeed * 0.14) + 3.4, 6.8) - 3.4;
+      pos.x += sin(t * 0.42 + aSeed * 6.2831) * 0.18;
     } else if (uDriftMode < 1.5) {
-      // Winter crystalline snow
-      pos.y = 3.6 - mod(t * (0.24 + aSeed * 0.2) + aSeed * 7.2, 7.2);
-      pos.x += sin(t * 0.72 + aSeed * 12.56) * 0.34;
-      pos.z += cos(t * 0.48 + aSeed * 9.42) * 0.2;
+      pos.y = 3.4 - mod(t * (0.18 + aSeed * 0.16) + aSeed * 6.8, 6.8);
+      pos.x += sin(t * 0.58 + aSeed * 12.56) * 0.24;
     } else if (uDriftMode < 2.5) {
-      // Literary sunlit motes / petals
-      pos.x = mod(pos.x + t * (0.18 + aSeed * 0.14) + 6.5, 13.0) - 6.5;
-      pos.y = 3.6 - mod(t * (0.11 + aSeed * 0.11) + aSeed * 7.2, 7.2);
-      pos.z += sin(t * 0.55 + aSeed * 6.2831) * 0.22;
+      pos.x = mod(pos.x + t * (0.14 + aSeed * 0.1) + 6.0, 12.0) - 6.0;
+      pos.y = 3.4 - mod(t * (0.09 + aSeed * 0.09) + aSeed * 6.8, 6.8);
     } else if (uDriftMode < 3.5) {
-      // Murim jade / amber Qi spiral
-      float angle = t * (0.17 + aSeed * 0.13) + aSeed * 6.2831;
+      float angle = t * (0.14 + aSeed * 0.1) + aSeed * 6.2831;
       float rad = length(pos.xz);
       pos.x = cos(angle) * rad;
       pos.z = sin(angle) * rad;
-      pos.y = mod(pos.y + t * 0.15 + 3.6, 7.2) - 3.6;
     } else {
-      // Cyber aurora prism motes
-      pos.y += sin(t * 0.62 + pos.x * 0.65 + aSeed * 6.2831) * 0.28;
-      pos.x += cos(t * 0.38 + aSeed * 6.2831) * 0.18;
+      pos.y += sin(t * 0.5 + pos.x * 0.6 + aSeed * 6.2831) * 0.2;
     }
 
     vec3 toParticle = pos - uPointerWorld;
     float dist = length(toParticle);
-    float repel = smoothstep(2.3, 0.08, dist);
-    pos += normalize(toParticle + vec3(0.0001)) * repel * 0.62;
+    float repel = smoothstep(2.0, 0.08, dist);
+    pos += normalize(toParticle + vec3(0.0001)) * repel * 0.48;
 
-    vTwinkle = 0.52 + 0.48 * sin(t * (1.45 + aSeed * 1.75) + aSeed * 18.84);
+    vTwinkle = 0.48 + 0.52 * sin(t * (1.3 + aSeed * 1.5) + aSeed * 18.84);
 
     vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
-    gl_PointSize = clamp((17.0 * aScale * uPixelRatio) / max(-mvPosition.z, 1.2), 2.0, 22.0);
+    gl_PointSize = clamp((13.0 * aScale * uPixelRatio) / max(-mvPosition.z, 1.4), 1.5, 15.0);
     gl_Position = projectionMatrix * mvPosition;
   }
 `;
 
-const PARTICLE_FRAGMENT_SHADER = /* glsl */ `
+const PARTICLE_FRAGMENT = /* glsl */ `
   uniform vec3 uPrimaryColor;
   uniform vec3 uSecondaryColor;
   uniform float uIsLight;
@@ -245,32 +236,27 @@ const PARTICLE_FRAGMENT_SHADER = /* glsl */ `
     float d = length(uv);
     if (d > 0.5) discard;
 
-    float radial = smoothstep(0.5, 0.04, d);
-    float crossGlint =
-      (1.0 - smoothstep(0.0, 0.075, abs(uv.x))) * (1.0 - smoothstep(0.0, 0.36, abs(uv.y))) +
-      (1.0 - smoothstep(0.0, 0.075, abs(uv.y))) * (1.0 - smoothstep(0.0, 0.36, abs(uv.x)));
-
-    float intensity = clamp(radial * 0.8 + crossGlint * 0.42, 0.0, 1.0) * vTwinkle;
+    float radial = smoothstep(0.5, 0.02, d);
     vec3 col = mix(uPrimaryColor, uSecondaryColor, fract(vSeed * 3.7));
-    float alpha = intensity * mix(0.84, 0.56, uIsLight);
+    float alpha = pow(radial, 1.6) * vTwinkle * mix(0.68, 0.42, uIsLight);
 
     gl_FragColor = vec4(col, alpha);
   }
 `;
 
-const SHARD_COUNT = 16;
-const PARTICLE_COUNT = 240;
+const TICK_COUNT = 48;
+const PARTICLE_COUNT = 150;
 
 /**
- * MotionSites.ai × Awwwards × Three.js × Spline.design 3D Motion Stage
+ * Awwwards SOTD-Inspired Single-Centerpiece 3D Stage ("The Astral Codex Astrolabe")
  *
- * Powers the restored `vnrscans.com` (`/`) Front-Door Hero background:
- *  - Full-bleed custom-GLSL undulating 3D silk/topographic wave ribbon across the entire stage.
- *  - Sculpted Spline-style iridescent torus-knot + faceted crystal core + dual counter-rotating
- *    orbital rings + 16 instanced floating prism shards positioned gracefully in the hero depth field.
- *  - 240 theme-adaptive starlight/snow/ember/qi particles with 3D pointer repulsion.
+ * Follows the Awwwards 3D Single-Centerpiece + Spatial Framing architecture:
+ *  - One meticulously lit, smooth high-subdivision GLSL Liquid-Metal & Iridescent Core
+ *    framed cleanly inside the open center atrium between the left typography and right folios.
+ *  - Three concentric precision-machined celestial gimbal rings with 48 instanced degree ticks
+ *    and 3 luminous orbital pearls (zero unlit flat square diamonds or cluttered wireframes).
+ *  - Cursor-reactive raycast surface ripple + scroll-driven camera-on-rail depth glide.
  *  - Native `@splinetool/viewer` `.splinecode` / embed support when configured in Admin.
- *  - Zero per-frame React state updates; pauses `requestAnimationFrame` offscreen or when paused.
  */
 export function LandingThreeWaveStage({
   profile,
@@ -327,10 +313,8 @@ export function LandingThreeWaveStage({
 
   const playingRef = useRef(playing);
   playingRef.current = playing;
-
   const profileRef = useRef(profile);
   profileRef.current = profile;
-
   const onReadyRef = useRef(onReady);
   onReadyRef.current = onReady;
   const onFallbackRef = useRef(onFallback);
@@ -349,7 +333,7 @@ export function LandingThreeWaveStage({
       renderer = new THREE.WebGLRenderer({
         canvas,
         alpha: true,
-        antialias: window.innerWidth >= 768,
+        antialias: true,
         powerPreference: "high-performance",
         stencil: false,
         depth: true,
@@ -368,13 +352,13 @@ export function LandingThreeWaveStage({
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.12;
+    renderer.toneMappingExposure = 1.1;
 
     const scene = new THREE.Scene();
     const initialProf = profileRef.current;
 
-    const camera = new THREE.PerspectiveCamera(42, 16 / 9, 0.1, 48);
-    camera.position.set(0, 0.25, 8.6);
+    const camera = new THREE.PerspectiveCamera(38, 16 / 9, 0.1, 42);
+    camera.position.set(0, 0.08, 8.2);
 
     const disposables: Array<{ dispose: () => void }> = [];
     const track = <T extends { dispose: () => void }>(res: T): T => {
@@ -382,154 +366,160 @@ export function LandingThreeWaveStage({
       return res;
     };
 
-    // Lights for metallic rings & floating prism shards
+    // Photographic 3-point lighting for precision metallic gimbals
     const ambientLight = new THREE.AmbientLight(
       new THREE.Color(initialProf.ambientHex),
-      initialProf.mode === "light" ? 1.3 : 0.88
+      initialProf.mode === "light" ? 1.35 : 0.95
     );
     scene.add(ambientLight);
 
     const keyLight = new THREE.DirectionalLight(
       new THREE.Color(initialProf.ringPrimaryHex),
-      initialProf.mode === "light" ? 1.75 : 2.35
+      initialProf.mode === "light" ? 1.9 : 2.6
     );
-    keyLight.position.set(3.8, 4.6, 5.2);
+    keyLight.position.set(4.2, 5.0, 5.5);
     scene.add(keyLight);
 
     const rimLight = new THREE.PointLight(
       new THREE.Color(initialProf.coreEmissiveHex),
-      initialProf.mode === "light" ? 2.4 : 4.2,
-      18,
+      initialProf.mode === "light" ? 2.2 : 3.8,
+      16,
       1.6
     );
-    rimLight.position.set(1.2, 0.6, 3.2);
+    rimLight.position.set(-2.4, 1.4, 3.4);
     scene.add(rimLight);
 
-    // 1. Undulating 3D Silk / Topographic Wave Ribbon spanning the full hero stage
-    const ribbonSegX = isMobileInit ? 76 : 124;
-    const ribbonSegY = isMobileInit ? 44 : 68;
-    const ribbonGeo = track(new THREE.PlaneGeometry(23, 12.5, ribbonSegX, ribbonSegY));
-    const ribbonUniforms = {
+    // 1. Soft Volumetric Horizon Aurora Ribbon (clean atmospheric floor, zero wireframe clutter)
+    const auroraGeo = track(new THREE.PlaneGeometry(22, 9, isMobileInit ? 48 : 80, 32));
+    const auroraUniforms = {
       uTime: { value: 0 },
       uPointer: { value: new THREE.Vector2(0, 0) },
       uPrimaryColor: { value: new THREE.Color(initialProf.coreEmissiveHex) },
       uSecondaryColor: { value: new THREE.Color(initialProf.ringSecondaryHex) },
       uHighlightColor: { value: new THREE.Color(initialProf.ringPrimaryHex) },
-      uFogColor: { value: new THREE.Color(initialProf.fogHex) },
       uIsLight: { value: initialProf.mode === "light" ? 1.0 : 0.0 },
     };
-    const ribbonMat = track(
+    const auroraMat = track(
       new THREE.ShaderMaterial({
-        vertexShader: RIBBON_VERTEX_SHADER,
-        fragmentShader: RIBBON_FRAGMENT_SHADER,
-        uniforms: ribbonUniforms,
+        vertexShader: AURORA_VERTEX,
+        fragmentShader: AURORA_FRAGMENT,
+        uniforms: auroraUniforms,
         transparent: true,
         depthWrite: false,
-        side: THREE.DoubleSide,
       })
     );
-    const ribbonMesh = new THREE.Mesh(ribbonGeo, ribbonMat);
-    ribbonMesh.rotation.x = -1.04;
-    ribbonMesh.rotation.z = -0.14;
-    ribbonMesh.position.set(0.4, -1.35, -1.8);
-    scene.add(ribbonMesh);
+    const auroraMesh = new THREE.Mesh(auroraGeo, auroraMat);
+    auroraMesh.rotation.x = -1.12;
+    auroraMesh.position.set(0.2, -1.95, -2.0);
+    scene.add(auroraMesh);
 
-    // 2. Sculpted Spline/Awwwards Centerpiece Group (framed cleanly between copy & 4-cover mosaic)
-    const sculptureGroup = new THREE.Group();
-    scene.add(sculptureGroup);
+    // 2. Single Precision-Lit 3D Centerpiece Group ("The Astral Codex Astrolabe")
+    const astrolabeGroup = new THREE.Group();
+    scene.add(astrolabeGroup);
 
-    const sculptUniforms = {
+    const coreUniforms = {
       uTime: { value: 0 },
+      uPointer: { value: new THREE.Vector2(0, 0) },
       uCoreColor: { value: new THREE.Color(initialProf.coreHex) },
       uPrimaryColor: { value: new THREE.Color(initialProf.coreEmissiveHex) },
+      uSecondaryColor: { value: new THREE.Color(initialProf.ringSecondaryHex) },
       uHighlightColor: { value: new THREE.Color(initialProf.ringPrimaryHex) },
       uIsLight: { value: initialProf.mode === "light" ? 1.0 : 0.0 },
     };
-    const sculptMat = track(
+    const coreMat = track(
       new THREE.ShaderMaterial({
-        vertexShader: SCULPT_VERTEX_SHADER,
-        fragmentShader: SCULPT_FRAGMENT_SHADER,
-        uniforms: sculptUniforms,
+        vertexShader: LIQUID_CORE_VERTEX,
+        fragmentShader: LIQUID_CORE_FRAGMENT,
+        uniforms: coreUniforms,
         transparent: true,
       })
     );
+    const coreGeo = track(new THREE.IcosahedronGeometry(0.92, isMobileInit ? 4 : 5));
+    const coreMesh = new THREE.Mesh(coreGeo, coreMat);
+    astrolabeGroup.add(coreMesh);
 
-    // Smooth Spline-inspired TorusKnot ribbon sculpture + inner faceted crystal core
-    const knotGeo = track(
-      new THREE.TorusKnotGeometry(1.05, 0.24, isMobileInit ? 96 : 148, isMobileInit ? 16 : 24, 2, 3)
-    );
-    const knotMesh = new THREE.Mesh(knotGeo, sculptMat);
-    sculptureGroup.add(knotMesh);
-
-    const wireMat = track(
-      new THREE.MeshBasicMaterial({
+    // Inner glass halo shell
+    const shellMat = track(
+      new THREE.MeshPhysicalMaterial({
         color: new THREE.Color(initialProf.ringPrimaryHex),
-        wireframe: true,
+        emissive: new THREE.Color(initialProf.coreEmissiveHex),
+        emissiveIntensity: initialProf.mode === "light" ? 0.08 : 0.16,
+        roughness: 0.12,
+        metalness: 0.15,
         transparent: true,
-        opacity: initialProf.mode === "light" ? 0.16 : 0.22,
+        opacity: initialProf.mode === "light" ? 0.14 : 0.18,
       })
     );
-    const coreWireGeo = track(new THREE.IcosahedronGeometry(0.66, 1));
-    const coreWireMesh = new THREE.Mesh(coreWireGeo, wireMat);
-    sculptureGroup.add(coreWireMesh);
+    const shellGeo = track(new THREE.SphereGeometry(1.16, 40, 40));
+    const shellMesh = new THREE.Mesh(shellGeo, shellMat);
+    astrolabeGroup.add(shellMesh);
 
-    // Counter-rotating orbital precision rings
-    const outerRingMat = track(
+    // Three ultra-fine precision-machined gimbal rings + 48 equatorial degree ticks + 3 orbital pearls
+    const primaryRingMat = track(
       new THREE.MeshStandardMaterial({
         color: new THREE.Color(initialProf.ringPrimaryHex),
         emissive: new THREE.Color(initialProf.ringPrimaryHex),
-        emissiveIntensity: initialProf.mode === "light" ? 0.22 : 0.42,
-        metalness: 0.88,
-        roughness: 0.2,
+        emissiveIntensity: initialProf.mode === "light" ? 0.24 : 0.48,
+        metalness: 0.92,
+        roughness: 0.16,
       })
     );
-    const outerRingGeo = track(new THREE.TorusGeometry(2.12, 0.022, 16, 112));
-    const outerRing = new THREE.Mesh(outerRingGeo, outerRingMat);
-    outerRing.rotation.set(1.08, 0.34, 0.2);
-    sculptureGroup.add(outerRing);
-
-    const innerRingMat = track(
+    const secondaryRingMat = track(
       new THREE.MeshStandardMaterial({
         color: new THREE.Color(initialProf.ringSecondaryHex),
         emissive: new THREE.Color(initialProf.coreEmissiveHex),
         emissiveIntensity: initialProf.mode === "light" ? 0.18 : 0.36,
-        metalness: 0.84,
-        roughness: 0.24,
+        metalness: 0.88,
+        roughness: 0.2,
       })
     );
-    const innerRingGeo = track(new THREE.TorusGeometry(1.64, 0.018, 14, 96));
-    const innerRing = new THREE.Mesh(innerRingGeo, innerRingMat);
-    innerRing.rotation.set(-0.74, 0.62, -0.32);
-    sculptureGroup.add(innerRing);
 
-    // 16 Instanced Floating Glass/Metallic Prism Shards (1 draw call)
-    const shardGeo = track(new THREE.OctahedronGeometry(0.16, 0));
-    const shardMat = track(
-      new THREE.MeshStandardMaterial({
-        color: new THREE.Color(initialProf.folioSlabHex),
-        emissive: new THREE.Color(initialProf.folioEdgeHex),
-        emissiveIntensity: initialProf.mode === "light" ? 0.2 : 0.44,
-        metalness: 0.78,
-        roughness: 0.22,
+    const ring1 = new THREE.Mesh(track(new THREE.TorusGeometry(1.52, 0.015, 16, 128)), primaryRingMat);
+    ring1.rotation.set(1.12, 0.28, 0.15);
+    astrolabeGroup.add(ring1);
+
+    const ring2 = new THREE.Mesh(track(new THREE.TorusGeometry(1.88, 0.013, 16, 140)), secondaryRingMat);
+    ring2.rotation.set(-0.68, 0.54, -0.24);
+    astrolabeGroup.add(ring2);
+
+    const ring3Group = new THREE.Group();
+    ring3Group.rotation.set(1.24, -0.22, 0.08);
+    astrolabeGroup.add(ring3Group);
+
+    const ring3 = new THREE.Mesh(track(new THREE.TorusGeometry(2.24, 0.011, 14, 148)), primaryRingMat);
+    ring3Group.add(ring3);
+
+    // 48 precision-machined vernier ticks locked around Ring 3 (1 instanced draw call)
+    const tickGeo = track(new THREE.BoxGeometry(0.012, 0.075, 0.012));
+    const tickInstanced = new THREE.InstancedMesh(tickGeo, primaryRingMat, TICK_COUNT);
+    const tickDummy = new THREE.Object3D();
+    for (let i = 0; i < TICK_COUNT; i++) {
+      const a = (i / TICK_COUNT) * Math.PI * 2;
+      const r = 2.24;
+      tickDummy.position.set(Math.cos(a) * r, Math.sin(a) * r, 0);
+      tickDummy.rotation.set(0, 0, a + Math.PI / 2);
+      tickDummy.scale.set(1, i % 4 === 0 ? 1.55 : 0.85, 1);
+      tickDummy.updateMatrix();
+      tickInstanced.setMatrixAt(i, tickDummy.matrix);
+    }
+    tickInstanced.instanceMatrix.needsUpdate = true;
+    ring3Group.add(tickInstanced);
+
+    // 3 Smooth Luminous Orbital Pearls gliding along the gimbal tracks
+    const pearlGeo = track(new THREE.SphereGeometry(0.052, 20, 20));
+    const pearlMat = track(
+      new THREE.MeshBasicMaterial({
+        color: new THREE.Color(initialProf.particleHex),
       })
     );
-    const shardInstanced = new THREE.InstancedMesh(shardGeo, shardMat, SHARD_COUNT);
-    scene.add(shardInstanced);
+    const pearl1 = new THREE.Mesh(pearlGeo, pearlMat);
+    const pearl2 = new THREE.Mesh(pearlGeo, pearlMat);
+    const pearl3 = new THREE.Mesh(pearlGeo, pearlMat);
+    ring1.add(pearl1);
+    ring2.add(pearl2);
+    ring3.add(pearl3);
 
-    const shardSeeds = Array.from({ length: SHARD_COUNT }, (_, idx) => {
-      const angle = (idx / SHARD_COUNT) * Math.PI * 2;
-      const radius = 2.6 + (idx % 4) * 0.85;
-      return {
-        angle,
-        radius,
-        yBase: ((idx % 5) - 2) * 0.65,
-        zOffset: -0.6 - (idx % 3) * 0.8,
-        scale: 0.65 + (idx % 4) * 0.24,
-        phase: idx * 0.85,
-      };
-    });
-
-    // 3. 240 Custom-Shader Depth-of-Field Atmospheric Motes
+    // 3. 150 Fine Depth-Faded Starlight / Seasonal Atmospheric Motes
     const particlePositions = new Float32Array(PARTICLE_COUNT * 3);
     const particleSeeds = new Float32Array(PARTICLE_COUNT);
     const particleScales = new Float32Array(PARTICLE_COUNT);
@@ -538,11 +528,11 @@ export function LandingThreeWaveStage({
       const s1 = ((i * 73 + 19) % 997) / 997;
       const s2 = ((i * 151 + 43) % 991) / 991;
       const s3 = ((i * 271 + 89) % 983) / 983;
-      particlePositions[i * 3] = (s1 - 0.5) * 14.0;
-      particlePositions[i * 3 + 1] = (s2 - 0.5) * 7.2;
-      particlePositions[i * 3 + 2] = (s3 - 0.5) * 6.5 - 0.8;
+      particlePositions[i * 3] = (s1 - 0.5) * 14.5;
+      particlePositions[i * 3 + 1] = (s2 - 0.5) * 6.8;
+      particlePositions[i * 3 + 2] = (s3 - 0.5) * 5.6 - 1.0;
       particleSeeds[i] = s1;
-      particleScales[i] = 0.58 + s2 * 0.95;
+      particleScales[i] = 0.55 + s2 * 0.85;
     }
 
     const particleGeo = track(new THREE.BufferGeometry());
@@ -562,8 +552,8 @@ export function LandingThreeWaveStage({
 
     const particleMat = track(
       new THREE.ShaderMaterial({
-        vertexShader: PARTICLE_VERTEX_SHADER,
-        fragmentShader: PARTICLE_FRAGMENT_SHADER,
+        vertexShader: PARTICLE_VERTEX,
+        fragmentShader: PARTICLE_FRAGMENT,
         uniforms: particleUniforms,
         transparent: true,
         depthWrite: false,
@@ -573,16 +563,14 @@ export function LandingThreeWaveStage({
     const particlePoints = new THREE.Points(particleGeo, particleMat);
     scene.add(particlePoints);
 
-    // Responsive Layout Framing: places the sculpture visibly in the center-right negative space
-    let viewportAspect = 1.6;
+    // Spatial Framing: Centerpiece sits cleanly in the open Center Atrium (never behind left copy!)
     const syncViewportLayout = () => {
       if (!renderer || !container) return;
       const rect = container.getBoundingClientRect();
       const width = Math.max(1, Math.floor(rect.width));
       const height = Math.max(1, Math.floor(rect.height));
-      viewportAspect = width / height;
 
-      camera.aspect = viewportAspect;
+      camera.aspect = width / height;
       camera.updateProjectionMatrix();
       renderer.setSize(width, height, false);
 
@@ -591,18 +579,15 @@ export function LandingThreeWaveStage({
       particleUniforms.uPixelRatio.value = dpr;
 
       if (width < 768) {
-        sculptureGroup.position.set(0.0, 1.05, -0.8);
-        sculptureGroup.scale.setScalar(0.76);
-        ribbonMesh.position.set(0.0, -1.15, -1.6);
+        astrolabeGroup.position.set(0.65, 1.35, -0.9);
+        astrolabeGroup.scale.setScalar(0.68);
       } else if (width < 1024) {
-        sculptureGroup.position.set(0.95, 0.35, -0.5);
-        sculptureGroup.scale.setScalar(0.88);
-        ribbonMesh.position.set(0.25, -1.25, -1.7);
+        astrolabeGroup.position.set(0.55, 0.35, -0.6);
+        astrolabeGroup.scale.setScalar(0.84);
       } else {
-        // Desktop: gleams clearly in the center-right atrium between headline & 4-cover mosaic
-        sculptureGroup.position.set(0.85, 0.32, -0.35);
-        sculptureGroup.scale.setScalar(0.98);
-        ribbonMesh.position.set(0.4, -1.35, -1.8);
+        // Desktop 1024..1920+: framed dead-center in the open architectural bay between Left Copy & Right Folios
+        astrolabeGroup.position.set(0.22, 0.22, -0.35);
+        astrolabeGroup.scale.setScalar(0.96);
       }
     };
 
@@ -613,9 +598,11 @@ export function LandingThreeWaveStage({
     });
     resizeObserver.observe(container);
 
-    // Pointer-reactive parallax & 3D wave ripple (zero React state updates)
+    // Pointer + Scroll Camera-on-Rail state (zero React re-renders)
     const pointerTarget = { x: 0, y: 0, active: false };
     const pointerSmooth = { x: 0, y: 0 };
+    let scrollProgressTarget = 0;
+    let scrollProgressSmooth = 0;
 
     const handlePointerMove = (e: PointerEvent) => {
       const rect = container.getBoundingClientRect();
@@ -634,20 +621,22 @@ export function LandingThreeWaveStage({
       pointerTarget.active = true;
     };
 
-    window.addEventListener("pointermove", handlePointerMove, { passive: true });
+    const handleScroll = () => {
+      const rect = container.getBoundingClientRect();
+      if (rect.height <= 0) return;
+      scrollProgressTarget = Math.max(0, Math.min(1, -rect.top / rect.height));
+    };
 
-    // Scratch colors for zero-GC theme morphing across all 19 themes
+    window.addEventListener("pointermove", handlePointerMove, { passive: true });
+    window.addEventListener("scroll", handleScroll, { passive: true });
+
     const targetCore = new THREE.Color();
     const targetEmissive = new THREE.Color();
     const targetRingPrimary = new THREE.Color();
     const targetRingSecondary = new THREE.Color();
-    const targetFolioSlab = new THREE.Color();
-    const targetFolioEdge = new THREE.Color();
     const targetParticleA = new THREE.Color();
     const targetParticleB = new THREE.Color();
     const targetAmbient = new THREE.Color();
-    const targetFog = new THREE.Color();
-    const dummy = new THREE.Object3D();
 
     let elapsedSec = 0;
     let lastTimestamp = performance.now();
@@ -670,29 +659,26 @@ export function LandingThreeWaveStage({
       targetEmissive.set(prof.coreEmissiveHex);
       targetRingPrimary.set(prof.ringPrimaryHex);
       targetRingSecondary.set(prof.ringSecondaryHex);
-      targetFolioSlab.set(prof.folioSlabHex);
-      targetFolioEdge.set(prof.folioEdgeHex);
       targetParticleA.set(prof.particleHex);
       targetParticleB.set(prof.particleSecondaryHex);
       targetAmbient.set(prof.ambientHex);
-      targetFog.set(prof.fogHex);
 
-      ribbonUniforms.uPrimaryColor.value.lerp(targetEmissive, colorLerp);
-      ribbonUniforms.uSecondaryColor.value.lerp(targetRingSecondary, colorLerp);
-      ribbonUniforms.uHighlightColor.value.lerp(targetRingPrimary, colorLerp);
-      ribbonUniforms.uFogColor.value.lerp(targetFog, colorLerp);
+      auroraUniforms.uPrimaryColor.value.lerp(targetEmissive, colorLerp);
+      auroraUniforms.uSecondaryColor.value.lerp(targetRingSecondary, colorLerp);
+      auroraUniforms.uHighlightColor.value.lerp(targetRingPrimary, colorLerp);
 
-      sculptUniforms.uCoreColor.value.lerp(targetCore, colorLerp);
-      sculptUniforms.uPrimaryColor.value.lerp(targetEmissive, colorLerp);
-      sculptUniforms.uHighlightColor.value.lerp(targetRingPrimary, colorLerp);
+      coreUniforms.uCoreColor.value.lerp(targetCore, colorLerp);
+      coreUniforms.uPrimaryColor.value.lerp(targetEmissive, colorLerp);
+      coreUniforms.uSecondaryColor.value.lerp(targetRingSecondary, colorLerp);
+      coreUniforms.uHighlightColor.value.lerp(targetRingPrimary, colorLerp);
 
-      wireMat.color.lerp(targetRingPrimary, colorLerp);
-      outerRingMat.color.lerp(targetRingPrimary, colorLerp);
-      outerRingMat.emissive.lerp(targetRingPrimary, colorLerp);
-      innerRingMat.color.lerp(targetRingSecondary, colorLerp);
-      innerRingMat.emissive.lerp(targetEmissive, colorLerp);
-      shardMat.color.lerp(targetFolioSlab, colorLerp);
-      shardMat.emissive.lerp(targetFolioEdge, colorLerp);
+      shellMat.color.lerp(targetRingPrimary, colorLerp);
+      shellMat.emissive.lerp(targetEmissive, colorLerp);
+      primaryRingMat.color.lerp(targetRingPrimary, colorLerp);
+      primaryRingMat.emissive.lerp(targetRingPrimary, colorLerp);
+      secondaryRingMat.color.lerp(targetRingSecondary, colorLerp);
+      secondaryRingMat.emissive.lerp(targetEmissive, colorLerp);
+      pearlMat.color.lerp(targetParticleA, colorLerp);
 
       particleUniforms.uPrimaryColor.value.lerp(targetParticleA, colorLerp);
       particleUniforms.uSecondaryColor.value.lerp(targetParticleB, colorLerp);
@@ -704,9 +690,9 @@ export function LandingThreeWaveStage({
 
       const targetIsLight = prof.mode === "light" ? 1.0 : 0.0;
       const nextLightVal =
-        ribbonUniforms.uIsLight.value + (targetIsLight - ribbonUniforms.uIsLight.value) * colorLerp;
-      ribbonUniforms.uIsLight.value = nextLightVal;
-      sculptUniforms.uIsLight.value = nextLightVal;
+        coreUniforms.uIsLight.value + (targetIsLight - coreUniforms.uIsLight.value) * colorLerp;
+      coreUniforms.uIsLight.value = nextLightVal;
+      auroraUniforms.uIsLight.value = nextLightVal;
       particleUniforms.uIsLight.value = nextLightVal;
 
       if (currentBlendingMode !== prof.mode) {
@@ -716,62 +702,53 @@ export function LandingThreeWaveStage({
         particleMat.needsUpdate = true;
       }
 
-      // Smooth damped pointer inertia
-      const pLerp = Math.min(1, dt * 4.0);
+      // Smooth damped pointer + scroll camera-on-rail choreography
+      const pLerp = Math.min(1, dt * 4.2);
       const goalX = pointerTarget.active ? pointerTarget.x : 0;
       const goalY = pointerTarget.active ? pointerTarget.y : 0;
       pointerSmooth.x += (goalX - pointerSmooth.x) * pLerp;
       pointerSmooth.y += (goalY - pointerSmooth.y) * pLerp;
+      scrollProgressSmooth += (scrollProgressTarget - scrollProgressSmooth) * pLerp;
 
-      camera.position.x = pointerSmooth.x * 0.42;
-      camera.position.y = 0.25 + pointerSmooth.y * 0.26;
-      camera.lookAt(0.25, 0.0, -0.8);
+      camera.position.x = pointerSmooth.x * 0.36;
+      camera.position.y = 0.08 + pointerSmooth.y * 0.22 - scrollProgressSmooth * 0.35;
+      camera.position.z = 8.2 - scrollProgressSmooth * 0.65;
+      camera.lookAt(0.18, 0.06, -0.4);
 
-      ribbonUniforms.uTime.value = elapsedSec;
-      ribbonUniforms.uPointer.value.set(pointerSmooth.x, pointerSmooth.y);
-      sculptUniforms.uTime.value = elapsedSec;
+      coreUniforms.uTime.value = elapsedSec;
+      coreUniforms.uPointer.value.set(pointerSmooth.x, pointerSmooth.y);
+      auroraUniforms.uTime.value = elapsedSec;
+      auroraUniforms.uPointer.value.set(pointerSmooth.x, pointerSmooth.y);
       particleUniforms.uTime.value = elapsedSec;
 
       if (pointerTarget.active) {
         particleUniforms.uPointerWorld.value.set(
-          pointerSmooth.x * 5.2,
-          pointerSmooth.y * 3.0,
-          0.4
+          pointerSmooth.x * 4.8,
+          pointerSmooth.y * 2.8,
+          0.3
         );
       } else {
         particleUniforms.uPointerWorld.value.set(99, 99, 99);
       }
 
-      // Sculpted TorusKnot + Crystal Core + Gyroscope Rings motion
       const speed = prof.ringSpeed;
-      knotMesh.rotation.y = elapsedSec * 0.28 * speed + pointerSmooth.x * 0.35;
-      knotMesh.rotation.x = Math.sin(elapsedSec * 0.42) * 0.22 - pointerSmooth.y * 0.25;
-      coreWireMesh.rotation.y = -elapsedSec * 0.44 * speed;
-      coreWireMesh.rotation.z = elapsedSec * 0.24 * speed;
+      coreMesh.rotation.y = elapsedSec * 0.22 * speed + pointerSmooth.x * 0.42;
+      coreMesh.rotation.x = Math.sin(elapsedSec * 0.35) * 0.16 - pointerSmooth.y * 0.32;
 
-      outerRing.rotation.z = elapsedSec * 0.22 * speed;
-      outerRing.rotation.y = 0.34 + Math.sin(elapsedSec * 0.3) * 0.14;
-      innerRing.rotation.z = -elapsedSec * 0.31 * speed;
-      innerRing.rotation.x = -0.74 + Math.cos(elapsedSec * 0.36) * 0.15;
+      ring1.rotation.z = elapsedSec * 0.26 * speed;
+      ring1.rotation.y = 0.28 + pointerSmooth.x * 0.22;
+      ring2.rotation.z = -elapsedSec * 0.19 * speed;
+      ring2.rotation.x = -0.68 + pointerSmooth.y * 0.18;
+      ring3Group.rotation.z = elapsedSec * 0.12 * speed;
+      ring3Group.rotation.y = -0.22 + Math.sin(elapsedSec * 0.24) * 0.12;
 
-      // Floating prism shards orbiting through the atrium
-      for (let i = 0; i < SHARD_COUNT; i++) {
-        const seed = shardSeeds[i];
-        const a = seed.angle + elapsedSec * 0.11 * speed;
-        const x = Math.cos(a) * seed.radius + 0.6;
-        const z = Math.sin(a) * (seed.radius * 0.55) + seed.zOffset;
-        const y = seed.yBase + Math.sin(elapsedSec * 0.7 + seed.phase) * 0.24;
-        dummy.position.set(x, y, z);
-        dummy.rotation.set(
-          elapsedSec * 0.45 + seed.phase,
-          elapsedSec * 0.35 + seed.phase,
-          seed.phase * 0.5
-        );
-        dummy.scale.setScalar(seed.scale);
-        dummy.updateMatrix();
-        shardInstanced.setMatrixAt(i, dummy.matrix);
-      }
-      shardInstanced.instanceMatrix.needsUpdate = true;
+      // Orbiting pearls along each ring's circumference
+      const a1 = elapsedSec * 0.62 * speed;
+      pearl1.position.set(Math.cos(a1) * 1.52, Math.sin(a1) * 1.52, 0);
+      const a2 = -elapsedSec * 0.48 * speed + 2.1;
+      pearl2.position.set(Math.cos(a2) * 1.88, Math.sin(a2) * 1.88, 0);
+      const a3 = elapsedSec * 0.34 * speed + 4.2;
+      pearl3.position.set(Math.cos(a3) * 2.24, Math.sin(a3) * 2.24, 0);
 
       renderer.render(scene, camera);
 
@@ -790,7 +767,6 @@ export function LandingThreeWaveStage({
       }
     }
 
-    // Render crisp initial 3D frame immediately, then loop while playing === true
     renderSingleFrame(performance.now());
     if (playingRef.current) {
       rafId = window.requestAnimationFrame(tick);
@@ -808,6 +784,7 @@ export function LandingThreeWaveStage({
       if (rafId !== null) window.cancelAnimationFrame(rafId);
       resizeObserver.disconnect();
       window.removeEventListener("pointermove", handlePointerMove);
+      window.removeEventListener("scroll", handleScroll);
       for (const item of disposables) {
         try {
           item.dispose();
@@ -818,12 +795,6 @@ export function LandingThreeWaveStage({
       } catch {}
     };
   }, [useThreeEngine]);
-
-  // Repaint static frame immediately when theme changes while paused
-  const triggerStaticFrameRef = useRef(0);
-  useEffect(() => {
-    triggerStaticFrameRef.current += 1;
-  }, [profile.themeId]);
 
   if (classifiedSpline) {
     return (

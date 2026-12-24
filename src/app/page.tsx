@@ -232,42 +232,51 @@ export default async function RootLandingPage() {
         dangerouslySetInnerHTML={{ __html: safeJsonLd(faqLd) }}
       />
 
-      {/* ─── 1. Restored Editorial Front-Door Hero (268566b) + 3D Motion Backdrop ─── */}
-      <section className="relative overflow-hidden border-b border-[var(--border)] pt-8 pb-14 sm:pt-14 sm:pb-20">
+      {/* ─── 1. Awwwards 3-Zone Spatial Front-Door Hero + Interactive 3D Astrolabe Stage ─── */}
+      <section className="relative overflow-hidden border-b border-[var(--border)] pt-7 pb-10 sm:pt-12 sm:pb-14">
         <div aria-hidden="true" className="winter-bough" />
         <LandingMotionBackdrop />
 
-        <div className="container relative z-10 mx-auto max-w-6xl px-4 sm:px-6 lg:px-10 space-y-8">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
-            <div className="lg:col-span-7 space-y-5">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <div className="inline-flex items-center gap-2.5 rounded-full border border-[var(--border)] bg-[var(--surface-1)]/85 backdrop-blur-sm px-3.5 py-1.5 type-meta text-[var(--text-secondary)]">
-                  <BrandLogo size="xs" />
-                  <span className="font-medium text-foreground">{TEMPLATE_CONFIG.siteName}</span>
-                  <span aria-hidden="true" className="text-[var(--muted-foreground)]">
-                    ·
-                  </span>
-                  <span>Manhwa, Manga, Manhua &amp; Novels</span>
-                </div>
-                <LandingMotionToggle />
-              </div>
+        <div className="relative z-10 mx-auto w-full max-w-[1440px] px-4 sm:px-6 lg:px-12 space-y-8 lg:space-y-10">
+          {/* Top Stage Coordinate Bar: Identity on Left, WCAG 3D Motion Toggle on Far Right */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="inline-flex items-center gap-2.5 rounded-full border border-[var(--border)] bg-[var(--surface-1)]/85 backdrop-blur-sm px-3.5 py-1.5 type-meta text-[var(--text-secondary)]">
+              <BrandLogo size="xs" />
+              <span className="font-semibold text-foreground">{TEMPLATE_CONFIG.siteName}</span>
+              <span aria-hidden="true" className="text-[var(--muted-foreground)]">
+                ·
+              </span>
+              <span>Manhwa, Manga, Manhua &amp; Novels</span>
+            </div>
 
+            <LandingMotionToggle />
+          </div>
+
+          {/* 3-Zone Spatial Grid: Left Editorial Copy (5) · Open Center 3D Atrium (2) · Right 4-Cover Mosaic (5) */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-6 items-center min-h-[420px] xl:min-h-[460px]">
+            <div className="lg:col-span-5 space-y-5">
               <h1
-                className="type-hero text-foreground"
-                style={{ textWrap: "balance" }}
+                className="font-display font-bold tracking-[-0.02em] text-foreground leading-[1.06] hyphens-none max-w-[15ch]"
+                style={{
+                  fontSize: "clamp(2.2rem, 1.55rem + 2.1vw, 3.65rem)",
+                  textWrap: "balance",
+                }}
               >
-                High-resolution chapters, curated themes &amp; a living reader archive
+                High-resolution chapters &amp; a living reader archive.
               </h1>
 
-              <p className="type-body text-[var(--text-secondary)] max-w-xl">
-                Read vertical manhwa, manhua, manga, and light novels with instant chapter navigation, cloud-synced bookmarks and reading progress, 19 WCAG-verified color themes, and collectible profile decorations.
+              <p
+                className="type-body text-[var(--text-secondary)] max-w-[46ch]"
+                style={{ textWrap: "pretty" }}
+              >
+                Read vertical manhwa, manga, manhua, and light novels with zero-shift chapter pages, cloud-synced progress, 19 curated themes, and collectible profile regalia.
               </p>
 
-              <div className="pt-1 flex flex-wrap items-center gap-3">
+              <div className="pt-1 flex flex-wrap lg:flex-nowrap items-center gap-2.5">
                 <Link
                   href="/home"
                   data-christmas-cta="true"
-                  className="christmas-special-btn type-control inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-primary px-6 py-2.5 font-semibold text-primary-foreground transition-opacity hover:opacity-95 shadow-md"
+                  className="christmas-special-btn type-control inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-5 py-2.5 font-semibold text-primary-foreground transition-opacity hover:opacity-95 shadow-md whitespace-nowrap"
                 >
                   <BookOpen className="h-4 w-4" aria-hidden="true" />
                   <span>Open Reader Home</span>
@@ -276,70 +285,34 @@ export default async function RootLandingPage() {
 
                 <Link
                   href="/browse"
-                  className="type-control inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-1)]/88 backdrop-blur-sm px-5 py-2.5 font-semibold text-foreground hover:bg-[var(--surface-2)] transition-colors"
+                  className="type-control inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-1)]/88 backdrop-blur-sm px-4 py-2.5 font-semibold text-foreground hover:bg-[var(--surface-2)] transition-colors whitespace-nowrap"
                 >
-                  <span>Browse Full Catalog</span>
+                  <span>Browse Catalog</span>
                 </Link>
 
                 <Link
                   href="/leaderboard"
-                  className="type-control inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-1)]/88 backdrop-blur-sm px-4 py-2.5 font-medium text-[var(--text-secondary)] hover:text-foreground hover:bg-[var(--surface-2)] transition-colors"
+                  className="type-control inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-1)]/88 backdrop-blur-sm px-3.5 py-2.5 font-medium text-[var(--text-secondary)] hover:text-foreground hover:bg-[var(--surface-2)] transition-colors whitespace-nowrap"
                 >
                   <Trophy className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
                   <span>Leaderboards</span>
                 </Link>
               </div>
-
-              {/* Real Database Counts (Zero Fabricated Numbers, Aligned Tabular Numerals) */}
-              <dl className="pt-3 grid grid-cols-2 sm:grid-cols-4 gap-3">
-                {[
-                  {
-                    label: "Curated Series",
-                    value: stats.series.toLocaleString(),
-                    href: "/browse",
-                  },
-                  {
-                    label: "Published Chapters",
-                    value: stats.chapters.toLocaleString(),
-                    href: "/home",
-                  },
-                  {
-                    label: "Indexed Genres",
-                    value: stats.genres.toLocaleString(),
-                    href: "/tags",
-                  },
-                  {
-                    label: "Profile Collectibles",
-                    value: stats.cosmetics.toLocaleString(),
-                    href: "/collections",
-                  },
-                ].map((metric) => (
-                  <Link
-                    key={metric.label}
-                    href={metric.href}
-                    className="rounded-xl border border-[var(--border)] bg-[var(--surface-1)]/84 backdrop-blur-sm px-3.5 py-3 hover:bg-[var(--surface-2)] transition-colors"
-                  >
-                    <dd className="type-stat text-foreground">
-                      {metric.value}
-                    </dd>
-                    <dt className="type-meta text-[var(--muted-foreground)] mt-0.5">
-                      {metric.label}
-                    </dt>
-                  </Link>
-                ))}
-              </dl>
             </div>
 
-            {/* Right 4-Cover Live Archive Mosaic */}
+            {/* Dedicated Open Center Atrium on Desktop so the 3D Liquid-Metal Astrolabe gleams unobstructed */}
+            <div aria-hidden="true" className="hidden lg:block lg:col-span-2 pointer-events-none select-none min-h-[360px]" />
+
+            {/* Right 4-Cover Live Archive Folio Gallery */}
             <div className="lg:col-span-5">
               {heroCovers.length > 0 ? (
-                <div className="grid grid-cols-2 gap-3 sm:gap-3.5">
+                <div className="mx-auto lg:ml-auto lg:mr-0 max-w-[430px] grid grid-cols-2 gap-3 sm:gap-3.5">
                   {heroCovers.map((item, idx) => (
                     <Link
                       key={item.id}
                       href={`/title/${item.slug}`}
-                      className={`series-christmas-card group relative overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface-1)] aspect-[2/3] shadow-xl ${
-                        idx % 2 === 1 ? "sm:translate-y-4" : ""
+                      className={`series-christmas-card group relative overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] aspect-[2/3] shadow-xl transition-transform duration-300 ease-out hover:-translate-y-1 ${
+                        idx % 2 === 1 ? "sm:translate-y-3.5" : ""
                       }`}
                     >
                       <img
@@ -355,11 +328,18 @@ export default async function RootLandingPage() {
                       />
                       <div
                         aria-hidden="true"
-                        className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/88 via-black/45 to-transparent p-3 pt-10"
+                        className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/48 to-transparent p-3 pt-10"
                       >
-                        <span className="inline-block rounded bg-black/75 px-2 py-0.5 type-meta font-semibold capitalize text-white">
-                          {item.type}
-                        </span>
+                        <div className="flex items-center justify-between gap-1.5">
+                          <span className="inline-block rounded-md bg-black/75 px-2 py-0.5 type-meta font-semibold capitalize text-white">
+                            {item.type}
+                          </span>
+                          {item.chapter_count ? (
+                            <span className="font-mono type-meta tabular-nums text-white/80">
+                              {item.chapter_count} ch
+                            </span>
+                          ) : null}
+                        </div>
                         <p className="mt-1 line-clamp-1 type-card-title text-white">
                           {item.title}
                         </p>
@@ -368,7 +348,7 @@ export default async function RootLandingPage() {
                   ))}
                 </div>
               ) : (
-                <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-1)]/88 backdrop-blur-sm p-8 text-center space-y-3">
+                <div className="mx-auto lg:ml-auto lg:mr-0 max-w-[430px] rounded-2xl border border-[var(--border)] bg-[var(--surface-1)]/88 backdrop-blur-sm p-8 text-center space-y-3">
                   <BookOpen className="h-8 w-8 mx-auto text-[var(--accent-text)]" />
                   <p className="type-subheading text-foreground">
                     Catalog ready to explore
@@ -385,6 +365,55 @@ export default async function RootLandingPage() {
             </div>
           </div>
 
+          {/* Full-Width Architectural Telemetry Ledger Bar (Real Database Counts, Aligned Across Entire Stage) */}
+          <dl className="grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[var(--border)] rounded-2xl border border-[var(--border)] bg-[var(--surface-1)]/82 backdrop-blur-md overflow-hidden">
+            {[
+              {
+                index: "01",
+                label: "Curated Series",
+                value: stats.series.toLocaleString(),
+                href: "/browse",
+              },
+              {
+                index: "02",
+                label: "Published Chapters",
+                value: stats.chapters.toLocaleString(),
+                href: "/home",
+              },
+              {
+                index: "03",
+                label: "Indexed Genres",
+                value: stats.genres.toLocaleString(),
+                href: "/tags",
+              },
+              {
+                index: "04",
+                label: "Profile Collectibles",
+                value: stats.cosmetics.toLocaleString(),
+                href: "/collections",
+              },
+            ].map((metric) => (
+              <Link
+                key={metric.label}
+                href={metric.href}
+                className="group flex items-center justify-between gap-3 px-4 sm:px-6 py-3.5 sm:py-4 hover:bg-[var(--surface-2)]/75 transition-colors"
+              >
+                <div className="space-y-0.5 min-w-0">
+                  <dt className="type-meta text-[var(--muted-foreground)] truncate">
+                    {metric.label}
+                  </dt>
+                  <dd className="type-stat text-foreground">
+                    {metric.value}
+                  </dd>
+                </div>
+                <ArrowRight
+                  aria-hidden="true"
+                  className="h-4 w-4 shrink-0 text-[var(--muted-foreground)] transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-[var(--accent-text)]"
+                />
+              </Link>
+            ))}
+          </dl>
+
           {/* Live Winter Solstice & New Year 2027 Countdown + Preview Strip */}
           <LandingNewYearStrip />
         </div>
@@ -396,7 +425,7 @@ export default async function RootLandingPage() {
           className="border-b border-[var(--border)] py-12 sm:py-16"
           style={{ contentVisibility: "auto", containIntrinsicSize: "auto 420px" }}
         >
-          <div className="container mx-auto max-w-6xl px-4 sm:px-6 lg:px-10 space-y-6">
+          <div className="mx-auto w-full max-w-[1440px] px-4 sm:px-6 lg:px-12 space-y-6">
             <div className="flex items-end justify-between gap-4">
               <div>
                 <h2 className="type-section text-foreground">
@@ -423,7 +452,7 @@ export default async function RootLandingPage() {
                   <Link
                     key={ch.id}
                     href={`/title/${s.slug}/${cleanSlug}`}
-                    className="series-christmas-card group flex items-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] p-3 hover:bg-[var(--surface-2)] transition-colors"
+                    className="series-christmas-card group flex items-center gap-3.5 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] p-3 hover:bg-[var(--surface-2)] transition-colors"
                   >
                     <div className="h-16 w-12 shrink-0 overflow-hidden rounded-lg bg-[var(--surface-2)]">
                       {s.cover_url ? (
@@ -465,7 +494,7 @@ export default async function RootLandingPage() {
           className="border-b border-[var(--border)] py-12 sm:py-16"
           style={{ contentVisibility: "auto", containIntrinsicSize: "auto 520px" }}
         >
-          <div className="container mx-auto max-w-6xl px-4 sm:px-6 lg:px-10 space-y-6">
+          <div className="mx-auto w-full max-w-[1440px] px-4 sm:px-6 lg:px-12 space-y-6">
             <div className="flex items-end justify-between gap-4">
               <div>
                 <h2 className="type-section text-foreground">
@@ -484,7 +513,7 @@ export default async function RootLandingPage() {
               </Link>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3.5 sm:gap-4">
               {series.map((item) => {
                 const rating = item.rating_average ? Number(item.rating_average) : 0;
                 return (
@@ -506,18 +535,18 @@ export default async function RootLandingPage() {
                           className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
                         />
                       ) : null}
-                      <span className="absolute left-2 top-2 rounded bg-black/78 px-2 py-0.5 text-xs font-semibold capitalize text-white">
+                      <span className="absolute left-2 top-2 rounded bg-black/78 px-2 py-0.5 type-meta font-semibold capitalize text-white">
                         {item.type}
                       </span>
                       {rating > 0 && (
-                        <span className="absolute right-2 bottom-2 inline-flex items-center gap-1 rounded bg-black/82 px-2 py-0.5 text-xs font-mono font-semibold text-white tabular-nums">
+                        <span className="absolute right-2 bottom-2 inline-flex items-center gap-1 rounded bg-black/82 px-2 py-0.5 type-meta font-mono font-semibold text-white tabular-nums">
                           <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
                           {rating.toFixed(1)}
                         </span>
                       )}
                     </div>
-                    <div className="p-3">
-                      <h3 className="type-card-title line-clamp-2 text-foreground group-hover:text-[var(--accent-text)] transition-colors min-h-[2.6rem]">
+                    <div className="p-2.5 sm:p-3">
+                      <h3 className="type-card-title line-clamp-2 text-foreground group-hover:text-[var(--accent-text)] transition-colors min-h-[2.5rem]">
                         {item.title}
                       </h3>
                       <p className="type-meta mt-1 font-mono text-[var(--muted-foreground)] tabular-nums">
@@ -537,7 +566,7 @@ export default async function RootLandingPage() {
         className="border-b border-[var(--border)] py-12 sm:py-16"
         style={{ contentVisibility: "auto", containIntrinsicSize: "auto 380px" }}
       >
-        <div className="container mx-auto max-w-6xl px-4 sm:px-6 lg:px-10 space-y-6">
+        <div className="mx-auto w-full max-w-[1440px] px-4 sm:px-6 lg:px-12 space-y-6">
           <div>
             <h2 className="type-section text-foreground">
               Built for Everyday Readers
@@ -605,21 +634,13 @@ export default async function RootLandingPage() {
         </div>
       </section>
 
-      {/* ─── 5. FAQ Section ─── */}
+      {/* ─── 5. Editorial Split-Layout FAQ Section ─── */}
       <section
-        className="py-12 sm:py-16"
-        style={{ contentVisibility: "auto", containIntrinsicSize: "auto 480px" }}
+        aria-labelledby="faq-heading"
+        className="py-14 sm:py-20"
+        style={{ contentVisibility: "auto", containIntrinsicSize: "auto 540px" }}
       >
-        <div className="container mx-auto max-w-4xl px-4 sm:px-6">
-          <div className="mb-10 text-center">
-            <h2 className="type-section text-foreground">
-              Frequently Asked Questions
-            </h2>
-            <p className="type-body mt-1.5 text-[var(--muted-foreground)]">
-              Common questions about reading, accounts, and creator policies on{" "}
-              {TEMPLATE_CONFIG.siteName}.
-            </p>
-          </div>
+        <div className="mx-auto w-full max-w-[1440px] px-4 sm:px-6 lg:px-12">
           <LandingFaq />
         </div>
       </section>
