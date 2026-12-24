@@ -173,7 +173,7 @@ export function LeaderboardClient() {
         <RewardDialog
           locked
           title={"S" + season + " · " + piece.name}
-          image={"/cosmetics/regalia/p-" + piece.id + "-achievement_badge.svg"}
+          image={"/cosmetics/svg/p-" + piece.id + "-achievement_badge.svg?v=baroque2"}
           onClose={() => inspect(undefined)}
           action={
             <Link href={user ? "/profile?edition=" + piece.id : "/auth"}>
@@ -194,7 +194,7 @@ export function LeaderboardClient() {
             <img
               width="208"
               height="55"
-              src={"/cosmetics/regalia/p-" + piece.id + "-profile_frame-crest.svg"}
+              src={"/cosmetics/svg/p-" + piece.id + "-profile_frame-crest.svg?v=baroque2"}
               alt="Frame crest"
             />
             <SeasonInsignia edition={piece.id} label={"S" + season + " · #" + piece.rank} />
@@ -254,7 +254,7 @@ export function LeaderboardClient() {
             .map((e) => (
               <button key={e.id} onClick={() => inspect(e)}>
                 <img
-                  src={"/cosmetics/regalia/p-" + e.id + "-achievement_badge.svg"}
+                  src={"/cosmetics/svg/p-" + e.id + "-achievement_badge.svg?v=baroque2"}
                   alt=""
                   width="58"
                   height="58"

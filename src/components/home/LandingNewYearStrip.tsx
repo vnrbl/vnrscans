@@ -34,7 +34,7 @@ export function LandingNewYearStrip() {
     <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
       <div className="flex items-start sm:items-center gap-3.5">
         <img
-          src="/cosmetics/regalia/p-first-dawn-2027-achievement_badge.svg"
+          src="/cosmetics/svg/p-first-dawn-2027-achievement_badge.svg?v=baroque2"
           alt="First Dawn 2027 crest"
           width={48}
           height={48}

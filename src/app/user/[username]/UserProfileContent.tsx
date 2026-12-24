@@ -37,7 +37,6 @@ import {
   CosmeticTagChip,
   CosmeticTitleLine,
   ProfileFrameShell,
-  sceneFor,
   StaffRoleChip,
   IdentityName, AchievementBadgeMedallion,PresetTitle,
 } from "@/components/cosmetics/CosmeticArt";
@@ -546,7 +545,7 @@ export default function UserProfileContent({ username }: { username: string }) {
               />
             )
           ) : (
-            <img src={sceneFor(cosmeticsQ.data?.equipped)} className="h-full w-full object-cover" alt=""/>
+            <img src="/cosmetics/horizon.svg" className="h-full w-full object-cover" alt=""/>
           )}
 
           {/* Adjustable dim + bottom blend into surface-1 */}
