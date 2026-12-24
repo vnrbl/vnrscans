@@ -131,18 +131,24 @@ export function middleware(req: NextRequest) {
     return applyAdminSecurityHeaders(res);
   }
 
-  // 4. Public Host (/admin/** compatibility, security headers & optional subdomain redirect)
+  // 4. Public Host (/admin/** 307 cutover to admin.vnrscans.com, with ?rollback=1 emergency bypass)
   if (pathname === "/admin" || pathname.startsWith("/admin/")) {
-    // Optional production deep-link redirect when ADMIN_SUBDOMAIN_REDIRECT=true
+    const redirectFlag = process.env["ADMIN_SUBDOMAIN_REDIRECT"];
+    const redirectEnabled = redirectFlag === undefined ? true : redirectFlag === "true";
     const shouldRedirectToSubdomain =
-      process.env.ADMIN_SUBDOMAIN_REDIRECT === "true" &&
+      redirectEnabled &&
       !req.nextUrl.searchParams.has("rollback") &&
       /(^|\.)vnrscans\.com$/i.test(rawHost.split(":")[0]);
 
     if (shouldRedirectToSubdomain && isSafePathname(pathname)) {
       const cleanSubpath = normalizeAdminSubpath(`${pathname}${search}`);
-      const target = new URL(cleanSubpath, `https://${ADMIN_PRODUCTION_HOST}`);
-      return applyAdminSecurityHeaders(NextResponse.redirect(target, 307));
+      const [cleanPathOnly] = cleanSubpath.split("?");
+      if (isSafePathname(cleanPathOnly || "/")) {
+        const target = new URL(cleanSubpath, `https://${ADMIN_PRODUCTION_HOST}`);
+        if (target.host === ADMIN_PRODUCTION_HOST) {
+          return applyAdminSecurityHeaders(NextResponse.redirect(target, 307));
+        }
+      }
     }
 
     const requestHeaders = new Headers(req.headers);

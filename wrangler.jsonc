@@ -31,6 +31,7 @@
   ],
   "vars": {
     "NEXT_PUBLIC_SITE_URL": "https://vnrscans.com",
+    "ADMIN_SUBDOMAIN_REDIRECT": "true",
     "SUPABASE_URL": "https://rswxfmcpvvllnbzfmmdt.supabase.co",
     "NEXT_PUBLIC_SUPABASE_URL": "https://rswxfmcpvvllnbzfmmdt.supabase.co",
     "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_wKNKReu6eQbKj7_n84lmuA_miv_qYlr"

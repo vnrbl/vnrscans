@@ -262,6 +262,25 @@ export async function PATCH(
       snapshot: { chapter: current, pages: oldPages || [] },
     });
 
+    // Record native public.chapter_revisions snapshot row
+    try {
+      const { count: revCount } = await (
+        supabaseAdmin.from("chapter_revisions" as any) as any
+      )
+        .select("id", { count: "exact", head: true })
+        .eq("chapter_id", id);
+      await (supabaseAdmin.from("chapter_revisions" as any) as any).insert({
+        chapter_id: id,
+        series_id: current.series_id,
+        revision_number: (revCount ?? 0) + 1,
+        reason: "Page reorder/edit snapshot",
+        snapshot: { chapter: current, pages: oldPages || [] },
+        created_by: guard.auth.userId,
+      });
+    } catch {
+      // Safe fallback if chapter_revisions table is unavailable
+    }
+
     await supabaseAdmin.from("chapter_pages").delete().eq("chapter_id", id);
     if (body.pages.length > 0) {
       await supabaseAdmin.from("chapter_pages").insert(

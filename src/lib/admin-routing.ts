@@ -20,10 +20,15 @@ const LEGACY_SUBPATH_REDIRECTS: Record<string, string> = {
 export function normalizeAdminSubpath(rawPath: string): string {
   if (!rawPath) return "/";
   const [pathOnly, query = ""] = rawPath.split("?");
-  let clean = pathOnly.trim();
-  if (!clean.startsWith("/")) clean = `/${clean}`;
+  let clean = pathOnly.trim().replace(/\\/g, "/");
+  clean = `/${clean.replace(/^\/+/, "")}`;
   if (clean === "/admin") clean = "/";
-  else if (clean.startsWith("/admin/")) clean = clean.slice(6);
+  else if (clean.startsWith("/admin/")) {
+    clean = `/${clean.slice(6).replace(/^\/+/, "")}`;
+  }
+
+  // Collapse any duplicate slashes to prevent protocol-relative open redirects
+  clean = clean.replace(/\/{2,}/g, "/");
 
   if (clean.length > 1 && clean.endsWith("/")) {
     clean = clean.slice(0, -1);

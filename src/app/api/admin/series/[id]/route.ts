@@ -470,11 +470,47 @@ export async function PATCH(
 
   if (body?.cmsMeta && typeof body.cmsMeta === "object") {
     const existingMap = await loadAllSeriesCmsMetaMap();
+    const currentNativeMeta =
+      (current as any).cms_metadata &&
+      typeof (current as any).cms_metadata === "object" &&
+      !Array.isArray((current as any).cms_metadata)
+        ? ((current as any).cms_metadata as SeriesCmsExtendedMeta)
+        : {};
     const mergedMeta: SeriesCmsExtendedMeta = {
       ...(existingMap[current.id] || {}),
+      ...currentNativeMeta,
       ...(body.cmsMeta as SeriesCmsExtendedMeta),
     };
     await saveSeriesCmsMetaFallback(current.id, mergedMeta);
+
+    // Sync relational links into public.series_relations when provided
+    if (Array.isArray(mergedMeta.relations)) {
+      try {
+        await (supabaseAdmin.from("series_relations" as any) as any)
+          .delete()
+          .eq("source_series_id", current.id);
+        const validRelations = mergedMeta.relations.filter(
+          (r) =>
+            r &&
+            typeof r.targetSeriesId === "string" &&
+            r.targetSeriesId !== current.id &&
+            r.targetSeriesId.length > 0
+        );
+        if (validRelations.length > 0) {
+          await (supabaseAdmin.from("series_relations" as any) as any).upsert(
+            validRelations.map((r) => ({
+              source_series_id: current.id,
+              target_series_id: r.targetSeriesId,
+              relation_type: r.relationType || "shared_universe",
+              created_by: guard.auth.userId,
+            })),
+            { onConflict: "source_series_id,target_series_id,relation_type" }
+          );
+        }
+      } catch {
+        // Safe fallback if series_relations is unavailable
+      }
+    }
   }
 
   if (body?.reconcileCounter === true) {
@@ -483,9 +519,17 @@ export async function PATCH(
     invalidateAdminIntegrityCache();
   }
 
+  // Re-fetch authoritative updated_at & row_version after all sub-updates finish
+  const { data: latestRow } = await supabaseAdmin
+    .from("series")
+    .select("*")
+    .eq("id", current.id)
+    .maybeSingle();
+  const finalSeries = latestRow || updated;
+
   revalidatePublicReaderCache({ seriesSlug: current.slug });
-  if (updated.slug !== current.slug) {
-    revalidatePublicReaderCache({ seriesSlug: updated.slug });
+  if (finalSeries.slug !== current.slug) {
+    revalidatePublicReaderCache({ seriesSlug: finalSeries.slug });
   }
 
   await writeAdminAuditLog({
@@ -504,18 +548,18 @@ export async function PATCH(
       is_featured: current.is_featured,
     },
     next: {
-      title: updated.title,
-      slug: updated.slug,
-      status: updated.status,
-      type: updated.type,
-      is_hidden: updated.is_hidden,
-      is_featured: updated.is_featured,
+      title: finalSeries.title,
+      slug: finalSeries.slug,
+      status: finalSeries.status,
+      type: finalSeries.type,
+      is_hidden: finalSeries.is_hidden,
+      is_featured: finalSeries.is_featured,
     },
   });
 
   return adminJson({
-    series: updated,
-    updatedAt: updated.updated_at,
+    series: finalSeries,
+    updatedAt: finalSeries.updated_at,
   });
 }
 

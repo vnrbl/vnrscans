@@ -143,6 +143,39 @@ test("Phase 2 & 9: middleware rewrites admin.vnrscans.com, enforces noindex & pr
   const reEntryRes = middleware(reEntryReq);
   assert.equal(reEntryRes.status, 200);
   assert.equal(reEntryRes.headers.get("location"), null);
+
+  // 5. Legacy /admin/* cutover on vnrscans.com & www.vnrscans.com redirects 307 to admin.vnrscans.com
+  const legacyDeepReq = new NextRequest(
+    "https://www.vnrscans.com/admin/upload?series=solo-leveling",
+    { headers: { host: "www.vnrscans.com" } }
+  );
+  const legacyDeepRes = middleware(legacyDeepReq);
+  assert.equal(legacyDeepRes.status, 307);
+  assert.equal(
+    legacyDeepRes.headers.get("location"),
+    "https://admin.vnrscans.com/upload?series=solo-leveling"
+  );
+
+  // 6. Emergency ?rollback=1 query parameter bypasses 307 redirect cleanly
+  const rollbackReq = new NextRequest(
+    "https://vnrscans.com/admin/series?rollback=1",
+    { headers: { host: "vnrscans.com" } }
+  );
+  const rollbackRes = middleware(rollbackReq);
+  assert.equal(rollbackRes.status, 200);
+  assert.equal(rollbackRes.headers.get("location"), null);
+
+  // 7. Protocol-relative open-redirect attempt (/admin//evil.com) stays strictly pinned to admin.vnrscans.com
+  const openRedirectAttempt = new NextRequest(
+    "https://vnrscans.com/admin//evil.attacker.example/phish",
+    { headers: { host: "vnrscans.com" } }
+  );
+  const openRedirectRes = middleware(openRedirectAttempt);
+  assert.equal(openRedirectRes.status, 307);
+  assert.equal(
+    openRedirectRes.headers.get("location"),
+    "https://admin.vnrscans.com/evil.attacker.example/phish"
+  );
 });
 
 test("Phase 2 & 9: CORS / CSRF Origin allowlist accepts admin.vnrscans.com and rejects untrusted origins", () => {

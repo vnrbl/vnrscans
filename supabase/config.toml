@@ -1,1 +1,9 @@
 project_id = "rswxfmcpvvllnbzfmmdt"
+
+[auth]
+site_url = "https://vnrscans.com"
+additional_redirect_urls = [
+  "https://vnrscans.com/**",
+  "https://www.vnrscans.com/**",
+  "https://admin.vnrscans.com/**",
+]
