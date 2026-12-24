@@ -391,3 +391,110 @@ export function InlineSuccessNotice({ message }: { message: string }) {
     </div>
   );
 }
+
+export type AdminViewModeOption<T extends string> = {
+  id: T;
+  label: string;
+  title?: string;
+  icon: React.ComponentType<{ className?: string; "aria-hidden"?: boolean | "true" | "false" }>;
+};
+
+export function AdminViewModeToolbar<T extends string>({
+  ariaLabel,
+  ariaControls,
+  options,
+  value,
+  onChange,
+  size = "default",
+}: {
+  ariaLabel: string;
+  ariaControls?: string;
+  options: ReadonlyArray<AdminViewModeOption<T>>;
+  value: T;
+  onChange: (next: T) => void;
+  size?: "default" | "sm";
+}) {
+  const barRef = React.useRef<HTMLDivElement | null>(null);
+  const [nativeFocusGroup, setNativeFocusGroup] = React.useState(false);
+  const [focusedId, setFocusedId] = React.useState<T>(value);
+
+  useEffect(() => {
+    setFocusedId(value);
+  }, [value]);
+
+  useEffect(() => {
+    if (typeof HTMLElement !== "undefined" && "focusGroup" in HTMLElement.prototype) {
+      setNativeFocusGroup(true);
+    }
+  }, []);
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (nativeFocusGroup || !barRef.current) return;
+    const buttons = Array.from(
+      barRef.current.querySelectorAll<HTMLButtonElement>("button.adm-view-toggle")
+    );
+    if (buttons.length === 0) return;
+
+    const currentIdx = Math.max(
+      0,
+      buttons.findIndex((b) => b === document.activeElement)
+    );
+    const rtl =
+      typeof window !== "undefined" &&
+      window.getComputedStyle(barRef.current).direction === "rtl";
+
+    let nextIdx: number | null = null;
+    if (e.key === "ArrowRight") {
+      nextIdx = (currentIdx + (rtl ? -1 : 1) + buttons.length) % buttons.length;
+    } else if (e.key === "ArrowLeft") {
+      nextIdx = (currentIdx + (rtl ? 1 : -1) + buttons.length) % buttons.length;
+    } else if (e.key === "Home") {
+      nextIdx = 0;
+    } else if (e.key === "End") {
+      nextIdx = buttons.length - 1;
+    }
+
+    if (nextIdx !== null) {
+      e.preventDefault();
+      const nextOption = options[nextIdx];
+      if (nextOption) setFocusedId(nextOption.id);
+      buttons[nextIdx]?.focus();
+    }
+  };
+
+  return (
+    <div
+      ref={barRef}
+      role="toolbar"
+      aria-label={ariaLabel}
+      aria-controls={ariaControls}
+      onKeyDown={handleKeyDown}
+      {...({ focusgroup: "toolbar wrap" } as React.HTMLAttributes<HTMLDivElement>)}
+      className={`adm-view-toolbar ${size === "sm" ? "adm-view-toolbar-sm" : ""}`}
+    >
+      {options.map((opt) => {
+        const Icon = opt.icon;
+        const active = value === opt.id;
+        const isRovingStop = focusedId === opt.id;
+        return (
+          <button
+            key={opt.id}
+            type="button"
+            aria-pressed={active}
+            title={opt.title || `${opt.label} view`}
+            tabIndex={nativeFocusGroup ? undefined : isRovingStop ? 0 : -1}
+            onFocus={() => setFocusedId(opt.id)}
+            onClick={() => onChange(opt.id)}
+            className="adm-view-toggle"
+          >
+            <Icon
+              aria-hidden="true"
+              className={size === "sm" ? "h-3 w-3 shrink-0" : "h-3.5 w-3.5 shrink-0"}
+            />
+            <span>{opt.label}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}

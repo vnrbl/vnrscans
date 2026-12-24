@@ -22,6 +22,7 @@ export async function GET(req: Request) {
   const stage = (url.searchParams.get("stage") || "all").toLowerCase();
   const format = (url.searchParams.get("format") || "all").toLowerCase();
   const manifestFilter = (url.searchParams.get("manifest") || "all").toLowerCase();
+  const sort = (url.searchParams.get("sort") || "updated_desc").toLowerCase();
   const q = (url.searchParams.get("q") || "").trim().toLowerCase();
   const includeStaff = url.searchParams.get("includeStaff") === "1";
   const page = Math.max(1, Number(url.searchParams.get("page") || "1") || 1);
@@ -31,7 +32,7 @@ export async function GET(req: Request) {
   );
 
   let chQuery = (supabaseAdmin.from("chapters") as any).select(
-    "id, series_id, slug, chapter_number, chapter_type, title, status, workflow_stage, scheduled_at, scanlation_group, credits, view_count, is_sample, manifest_status, created_at, updated_at, series:series_id (id, title, slug, type, cover_url)"
+    "id, series_id, slug, chapter_number, volume_number, chapter_type, title, status, workflow_stage, scheduled_at, scanlation_group, credits, view_count, is_sample, manifest_status, created_at, updated_at, series:series_id (id, title, slug, type, cover_url)"
   );
 
   if (seriesId) chQuery = chQuery.eq("series_id", seriesId);
@@ -78,7 +79,11 @@ export async function GET(req: Request) {
       seriesCoverUrl: r.series?.cover_url || "",
       slug: r.slug,
       chapterNumber: Number(r.chapter_number),
-      chapterType: r.chapter_type,
+      volumeNumber:
+        r.volume_number !== null && r.volume_number !== undefined
+          ? Number(r.volume_number)
+          : null,
+      chapterType: r.chapter_type === "novel" ? "novel" : "comic",
       title: r.title || "",
       status: r.status,
       workflowStage:
@@ -125,21 +130,51 @@ export async function GET(req: Request) {
     );
   }
 
+  if (sort === "chapter_desc") {
+    items.sort(
+      (a: any, b: any) =>
+        b.chapterNumber - a.chapterNumber ||
+        a.seriesTitle.localeCompare(b.seriesTitle)
+    );
+  } else if (sort === "chapter_asc") {
+    items.sort(
+      (a: any, b: any) =>
+        a.chapterNumber - b.chapterNumber ||
+        a.seriesTitle.localeCompare(b.seriesTitle)
+    );
+  } else if (sort === "views_desc") {
+    items.sort(
+      (a: any, b: any) =>
+        b.viewCount - a.viewCount || b.chapterNumber - a.chapterNumber
+    );
+  } else if (sort === "series_asc") {
+    items.sort(
+      (a: any, b: any) =>
+        a.seriesTitle.localeCompare(b.seriesTitle) ||
+        b.chapterNumber - a.chapterNumber
+    );
+  }
+
   const totalItems = items.length;
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
   const safePage = Math.min(page, totalPages);
   const paged = items.slice((safePage - 1) * pageSize, safePage * pageSize);
 
-  // Count pages only for the paginated slice so queries stay fast
+  // Count pages & capture first page preview URL for the paginated slice so queries stay fast
   const sliceIds = paged.map((c: any) => c.id);
   const pageCountMap = new Map<string, number>();
+  const firstPageUrlMap = new Map<string, string>();
   if (sliceIds.length > 0) {
     const { data: pRows } = await supabaseAdmin
       .from("chapter_pages")
-      .select("chapter_id")
-      .in("chapter_id", sliceIds);
+      .select("chapter_id, page_number, image_url")
+      .in("chapter_id", sliceIds)
+      .order("page_number", { ascending: true });
     for (const p of pRows || []) {
       pageCountMap.set(p.chapter_id, (pageCountMap.get(p.chapter_id) || 0) + 1);
+      if (p.image_url && !firstPageUrlMap.has(p.chapter_id)) {
+        firstPageUrlMap.set(p.chapter_id, p.image_url);
+      }
     }
   }
 
@@ -185,6 +220,7 @@ export async function GET(req: Request) {
     items: paged.map((c: any) => ({
       ...c,
       pageCount: pageCountMap.get(c.id) || 0,
+      firstPageUrl: firstPageUrlMap.get(c.id) || "",
     })),
     ...(includeStaff ? { staffRoster } : {}),
   });

@@ -123,16 +123,21 @@ export async function GET(
     }));
   }
 
-  // Count pages per chapter
+  // Count pages per chapter + capture page 1 preview thumbnail
   const chapterIds = chapters.map((c) => c.id);
   const pageCountMap = new Map<string, number>();
+  const firstPageMap = new Map<string, string>();
   if (chapterIds.length > 0) {
     const { data: pageRows } = await supabaseAdmin
       .from("chapter_pages")
-      .select("chapter_id")
-      .in("chapter_id", chapterIds);
+      .select("chapter_id, page_number, image_url")
+      .in("chapter_id", chapterIds)
+      .order("page_number", { ascending: true });
     for (const p of pageRows || []) {
       pageCountMap.set(p.chapter_id, (pageCountMap.get(p.chapter_id) || 0) + 1);
+      if (!firstPageMap.has(p.chapter_id) && p.image_url) {
+        firstPageMap.set(p.chapter_id, p.image_url);
+      }
     }
   }
 
@@ -237,6 +242,7 @@ export async function GET(
       credits: ch.credits || {},
       viewCount: Number(ch.view_count || 0),
       pageCount: pageCountMap.get(ch.id) || 0,
+      firstPageUrl: firstPageMap.get(ch.id) || "",
       isSample: Boolean(ch.is_sample || ch.manifest_status === "sample"),
       manifestStatus:
         ch.manifest_status || (ch.is_sample ? "sample" : "verified"),

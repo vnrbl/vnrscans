@@ -8,9 +8,13 @@ import {
   ArrowDown,
   ArrowLeft,
   ArrowUp,
+  BookOpen,
   CheckCircle2,
   ExternalLink,
+  Grid2x2,
   ImagePlus,
+  LayoutGrid,
+  LayoutList,
   Loader2,
   Plus,
   RefreshCw,
@@ -24,6 +28,8 @@ import { adminHref, publicReaderHref } from "@/lib/admin-routing";
 import { SeriesOriginFlag } from "@/components/series/SeriesOriginFlag";
 import { SeriesMetadataImportDialog } from "@/components/admin/ComickMetadataImporter";
 import {
+  AdminViewModeToolbar,
+  type AdminViewModeOption,
   ConfirmDangerDialog,
   EmptyWorkspaceState,
   ErrorBanner,
@@ -31,6 +37,31 @@ import {
   StatusBadge,
   StickySaveBar,
 } from "@/components/admin/enterprise/AdminPrimitives";
+
+type SeriesChapterViewMode = "table" | "cover" | "tiles";
+
+const SERIES_CHAPTER_VIEW_MODES: ReadonlyArray<
+  AdminViewModeOption<SeriesChapterViewMode>
+> = [
+  {
+    id: "table",
+    label: "Table",
+    title: "Chapter manifest table",
+    icon: LayoutList,
+  },
+  {
+    id: "cover",
+    label: "Covers",
+    title: "2:3 chapter poster gallery",
+    icon: LayoutGrid,
+  },
+  {
+    id: "tiles",
+    label: "Tiles",
+    title: "Compact chapter preview tiles",
+    icon: Grid2x2,
+  },
+];
 
 type WorkspaceTab =
   | "overview"
@@ -132,6 +163,7 @@ type SeriesWorkspacePayload = {
     status: string;
     workflowStage: string;
     pageCount: number;
+    firstPageUrl?: string;
     viewCount: number;
     isSample: boolean;
     manifestStatus: string;
@@ -274,6 +306,8 @@ export default function AdminSeriesWorkspacePage() {
   const [uploadingCover, setUploadingCover] = useState(false);
   const [newCoverInput, setNewCoverInput] = useState("");
   const [chapterSearch, setChapterSearch] = useState("");
+  const [chapterViewMode, setChapterViewMode] =
+    useState<SeriesChapterViewMode>("table");
 
   const [newRelationTarget, setNewRelationTarget] = useState("");
   const [newRelationType, setNewRelationType] = useState<
@@ -287,8 +321,21 @@ export default function AdminSeriesWorkspacePage() {
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
-    if (typeof window !== "undefined") setHostname(window.location.hostname);
+    if (typeof window !== "undefined") {
+      setHostname(window.location.hostname);
+      const saved = window.localStorage.getItem("adm-series-workspace-ch-view");
+      if (saved === "table" || saved === "cover" || saved === "tiles") {
+        setChapterViewMode(saved);
+      }
+    }
   }, []);
+
+  const handleChangeChapterViewMode = (next: SeriesChapterViewMode) => {
+    setChapterViewMode(next);
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem("adm-series-workspace-ch-view", next);
+    }
+  };
 
   const loadWorkspace = useCallback(async () => {
     if (!seriesIdParam) return;
@@ -1422,7 +1469,7 @@ export default function AdminSeriesWorkspacePage() {
                     reader metadata.
                   </p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <input
                     type="search"
                     value={chapterSearch}
@@ -1430,6 +1477,13 @@ export default function AdminSeriesWorkspacePage() {
                     placeholder="Filter chapter # or title…"
                     aria-label="Filter chapters in series"
                     className="adm-input w-48"
+                  />
+                  <AdminViewModeToolbar
+                    ariaLabel="Series chapters view mode"
+                    options={SERIES_CHAPTER_VIEW_MODES}
+                    value={chapterViewMode}
+                    onChange={handleChangeChapterViewMode}
+                    size="sm"
                   />
                   <Link
                     href={`${adminHref("/admin/upload", hostname)}?seriesId=${encodeURIComponent(payload.series.id)}`}
@@ -1446,8 +1500,13 @@ export default function AdminSeriesWorkspacePage() {
                   title="No chapters found"
                   description="Upload chapters in Upload Studio to populate this series."
                 />
-              ) : (
-                <div className="adm-table-wrap max-h-[540px] overflow-y-auto">
+              ) : chapterViewMode === "table" ? (
+                <div
+                  role="region"
+                  aria-label="Series chapters table"
+                  tabIndex={0}
+                  className="adm-table-wrap max-h-[540px] overflow-y-auto"
+                >
                   <table className="adm-table">
                     <thead>
                       <tr>
@@ -1460,73 +1519,252 @@ export default function AdminSeriesWorkspacePage() {
                       </tr>
                     </thead>
                     <tbody>
-                      {filteredChapters.map((ch) => (
-                        <tr key={ch.id}>
-                          <td className="adm-tabular">
-                            <span className="font-semibold">
-                              Chapter {ch.chapterNumber}
-                            </span>
-                            {ch.title ? (
-                              <span className="adm-meta ml-2">
-                                · {ch.title}
-                              </span>
-                            ) : null}
-                          </td>
-                          <td>
-                            <StatusBadge
-                              tone={
-                                ch.status === "published"
-                                  ? "success"
-                                  : ch.status === "scheduled"
-                                    ? "info"
-                                    : "warning"
-                              }
-                            >
-                              {ch.status}
-                            </StatusBadge>
-                          </td>
-                          <td>
-                            {ch.isSample ? (
-                              <StatusBadge tone="warning">
-                                Sample Preview
+                      {filteredChapters.map((ch) => {
+                        const thumb =
+                          ch.firstPageUrl ||
+                          draft.coverUrl ||
+                          payload.series.cover_url ||
+                          "";
+                        return (
+                          <tr key={ch.id}>
+                            <td className="adm-tabular">
+                              <div className="flex items-center gap-2.5">
+                                {thumb ? (
+                                  <img
+                                    src={thumb}
+                                    alt=""
+                                    width={28}
+                                    height={40}
+                                    loading="lazy"
+                                    className="h-[40px] w-[28px] rounded object-cover border border-[var(--adm-border-subtle)] shrink-0 bg-[var(--adm-bg-elevated)]"
+                                  />
+                                ) : null}
+                                <div className="min-w-0">
+                                  <span className="font-semibold">
+                                    Chapter {ch.chapterNumber}
+                                  </span>
+                                  {ch.title &&
+                                  !/^chapter\s+\d+(?:\.\d+)?$/i.test(
+                                    ch.title.trim()
+                                  ) ? (
+                                    <span className="adm-meta ml-2">
+                                      · {ch.title}
+                                    </span>
+                                  ) : null}
+                                </div>
+                              </div>
+                            </td>
+                            <td>
+                              <StatusBadge
+                                tone={
+                                  ch.status === "published"
+                                    ? "success"
+                                    : ch.status === "scheduled"
+                                      ? "info"
+                                      : "warning"
+                                }
+                              >
+                                {ch.status}
                               </StatusBadge>
-                            ) : (
-                              <StatusBadge tone="success">Verified</StatusBadge>
-                            )}
-                          </td>
-                          <td className="adm-tabular adm-meta">
-                            {ch.chapterType === "novel"
-                              ? "Prose"
-                              : `${ch.pageCount}p`}
-                          </td>
-                          <td className="adm-tabular adm-meta">
-                            {ch.viewCount.toLocaleString()}
-                          </td>
-                          <td className="text-right">
-                            <div className="flex items-center justify-end gap-1.5">
-                              <Link
-                                href={`${adminHref("/admin/upload", hostname)}?seriesId=${encodeURIComponent(payload.series.id)}&chapter=${encodeURIComponent(String(ch.chapterNumber))}`}
-                                className="adm-btn adm-btn-secondary adm-btn-sm"
-                              >
-                                Replace
-                              </Link>
-                              <a
-                                href={publicReaderHref(
-                                  `/title/${draft.slug}/${ch.slug}`,
-                                  hostname
-                                )}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="adm-btn adm-btn-ghost adm-btn-sm"
-                              >
-                                Reader ↗
-                              </a>
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
+                            </td>
+                            <td>
+                              {ch.isSample ? (
+                                <StatusBadge tone="warning">
+                                  Sample Preview
+                                </StatusBadge>
+                              ) : (
+                                <StatusBadge tone="success">
+                                  Verified
+                                </StatusBadge>
+                              )}
+                            </td>
+                            <td className="adm-tabular adm-meta">
+                              {ch.chapterType === "novel"
+                                ? "Prose"
+                                : `${ch.pageCount}p`}
+                            </td>
+                            <td className="adm-tabular adm-meta">
+                              {ch.viewCount.toLocaleString()}
+                            </td>
+                            <td className="text-right">
+                              <div className="flex items-center justify-end gap-1.5">
+                                <Link
+                                  href={`${adminHref("/admin/upload", hostname)}?seriesId=${encodeURIComponent(payload.series.id)}&chapter=${encodeURIComponent(String(ch.chapterNumber))}`}
+                                  className="adm-btn adm-btn-secondary adm-btn-sm"
+                                >
+                                  Replace
+                                </Link>
+                                <a
+                                  href={publicReaderHref(
+                                    `/title/${draft.slug}/${ch.slug}`,
+                                    hostname
+                                  )}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="adm-btn adm-btn-ghost adm-btn-sm"
+                                >
+                                  Reader ↗
+                                </a>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
+                </div>
+              ) : chapterViewMode === "cover" ? (
+                <div className="grid gap-3 grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 max-h-[580px] overflow-y-auto pr-1">
+                  {filteredChapters.map((ch) => {
+                    const poster =
+                      ch.firstPageUrl ||
+                      draft.coverUrl ||
+                      payload.series.cover_url ||
+                      "";
+                    const cleanSub =
+                      ch.title &&
+                      !/^chapter\s+\d+(?:\.\d+)?$/i.test(ch.title.trim())
+                        ? ch.title.trim()
+                        : "";
+                    return (
+                      <article
+                        key={ch.id}
+                        className="adm-card overflow-hidden flex flex-col hover:border-[var(--adm-border-strong)] transition-colors"
+                      >
+                        <div className="relative aspect-[2/3] bg-[var(--adm-bg-elevated)] overflow-hidden">
+                          {poster ? (
+                            <img
+                              src={poster}
+                              alt={`Chapter ${ch.chapterNumber}`}
+                              loading="lazy"
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            <div className="h-full w-full grid place-items-center text-[var(--adm-text-muted)]">
+                              <BookOpen className="h-6 w-6" />
+                            </div>
+                          )}
+                          <span className="absolute top-2 right-2 rounded-md bg-black/80 border border-white/15 px-2 py-0.5 text-[11.5px] font-bold text-white adm-tabular">
+                            Ch. {ch.chapterNumber}
+                          </span>
+                          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/55 to-transparent p-2 pt-6 space-y-0.5">
+                            <span
+                              className={`inline-block rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                                ch.isSample
+                                  ? "bg-amber-500/25 text-amber-200 border border-amber-400/35"
+                                  : "bg-emerald-500/25 text-emerald-200 border border-emerald-400/35"
+                              }`}
+                            >
+                              {ch.isSample ? "Sample" : "Verified"}
+                            </span>
+                            <div className="text-[11px] text-neutral-200 adm-tabular">
+                              {ch.chapterType === "novel"
+                                ? "Prose"
+                                : `${ch.pageCount} pages`}{" "}
+                              · {ch.viewCount.toLocaleString()}v
+                            </div>
+                          </div>
+                        </div>
+                        <div className="p-2.5 flex-1 flex flex-col justify-between gap-2">
+                          <div className="adm-meta truncate">
+                            {cleanSub || `Chapter ${ch.chapterNumber}`}
+                          </div>
+                          <footer className="flex items-center gap-1">
+                            <Link
+                              href={`${adminHref("/admin/upload", hostname)}?seriesId=${encodeURIComponent(payload.series.id)}&chapter=${encodeURIComponent(String(ch.chapterNumber))}`}
+                              className="adm-btn adm-btn-secondary adm-btn-sm flex-1 justify-center"
+                            >
+                              Replace
+                            </Link>
+                            <a
+                              href={publicReaderHref(
+                                `/title/${draft.slug}/${ch.slug}`,
+                                hostname
+                              )}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              aria-label={`Read chapter ${ch.chapterNumber}`}
+                              className="adm-btn adm-btn-ghost adm-btn-sm px-2"
+                            >
+                              <ExternalLink className="h-3.5 w-3.5" />
+                            </a>
+                          </footer>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3 max-h-[540px] overflow-y-auto pr-1">
+                  {filteredChapters.map((ch) => {
+                    const thumb =
+                      ch.firstPageUrl ||
+                      draft.coverUrl ||
+                      payload.series.cover_url ||
+                      "";
+                    const cleanSub =
+                      ch.title &&
+                      !/^chapter\s+\d+(?:\.\d+)?$/i.test(ch.title.trim())
+                        ? ch.title.trim()
+                        : "";
+                    return (
+                      <article
+                        key={ch.id}
+                        className="rounded-lg border border-[var(--adm-border-subtle)] bg-[var(--adm-bg-elevated)] p-2.5 flex items-center justify-between gap-2.5 hover:border-[var(--adm-border-strong)] transition-colors"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          {thumb ? (
+                            <img
+                              src={thumb}
+                              alt=""
+                              width={32}
+                              height={44}
+                              loading="lazy"
+                              className="h-[44px] w-[32px] rounded object-cover border border-[var(--adm-border-subtle)] shrink-0"
+                            />
+                          ) : null}
+                          <div className="min-w-0">
+                            <div className="font-semibold text-[13.5px] adm-tabular truncate">
+                              Ch. {ch.chapterNumber}
+                              {cleanSub ? (
+                                <span className="font-normal text-[var(--adm-text-secondary)]">
+                                  {" "}
+                                  · {cleanSub}
+                                </span>
+                              ) : null}
+                            </div>
+                            <div className="adm-meta adm-tabular">
+                              {ch.isSample ? "Sample" : "Verified"} ·{" "}
+                              {ch.chapterType === "novel"
+                                ? "Prose"
+                                : `${ch.pageCount}p`}{" "}
+                              · {ch.viewCount.toLocaleString()}v
+                            </div>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <Link
+                            href={`${adminHref("/admin/upload", hostname)}?seriesId=${encodeURIComponent(payload.series.id)}&chapter=${encodeURIComponent(String(ch.chapterNumber))}`}
+                            className="adm-btn adm-btn-secondary adm-btn-sm"
+                          >
+                            Replace
+                          </Link>
+                          <a
+                            href={publicReaderHref(
+                              `/title/${draft.slug}/${ch.slug}`,
+                              hostname
+                            )}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label={`Read chapter ${ch.chapterNumber}`}
+                            className="adm-btn adm-btn-ghost adm-btn-sm px-1.5"
+                          >
+                            <ExternalLink className="h-3.5 w-3.5" />
+                          </a>
+                        </div>
+                      </article>
+                    );
+                  })}
                 </div>
               )}
             </section>
