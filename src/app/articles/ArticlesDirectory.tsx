@@ -10,18 +10,27 @@ import {
   X,
   ChevronLeft,
   ChevronRight,
-  Sparkles,
 } from "lucide-react";
-import {
-  ARTICLE_CATEGORIES,
-  type Article,
-  type ArticleCategory,
-} from "@/lib/articles";
+import { ARTICLE_CATEGORIES, type Article } from "@/lib/articles";
 
-const ARTICLES_PER_PAGE = 6;
+const ARTICLES_PER_PAGE = 8;
 
 interface ArticlesDirectoryProps {
   articles: Article[];
+}
+
+function getArticleCovers(article: Article): Array<{ slug: string; title: string; coverUrl: string }> {
+  const seen = new Set<string>();
+  const out: Array<{ slug: string; title: string; coverUrl: string }> = [];
+  for (const sec of article.sections) {
+    for (const item of sec.seriesList ?? []) {
+      if (!seen.has(item.slug) && item.coverUrl) {
+        seen.add(item.slug);
+        out.push({ slug: item.slug, title: item.title, coverUrl: item.coverUrl });
+      }
+    }
+  }
+  return out;
 }
 
 export default function ArticlesDirectory({ articles }: ArticlesDirectoryProps) {
@@ -29,7 +38,6 @@ export default function ArticlesDirectory({ articles }: ArticlesDirectoryProps) 
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [currentPage, setCurrentPage] = useState<number>(1);
 
-  // Category counts
   const categoryCounts = useMemo(() => {
     const counts: Record<string, number> = { All: articles.length };
     articles.forEach((a) => {
@@ -38,20 +46,20 @@ export default function ArticlesDirectory({ articles }: ArticlesDirectoryProps) 
     return counts;
   }, [articles]);
 
-  // Filtered articles
   const filteredArticles = useMemo(() => {
     return articles.filter((article) => {
-      // Category match
       if (selectedCategory !== "All" && article.category !== selectedCategory) {
         return false;
       }
-      // Search match
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase().trim();
         const matchesTitle = article.title.toLowerCase().includes(q);
         const matchesExcerpt = article.excerpt.toLowerCase().includes(q);
         const matchesTag = article.tags.some((t) => t.toLowerCase().includes(q));
-        if (!matchesTitle && !matchesExcerpt && !matchesTag) {
+        const matchesSeries = article.sections.some((sec) =>
+          (sec.seriesList ?? []).some((s) => s.title.toLowerCase().includes(q))
+        );
+        if (!matchesTitle && !matchesExcerpt && !matchesTag && !matchesSeries) {
           return false;
         }
       }
@@ -59,7 +67,6 @@ export default function ArticlesDirectory({ articles }: ArticlesDirectoryProps) 
     });
   }, [articles, selectedCategory, searchQuery]);
 
-  // Reset page when category or search changes
   const handleCategoryChange = (cat: string) => {
     setSelectedCategory(cat);
     setCurrentPage(1);
@@ -70,168 +77,256 @@ export default function ArticlesDirectory({ articles }: ArticlesDirectoryProps) 
     setCurrentPage(1);
   };
 
-  // Pagination calculation
-  const totalArticles = filteredArticles.length;
+  const showLeadFeature =
+    selectedCategory === "All" && !searchQuery.trim() && currentPage === 1 && filteredArticles.length > 0;
+
+  const leadArticle = showLeadFeature ? filteredArticles[0] : null;
+  const leadCovers = leadArticle ? getArticleCovers(leadArticle).slice(0, 3) : [];
+  const directoryList = showLeadFeature ? filteredArticles.slice(1) : filteredArticles;
+
+  const totalArticles = directoryList.length;
   const totalPages = Math.max(1, Math.ceil(totalArticles / ARTICLES_PER_PAGE));
   const activePage = Math.min(currentPage, totalPages);
 
   const startIndex = (activePage - 1) * ARTICLES_PER_PAGE;
   const endIndex = Math.min(startIndex + ARTICLES_PER_PAGE, totalArticles);
-  const paginatedArticles = filteredArticles.slice(startIndex, endIndex);
+  const paginatedArticles = directoryList.slice(startIndex, endIndex);
 
   return (
-    <div>
-      {/* Controls: Search and Filter Pills */}
-      <div className="mt-8 space-y-4">
-        {/* Search Bar */}
-        <div className="relative max-w-md">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => handleSearchChange(e.target.value)}
-            placeholder="Search guides, series, or keywords..."
-            className="w-full rounded-xl border border-border/80 bg-surface-1/60 py-2.5 pl-10 pr-9 text-xs sm:text-sm text-white placeholder-muted-foreground/70 focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
-          />
-          {searchQuery && (
-            <button
-              onClick={() => handleSearchChange("")}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-white"
-              aria-label="Clear search"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          )}
-        </div>
-
-        {/* Category Pills */}
-        <div className="flex flex-wrap items-center gap-2 pt-2">
+    <div className="mt-7 space-y-8">
+      {/* Toolbar: Search Input & Category Filter Tabs */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center gap-2">
           <button
+            type="button"
             onClick={() => handleCategoryChange("All")}
-            className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all ${
+            className={`min-h-[36px] rounded-xl px-3.5 py-1.5 text-xs font-semibold cursor-pointer transition-colors ${
               selectedCategory === "All"
-                ? "bg-purple-600 text-white shadow-md shadow-purple-900/30"
-                : "border border-border/70 bg-surface-1/50 text-muted-foreground hover:text-white"
+                ? "bg-primary text-primary-foreground"
+                : "border border-[var(--border)] bg-[var(--surface-1)] text-[var(--text-secondary)] hover:bg-[var(--surface-2)] hover:text-foreground"
             }`}
           >
-            All Guides ({categoryCounts["All"] || 0})
+            All ({categoryCounts["All"] || 0})
           </button>
           {ARTICLE_CATEGORIES.map((cat) => (
             <button
               key={cat}
+              type="button"
               onClick={() => handleCategoryChange(cat)}
-              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all ${
+              className={`min-h-[36px] rounded-xl px-3.5 py-1.5 text-xs font-semibold cursor-pointer transition-colors ${
                 selectedCategory === cat
-                  ? "bg-purple-600 text-white shadow-md shadow-purple-900/30"
-                  : "border border-border/70 bg-surface-1/50 text-muted-foreground hover:text-white"
+                  ? "bg-primary text-primary-foreground"
+                  : "border border-[var(--border)] bg-[var(--surface-1)] text-[var(--text-secondary)] hover:bg-[var(--surface-2)] hover:text-foreground"
               }`}
             >
               {cat} ({categoryCounts[cat] || 0})
             </button>
           ))}
         </div>
+
+        <div className="relative w-full md:w-72 shrink-0">
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--muted-foreground)]" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => handleSearchChange(e.target.value)}
+            placeholder="Filter by title, series, or topic…"
+            aria-label="Filter articles"
+            className="w-full min-h-[40px] rounded-xl border border-[var(--border)] bg-[var(--surface-1)] py-2 pl-10 pr-9 text-xs sm:text-sm text-foreground placeholder:text-[var(--muted-foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => handleSearchChange("")}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--muted-foreground)] hover:text-foreground cursor-pointer"
+              aria-label="Clear search"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
+        </div>
       </div>
 
-      {/* Results Header / Page Limitation Summary */}
-      <div className="mt-8 flex items-center justify-between text-xs text-muted-foreground border-b border-border/50 pb-3 font-mono">
-        <span>
-          Showing {totalArticles === 0 ? 0 : startIndex + 1}–{endIndex} of {totalArticles} articles
-        </span>
-        {totalPages > 1 && (
-          <span>
-            Page {activePage} of {totalPages}
-          </span>
-        )}
-      </div>
+      {/* Lead Editorial Spread */}
+      {leadArticle && (
+        <Link
+          href={`/articles/${leadArticle.slug}`}
+          className="editorial-card group grid grid-cols-1 lg:grid-cols-12 gap-6 items-center rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] p-5 sm:p-7 hover:bg-[var(--surface-2)] transition-colors"
+        >
+          <div className="lg:col-span-7 space-y-3.5">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="rounded-md bg-[var(--accent-soft)] px-2.5 py-1 font-semibold text-[var(--accent-text)]">
+                Featured Dispatch · {leadArticle.category}
+              </span>
+              <span className="font-mono text-[var(--muted-foreground)]">
+                {leadArticle.readingMinutes} min read
+              </span>
+            </div>
 
-      {/* Articles Grid */}
-      {paginatedArticles.length === 0 ? (
-        <div className="mt-12 rounded-2xl border border-dashed border-border/80 bg-surface-1/20 p-12 text-center">
-          <p className="text-base text-muted-foreground font-medium">
-            No articles found matching your filter criteria.
+            <h2 className="text-2xl sm:text-3xl font-bold text-foreground group-hover:text-[var(--accent-text)] transition-colors leading-tight">
+              {leadArticle.title}
+            </h2>
+
+            <p
+              className="text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed"
+              style={{ textWrap: "pretty" }}
+            >
+              {leadArticle.excerpt}
+            </p>
+
+            <div className="pt-1 flex flex-wrap items-center gap-4 text-xs">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--accent-text)]">
+                <span>Read Featured Guide</span>
+                <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
+              </span>
+              <span className="font-mono text-[var(--muted-foreground)]">
+                Updated {leadArticle.dateModified || leadArticle.datePublished}
+              </span>
+            </div>
+          </div>
+
+          {/* 3-Cover Curated Spine Spread */}
+          <div className="lg:col-span-5">
+            {leadCovers.length > 0 ? (
+              <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+                {leadCovers.map((c) => (
+                  <div
+                    key={c.slug}
+                    className="relative aspect-[2/3] overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface-2)]"
+                  >
+                    <img
+                      src={c.coverUrl}
+                      alt={c.title}
+                      width={180}
+                      height={270}
+                      loading="eager"
+                      decoding="async"
+                      referrerPolicy="no-referrer"
+                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                    />
+                  </div>
+                ))}
+              </div>
+            ) : null}
+          </div>
+        </Link>
+      )}
+
+      {/* Directory Grid */}
+      {filteredArticles.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface-1)] p-10 text-center space-y-3">
+          <p className="text-sm sm:text-base text-foreground font-semibold">
+            No guides match &ldquo;{searchQuery || selectedCategory}&rdquo;
+          </p>
+          <p className="text-xs text-[var(--muted-foreground)]">
+            Clear your search filter or switch back to All categories to browse every reading guide.
           </p>
           <button
+            type="button"
             onClick={() => {
               setSelectedCategory("All");
               setSearchQuery("");
               setCurrentPage(1);
             }}
-            className="mt-4 rounded-lg bg-purple-600 px-4 py-2 text-xs font-bold text-white hover:bg-purple-500 transition-colors"
+            className="mt-2 inline-flex min-h-[38px] items-center justify-center rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground cursor-pointer hover:opacity-95 transition-opacity"
           >
             Reset Filters
           </button>
         </div>
       ) : (
-        <div className="mt-6 grid gap-5">
-          {paginatedArticles.map((article) => {
-            const seriesCount = article.sections.reduce(
-              (acc, s) => acc + (s.seriesList?.length || 0),
-              0
-            );
+        <div className="space-y-4">
+          <div className="flex items-center justify-between text-xs text-[var(--muted-foreground)] border-b border-[var(--border)] pb-2.5 font-mono">
+            <span>
+              {filteredArticles.length} {filteredArticles.length === 1 ? "guide" : "guides"} in directory
+            </span>
+            {totalPages > 1 && (
+              <span>
+                Page {activePage} of {totalPages}
+              </span>
+            )}
+          </div>
 
-            return (
-              <Link
-                key={article.slug}
-                href={`/articles/${article.slug}`}
-                className="group block rounded-2xl border border-border/60 bg-surface-1/40 p-5 sm:p-6 transition-all hover:bg-surface-1/70 shadow-sm hover:shadow-lg hover:shadow-purple-950/20"
-              >
-                {/* Header Pills */}
-                <div className="flex flex-wrap items-center gap-2 mb-2.5">
-                  <span className="rounded-md border border-purple-500/40 bg-purple-950/30 px-2.5 py-0.5 text-3xs font-semibold uppercase tracking-wider text-purple-200">
-                    {article.category}
-                  </span>
-                  {seriesCount > 0 && (
-                    <span className="inline-flex items-center gap-1 rounded-md border border-amber-500/40 bg-amber-950/30 px-2 py-0.5 text-3xs font-semibold text-amber-200">
-                      <Sparkles className="h-2.5 w-2.5" /> {seriesCount} Series Curated
-                    </span>
-                  )}
-                  {article.tags.slice(0, 3).map((t) => (
-                    <span
-                      key={t}
-                      className="rounded-md border border-border/70 bg-surface-2/60 px-2 py-0.5 text-3xs font-medium text-muted-foreground"
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {paginatedArticles.map((article) => {
+              const covers = getArticleCovers(article);
+              return (
+                <Link
+                  key={article.slug}
+                  href={`/articles/${article.slug}`}
+                  className="editorial-card group flex flex-col justify-between rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] p-5 hover:bg-[var(--surface-2)] transition-colors space-y-4"
+                >
+                  <div className="space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="rounded-md bg-[var(--surface-2)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--accent-text)]">
+                        {article.category}
+                      </span>
+                      <span className="inline-flex items-center gap-1 font-mono text-[11px] text-[var(--muted-foreground)]">
+                        <Clock className="h-3 w-3" />
+                        <span>{article.readingMinutes} min</span>
+                      </span>
+                    </div>
+
+                    <h2 className="text-lg sm:text-xl font-bold text-foreground group-hover:text-[var(--accent-text)] transition-colors leading-snug">
+                      {article.title}
+                    </h2>
+
+                    <p
+                      className="text-xs sm:text-sm leading-relaxed text-[var(--text-secondary)] line-clamp-3"
+                      style={{ textWrap: "pretty" }}
                     >
-                      {t}
-                    </span>
-                  ))}
-                </div>
+                      {article.excerpt}
+                    </p>
+                  </div>
 
-                {/* Title */}
-                <h2 className="text-lg sm:text-xl font-bold text-white group-hover:text-purple-300 transition-colors leading-snug">
-                  {article.title}
-                </h2>
+                  <div className="pt-3 border-t border-[var(--divider)] flex items-center justify-between gap-3">
+                    {covers.length > 0 ? (
+                      <div className="flex items-center gap-2 min-w-0">
+                        <div className="flex -space-x-2 shrink-0">
+                          {covers.slice(0, 4).map((c) => (
+                            <img
+                              key={c.slug}
+                              src={c.coverUrl}
+                              alt={c.title}
+                              width={32}
+                              height={44}
+                              loading="lazy"
+                              decoding="async"
+                              referrerPolicy="no-referrer"
+                              className="h-10 w-7 rounded-md object-cover ring-2 ring-[var(--surface-1)] bg-[var(--surface-2)]"
+                            />
+                          ))}
+                        </div>
+                        <span className="truncate text-[11px] font-mono text-[var(--muted-foreground)]">
+                          {covers.length} {covers.length === 1 ? "series" : "series"} linked
+                        </span>
+                      </div>
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5 text-[11px] font-mono text-[var(--muted-foreground)]">
+                        <BookOpen className="h-3 w-3" />
+                        <span>{article.dateModified || article.datePublished}</span>
+                      </span>
+                    )}
 
-                {/* Excerpt */}
-                <p className="mt-2 text-xs sm:text-sm leading-relaxed text-muted-foreground/90 font-light line-clamp-2">
-                  {article.excerpt}
-                </p>
-
-                {/* Footer Metadata */}
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-3xs sm:text-xs text-muted-foreground/70 font-mono">
-                  <div className="flex items-center gap-4">
-                    <span className="inline-flex items-center gap-1">
-                      <Clock className="h-3 w-3 text-purple-400" /> {article.readingMinutes} min read
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      <BookOpen className="h-3 w-3" /> {article.datePublished}
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--accent-text)] shrink-0">
+                      <span>Open</span>
+                      <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
                     </span>
                   </div>
-                  <span className="inline-flex items-center gap-1 text-purple-400 group-hover:text-purple-300 font-bold uppercase tracking-wider transition-colors">
-                    Read guide <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-1" />
-                  </span>
-                </div>
-              </Link>
-            );
-          })}
+                </Link>
+              );
+            })}
+          </div>
         </div>
       )}
 
-      {/* Pagination Controls (Page limitation) */}
+      {/* Pagination Controls */}
       {totalPages > 1 && (
-        <div className="mt-10 flex flex-wrap items-center justify-center gap-2 pt-6 border-t border-border/50">
+        <div className="flex flex-wrap items-center justify-center gap-2 pt-4 border-t border-[var(--border)]">
           <button
+            type="button"
             onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
             disabled={activePage === 1}
-            className="inline-flex items-center gap-1 rounded-lg border border-border/70 bg-surface-1 px-3 py-2 text-xs font-medium text-muted-foreground hover:text-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+            className="inline-flex min-h-[36px] items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-foreground disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
           >
             <ChevronLeft className="h-4 w-4" /> Previous
           </button>
@@ -240,11 +335,12 @@ export default function ArticlesDirectory({ articles }: ArticlesDirectoryProps) 
             {Array.from({ length: totalPages }, (_, i) => i + 1).map((pageNum) => (
               <button
                 key={pageNum}
+                type="button"
                 onClick={() => setCurrentPage(pageNum)}
-                className={`h-8 w-8 rounded-lg text-xs font-bold transition-all ${
+                className={`min-h-[36px] min-w-[36px] rounded-xl px-2.5 text-xs font-bold cursor-pointer transition-colors ${
                   activePage === pageNum
-                    ? "bg-purple-600 text-white shadow-md shadow-purple-900/30"
-                    : "border border-border/70 bg-surface-1 text-muted-foreground hover:text-white"
+                    ? "bg-primary text-primary-foreground"
+                    : "border border-[var(--border)] bg-[var(--surface-1)] text-[var(--text-secondary)] hover:text-foreground"
                 }`}
               >
                 {pageNum}
@@ -253,9 +349,10 @@ export default function ArticlesDirectory({ articles }: ArticlesDirectoryProps) 
           </div>
 
           <button
+            type="button"
             onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
             disabled={activePage === totalPages}
-            className="inline-flex items-center gap-1 rounded-lg border border-border/70 bg-surface-1 px-3 py-2 text-xs font-medium text-muted-foreground hover:text-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+            className="inline-flex min-h-[36px] items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-foreground disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
           >
             Next <ChevronRight className="h-4 w-4" />
           </button>

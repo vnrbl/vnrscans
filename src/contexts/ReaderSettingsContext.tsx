@@ -6,6 +6,7 @@ import {
   READER_BACKGROUND_PRESETS,
   SITE_COLOR_THEMES,
   TEMPLATE_CONFIG,
+  getThemeStyleFamily,
   migrateThemeKey,
   type AccentPresetKey,
   type ReaderBackgroundMode,
@@ -386,6 +387,7 @@ function applyGlobalAppearance(settings: ReaderSettings) {
   root.style.accentColor = primaryHex;
   root.setAttribute("data-color-theme", themeDef.key);
   root.setAttribute("data-theme-mode", themeDef.mode);
+  root.setAttribute("data-theme-style", getThemeStyleFamily(themeDef.key));
   root.classList.remove("dark", "light");
   root.classList.add(themeDef.mode);
 

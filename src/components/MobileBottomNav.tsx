@@ -4,7 +4,8 @@ import {MemberName,MemberPortrait} from "@/components/cosmetics/Identity"
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bookmark, Compass, Home, MessagesSquare, User } from "lucide-react";
+import { User } from "lucide-react";
+import { ThemeIcon, type ThemeIconName } from "@/components/icons/ThemeIcons";
 import { useAuth } from "@/hooks/useAuth";
 import { AvatarMedia } from "@/components/profile/AvatarMedia";
 import {
@@ -28,14 +29,14 @@ export function MobileBottomNav() {
 
   useEffect(() => {
     const syncProfile = () => {
-      const prefs = loadLocalProfilePrefs();
+      const prefs = loadLocalProfilePrefs(user?.id);
       setAvatarUrl(prefs.avatarUrl || "");
       setAvatarFrame(prefs.avatarFrame || DEFAULT_AVATAR_FRAME);
       if (user) {
         const fallbackName = String(
           user.user_metadata?.username || user.email?.split("@")[0] || "Reader"
         );
-        setDisplayName(prefs.displayName || fallbackName);
+        setDisplayName(prefs.displayName || user.user_metadata?.display_name || fallbackName);
       } else {
         setDisplayName("Sign In");
       }
@@ -62,29 +63,34 @@ export function MobileBottomNav() {
   const initials = displayName.slice(0, 2).toUpperCase();
   const profileHref = user ? "/profile" : "/auth";
 
-  const navItems = [
+  const navItems: Array<{
+    href: string;
+    label: string;
+    themeIcon: ThemeIconName;
+    active: boolean;
+  }> = [
     {
       href: "/home",
       label: "Home",
-      icon: Home,
+      themeIcon: "home",
       active: isHomeActive,
     },
     {
       href: "/browse",
       label: "Explore",
-      icon: Compass,
+      themeIcon: "browse",
       active: isExploreActive,
     },
     {
       href: "/library",
       label: "Library",
-      icon: Bookmark,
+      themeIcon: "library",
       active: isLibraryActive,
     },
     {
       href: "/profile/comments",
       label: "Comments",
-      icon: MessagesSquare,
+      themeIcon: "comments",
       active: isCommentsActive,
     },
   ];
@@ -96,7 +102,6 @@ export function MobileBottomNav() {
     >
       <div className="grid h-[58px] grid-cols-5 items-center rounded-full border border-[var(--border)] bg-[var(--surface-1)]/95 px-2 shadow-lg shadow-black/25 backdrop-blur-md">
         {navItems.map((item) => {
-          const Icon = item.icon;
           return (
             <Link
               key={item.href}
@@ -110,10 +115,9 @@ export function MobileBottomNav() {
                   : "text-[var(--muted-foreground)] hover:bg-[var(--surface-2)] hover:text-foreground"
               )}
             >
-              <Icon
-                className="h-[22px] w-[22px]"
-                strokeWidth={item.active ? 2.15 : 1.75}
-                aria-hidden="true"
+              <ThemeIcon
+                name={item.themeIcon}
+                className="h-[21px] w-[21px]"
               />
             </Link>
           );

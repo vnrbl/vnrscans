@@ -74,8 +74,10 @@ export {
   LEGACY_THEME_KEYS,
   ALL_RESOLVED_THEME_KEYS,
   READER_BACKGROUND_PRESETS,
+  THEME_STYLE_FAMILY_LABELS,
   migrateThemeKey,
   getThemeDefinition,
+  getThemeStyleFamily,
   getAllCuratedThemes,
   getAllLegacyThemes,
   type CuratedThemeKey,
@@ -84,6 +86,7 @@ export {
   type SiteColorThemeKey,
   type SiteColorTheme,
   type ReaderBackgroundMode,
+  type ThemeStyleFamily,
 } from "./themes";
 import { migrateThemeKey, type ResolvedThemeKey } from "./themes";
 

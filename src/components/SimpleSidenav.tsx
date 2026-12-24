@@ -34,9 +34,11 @@ import { isSupabaseConfigured, supabase } from "@/integrations/supabase/client";
 import { signOutDemoAdmin } from "@/lib/demo-auth";
 import {
   TEMPLATE_CONFIG,
+  THEME_STYLE_FAMILY_LABELS,
   getAllCuratedThemes,
   getAllLegacyThemes,
   getThemeDefinition,
+  getThemeStyleFamily,
   migrateThemeKey,
   type SiteColorThemeKey,
 } from "@/config/template";
@@ -57,12 +59,9 @@ import {
   useSidenavNotifications,
 } from "@/components/notifications/SidenavNotificationsPopover";
 import {
-  FestiveAchievementIcon,
-  FestiveBellIcon,
-  FestiveBookmarkIcon,
-  FestiveShopCrownIcon,
-  FestiveWinterEventIcon,
-} from "@/components/christmas/SeasonalIcons";
+  ThemeIcon,
+  type ThemeIconName,
+} from "@/components/icons/ThemeIcons";
 import { cn } from "@/lib/utils";
 
 const NavbarSearch = lazy(() =>
@@ -123,7 +122,7 @@ export function SimpleSidenav() {
 
   useEffect(() => {
     const syncProfile = () => {
-      const prefs = loadLocalProfilePrefs();
+      const prefs = loadLocalProfilePrefs(user?.id);
       setAvatarUrl(prefs.avatarUrl || "");
       setAvatarFrame(prefs.avatarFrame || DEFAULT_AVATAR_FRAME);
       setAvatarShape(prefs.avatarShape || "rounded");
@@ -133,7 +132,7 @@ export function SimpleSidenav() {
           user.user_metadata?.username || user.email?.split("@")[0] || "reader"
         );
         setUsername(uName);
-        setDisplayName(prefs.displayName || uName);
+        setDisplayName(prefs.displayName || user.user_metadata?.display_name || uName);
       } else {
         setUsername("guest");
         setDisplayName("Reader");
@@ -359,22 +358,27 @@ export function SimpleSidenav() {
       {/* ─── Primary Top Items ─── */}
       <nav className="space-y-0.5" aria-label="Primary">
         {[
-          { label: "Home", href: "/home", icon: Home },
-          { label: "Browse", href: "/browse", icon: Compass, ext: true },
+          { label: "Home", href: "/home", themeIcon: "home" as ThemeIconName },
+          { label: "Browse", href: "/browse", themeIcon: "browse" as ThemeIconName, ext: true },
           {
             label: "Rankings",
             href: "/rankings",
-            icon: isChristmasNav ? FestiveAchievementIcon : Trophy,
+            themeIcon: "rankings" as ThemeIconName,
           },
           {
             label: "Leaderboard",
             href: "/leaderboard",
-            icon: isChristmasNav ? FestiveShopCrownIcon : Crown,
+            themeIcon: "leaderboard" as ThemeIconName,
+          },
+          {
+            label: "Cultivation",
+            href: "/cultivation",
+            themeIcon: "profile" as ThemeIconName,
           },
           {
             label: "Winter Event",
             href: "/christmas",
-            icon: FestiveWinterEventIcon,
+            themeIcon: "event" as ThemeIconName,
           },
         ].map((item) => {
           const active = isActive(item.href);
@@ -390,13 +394,7 @@ export function SimpleSidenav() {
                   : "text-neutral-400 hover:bg-[var(--surface-1)] hover:text-white"
               )}
             >
-              {item.href === "/profile" && avatarUrl ? (
-                <div className="h-5 w-5 shrink-0 overflow-visible rounded-full border border-white/25">
-                  <MemberPortrait personal id={user?.id} size={20} avatarUrl={avatarUrl} displayName={displayName} framing={avatarFrame}/>
-                </div>
-              ) : (
-                <item.icon className="h-[18px] w-[18px] shrink-0 stroke-[1.65]" />
-              )}
+              <ThemeIcon name={item.themeIcon} className="h-[18px] w-[18px] shrink-0" />
               {!isSlim && (
                 <>
                   <span className="flex-1 truncate">{item.label}</span>
@@ -432,11 +430,7 @@ export function SimpleSidenav() {
                 isSlim && "justify-center"
               )}
             >
-              {isChristmasNav ? (
-                <FestiveBookmarkIcon className="h-[18px] w-[18px] shrink-0" />
-              ) : (
-                <BookOpen className="h-[18px] w-[18px] shrink-0 stroke-[1.65]" />
-              )}
+              <ThemeIcon name="catalog" className="h-[18px] w-[18px] shrink-0" />
               {!isSlim && <span className="truncate">Catalog</span>}
             </button>
 
@@ -558,7 +552,7 @@ export function SimpleSidenav() {
                 : "text-neutral-400 hover:bg-[var(--surface-1)] hover:text-white"
             )}
           >
-            <LayoutGrid className="h-[18px] w-[18px] shrink-0 stroke-[1.65]" />
+            <ThemeIcon name="community" className="h-[18px] w-[18px] shrink-0" />
             {!isSlim && (
               <>
                 <span className="flex-1 text-left truncate">Community</span>
@@ -650,10 +644,8 @@ export function SimpleSidenav() {
                   : "text-neutral-400 hover:bg-[var(--surface-1)] hover:text-white"
               )}
             >
-              {item.href === "/profile" && avatarUrl ? (
-                <div className="h-5 w-5 shrink-0 overflow-visible rounded-full border border-white/25">
-                  <MemberPortrait personal id={user?.id} size={20} avatarUrl={avatarUrl} displayName={displayName} framing={avatarFrame}/>
-                </div>
+              {item.href === "/tags" ? (
+                <ThemeIcon name="tags" className="h-[18px] w-[18px] shrink-0" />
               ) : (
                 <item.icon className="h-[18px] w-[18px] shrink-0 stroke-[1.65]" />
               )}
@@ -685,11 +677,7 @@ export function SimpleSidenav() {
             aria-label="Notifications and messages"
           >
             <span className="relative inline-flex shrink-0">
-              {isChristmasNav ? (
-                <FestiveBellIcon className="h-[18px] w-[18px]" />
-              ) : (
-                <Bell className="h-[18px] w-[18px] stroke-[1.65]" />
-              )}
+              <ThemeIcon name="notifications" className="h-[18px] w-[18px]" />
               {isSlim && unreadCount > 0 && (
                 <span
                   className="absolute -right-1.5 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full px-1 text-[9px] font-mono font-bold leading-none tabular-nums"
@@ -747,7 +735,7 @@ export function SimpleSidenav() {
             )}
             aria-label="Color Theme"
           >
-            <Palette className="h-[18px] w-[18px] shrink-0 stroke-[1.65]" />
+            <ThemeIcon name="theme" className="h-[18px] w-[18px] shrink-0" />
             {!isSlim && (
               <>
                 <span className="flex-1 text-left truncate">Color Theme</span>
@@ -866,6 +854,9 @@ export function SimpleSidenav() {
                             <span className="truncate">{t.label}</span>
                           </span>
                           <span className="flex items-center gap-1 shrink-0">
+                            <span className="rounded bg-[var(--surface-2)] px-1 py-0.5 text-[8px] font-mono uppercase text-[var(--muted-foreground)]">
+                              {THEME_STYLE_FAMILY_LABELS[getThemeStyleFamily(t.key)]}
+                            </span>
                             <span className="text-[9px] font-mono uppercase text-[var(--muted-foreground)]">
                               {t.mode === "light" ? "L" : "D"}
                             </span>
@@ -979,10 +970,10 @@ export function SimpleSidenav() {
           {
             label: "VIP",
             href: "/vip",
-            icon: isChristmasNav ? FestiveShopCrownIcon : Crown,
+            themeIcon: "vip" as ThemeIconName,
           },
-          { label: "Support", href: "/contact", icon: LifeBuoy },
-          { label: "Settings", href: "/settings", icon: Settings },
+          { label: "Support", href: "/contact", themeIcon: "support" as ThemeIconName },
+          { label: "Settings", href: "/settings", themeIcon: "settings" as ThemeIconName },
         ].map((item) => {
           const active = isActive(item.href);
           return (
@@ -997,13 +988,7 @@ export function SimpleSidenav() {
                   : "text-neutral-400 hover:bg-[var(--surface-1)] hover:text-white"
               )}
             >
-              {item.href === "/profile" && avatarUrl ? (
-                <div className="h-5 w-5 shrink-0 overflow-visible rounded-full border border-white/25">
-                  <MemberPortrait personal id={user?.id} size={20} avatarUrl={avatarUrl} displayName={displayName} framing={avatarFrame}/>
-                </div>
-              ) : (
-                <item.icon className="h-[18px] w-[18px] shrink-0 stroke-[1.65]" />
-              )}
+              <ThemeIcon name={item.themeIcon} className="h-[18px] w-[18px] shrink-0" />
               {!isSlim && <span className="truncate">{item.label}</span>}
               {renderRailTooltip(item.label, isSlim)}
             </Link>
@@ -1137,14 +1122,14 @@ export function SimpleSidenav() {
             aria-label="Search"
             className="grid h-10 w-10 place-items-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--surface-2)] hover:text-foreground"
           >
-            <Search className="h-4.5 w-4.5" />
+            <ThemeIcon name="search" className="h-4.5 w-4.5" />
           </button>
           <Link
             href="/notifications"
             aria-label="Notifications"
             className="relative grid h-10 w-10 place-items-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--surface-2)] hover:text-foreground"
           >
-            <Bell className="h-4.5 w-4.5" />
+            <ThemeIcon name="notifications" className="h-4.5 w-4.5" />
             {unreadCount > 0 && (
               <span
                 className="absolute right-0.5 top-0.5 grid h-4 min-w-4 place-items-center rounded-full px-1 text-[9px] font-mono font-bold leading-none tabular-nums"

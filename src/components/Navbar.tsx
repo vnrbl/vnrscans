@@ -29,6 +29,7 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { SpotlightNavbar } from "@/components/ui/spotlight-navbar";
 import { BrandLogo } from "@/components/BrandLogo";
+import { ThemeIcon, type ThemeIconName } from "@/components/icons/ThemeIcons";
 import { AvatarMedia } from "@/components/profile/AvatarMedia";
 import { useLiveSiteSettings } from "@/lib/site-settings-store";
 import {
@@ -62,20 +63,21 @@ export function Navbar() {
   const [diceSeries, setDiceSeries] = useState<DiceSeries[]>([]);
   const [navDiceFace, setNavDiceFace] = useState(6);
   const [mounted, setMounted] = useState(false);
+  const { user, isGuest } = useAuth();
   const [localAvatarUrl, setLocalAvatarUrl] = useState<string>("");
   const [localAvatarFrame, setLocalAvatarFrame] = useState<MediaFraming>(DEFAULT_AVATAR_FRAME);
 
   useEffect(() => {
     setMounted(true);
     const syncAvatar = () => {
-      const p = loadLocalProfilePrefs();
+      const p = loadLocalProfilePrefs(user?.id);
       setLocalAvatarUrl(p.avatarUrl || "");
       setLocalAvatarFrame(p.avatarFrame || DEFAULT_AVATAR_FRAME);
     };
     syncAvatar();
     window.addEventListener(PROFILE_SYNC_EVENT, syncAvatar);
     return () => window.removeEventListener(PROFILE_SYNC_EVENT, syncAvatar);
-  }, []);
+  }, [user?.id]);
 
   // Escape key closes menu drawer
   useEffect(() => {
@@ -126,7 +128,7 @@ export function Navbar() {
     }
   }, []);
 
-  const { user, isGuest } = useAuth();
+
   const { isAdmin, isMod, isUploader } = useIsAdmin();
   const showPanel = mounted && (isAdmin || isMod || isUploader);
 
@@ -137,15 +139,15 @@ export function Navbar() {
 
   const navigate = useNavigate();
 
-  const links = [
-    { to: "/home", label: "Home", icon: Home },
-    { to: "/browse", label: "Browse", icon: BookOpen },
-    { to: "/rankings", label: "Rankings", icon: Trophy },
-    { to: "/leaderboard", label: "Leaderboard", icon: Crown },
-    { to: "/christmas", label: "Winter Event", icon: Sparkles },
-    { to: "/recommendations", label: "For You", icon: Sparkles },
-    { to: "/novels", label: "Novels", icon: BookOpen },
-    { to: "/articles", label: "Articles", icon: Newspaper },
+  const links: Array<{ to: string; label: string; themeIcon: ThemeIconName }> = [
+    { to: "/home", label: "Home", themeIcon: "home" },
+    { to: "/browse", label: "Browse", themeIcon: "browse" },
+    { to: "/rankings", label: "Rankings", themeIcon: "rankings" },
+    { to: "/leaderboard", label: "Leaderboard", themeIcon: "leaderboard" },
+    { to: "/christmas", label: "Winter Event", themeIcon: "event" },
+    { to: "/recommendations", label: "For You", themeIcon: "community" },
+    { to: "/novels", label: "Novels", themeIcon: "catalog" },
+    { to: "/articles", label: "Articles", themeIcon: "articles" },
   ];
 
   const spotlightItems = [
@@ -275,7 +277,7 @@ export function Navbar() {
               aria-label="Search"
               title="Search"
             >
-              <Search className="h-5 w-5" />
+              <ThemeIcon name="search" className="h-5 w-5" />
             </button>
 
             {/* Random Button (desktop) */}
@@ -349,13 +351,13 @@ export function Navbar() {
                         <div className="flex items-center justify-between">
                           <span className="flex items-center gap-2">
                             <UserIcon className="h-4 w-4" />
-                            {isAdmin ? "Dao Realm: Lv. ∞" : `Realm: Lv. ${userStats.data.user_level}`}
+                            {isAdmin ? "Dao Ancestor · Lv. ∞" : `Realm: Lv. ${userStats.data.user_level}`}
                             {userStats.data.is_vip && <Badge className="bg-gradient-to-r from-yellow-500 to-orange-500">VIP</Badge>}
                           </span>
                         </div>
                         <div className="mt-2 text-xs font-normal text-muted-foreground">
                           <div className="flex items-center gap-1">
-                            Dao Heart Streak: {userStats.data.reading_streak} days
+                            <a href="/cultivation">Qi, realms &amp; rank rewards →</a>
                           </div>
                           <div className="mt-1.5 h-1.5 w-full bg-white rounded-none overflow-hidden">
                             <div
@@ -438,7 +440,7 @@ export function Navbar() {
                 className="focus-ring flex items-center gap-4 w-full px-3 py-2.5 rounded-xl text-sm font-medium text-[var(--text-secondary)] hover:text-foreground hover:bg-[var(--surface-2)] transition-colors cursor-pointer"
                 activeProps={{ className: "text-foreground bg-[var(--surface-2)] font-semibold" }}
               >
-                <l.icon className="h-5 w-5 stroke-[1.8] text-neutral-400" />
+                <ThemeIcon name={l.themeIcon} className="h-5 w-5 text-[var(--text-secondary)]" />
                 <span>{l.label}</span>
               </Link>
             ))}

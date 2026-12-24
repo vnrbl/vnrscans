@@ -1,12 +1,16 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { ARTICLES, getArticle } from "@/lib/articles";
+import { ARTICLES, getArticle, type Article } from "@/lib/articles";
 import {
   buildArticleLd,
   buildArticlesBreadcrumbLd,
   buildFaqLd,
 } from "@/lib/article-schema";
+import { safeJsonLd } from "@/lib/security";
+import { supabase, isSupabaseConfigured } from "@/integrations/supabase/client";
 import ArticleBody from "./ArticleBody";
+
+export const revalidate = 120;
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -19,7 +23,7 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
   const article = getArticle(slug);
-  if (!article) return { title: "Article Not Found — vnrscans" };
+  if (!article) return { title: "Article Not Found — MommyScans" };
 
   return {
     title: article.seoTitle,
@@ -42,33 +46,76 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   };
 }
 
+async function hydrateSingleArticle(article: Article): Promise<Article> {
+  if (!isSupabaseConfigured()) return article;
+  const slugs = Array.from(
+    new Set(
+      article.sections.flatMap((sec) => (sec.seriesList ?? []).map((item) => item.slug))
+    )
+  );
+  if (slugs.length === 0) return article;
+
+  try {
+    const { data } = await supabase
+      .from("series")
+      .select("slug, title, cover_url, status, chapter_count, rating_average")
+      .in("slug", slugs);
+    if (!data || data.length === 0) return article;
+
+    const bySlug = new Map(data.map((row) => [row.slug, row]));
+    return {
+      ...article,
+      sections: article.sections.map((sec) => ({
+        ...sec,
+        seriesList: sec.seriesList?.map((rec) => {
+          const live = bySlug.get(rec.slug);
+          if (!live) return rec;
+          const liveRating = Number(live.rating_average || 0);
+          return {
+            ...rec,
+            title: live.title || rec.title,
+            coverUrl: live.cover_url || rec.coverUrl,
+            status: live.status
+              ? live.status.charAt(0).toUpperCase() + live.status.slice(1)
+              : rec.status,
+            chapterCount: live.chapter_count ?? rec.chapterCount,
+            rating: liveRating > 0 ? liveRating.toFixed(1) : undefined,
+          };
+        }),
+      })),
+    };
+  } catch {
+    return article;
+  }
+}
+
 export default async function ArticlePage({ params }: PageProps) {
   const { slug } = await params;
-  const article = getArticle(slug);
-  if (!article) notFound();
+  const rawArticle = getArticle(slug);
+  if (!rawArticle) notFound();
+
+  const article = await hydrateSingleArticle(rawArticle);
 
   const articleLd = buildArticleLd(article);
   const breadcrumbLd = buildArticlesBreadcrumbLd(article.title, article.slug);
   const faqLd = article.faq ? buildFaqLd(article.faq) : null;
 
   return (
-    <div className="min-h-screen bg-background py-16 md:py-24 relative overflow-hidden">
+    <div className="min-h-screen bg-background text-foreground py-10 sm:py-16">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(articleLd) }}
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(articleLd) }}
       />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbLd) }}
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(breadcrumbLd) }}
       />
       {faqLd && (
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(faqLd) }}
+          dangerouslySetInnerHTML={{ __html: safeJsonLd(faqLd) }}
         />
       )}
-
-      <div className="absolute top-[-10%] right-[-10%] h-[400px] w-[400px] rounded-full bg-violet-600/5 blur-[80px] pointer-events-none" />
 
       <ArticleBody article={article} />
     </div>

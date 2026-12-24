@@ -126,6 +126,102 @@ export function HiveEditorialHero({
   const activeSlide = safeSlides[activeIdx] || safeSlides[0];
   const fullTagline = activeSlide?.accentTagline || "";
 
+  // Character-by-character typewriter motion for the active slide's accent tagline
+  const [typedTagline, setTypedTagline] = useState(fullTagline);
+  const [isTyping, setIsTyping] = useState(false);
+
+  useEffect(() => {
+    if (!fullTagline) {
+      setTypedTagline("");
+      setIsTyping(false);
+      return;
+    }
+    const prefersReduced =
+      Boolean(settings.reducedMotion) ||
+      (typeof window !== "undefined" &&
+        window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
+    if (prefersReduced) {
+      setTypedTagline(fullTagline);
+      setIsTyping(false);
+      return;
+    }
+
+    let charIdx = 0;
+    setTypedTagline("");
+    setIsTyping(true);
+
+    let stepTimer: number | undefined;
+    const startTimer = window.setTimeout(() => {
+      const tick = () => {
+        charIdx += 1;
+        setTypedTagline(fullTagline.slice(0, charIdx));
+        if (charIdx < fullTagline.length) {
+          stepTimer = window.setTimeout(tick, 34);
+        } else {
+          setIsTyping(false);
+        }
+      };
+      tick();
+    }, 90);
+
+    return () => {
+      window.clearTimeout(startTimer);
+      if (stepTimer !== undefined) window.clearTimeout(stepTimer);
+    };
+  }, [fullTagline, activeIdx, settings.reducedMotion]);
+
+  // 3-stage resilient image fallback: direct URL -> /api/proxy/image -> self-hosted coverUrl
+  // Prevents hotlink-blocked wallpaper hosts (e.g. 403) from leaving hero or deck cards blank.
+  const [bannerFallbackStage, setBannerFallbackStage] = useState<Record<string, number>>({});
+  const [deckCoverFailed, setDeckCoverFailed] = useState<Record<string, number>>({});
+
+  const resolveHeroSrc = useCallback(
+    (slide: HiveHeroSlide): string => {
+      const stage = bannerFallbackStage[slide.id] ?? 0;
+      const primary = slide.bannerUrl || slide.coverUrl || "/brand/mommyscans-hero.jpg?v=manhwa2k";
+      const cover = slide.coverUrl || "/brand/mommyscans-hero.jpg?v=manhwa2k";
+      if (stage === 0) return primary;
+      if (stage === 1) {
+        if (/^https?:\/\//i.test(primary) && !primary.startsWith("/api/proxy/image")) {
+          return `/api/proxy/image?url=${encodeURIComponent(primary)}`;
+        }
+        return cover;
+      }
+      if (stage === 2) return cover;
+      return "/brand/mommyscans-hero.jpg?v=manhwa2k";
+    },
+    [bannerFallbackStage]
+  );
+
+  const handleHeroImgError = useCallback((slideId: string) => {
+    setBannerFallbackStage((prev) => {
+      const cur = prev[slideId] ?? 0;
+      if (cur >= 3) return prev;
+      return { ...prev, [slideId]: cur + 1 };
+    });
+  }, []);
+
+  const resolveDeckCoverSrc = useCallback(
+    (slide: HiveHeroSlide): string => {
+      const stage = deckCoverFailed[slide.id] ?? 0;
+      const raw = slide.coverUrl || slide.bannerUrl || "/brand/mommyscans-hero.jpg?v=manhwa2k";
+      if (stage === 0) return raw;
+      if (stage === 1 && /^https?:\/\//i.test(raw)) {
+        return `/api/proxy/image?url=${encodeURIComponent(raw)}`;
+      }
+      return "/brand/mommyscans-hero.jpg?v=manhwa2k";
+    },
+    [deckCoverFailed]
+  );
+
+  const handleDeckCoverError = useCallback((slideId: string) => {
+    setDeckCoverFailed((prev) => {
+      const cur = prev[slideId] ?? 0;
+      if (cur >= 2) return prev;
+      return { ...prev, [slideId]: cur + 1 };
+    });
+  }, []);
+
   // Center active card HORIZONTALLY inside whichever deck track is visible (never hijack vertical scroll)
   useEffect(() => {
     const centerTrack = (track: HTMLDivElement | null, btn: HTMLButtonElement | null) => {
@@ -186,7 +282,7 @@ export function HiveEditorialHero({
         <div className="px-4 sm:px-6 pt-5 pb-3 space-y-3">
           <h1
             style={DISPLAY_FONT}
-            className={`text-[clamp(2.55rem,11.8vw,3.9rem)] font-black uppercase leading-[0.94] tracking-[-0.02em] ${
+            className={`hero-display-headline text-[clamp(2.35rem,10.8vw,3.6rem)] font-black uppercase leading-[0.95] tracking-[-0.02em] ${
               isLight ? "text-foreground" : "text-white"
             }`}
           >
@@ -195,10 +291,18 @@ export function HiveEditorialHero({
           </h1>
 
           <div
-            className="text-[clamp(1.05rem,4.4vw,1.35rem)] font-semibold uppercase tracking-[0.04em] min-h-[1.3em]"
+            aria-label={fullTagline}
+            className="hero-typing-tagline text-[clamp(1.02rem,4.2vw,1.32rem)] font-semibold uppercase tracking-[0.04em] min-h-[1.35em] flex items-center"
             style={{ ...DISPLAY_FONT, color: secondaryAccent }}
           >
-            {fullTagline}
+            <span aria-hidden="true">{typedTagline}</span>
+            <span
+              aria-hidden="true"
+              className={`hero-typing-caret ml-1 inline-block h-[0.92em] w-[2px] rounded-full ${
+                isTyping ? "opacity-100" : "hero-typing-caret-blink"
+              }`}
+              style={{ backgroundColor: "currentColor" }}
+            />
           </div>
 
           <div className="flex items-center gap-2.5 pt-1.5">
@@ -235,7 +339,7 @@ export function HiveEditorialHero({
             }}
           >
             {safeSlides.map((s, idx) => {
-              const src = s.bannerUrl || s.coverUrl || "/brand/mommyscans-hero.jpg?v=manhwa2k";
+              const src = resolveHeroSrc(s);
               const isActiveSlide = idx === activeIdx;
               const isWide = Boolean(landscapeMap[s.id]);
               const renderImg = shouldRenderSlideImg(idx);
@@ -272,6 +376,7 @@ export function HiveEditorialHero({
                         sizes="100vw"
                         referrerPolicy="no-referrer"
                         onLoad={(e) => handleHeroImgLoad(s.id, e)}
+                        onError={() => handleHeroImgError(s.id)}
                         loading={idx === 0 ? "eager" : "lazy"}
                         decoding="async"
                         fetchPriority={idx === 0 ? "high" : "low"}
@@ -360,7 +465,7 @@ export function HiveEditorialHero({
             }}
           >
             {safeSlides.map((s, idx) => {
-              const src = s.bannerUrl || s.coverUrl || "/brand/mommyscans-hero.jpg?v=manhwa2k";
+              const src = resolveHeroSrc(s);
               const isActiveSlide = idx === activeIdx;
               const isWide = Boolean(landscapeMap[s.id]);
               const renderImg = shouldRenderSlideImg(idx);
@@ -397,6 +502,7 @@ export function HiveEditorialHero({
                         sizes="(max-width: 1024px) 100vw, 66vw"
                         referrerPolicy="no-referrer"
                         onLoad={(e) => handleHeroImgLoad(s.id, e)}
+                        onError={() => handleHeroImgError(s.id)}
                         loading={idx === 0 ? "eager" : "lazy"}
                         decoding="async"
                         fetchPriority={idx === 0 ? "high" : "low"}
@@ -430,7 +536,7 @@ export function HiveEditorialHero({
           <div className="w-full max-w-[58%] space-y-4 self-center">
             <h1
               style={DISPLAY_FONT}
-              className={`text-[clamp(3.4rem,5.4vw,5.2rem)] font-bold uppercase leading-[0.94] tracking-[0.01em] ${
+              className={`hero-display-headline text-[clamp(3.2rem,5.2vw,5rem)] font-bold uppercase leading-[0.95] tracking-[0.01em] ${
                 isLight ? "text-foreground" : "text-white"
               }`}
             >
@@ -439,10 +545,18 @@ export function HiveEditorialHero({
             </h1>
 
             <div
-              className="text-[clamp(1.25rem,2vw,1.75rem)] font-semibold uppercase tracking-[0.04em]"
+              aria-label={fullTagline}
+              className="hero-typing-tagline text-[clamp(1.2rem,1.95vw,1.7rem)] font-semibold uppercase tracking-[0.04em] min-h-[1.35em] flex items-center"
               style={{ ...DISPLAY_FONT, color: secondaryAccent }}
             >
-              {fullTagline}
+              <span aria-hidden="true">{typedTagline}</span>
+              <span
+                aria-hidden="true"
+                className={`hero-typing-caret ml-1 inline-block h-[0.92em] w-[2.5px] rounded-full ${
+                  isTyping ? "opacity-100" : "hero-typing-caret-blink"
+                }`}
+                style={{ backgroundColor: "currentColor" }}
+              />
             </div>
 
             {activeSlide.genres.length > 0 && (
@@ -594,15 +708,16 @@ export function HiveEditorialHero({
                     }
                   >
                     <img
-                      src={slide.coverUrl}
+                      src={resolveDeckCoverSrc(slide)}
                       alt={slide.title}
                       width={62}
                       height={82}
                       referrerPolicy="no-referrer"
-                      loading="lazy"
+                      loading={idx < 8 ? "eager" : "lazy"}
                       decoding="async"
-                      fetchPriority="low"
-                      className="w-[62px] h-[82px] shrink-0 object-cover object-top bg-black transition-transform duration-300 group-hover:scale-105"
+                      fetchPriority={idx < 5 ? "high" : "low"}
+                      onError={() => handleDeckCoverError(slide.id)}
+                      className="w-[62px] h-[82px] shrink-0 object-cover object-top bg-[var(--surface-2)] transition-transform duration-300 group-hover:scale-105"
                     />
                     <div className="flex-1 min-w-0 py-2.5 pr-3 flex flex-col justify-between">
                       <div
@@ -698,15 +813,16 @@ export function HiveEditorialHero({
                   }
                 >
                   <img
-                    src={slide.coverUrl}
+                    src={resolveDeckCoverSrc(slide)}
                     alt={slide.title}
                     width={98}
                     height={130}
                     referrerPolicy="no-referrer"
-                    loading="lazy"
+                    loading={idx < 8 ? "eager" : "lazy"}
                     decoding="async"
-                    fetchPriority="low"
-                    className="h-full w-full object-cover object-top"
+                    fetchPriority={idx < 5 ? "high" : "low"}
+                    onError={() => handleDeckCoverError(slide.id)}
+                    className="h-full w-full object-cover object-top bg-[var(--surface-2)]"
                   />
                 </button>
               );
@@ -871,7 +987,7 @@ export function HiveEditorialHero({
                 Roll Your Fate
               </h2>
               <p className="text-xs text-muted-foreground">
-                One roll, 4 curated picks to try — zero cooldown, instant filters &amp; direct Read Now.
+                Roll 1–6 on the 3D die — get that exact number of curated recommendations with instant Read Now.
               </p>
             </div>
           </div>

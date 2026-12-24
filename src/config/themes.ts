@@ -1,5 +1,5 @@
 /**
- * Canonical VNRScans Theme Collection (WCAG 2.2 AA Adapted)
+ * Canonical MommyScans Theme Collection (WCAG 2.2 AA Adapted)
  *
  * Single source of truth for:
  *  - 10 curated editorial & classic-editor-inspired themes (Obsidian default,
@@ -45,6 +45,17 @@ export type SiteColorThemeKey =
 export type ResolvedThemeKey = CuratedThemeKey | LegacyThemeKey;
 
 export type ReaderBackgroundMode = "theme" | "black" | "graphite" | "sepia" | "white";
+
+/**
+ * Five distinct visual craft families that drive theme-adaptive typography,
+ * custom vector SVG cursors, and navigation/UI SVG icon sets:
+ *  - sovereign: Condensed editorial display + sharp architectural arrowheads
+ *  - winter:    Candlelit library serif + champagne-gold North-Star quill & festive icons
+ *  - literary:  Print folio & tankobon serif + calligraphy fountain nib & bookplate icons
+ *  - murim:     Carved scroll serif + jade/gold blade pointer & eastern sect icons
+ *  - cyber:     Monospace display + geometric Roboto UI + tactical prism reticle & node icons
+ */
+export type ThemeStyleFamily = "sovereign" | "winter" | "literary" | "murim" | "cyber";
 
 export interface SiteColorTheme {
   key: ResolvedThemeKey;
@@ -117,7 +128,7 @@ export const SITE_COLOR_THEMES: Record<ResolvedThemeKey, SiteColorTheme> = {
       warning: "#FBBF24",
       danger: "#F87171",
     },
-    sourceNote: "Original VNRScans default editorial palette",
+    sourceNote: "Original MommyScans default editorial palette",
   },
   "midnight-oled": {
     key: "midnight-oled",
@@ -717,3 +728,38 @@ export function getAllCuratedThemes(): SiteColorTheme[] {
 export function getAllLegacyThemes(): SiteColorTheme[] {
   return LEGACY_THEME_KEYS.map((k) => SITE_COLOR_THEMES[k]);
 }
+
+const THEME_STYLE_FAMILY_MAP: Record<ResolvedThemeKey, ThemeStyleFamily> = {
+  obsidian: "sovereign",
+  "midnight-oled": "sovereign",
+  "crimson-noir": "sovereign",
+  "obsidian-violet": "sovereign",
+  "atsu-default": "sovereign",
+  "monochrome-studio": "sovereign",
+  "christmas-noir": "winter",
+  "christmas-ivory": "winter",
+  "paper-light": "literary",
+  "manga-sepia": "literary",
+  "catppuccin-latte": "literary",
+  "murim-jade": "murim",
+  gruvbox: "murim",
+  "solar-amber": "murim",
+  "tokyo-night": "cyber",
+  dracula: "cyber",
+  "nord-frost": "cyber",
+  "midnight-cyan": "cyber",
+  "catppuccin-mocha": "cyber",
+};
+
+export function getThemeStyleFamily(raw: string | null | undefined): ThemeStyleFamily {
+  const resolved = migrateThemeKey(raw, "obsidian");
+  return THEME_STYLE_FAMILY_MAP[resolved] || "sovereign";
+}
+
+export const THEME_STYLE_FAMILY_LABELS: Record<ThemeStyleFamily, string> = {
+  sovereign: "Sovereign",
+  winter: "Festive",
+  literary: "Folio",
+  murim: "Murim",
+  cyber: "Cyber",
+};
