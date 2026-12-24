@@ -204,34 +204,55 @@ html:not([data-admin-workspace="true"])[data-knit-theme="true"] ::selection {
   color: var(--knit-on-patch);
 }
 
-/* ── 4. Outer Fair Isle / Nordic Sweater Canvas & Texture Strength Modes ── */
+/* ── 4. Stationary Viewport-Locked Fair Isle / Nordic Sweater Canvas ───────
+   Rendered on a dedicated GPU-composited `position: fixed` `html::before` layer
+   (`z-index: -1`, `pointer-events: none`, `contain: strict`, `transform: translateZ(0)`)
+   with transparent `body` so the knitted sweater background stays 100% stuck
+   (motionless) on every page and scroll depth across Desktop, iOS, and Android,
+   with zero main-thread scroll repaints. */
 
 html:not([data-admin-workspace="true"])[data-knit-theme="true"] [data-site-ambient-backdrop="true"] {
   display: none !important;
 }
 
+html:not([data-admin-workspace="true"])[data-knit-theme="true"] {
+  background-color: var(--knit-wool-base) !important;
+}
+
 html:not([data-admin-workspace="true"])[data-knit-theme="true"] body {
+  background-color: transparent !important;
+  background-image: none !important;
+}
+
+html:not([data-admin-workspace="true"])[data-knit-theme="true"]::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  contain: strict;
+  transform: translateZ(0);
   background-color: var(--knit-wool-base);
   background-image: var(--knit-tile-jacquard);
   background-repeat: repeat;
-  background-position: top center;
+  background-position: 0 0;
   background-size: 288px 432px;
 }
 
 /* Proportional pattern repeat on phones without stretching yarn loops */
 @media (max-width: 640px) {
-  html:not([data-admin-workspace="true"])[data-knit-theme="true"] body {
+  html:not([data-admin-workspace="true"])[data-knit-theme="true"]::before {
     background-size: 216px 324px;
   }
 }
 
-/* Let the outer AppShell flex container reveal the knitted sweater body backdrop */
+/* Let the outer AppShell flex container reveal the fixed knitted sweater backdrop */
 html:not([data-admin-workspace="true"])[data-knit-theme="true"] [data-app-shell-root="true"] {
   background-color: transparent !important;
 }
 
 /* Subtle Weave mode (45% jacquard contrast) */
-html:not([data-admin-workspace="true"])[data-knit-theme="true"][data-knit-texture="subtle"] body {
+html:not([data-admin-workspace="true"])[data-knit-theme="true"][data-knit-texture="subtle"]::before {
   background-image:
     linear-gradient(
       180deg,
@@ -242,13 +263,13 @@ html:not([data-admin-workspace="true"])[data-knit-theme="true"][data-knit-textur
 }
 
 /* Minimal Cloth / Reduced-Decoration mode or High-Contrast preference */
-html:not([data-admin-workspace="true"])[data-knit-theme="true"][data-knit-texture="minimal"] body {
+html:not([data-admin-workspace="true"])[data-knit-theme="true"][data-knit-texture="minimal"]::before {
   background-image: var(--knit-tile-fine);
   background-size: 16px 16px;
 }
 
 @media (prefers-contrast: more), (forced-colors: active) {
-  html:not([data-admin-workspace="true"])[data-knit-theme="true"] body {
+  html:not([data-admin-workspace="true"])[data-knit-theme="true"]::before {
     background-image: none !important;
   }
 }
@@ -641,6 +662,6 @@ html:not([data-admin-workspace="true"])[data-knit-theme="true"] :is(
 }
 
 /* Distraction-free reader Focus Mode suppresses background Fair Isle motifs */
-html:not([data-admin-workspace="true"])[data-knit-theme="true"][data-reader-focus="true"] body {
+html:not([data-admin-workspace="true"])[data-knit-theme="true"][data-reader-focus="true"]::before {
   background-image: none !important;
 }

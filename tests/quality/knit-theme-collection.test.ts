@@ -135,4 +135,9 @@ test("KnitSurface CSS strictly isolates Enterprise Admin Studio and comic/avatar
     css.includes("pointer-events: none"),
     "Decorative woven trims must keep pointer-events: none"
   );
+  assert.ok(
+    css.includes('html:not([data-admin-workspace="true"])[data-knit-theme="true"]::before') &&
+      css.includes("position: fixed"),
+    "Outer Knit sweater background must stay pinned on a fixed viewport layer (never scroll with page)"
+  );
 });
