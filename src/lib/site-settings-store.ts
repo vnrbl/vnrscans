@@ -21,7 +21,21 @@ export interface LiveSiteSettings {
   footerBgUrl: string;
   siteAmbientBgUrl: string;
   enableAmbientBg: boolean;
+  enableChristmasLogoCap: boolean;
   seoTitle: string;
+
+  // 1b. Living Archive Hero & Seasonal Scene CMS
+  heroEyebrow: string;
+  heroHeadline: string;
+  heroSubheadline: string;
+  heroFeaturedLimit: number;
+  heroSeasonalSceneThemeId: string;
+  heroSeasonalStartsAt: string;
+  heroSeasonalEndsAt: string;
+  heroCustomDesktopPosterUrl: string;
+  heroCustomMobilePosterUrl: string;
+  heroCustomDesktopVideoUrl: string;
+  heroCustomMobileVideoUrl: string;
 
   // 2. Layout & Theme
   showHeroBanner: boolean;
@@ -124,7 +138,21 @@ export const DEFAULT_LIVE_SITE_SETTINGS: LiveSiteSettings = {
   footerBgUrl: "/brand/opt/mommyscans-footer-bg-960.webp",
   siteAmbientBgUrl: "/brand/opt/mommyscans-footer-bg-960.webp",
   enableAmbientBg: true,
+  enableChristmasLogoCap: true,
   seoTitle: `${TEMPLATE_CONFIG.siteName} — ${TEMPLATE_CONFIG.tagline}`,
+
+  heroEyebrow: "Your next story awaits",
+  heroHeadline: "Beyond Every Page",
+  heroSubheadline:
+    "Explore high-resolution manhwa, manga, manhua, and serialized light novels — curated for everyday readers and synced across every screen.",
+  heroFeaturedLimit: 5,
+  heroSeasonalSceneThemeId: "",
+  heroSeasonalStartsAt: "",
+  heroSeasonalEndsAt: "",
+  heroCustomDesktopPosterUrl: "",
+  heroCustomMobilePosterUrl: "",
+  heroCustomDesktopVideoUrl: "",
+  heroCustomMobileVideoUrl: "",
 
   showHeroBanner: true,
   showFollowedSection: true,
@@ -325,7 +353,19 @@ export async function persistLiveSiteSettings(
       "footerBgUrl",
       "siteAmbientBgUrl",
       "enableAmbientBg",
+      "enableChristmasLogoCap",
       "seoTitle",
+      "heroEyebrow",
+      "heroHeadline",
+      "heroSubheadline",
+      "heroFeaturedLimit",
+      "heroSeasonalSceneThemeId",
+      "heroSeasonalStartsAt",
+      "heroSeasonalEndsAt",
+      "heroCustomDesktopPosterUrl",
+      "heroCustomMobilePosterUrl",
+      "heroCustomDesktopVideoUrl",
+      "heroCustomMobileVideoUrl",
     ];
     const branding: Record<string, unknown> = {};
     const features: Record<string, unknown> = {};

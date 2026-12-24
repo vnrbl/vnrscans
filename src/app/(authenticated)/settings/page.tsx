@@ -901,6 +901,13 @@ function SettingsConsoleInner() {
                 <div className="flex flex-wrap items-center justify-between gap-4 pt-4 border-t border-[var(--border)]">
                   <div className="flex items-center gap-3">
                     <Switch
+                      checked={settings.animatedBackgrounds !== false}
+                      onCheckedChange={(v) => updateSettings({ animatedBackgrounds: v })}
+                    />
+                    <span className="text-xs text-foreground">Animated Hero Backgrounds</span>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <Switch
                       checked={settings.smoothScroll}
                       onCheckedChange={(v) => updateSettings({ smoothScroll: v })}
                     />

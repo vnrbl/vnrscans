@@ -1,0 +1,89 @@
+{
+  "$schema": "https://tr.designtokens.org/format/",
+  "meta": {
+    "project": "MommyScans (vnrscans.com) — The Living Archive Hero Redesign",
+    "figmaFileUrl": "https://www.figma.com/design/9fD1NVic472NGkdIjOb1Bq",
+    "version": "2026.12.24-v1",
+    "notes": "Import directly into Figma Variables or Tokens Studio. Maps 1:1 to CSS custom properties in src/config/themes.ts and src/contexts/ReaderSettingsContext.tsx."
+  },
+  "spacing": {
+    "xs": { "$type": "dimension", "$value": "6px", "css": "var(--space-1-5)" },
+    "sm": { "$type": "dimension", "$value": "10px", "css": "var(--space-2-5)" },
+    "md": { "$type": "dimension", "$value": "16px", "css": "var(--space-4)" },
+    "lg": { "$type": "dimension", "$value": "24px", "css": "var(--space-6)" },
+    "xl": { "$type": "dimension", "$value": "36px", "css": "var(--space-9)" }
+  },
+  "radii": {
+    "sm": { "$type": "dimension", "$value": "8px" },
+    "md": { "$type": "dimension", "$value": "12px" },
+    "lg": { "$type": "dimension", "$value": "16px" },
+    "pill": { "$type": "dimension", "$value": "999px" }
+  },
+  "typography": {
+    "hero-eyebrow": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "Inter",
+        "fontWeight": 600,
+        "fontSize": "12px",
+        "lineHeight": "18px",
+        "letterSpacing": "0.08em"
+      }
+    },
+    "hero-h1-desktop": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "Barlow Condensed / Lora (by ThemeStyleFamily)",
+        "fontWeight": 700,
+        "fontSize": "64px",
+        "lineHeight": "62px",
+        "letterSpacing": "-0.015em"
+      }
+    },
+    "hero-h1-mobile": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "Barlow Condensed / Lora (by ThemeStyleFamily)",
+        "fontWeight": 700,
+        "fontSize": "40px",
+        "lineHeight": "40px",
+        "letterSpacing": "-0.015em"
+      }
+    },
+    "hero-lead": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "Inter",
+        "fontWeight": 400,
+        "fontSize": "15px",
+        "lineHeight": "23px"
+      }
+    }
+  },
+  "heroSafeAreas": {
+    "desktop": {
+      "canvasAspect": "2:1 (1280x640 / min-h 540px – max-h 610px)",
+      "leftTextSafeZone": "0% – 44% width (low-detail --bg-canvas vignette, WCAG 2.2 AA >= 7:1 contrast)",
+      "rightFocalSceneZone": "44% – 100% width (architectural focal point + collector slipcase folio)"
+    },
+    "mobile": {
+      "canvasAspect": "4:5 (640x800 compact 440–500px hero container)",
+      "topAndBottomSafeZones": "Top headline + primary reading CTAs -> compact featured folio -> format discovery bar directly into Latest Updates"
+    }
+  },
+  "motionSpec": {
+    "loopDurationMs": 6000,
+    "fps": 24,
+    "audioTrack": "none (stripped at captureStream)",
+    "themeCrossfadeMs": 360,
+    "easing": "cubic-bezier(0.22, 1, 0.36, 1)",
+    "compositedPropertiesOnly": ["opacity", "transform"],
+    "pauseTriggers": [
+      "IntersectionObserver (!isIntersecting)",
+      "document.visibilityState === 'hidden'",
+      "prefers-reduced-motion: reduce",
+      "navigator.connection.saveData === true",
+      "User clicks Pause Scene button (persisted in readerSettings.animatedBackgrounds)"
+    ]
+  }
+}

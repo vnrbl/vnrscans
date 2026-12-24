@@ -4,6 +4,15 @@
 /brand/opt/*
   Cache-Control: public, max-age=31536000, immutable
 
+/hero-scenes/*/*.webp
+  Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
+
+/hero-scenes/*/*.webm
+  Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
+
+/hero-scenes/*/*.mp4
+  Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
+
 /brand/*.png
   Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
 

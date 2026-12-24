@@ -4,7 +4,7 @@ import { Link } from "@/lib/router-compat";
 import NextLink from "next/link";
 import { ArrowUp } from "lucide-react";
 import { getConfiguredSocialUrl, useLiveSiteSettings } from "@/lib/site-settings-store";
-import { BrandLogo } from "@/components/BrandLogo";
+import { BrandLogo, LogoSantaCapSvg } from "@/components/BrandLogo";
 import { ChristmasSnowMountains } from "@/components/footer/ChristmasSnowMountains";
 import { useReaderSettings } from "@/contexts/ReaderSettingsContext";
 import { openCookieSettingsModal } from "@/lib/cookie-settings";
@@ -78,31 +78,36 @@ export function MarkopoloFooter() {
       {/* Giant Top Metallic Wordmark (sits behind the atmospheric horizon ridge) */}
       <div
         aria-hidden="true"
-        className="pointer-events-none select-none absolute inset-x-0 top-0 z-0 flex items-center justify-center overflow-hidden pt-4 sm:pt-6"
+        className="pointer-events-none select-none absolute inset-x-0 top-0 z-0 flex items-center justify-center overflow-visible pt-6 sm:pt-8"
       >
-        <div className="flex items-center gap-3 sm:gap-5 px-4 whitespace-nowrap">
-          <img
-            src={
-              !liveSettings.logoUrl || liveSettings.logoUrl.startsWith("/brand/logo-crest.png")
-                ? "/brand/opt/logo-crest-192.webp"
-                : liveSettings.logoUrl
-            }
-            srcSet={
-              !liveSettings.logoUrl ||
-              liveSettings.logoUrl.startsWith("/brand/logo-crest.png") ||
-              liveSettings.logoUrl.startsWith("/brand/opt/logo-crest-")
-                ? "/brand/opt/logo-crest-96.webp 96w, /brand/opt/logo-crest-192.webp 192w, /brand/opt/logo-crest-384.webp 384w"
-                : undefined
-            }
-            sizes="(max-width: 640px) 48px, 96px"
-            width={96}
-            height={96}
-            loading="lazy"
-            decoding="async"
-            alt=""
-            className="h-[clamp(2.4rem,6.8vw,6rem)] w-[clamp(2.4rem,6.8vw,6rem)] rounded-full object-cover opacity-45 shrink-0 ring-1 ring-primary/30"
-            style={{ filter: "drop-shadow(0 0 24px var(--accent-glow))" }}
-          />
+        <div className="flex items-center gap-3 sm:gap-5 px-4 whitespace-nowrap overflow-visible">
+          <span className="relative inline-flex shrink-0 overflow-visible">
+            <img
+              src={
+                !liveSettings.logoUrl || liveSettings.logoUrl.startsWith("/brand/logo-crest.png")
+                  ? "/brand/opt/logo-crest-192.webp"
+                  : liveSettings.logoUrl
+              }
+              srcSet={
+                !liveSettings.logoUrl ||
+                liveSettings.logoUrl.startsWith("/brand/logo-crest.png") ||
+                liveSettings.logoUrl.startsWith("/brand/opt/logo-crest-")
+                  ? "/brand/opt/logo-crest-96.webp 96w, /brand/opt/logo-crest-192.webp 192w, /brand/opt/logo-crest-384.webp 384w"
+                  : undefined
+              }
+              sizes="(max-width: 640px) 48px, 96px"
+              width={96}
+              height={96}
+              loading="lazy"
+              decoding="async"
+              alt=""
+              className="h-[clamp(2.4rem,6.8vw,6rem)] w-[clamp(2.4rem,6.8vw,6rem)] rounded-full object-cover opacity-50 shrink-0 ring-1 ring-primary/30"
+              style={{ filter: "drop-shadow(0 0 24px var(--accent-glow))" }}
+            />
+            {liveSettings.enableChristmasLogoCap !== false && (
+              <LogoSantaCapSvg className="absolute -top-[24%] -left-[16%] z-10 h-[64%] w-[64%] opacity-75" />
+            )}
+          </span>
           <span className="font-semibold leading-[0.85] tracking-[-0.055em] text-[clamp(2.1rem,12.5vw,13.5rem)] bg-gradient-to-b from-foreground/25 via-foreground/10 to-transparent bg-clip-text text-transparent">
             {wordmarkText}
           </span>

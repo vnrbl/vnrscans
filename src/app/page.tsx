@@ -17,8 +17,11 @@ import { supabase, isSupabaseConfigured } from "@/integrations/supabase/client";
 import { TEMPLATE_CONFIG, isDemoFallbackEnabled } from "@/config/template";
 import { getDemoShowcaseSeries, getDemoStats } from "@/data/demo-catalog";
 import { BrandLogo } from "@/components/BrandLogo";
-import { HiveEditorialHero, type HiveHeroSlide } from "@/components/home/HiveEditorialHero";
-import { mapRecordToHeroSlide } from "@/lib/editorial-deck-copy";
+import {
+  LivingArchiveHero,
+  type LivingArchiveFeaturedSeries,
+} from "@/components/home/LivingArchiveHero";
+import { SecondaryDiscoveryStrip } from "@/components/home/SecondaryDiscoveryStrip";
 import { getCleanChapterSlug } from "@/lib/chapter-utils";
 import { formatTimeAgo } from "@/lib/date";
 import { LandingNewYearStrip } from "@/components/home/LandingNewYearStrip";
@@ -94,16 +97,30 @@ async function getLandingData() {
     const demoStats = isDemoFallbackEnabled()
       ? getDemoStats()
       : { chapters: 0, series: 0, readers: 0 };
-    const heroSlides: HiveHeroSlide[] = demoSeries
-      .slice(0, 20)
-      .map((s: any) => mapRecordToHeroSlide(s));
+    const heroFeatured: LivingArchiveFeaturedSeries[] = demoSeries
+      .slice(0, 5)
+      .map((s: any) => ({
+        id: String(s.id),
+        slug: String(s.slug),
+        title: String(s.title),
+        coverUrl: String(s.cover_url || "/brand/opt/logo-crest-384.webp"),
+        type: String(s.type || "manhwa"),
+        status: String(s.status || "ongoing"),
+        genres: Array.isArray(s.genreSlugs) ? s.genreSlugs : [],
+        synopsis: s.description ?? null,
+        chapterCount: Array.isArray(s.chapters) ? s.chapters.length : 0,
+        firstChapterSlug: s.chapters?.[0]?.slug || null,
+        firstChapterNumber: s.chapters?.[0]?.chapter_number ?? null,
+        latestChapterSlug: s.chapters?.[s.chapters.length - 1]?.slug || null,
+        latestChapterNumber: s.chapters?.[s.chapters.length - 1]?.chapter_number ?? null,
+      }));
     return {
       series: demoSeries.map((s: any) => ({
         ...s,
         rating_average: null,
         chapter_count: null,
       })) as LandingSeries[],
-      heroSlides,
+      heroFeatured,
       latestChapters: [] as LandingRecentChapter[],
       stats: {
         series: demoStats.series,
@@ -209,36 +226,66 @@ async function getLandingData() {
     }
 
     for (const item of allFeatured) {
-      if (combinedDeckRows.length >= 20) break;
+      if (combinedDeckRows.length >= 5) break;
       if (!item.slug || seenSlugs.has(item.slug)) continue;
       seenSlugs.add(item.slug);
       combinedDeckRows.push(item);
     }
 
-    const firstChapterPairs = await Promise.all(
-      combinedDeckRows.map(async (s) => {
+    const curatedRows = combinedDeckRows.slice(0, 5);
+    const chapterBoundPairs = await Promise.all(
+      curatedRows.map(async (s) => {
         try {
-          const { data: chRows } = await supabase
-            .from("chapters")
-            .select("slug,chapter_number,scanlation_group")
-            .eq("series_id", s.id)
-            .eq("status", "published")
-            .order("chapter_number", { ascending: true })
-            .limit(1);
-          return [s.id, chRows?.[0] ?? null] as const;
+          const [firstRes, latestRes] = await Promise.all([
+            supabase
+              .from("chapters")
+              .select("slug,chapter_number,scanlation_group")
+              .eq("series_id", s.id)
+              .eq("status", "published")
+              .order("chapter_number", { ascending: true })
+              .limit(1),
+            supabase
+              .from("chapters")
+              .select("slug,chapter_number,scanlation_group")
+              .eq("series_id", s.id)
+              .eq("status", "published")
+              .order("chapter_number", { ascending: false })
+              .limit(1),
+          ]);
+          return [
+            s.id,
+            {
+              first: firstRes.data?.[0] ?? null,
+              latest: latestRes.data?.[0] ?? null,
+            },
+          ] as const;
         } catch {
-          return [s.id, null] as const;
+          return [s.id, { first: null, latest: null }] as const;
         }
       })
     );
-    const firstChapterMap = new Map(firstChapterPairs);
+    const boundsMap = new Map(chapterBoundPairs);
 
-    const heroSlides: HiveHeroSlide[] = combinedDeckRows.map((row) =>
-      mapRecordToHeroSlide({
-        ...row,
-        first_chapter: firstChapterMap.get(row.id) ?? null,
-      })
-    );
+    const heroFeatured: LivingArchiveFeaturedSeries[] = curatedRows.map((row) => {
+      const bounds = boundsMap.get(row.id);
+      return {
+        id: String(row.id),
+        slug: String(row.slug),
+        title: String(row.title),
+        coverUrl: String(row.cover_url || "/brand/opt/logo-crest-384.webp"),
+        type: String(row.type || "manhwa"),
+        status: String(row.status || "ongoing"),
+        genres: Array.isArray(row.genres) ? row.genres : [],
+        synopsis: typeof row.description === "string" ? row.description : null,
+        chapterCount: Number(row.chapter_count) || 0,
+        firstChapterSlug: bounds?.first?.slug ? getCleanChapterSlug(bounds.first) : null,
+        firstChapterNumber:
+          bounds?.first?.chapter_number != null ? Number(bounds.first.chapter_number) : null,
+        latestChapterSlug: bounds?.latest?.slug ? getCleanChapterSlug(bounds.latest) : null,
+        latestChapterNumber:
+          bounds?.latest?.chapter_number != null ? Number(bounds.latest.chapter_number) : null,
+      };
+    });
 
     const latestChapters = ((latestChaptersRes.data ?? []) as any[])
       .map((row) => ({
@@ -253,7 +300,7 @@ async function getLandingData() {
 
     return {
       series,
-      heroSlides,
+      heroFeatured,
       latestChapters,
       stats: {
         series: seriesCountRes.count ?? allFeatured.length,
@@ -265,7 +312,7 @@ async function getLandingData() {
   } catch {
     return {
       series: [] as LandingSeries[],
-      heroSlides: [] as HiveHeroSlide[],
+      heroFeatured: [] as LivingArchiveFeaturedSeries[],
       latestChapters: [] as LandingRecentChapter[],
       stats: { series: 0, chapters: 0, genres: 0, cosmetics: 368 },
     };
@@ -273,7 +320,7 @@ async function getLandingData() {
 }
 
 export default async function RootLandingPage() {
-  const { series, heroSlides, latestChapters, stats } = await getLandingData();
+  const { series, heroFeatured, latestChapters, stats } = await getLandingData();
 
   const websiteLd = {
     "@context": "https://schema.org",
@@ -319,11 +366,11 @@ export default async function RootLandingPage() {
         dangerouslySetInnerHTML={{ __html: safeJsonLd(faqLd) }}
       />
 
-      {/* ─── 1. Live 20-Series Interactive Deck Hero + Archive Metrics ─── */}
-      {heroSlides.length > 0 && (
+      {/* ─── 1. The Living Archive Theme-Adaptive Hero ─── */}
+      {heroFeatured.length > 0 && (
         <div className="relative">
           <div aria-hidden className="winter-bough" />
-          <HiveEditorialHero slides={heroSlides} />
+          <LivingArchiveHero featuredSeries={heroFeatured} />
         </div>
       )}
 

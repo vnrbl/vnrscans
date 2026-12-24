@@ -85,6 +85,7 @@ export interface ReaderSettings {
   deviceWidths: ReaderDeviceWidths;
   snowfallEnabled: boolean;
   focusMode: boolean;
+  animatedBackgrounds: boolean;
 }
 
 const defaultSettings: ReaderSettings = {
@@ -147,6 +148,7 @@ const defaultSettings: ReaderSettings = {
   },
   snowfallEnabled: true,
   focusMode: false,
+  animatedBackgrounds: true,
 };
 
 export function detectReaderDevice(viewportWidth: number): ReaderDeviceType {

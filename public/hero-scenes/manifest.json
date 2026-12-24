@@ -1,0 +1,1111 @@
+{
+  "generatedAt": "2026-12-24T11:51:52.461Z",
+  "totalThemes": 19,
+  "loopDurationSec": 6,
+  "fps": 24,
+  "audioIncluded": false,
+  "scenes": {
+    "obsidian": {
+      "themeId": "obsidian",
+      "title": "Grand Obsidian Archive",
+      "mode": "dark",
+      "provenance": "Original Nano Banana hand-painted architectural illustration + periodic 6s lantern & dust compositor",
+      "license": "First-party MommyScans original artwork (authorized commercial use)",
+      "revision": "2026.12.24-v1",
+      "desktop": {
+        "variant": "desktop",
+        "width": 1280,
+        "height": 640,
+        "durationSec": 6,
+        "fps": 24,
+        "audioTracks": 0,
+        "poster": {
+          "url": "/hero-scenes/obsidian/poster-desktop.webp",
+          "bytes": 88134,
+          "sha256": "2e2256194501"
+        },
+        "webm": {
+          "url": "/hero-scenes/obsidian/loop-desktop.webm",
+          "bytes": 593527,
+          "codec": "vp9",
+          "sha256": "61e3347bbf05"
+        },
+        "mp4": {
+          "url": "/hero-scenes/obsidian/loop-desktop.mp4",
+          "bytes": 460895,
+          "codec": "avc1.42E01E",
+          "sha256": "cbac4341e04f"
+        }
+      },
+      "mobile": {
+        "variant": "mobile",
+        "width": 640,
+        "height": 800,
+        "durationSec": 6,
+        "fps": 24,
+        "audioTracks": 0,
+        "poster": {
+          "url": "/hero-scenes/obsidian/poster-mobile.webp",
+          "bytes": 43916,
+          "sha256": "114594b759cb"
+        },
+        "webm": {
+          "url": "/hero-scenes/obsidian/loop-mobile.webm",
+          "bytes": 448598,
+          "codec": "vp9",
+          "sha256": "736a12852df6"
+        },
+        "mp4": {
+          "url": "/hero-scenes/obsidian/loop-mobile.mp4",
+          "bytes": 270846,
+          "codec": "avc1.42E01E",
+          "sha256": "8cc22e9900a3"
+        }
+      }
+    },
+    "midnight-oled": {
+      "themeId": "midnight-oled",
+      "title": "Abyssal Starlit Vault",
+      "mode": "dark",
+      "provenance": "Original MommyScans multi-plane celestial observatory vector-canvas matte + periodic 6s astrolabe loop",
+      "license": "First-party MommyScans original artwork (authorized commercial use)",
+      "revision": "2026.12.24-v1",
+      "desktop": {
+        "variant": "desktop",
+        "width": 1280,
+        "height": 640,
+        "durationSec": 6,
+        "fps": 24,
+        "audioTracks": 0,
+        "poster": {
+          "url": "/hero-scenes/midnight-oled/poster-desktop.webp",
+          "bytes": 56194,
+          "sha256": "72fab3d087c4"
+        },
+        "webm": {
+          "url": "/hero-scenes/midnight-oled/loop-desktop.webm",
+          "bytes": 588462,
+          "codec": "vp9",
+          "sha256": "687dbd39a400"
+        },
+        "mp4": {
+          "url": "/hero-scenes/midnight-oled/loop-desktop.mp4",
+          "bytes": 247386,
+          "codec": "avc1.42E01E",
+          "sha256": "026c1b770ad1"
+        }
+      },
+      "mobile": {
+        "variant": "mobile",
+        "width": 640,
+        "height": 800,
+        "durationSec": 6,
+        "fps": 24,
+        "audioTracks": 0,
+        "poster": {
+          "url": "/hero-scenes/midnight-oled/poster-mobile.webp",
+          "bytes": 33472,
+          "sha256": "6c1386bb5f3d"
+        },
+        "webm": {
+          "url": "/hero-scenes/midnight-oled/loop-mobile.webm",
+          "bytes": 349677,
+          "codec": "vp9",
+          "sha256": "e4238c4bc6d8"
+        },
+        "mp4": {
+          "url": "/hero-scenes/midnight-oled/loop-mobile.mp4",
+          "bytes": 111600,
+          "codec": "avc1.42E01E",
+          "sha256": "c19907d8b602"
+        }
+      }
+    },
+    "paper-light": {
+      "themeId": "paper-light",
+      "title": "Sunlit Hinoki Reading Hall",
+      "mode": "light",
+      "provenance": "Original MommyScans Japanese timber & shoji pavilion matte + periodic 6s drifting maple leaves loop",
+      "license": "First-party MommyScans original artwork (authorized commercial use)",
+      "revision": "2026.12.24-v1",
+      "desktop": {
+        "variant": "desktop",
+        "width": 1280,
+        "height": 640,
+        "durationSec": 6,
+        "fps": 24,
+        "audioTracks": 0,
+        "poster": {
+          "url": "/hero-scenes/paper-light/poster-desktop.webp",
+          "bytes": 38966,
+          "sha256": "98f5685be4ed"
+        },
+        "webm": {
+          "url": "/hero-scenes/paper-light/loop-desktop.webm",
+          "bytes": 584506,
+          "codec": "vp9",
+          "sha256": "93f12b96d012"
+        },
+        "mp4": {
+          "url": "/hero-scenes/paper-light/loop-desktop.mp4",
+          "bytes": 94996,
+          "codec": "avc1.42E01E",
+          "sha256": "6171f8bacb34"
+        }
+      },
+      "mobile": {
+        "variant": "mobile",
+        "width": 640,
+        "height": 800,
+        "durationSec": 6,
+        "fps": 24,
+        "audioTracks": 0,
+        "poster": {
+          "url": "/hero-scenes/paper-light/poster-mobile.webp",
+          "bytes": 18714,
+          "sha256": "e1a08560a8bf"
+        },
+        "webm": {
+          "url": "/hero-scenes/paper-light/loop-mobile.webm",
+          "bytes": 332471,
+          "codec": "vp9",
+          "sha256": "a760e11c205d"
+        },
+        "mp4": {
+          "url": "/hero-scenes/paper-light/loop-mobile.mp4",
+          "bytes": 53182,
+          "codec": "avc1.42E01E",
+          "sha256": "f108bc26c334"
+        }
+      }
+    },
+    "manga-sepia": {
+      "themeId": "manga-sepia",
+      "title": "Antiquarian Tankobon Atelier",
+      "mode": "light",
+      "provenance": "Original MommyScans walnut bookcase & brass reading lamp matte + periodic 6s sunbeam dust loop",
+      "license": "First-party MommyScans original artwork (authorized commercial use)",
+      "revision": "2026.12.24-v1",
+      "desktop": {
+        "variant": "desktop",
+        "width": 1280,
+        "height": 640,
+        "durationSec": 6,
+        "fps": 24,
+        "audioTracks": 0,
+        "poster": {
+          "url": "/hero-scenes/manga-sepia/poster-desktop.webp",
+          "bytes": 45196,
+          "sha256": "d928ba8b03d8"
+        },
+        "webm": {
+          "url": "/hero-scenes/manga-sepia/loop-desktop.webm",
+          "bytes": 603936,
+          "codec": "vp9",
+          "sha256": "608336e30af4"
+        },
+        "mp4": {
+          "url": "/hero-scenes/manga-sepia/loop-desktop.mp4",
+          "bytes": 73016,
+          "codec": "avc1.42E01E",
+          "sha256": "2ddd053196aa"
+        }
+      },
+      "mobile": {
+        "variant": "mobile",
+        "width": 640,
+        "height": 800,
+        "durationSec": 6,
+        "fps": 24,
+        "audioTracks": 0,
+        "poster": {
+          "url": "/hero-scenes/manga-sepia/poster-mobile.webp",
+          "bytes": 19584,
+          "sha256": "349092230aa0"
+        },
+        "webm": {
+          "url": "/hero-scenes/manga-sepia/loop-mobile.webm",
+          "bytes": 379392,
+          "codec": "vp9",
+          "sha256": "6c907344b2ba"
+        },
+        "mp4": {
+          "url": "/hero-scenes/manga-sepia/loop-mobile.mp4",
+          "bytes": 34677,
+          "codec": "avc1.42E01E",
+          "sha256": "16cf1472a08a"
+        }
+      }
+    },
+    "nord-frost": {
+      "themeId": "nord-frost",
+      "title": "Polar Fjord Scriptorium",
+      "mode": "dark",
+      "provenance": "Original MommyScans alpine winter valley painting framed in Nordic stone scriptorium arches + periodic 6s aurora & frost loop",
+      "license": "First-party MommyScans original artwork (authorized commercial use)",
+      "revision": "2026.12.24-v1",
+      "desktop": {
+        "variant": "desktop",
+        "width": 1280,
+        "height": 640,
+        "durationSec": 6,
+        "fps": 24,
+        "audioTracks": 0,
+        "poster": {
+          "url": "/hero-scenes/nord-frost/poster-desktop.webp",
+          "bytes": 75214,
+          "sha256": "0b7321f70036"
+        },
+        "webm": {
+          "url": "/hero-scenes/nord-frost/loop-desktop.webm",
+          "bytes": 841576,
+          "codec": "vp9",
+          "sha256": "f0ef72cd3a14"
+        },
+        "mp4": {
+          "url": "/hero-scenes/nord-frost/loop-desktop.mp4",
+          "bytes": 494926,
+          "codec": "avc1.42E01E",
+          "sha256": "31b27e434f57"
+        }
+      },
+      "mobile": {
+        "variant": "mobile",
+        "width": 640,
+        "height": 800,
+        "durationSec": 6,
+        "fps": 24,
+        "audioTracks": 0,
+        "poster": {
+          "url": "/hero-scenes/nord-frost/poster-mobile.webp",
+          "bytes": 36012,
+          "sha256": "12f96c9cea35"
+        },
+        "webm": {
+          "url": "/hero-scenes/nord-frost/loop-mobile.webm",
+          "bytes": 543965,
+          "codec": "vp9",
+          "sha256": "7ea81b33c861"
+        },
+        "mp4": {
+          "url": "/hero-scenes/nord-frost/loop-mobile.mp4",
+          "bytes": 197991,
+          "codec": "avc1.42E01E",
+          "sha256": "c624985ea564"
+        }
+      }
+    },
+    "catppuccin-mocha": {
+      "themeId": "catppuccin-mocha",
+      "title": "Velvet Twilight Conservatory",
+      "mode": "dark",
+      "provenance": "Original MommyScans wrought-iron twilight glasshouse matte + periodic 6s lantern & firefly loop",
+      "license": "First-party MommyScans original artwork (authorized commercial use)",
+      "revision": "2026.12.24-v1",
+      "desktop": {
+        "variant": "desktop",
+        "width": 1280,
+        "height": 640,
+        "durationSec": 6,
+        "fps": 24,
+        "audioTracks": 0,
+        "poster": {
+          "url": "/hero-scenes/catppuccin-mocha/poster-desktop.webp",
+          "bytes": 55866,
+          "sha256": "e97a89f6ad26"
+        },
+        "webm": {
+          "url": "/hero-scenes/catppuccin-mocha/loop-desktop.webm",
+          "bytes": 934174,
+          "codec": "vp9",
+          "sha256": "4f9e7a9f65d9"
+        },
+        "mp4": {
+          "url": "/hero-scenes/catppuccin-mocha/loop-desktop.mp4",
+          "bytes": 165622,
+          "codec": "avc1.42E01E",
+          "sha256": "1d7a3722daea"
+        }
+      },
+      "mobile": {
+        "variant": "mobile",
+        "width": 640,
+        "height": 800,
+        "durationSec": 6,
+        "fps": 24,
+        "audioTracks": 0,
+        "poster": {
+          "url": "/hero-scenes/catppuccin-mocha/poster-mobile.webp",
+          "bytes": 32988,
+          "sha256": "1175117f7fed"
+        },
+        "webm": {
+          "url": "/hero-scenes/catppuccin-mocha/loop-mobile.webm",
+          "bytes": 562604,
+          "codec": "vp9",
+          "sha256": "923c7427bdaf"
+        },
+        "mp4": {
+          "url": "/hero-scenes/catppuccin-mocha/loop-mobile.mp4",
+          "bytes": 78684,
+          "codec": "avc1.42E01E",
+          "sha256": "0d44e4365a61"
+        }
+      }
+    },
+    "catppuccin-latte": {
+      "themeId": "catppuccin-latte",
+      "title": "Morning Wisteria Orangery",
+      "mode": "light",
+      "provenance": "Original MommyScans sunlit botanical reading orangery matte + periodic 6s wisteria petal breeze loop",
+      "license": "First-party MommyScans original artwork (authorized commercial use)",
+      "revision": "2026.12.24-v1",
+      "desktop": {
+        "variant": "desktop",
+        "width": 1280,
+        "height": 640,
+        "durationSec": 6,
+        "fps": 24,
+        "audioTracks": 0,
+        "poster": {
+          "url": "/hero-scenes/catppuccin-latte/poster-desktop.webp",
+          "bytes": 38350,
+          "sha256": "6aea7c8fa11c"
+        },
+        "webm": {
+          "url": "/hero-scenes/catppuccin-latte/loop-desktop.webm",
+          "bytes": 751115,
+          "codec": "vp9",
+          "sha256": "a60d2fbc19fa"
+        },
+        "mp4": {
+          "url": "/hero-scenes/catppuccin-latte/loop-desktop.mp4",
+          "bytes": 144064,
+          "codec": "avc1.42E01E",
+          "sha256": "6487dc4104d5"
+        }
+      },
+      "mobile": {
+        "variant": "mobile",
+        "width": 640,
+        "height": 800,
+        "durationSec": 6,
+        "fps": 24,
+        "audioTracks": 0,
+        "poster": {
+          "url": "/hero-scenes/catppuccin-latte/poster-mobile.webp",
+          "bytes": 17622,
+          "sha256": "a39f5eec1461"
+        },
+        "webm": {
+          "url": "/hero-scenes/catppuccin-latte/loop-mobile.webm",
+          "bytes": 465214,
+          "codec": "vp9",
+          "sha256": "cd6b8d2e488f"
+        },
+        "mp4": {
+          "url": "/hero-scenes/catppuccin-latte/loop-mobile.mp4",
+          "bytes": 84072,
+          "codec": "avc1.42E01E",
+          "sha256": "1141005018d6"
+        }
+      }
+    },
+    "dracula": {
+      "themeId": "dracula",
+      "title": "Nocturne Gothic Athenaeum",
+      "mode": "dark",
+      "provenance": "Original MommyScans gothic rose-window & candelabra gallery matte + periodic 6s moonbeam & taper flicker loop",
+      "license": "First-party MommyScans original artwork (authorized commercial use)",
+      "revision": "2026.12.24-v1",
+      "desktop": {
+        "variant": "desktop",
+        "width": 1280,
+        "height": 640,
+        "durationSec": 6,
+        "fps": 24,
+        "audioTracks": 0,
+        "poster": {
+          "url": "/hero-scenes/dracula/poster-desktop.webp",
+          "bytes": 65324,
+          "sha256": "3ae66eb9440c"
+        },
+        "webm": {
+          "url": "/hero-scenes/dracula/loop-desktop.webm",
+          "bytes": 947951,
+          "codec": "vp9",
+          "sha256": "605fdb86173c"
+        },
+        "mp4": {
+          "url": "/hero-scenes/dracula/loop-desktop.mp4",
+          "bytes": 195544,
+          "codec": "avc1.42E01E",
+          "sha256": "d41c7c69cc51"
+        }
+      },
+      "mobile": {
+        "variant": "mobile",
+        "width": 640,
+        "height": 800,
+        "durationSec": 6,
+        "fps": 24,
+        "audioTracks": 0,
+        "poster": {
+          "url": "/hero-scenes/dracula/poster-mobile.webp",
+          "bytes": 31712,
+          "sha256": "b35e1fb10694"
+        },
+        "webm": {
+          "url": "/hero-scenes/dracula/loop-mobile.webm",
+          "bytes": 598547,
+          "codec": "vp9",
+          "sha256": "6839a65bfeb4"
+        },
+        "mp4": {
+          "url": "/hero-scenes/dracula/loop-mobile.mp4",
+          "bytes": 86934,
+          "codec": "avc1.42E01E",
+          "sha256": "84db46064d14"
+        }
+      }
+    },
+    "tokyo-night": {
+      "themeId": "tokyo-night",
+      "title": "Rain-Washed Shibuya Sky-Library",
+      "mode": "dark",
+      "provenance": "Original MommyScans nocturnal Tokyo penthouse lounge matte + periodic 6s rain-on-glass & skyline shimmer loop",
+      "license": "First-party MommyScans original artwork (authorized commercial use)",
+      "revision": "2026.12.24-v1",
+      "desktop": {
+        "variant": "desktop",
+        "width": 1280,
+        "height": 640,
+        "durationSec": 6,
+        "fps": 24,
+        "audioTracks": 0,
+        "poster": {
+          "url": "/hero-scenes/tokyo-night/poster-desktop.webp",
+          "bytes": 52810,
+          "sha256": "bb7fc6a40dd3"
+        },
+        "webm": {
+          "url": "/hero-scenes/tokyo-night/loop-desktop.webm",
+          "bytes": 886900,
+          "codec": "vp9",
+          "sha256": "a6235d9fa628"
+        },
+        "mp4": {
+          "url": "/hero-scenes/tokyo-night/loop-desktop.mp4",
+          "bytes": 205624,
+          "codec": "avc1.42E01E",
+          "sha256": "6604b80000f7"
+        }
+      },
+      "mobile": {
+        "variant": "mobile",
+        "width": 640,
+        "height": 800,
+        "durationSec": 6,
+        "fps": 24,
+        "audioTracks": 0,
+        "poster": {
+          "url": "/hero-scenes/tokyo-night/poster-mobile.webp",
+          "bytes": 30656,
+          "sha256": "57b67d4ea0cb"
+        },
+        "webm": {
+          "url": "/hero-scenes/tokyo-night/loop-mobile.webm",
+          "bytes": 530450,
+          "codec": "vp9",
+          "sha256": "7470dc44fbd4"
+        },
+        "mp4": {
+          "url": "/hero-scenes/tokyo-night/loop-mobile.mp4",
+          "bytes": 99766,
+          "codec": "avc1.42E01E",
+          "sha256": "17eb58c8e1ed"
+        }
+      }
+    },
+    "gruvbox": {
+      "themeId": "gruvbox",
+      "title": "Amber Hearth Chronicle Hall",
+      "mode": "dark",
+      "provenance": "Original MommyScans dark-oak chronicle hall & iron brazier matte + periodic 6s warm hearth ember loop",
+      "license": "First-party MommyScans original artwork (authorized commercial use)",
+      "revision": "2026.12.24-v1",
+      "desktop": {
+        "variant": "desktop",
+        "width": 1280,
+        "height": 640,
+        "durationSec": 6,
+        "fps": 24,
+        "audioTracks": 0,
+        "poster": {
+          "url": "/hero-scenes/gruvbox/poster-desktop.webp",
+          "bytes": 60484,
+          "sha256": "16bd12db79a4"
+        },
+        "webm": {
+          "url": "/hero-scenes/gruvbox/loop-desktop.webm",
+          "bytes": 1017201,
+          "codec": "vp9",
+          "sha256": "e39e7da0adfd"
+        },
+        "mp4": {
+          "url": "/hero-scenes/gruvbox/loop-desktop.mp4",
+          "bytes": 186095,
+          "codec": "avc1.42E01E",
+          "sha256": "05cddff33d11"
+        }
+      },
+      "mobile": {
+        "variant": "mobile",
+        "width": 640,
+        "height": 800,
+        "durationSec": 6,
+        "fps": 24,
+        "audioTracks": 0,
+        "poster": {
+          "url": "/hero-scenes/gruvbox/poster-mobile.webp",
+          "bytes": 35302,
+          "sha256": "a5bb64a2832b"
+        },
+        "webm": {
+          "url": "/hero-scenes/gruvbox/loop-mobile.webm",
+          "bytes": 551540,
+          "codec": "vp9",
+          "sha256": "1d5ce64340fe"
+        },
+        "mp4": {
+          "url": "/hero-scenes/gruvbox/loop-mobile.mp4",
+          "bytes": 75957,
+          "codec": "avc1.42E01E",
+          "sha256": "069b23da9236"
+        }
+      }
+    },
+    "atsu-default": {
+      "themeId": "atsu-default",
+      "title": "Astral Indigo Sanctum",
+      "mode": "dark",
+      "provenance": "Original MommyScans archive showcase framed in astral indigo colonnade + periodic 6s astrolabe & mote loop",
+      "license": "First-party MommyScans original artwork (authorized commercial use)",
+      "revision": "2026.12.24-v1",
+      "desktop": {
+        "variant": "desktop",
+        "width": 1280,
+        "height": 640,
+        "durationSec": 6,
+        "fps": 24,
+        "audioTracks": 0,
+        "poster": {
+          "url": "/hero-scenes/atsu-default/poster-desktop.webp",
+          "bytes": 79972,
+          "sha256": "037b7602e6ec"
+        },
+        "webm": {
+          "url": "/hero-scenes/atsu-default/loop-desktop.webm",
+          "bytes": 758057,
+          "codec": "vp9",
+          "sha256": "04efaf90894d"
+        },
+        "mp4": {
+          "url": "/hero-scenes/atsu-default/loop-desktop.mp4",
+          "bytes": 607426,
+          "codec": "avc1.42E01E",
+          "sha256": "bd98d40e1993"
+        }
+      },
+      "mobile": {
+        "variant": "mobile",
+        "width": 640,
+        "height": 800,
+        "durationSec": 6,
+        "fps": 24,
+        "audioTracks": 0,
+        "poster": {
+          "url": "/hero-scenes/atsu-default/poster-mobile.webp",
+          "bytes": 45000,
+          "sha256": "179967696d73"
+        },
+        "webm": {
+          "url": "/hero-scenes/atsu-default/loop-mobile.webm",
+          "bytes": 494437,
+          "codec": "vp9",
+          "sha256": "45f8b1c47603"
+        },
+        "mp4": {
+          "url": "/hero-scenes/atsu-default/loop-mobile.mp4",
+          "bytes": 265600,
+          "codec": "avc1.42E01E",
+          "sha256": "201bc4d201c3"
+        }
+      }
+    },
+    "christmas-noir": {
+      "themeId": "christmas-noir",
+      "title": "Midnight Pine Winter Library",
+      "mode": "dark",
+      "provenance": "Original MommyScans winter alpine village painting framed in candlelit evergreen library arches + periodic 6s snowfall & candle loop",
+      "license": "First-party MommyScans original artwork (authorized commercial use)",
+      "revision": "2026.12.24-v1",
+      "desktop": {
+        "variant": "desktop",
+        "width": 1280,
+        "height": 640,
+        "durationSec": 6,
+        "fps": 24,
+        "audioTracks": 0,
+        "poster": {
+          "url": "/hero-scenes/christmas-noir/poster-desktop.webp",
+          "bytes": 72434,
+          "sha256": "d24ab091ab3d"
+        },
+        "webm": {
+          "url": "/hero-scenes/christmas-noir/loop-desktop.webm",
+          "bytes": 676773,
+          "codec": "vp9",
+          "sha256": "c61a895238fc"
+        },
+        "mp4": {
+          "url": "/hero-scenes/christmas-noir/loop-desktop.mp4",
+          "bytes": 522345,
+          "codec": "avc1.42E01E",
+          "sha256": "fc81c246c9e9"
+        }
+      },
+      "mobile": {
+        "variant": "mobile",
+        "width": 640,
+        "height": 800,
+        "durationSec": 6,
+        "fps": 24,
+        "audioTracks": 0,
+        "poster": {
+          "url": "/hero-scenes/christmas-noir/poster-mobile.webp",
+          "bytes": 36068,
+          "sha256": "90002a6c0149"
+        },
+        "webm": {
+          "url": "/hero-scenes/christmas-noir/loop-mobile.webm",
+          "bytes": 572641,
+          "codec": "vp9",
+          "sha256": "2d6b865d2c85"
+        },
+        "mp4": {
+          "url": "/hero-scenes/christmas-noir/loop-mobile.mp4",
+          "bytes": 222683,
+          "codec": "avc1.42E01E",
+          "sha256": "0f8c666a770b"
+        }
+      }
+    },
+    "christmas-ivory": {
+      "themeId": "christmas-ivory",
+      "title": "Candlelit Yuletide Reading Room",
+      "mode": "light",
+      "provenance": "Original MommyScans ivory evergreen & cranberry yuletide reading hall matte + periodic 6s gentle snowfall loop",
+      "license": "First-party MommyScans original artwork (authorized commercial use)",
+      "revision": "2026.12.24-v1",
+      "desktop": {
+        "variant": "desktop",
+        "width": 1280,
+        "height": 640,
+        "durationSec": 6,
+        "fps": 24,
+        "audioTracks": 0,
+        "poster": {
+          "url": "/hero-scenes/christmas-ivory/poster-desktop.webp",
+          "bytes": 43410,
+          "sha256": "54d5a54d2da8"
+        },
+        "webm": {
+          "url": "/hero-scenes/christmas-ivory/loop-desktop.webm",
+          "bytes": 700666,
+          "codec": "vp9",
+          "sha256": "de18f182d939"
+        },
+        "mp4": {
+          "url": "/hero-scenes/christmas-ivory/loop-desktop.mp4",
+          "bytes": 148347,
+          "codec": "avc1.42E01E",
+          "sha256": "4c08830e87ea"
+        }
+      },
+      "mobile": {
+        "variant": "mobile",
+        "width": 640,
+        "height": 800,
+        "durationSec": 6,
+        "fps": 24,
+        "audioTracks": 0,
+        "poster": {
+          "url": "/hero-scenes/christmas-ivory/poster-mobile.webp",
+          "bytes": 19220,
+          "sha256": "ea689c586bf5"
+        },
+        "webm": {
+          "url": "/hero-scenes/christmas-ivory/loop-mobile.webm",
+          "bytes": 494088,
+          "codec": "vp9",
+          "sha256": "1508d1c7438a"
+        },
+        "mp4": {
+          "url": "/hero-scenes/christmas-ivory/loop-mobile.mp4",
+          "bytes": 66335,
+          "codec": "avc1.42E01E",
+          "sha256": "d78d467ff5a3"
+        }
+      }
+    },
+    "obsidian-violet": {
+      "themeId": "obsidian-violet",
+      "title": "Royal Amethyst Citadel",
+      "mode": "dark",
+      "provenance": "Original MommyScans obsidian & faceted amethyst spire archive matte + periodic 6s arcane dust loop",
+      "license": "First-party MommyScans original artwork (authorized commercial use)",
+      "revision": "2026.12.24-v1",
+      "desktop": {
+        "variant": "desktop",
+        "width": 1280,
+        "height": 640,
+        "durationSec": 6,
+        "fps": 24,
+        "audioTracks": 0,
+        "poster": {
+          "url": "/hero-scenes/obsidian-violet/poster-desktop.webp",
+          "bytes": 53642,
+          "sha256": "029b17216318"
+        },
+        "webm": {
+          "url": "/hero-scenes/obsidian-violet/loop-desktop.webm",
+          "bytes": 835206,
+          "codec": "vp9",
+          "sha256": "a0703b8eb3d1"
+        },
+        "mp4": {
+          "url": "/hero-scenes/obsidian-violet/loop-desktop.mp4",
+          "bytes": 155080,
+          "codec": "avc1.42E01E",
+          "sha256": "1d7184ea8558"
+        }
+      },
+      "mobile": {
+        "variant": "mobile",
+        "width": 640,
+        "height": 800,
+        "durationSec": 6,
+        "fps": 24,
+        "audioTracks": 0,
+        "poster": {
+          "url": "/hero-scenes/obsidian-violet/poster-mobile.webp",
+          "bytes": 32806,
+          "sha256": "3579c80b6913"
+        },
+        "webm": {
+          "url": "/hero-scenes/obsidian-violet/loop-mobile.webm",
+          "bytes": 548858,
+          "codec": "vp9",
+          "sha256": "903d9fe9193b"
+        },
+        "mp4": {
+          "url": "/hero-scenes/obsidian-violet/loop-mobile.mp4",
+          "bytes": 73368,
+          "codec": "avc1.42E01E",
+          "sha256": "80cdc0481d5c"
+        }
+      }
+    },
+    "midnight-cyan": {
+      "themeId": "midnight-cyan",
+      "title": "Moonlit Abyssal Coastline",
+      "mode": "dark",
+      "provenance": "Original MommyScans moonlit cliffside pavilion & bioluminescent tide matte + periodic 6s wave reflection loop",
+      "license": "First-party MommyScans original artwork (authorized commercial use)",
+      "revision": "2026.12.24-v1",
+      "desktop": {
+        "variant": "desktop",
+        "width": 1280,
+        "height": 640,
+        "durationSec": 6,
+        "fps": 24,
+        "audioTracks": 0,
+        "poster": {
+          "url": "/hero-scenes/midnight-cyan/poster-desktop.webp",
+          "bytes": 48570,
+          "sha256": "921df62705f2"
+        },
+        "webm": {
+          "url": "/hero-scenes/midnight-cyan/loop-desktop.webm",
+          "bytes": 774486,
+          "codec": "vp9",
+          "sha256": "b2704d50cd1b"
+        },
+        "mp4": {
+          "url": "/hero-scenes/midnight-cyan/loop-desktop.mp4",
+          "bytes": 165713,
+          "codec": "avc1.42E01E",
+          "sha256": "7021edf06777"
+        }
+      },
+      "mobile": {
+        "variant": "mobile",
+        "width": 640,
+        "height": 800,
+        "durationSec": 6,
+        "fps": 24,
+        "audioTracks": 0,
+        "poster": {
+          "url": "/hero-scenes/midnight-cyan/poster-mobile.webp",
+          "bytes": 29832,
+          "sha256": "cc4b11b1f882"
+        },
+        "webm": {
+          "url": "/hero-scenes/midnight-cyan/loop-mobile.webm",
+          "bytes": 526574,
+          "codec": "vp9",
+          "sha256": "23fa60cfa592"
+        },
+        "mp4": {
+          "url": "/hero-scenes/midnight-cyan/loop-mobile.mp4",
+          "bytes": 77335,
+          "codec": "avc1.42E01E",
+          "sha256": "7d926b2d207c"
+        }
+      }
+    },
+    "crimson-noir": {
+      "themeId": "crimson-noir",
+      "title": "Scarlet Eclipse Temple",
+      "mode": "dark",
+      "provenance": "Original Nano Banana hand-painted scarlet eclipse shrine illustration + periodic 6s mist, water ripple & ember compositor",
+      "license": "First-party MommyScans original artwork (authorized commercial use)",
+      "revision": "2026.12.24-v1",
+      "desktop": {
+        "variant": "desktop",
+        "width": 1280,
+        "height": 640,
+        "durationSec": 6,
+        "fps": 24,
+        "audioTracks": 0,
+        "poster": {
+          "url": "/hero-scenes/crimson-noir/poster-desktop.webp",
+          "bytes": 86650,
+          "sha256": "cff665d5188c"
+        },
+        "webm": {
+          "url": "/hero-scenes/crimson-noir/loop-desktop.webm",
+          "bytes": 807346,
+          "codec": "vp9",
+          "sha256": "81aaef2641b0"
+        },
+        "mp4": {
+          "url": "/hero-scenes/crimson-noir/loop-desktop.mp4",
+          "bytes": 612149,
+          "codec": "avc1.42E01E",
+          "sha256": "c4145b1e4120"
+        }
+      },
+      "mobile": {
+        "variant": "mobile",
+        "width": 640,
+        "height": 800,
+        "durationSec": 6,
+        "fps": 24,
+        "audioTracks": 0,
+        "poster": {
+          "url": "/hero-scenes/crimson-noir/poster-mobile.webp",
+          "bytes": 48580,
+          "sha256": "0bb6e3a91d9a"
+        },
+        "webm": {
+          "url": "/hero-scenes/crimson-noir/loop-mobile.webm",
+          "bytes": 545131,
+          "codec": "vp9",
+          "sha256": "b1e29ba3bcd5"
+        },
+        "mp4": {
+          "url": "/hero-scenes/crimson-noir/loop-mobile.mp4",
+          "bytes": 291155,
+          "codec": "avc1.42E01E",
+          "sha256": "3e58acc82884"
+        }
+      }
+    },
+    "murim-jade": {
+      "themeId": "murim-jade",
+      "title": "Cloud-Peak Jade Sect",
+      "mode": "dark",
+      "provenance": "Original MommyScans high-mountain jade pagoda & bamboo ink-wash matte + periodic 6s valley cloud & bamboo sway loop",
+      "license": "First-party MommyScans original artwork (authorized commercial use)",
+      "revision": "2026.12.24-v1",
+      "desktop": {
+        "variant": "desktop",
+        "width": 1280,
+        "height": 640,
+        "durationSec": 6,
+        "fps": 24,
+        "audioTracks": 0,
+        "poster": {
+          "url": "/hero-scenes/murim-jade/poster-desktop.webp",
+          "bytes": 49578,
+          "sha256": "7762f290c373"
+        },
+        "webm": {
+          "url": "/hero-scenes/murim-jade/loop-desktop.webm",
+          "bytes": 987493,
+          "codec": "vp9",
+          "sha256": "5304b1eb6f9c"
+        },
+        "mp4": {
+          "url": "/hero-scenes/murim-jade/loop-desktop.mp4",
+          "bytes": 238084,
+          "codec": "avc1.42E01E",
+          "sha256": "0ddc5a292299"
+        }
+      },
+      "mobile": {
+        "variant": "mobile",
+        "width": 640,
+        "height": 800,
+        "durationSec": 6,
+        "fps": 24,
+        "audioTracks": 0,
+        "poster": {
+          "url": "/hero-scenes/murim-jade/poster-mobile.webp",
+          "bytes": 28066,
+          "sha256": "0b753a62b5eb"
+        },
+        "webm": {
+          "url": "/hero-scenes/murim-jade/loop-mobile.webm",
+          "bytes": 605114,
+          "codec": "vp9",
+          "sha256": "8608eb66682d"
+        },
+        "mp4": {
+          "url": "/hero-scenes/murim-jade/loop-mobile.mp4",
+          "bytes": 89583,
+          "codec": "avc1.42E01E",
+          "sha256": "f0679ffaf50c"
+        }
+      }
+    },
+    "solar-amber": {
+      "themeId": "solar-amber",
+      "title": "Sunken Sun-Dial Vault",
+      "mode": "dark",
+      "provenance": "Original MommyScans sandstone rotunda & bronze oculus sun-dial matte + periodic 6s golden light-shaft & sand mote loop",
+      "license": "First-party MommyScans original artwork (authorized commercial use)",
+      "revision": "2026.12.24-v1",
+      "desktop": {
+        "variant": "desktop",
+        "width": 1280,
+        "height": 640,
+        "durationSec": 6,
+        "fps": 24,
+        "audioTracks": 0,
+        "poster": {
+          "url": "/hero-scenes/solar-amber/poster-desktop.webp",
+          "bytes": 54362,
+          "sha256": "87cc4a8faa17"
+        },
+        "webm": {
+          "url": "/hero-scenes/solar-amber/loop-desktop.webm",
+          "bytes": 1022391,
+          "codec": "vp9",
+          "sha256": "0c911d3efd93"
+        },
+        "mp4": {
+          "url": "/hero-scenes/solar-amber/loop-desktop.mp4",
+          "bytes": 230613,
+          "codec": "avc1.42E01E",
+          "sha256": "8115857bdcf9"
+        }
+      },
+      "mobile": {
+        "variant": "mobile",
+        "width": 640,
+        "height": 800,
+        "durationSec": 6,
+        "fps": 24,
+        "audioTracks": 0,
+        "poster": {
+          "url": "/hero-scenes/solar-amber/poster-mobile.webp",
+          "bytes": 32006,
+          "sha256": "984928240e8f"
+        },
+        "webm": {
+          "url": "/hero-scenes/solar-amber/loop-mobile.webm",
+          "bytes": 673756,
+          "codec": "vp9",
+          "sha256": "945b7d2a9372"
+        },
+        "mp4": {
+          "url": "/hero-scenes/solar-amber/loop-mobile.mp4",
+          "bytes": 108570,
+          "codec": "avc1.42E01E",
+          "sha256": "97064a949f69"
+        }
+      }
+    },
+    "monochrome-studio": {
+      "themeId": "monochrome-studio",
+      "title": "Silverplate Architectural Gallery",
+      "mode": "dark",
+      "provenance": "Original MommyScans concrete skylight manga exhibition hall matte + periodic 6s chiaroscuro beam & silver dust loop",
+      "license": "First-party MommyScans original artwork (authorized commercial use)",
+      "revision": "2026.12.24-v1",
+      "desktop": {
+        "variant": "desktop",
+        "width": 1280,
+        "height": 640,
+        "durationSec": 6,
+        "fps": 24,
+        "audioTracks": 0,
+        "poster": {
+          "url": "/hero-scenes/monochrome-studio/poster-desktop.webp",
+          "bytes": 50236,
+          "sha256": "8582982d3f5c"
+        },
+        "webm": {
+          "url": "/hero-scenes/monochrome-studio/loop-desktop.webm",
+          "bytes": 970003,
+          "codec": "vp9",
+          "sha256": "6109494c3df3"
+        },
+        "mp4": {
+          "url": "/hero-scenes/monochrome-studio/loop-desktop.mp4",
+          "bytes": 203796,
+          "codec": "avc1.42E01E",
+          "sha256": "b526f125784f"
+        }
+      },
+      "mobile": {
+        "variant": "mobile",
+        "width": 640,
+        "height": 800,
+        "durationSec": 6,
+        "fps": 24,
+        "audioTracks": 0,
+        "poster": {
+          "url": "/hero-scenes/monochrome-studio/poster-mobile.webp",
+          "bytes": 29630,
+          "sha256": "c16fbdcd734f"
+        },
+        "webm": {
+          "url": "/hero-scenes/monochrome-studio/loop-mobile.webm",
+          "bytes": 540656,
+          "codec": "vp9",
+          "sha256": "7ee7cc36b6a5"
+        },
+        "mp4": {
+          "url": "/hero-scenes/monochrome-studio/loop-mobile.mp4",
+          "bytes": 93074,
+          "codec": "avc1.42E01E",
+          "sha256": "00869fc74a1d"
+        }
+      }
+    }
+  }
+}

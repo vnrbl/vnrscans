@@ -153,11 +153,14 @@ async function main() {
       assert.equal(authAudit.nestedInteractive.length, 0, `/auth nested interactive: ${authAudit.nestedInteractive.join(", ")}`);
       results.routes.push(authAudit);
 
-      // 3. Verify /home (Read Ch. 181, Discord Unavailable instead of bare discord.com, 1 <main>)
+      // 3. Verify /home (Living Archive Hero, Start Ch. 181, Discord Unavailable instead of bare discord.com, 1 <main>)
       await gotoSettled(page, `${BASE}/home`, 800);
-      await page.locator('a:has-text("Read Ch."):visible').first().waitFor({ timeout: 15000 });
+      await page.locator('[data-testid="living-archive-hero"]:visible').first().waitFor({ timeout: 15000 });
       const homeText = await page.locator("body").innerText();
-      assert.ok(homeText.includes("Read Ch."), "Home hero should display actual first hosted chapter CTA");
+      assert.ok(
+        homeText.includes("Explore Library") && homeText.includes("Start Ch."),
+        "Home hero should display Explore Library and canonical Start Ch. CTA"
+      );
       const bareDiscordLinks = await page.locator('a[href="https://discord.com"], a[href="https://discord.com/"], a[href="https://discord.gg/"], a[href="https://x.com"], a[href="https://x.com/"]').count();
       assert.equal(bareDiscordLinks, 0, "Zero bare placeholder social links allowed on /home");
       const homeAudit = await inspectDomInvariants(page, "/home");

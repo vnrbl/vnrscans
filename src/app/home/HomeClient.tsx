@@ -18,31 +18,15 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useDragScroll, DRAG_SCROLL_CONTAINER_CLASS } from "@/hooks/useDragScroll";
 import { TITLE_CARD_WIDTH, TITLE_COVER_CLASS } from "@/components/titleCardStyles";
-import dynamic from "next/dynamic";
 import type { CarouselItem } from "@/components/HomeHeroCarousel";
-
-const HomeHeroCarousel = dynamic(
-  () => import("@/components/HomeHeroCarousel").then((m) => m.HomeHeroCarousel),
-  {
-    ssr: true,
-    loading: () => (
-      <div className="h-64 sm:h-72 w-full animate-pulse rounded-lg bg-secondary/30" />
-    ),
-  }
-);
-
-const ChristmasLibraryBanner = dynamic(
-  () =>
-    import("@/components/christmas/ChristmasLibraryBanner").then(
-      (m) => m.ChristmasLibraryBanner
-    ),
-  { ssr: false }
-);
 import { OptimizedImage } from "@/components/OptimizedImage";
 import { useReaderSettings } from "@/contexts/ReaderSettingsContext";
 import { BrandLogo } from "@/components/BrandLogo";
-import { HiveEditorialHero, type HiveHeroSlide } from "@/components/home/HiveEditorialHero";
-import { EDITORIAL_DECK_COPY, mapRecordToHeroSlide } from "@/lib/editorial-deck-copy";
+import {
+  LivingArchiveHero,
+  type LivingArchiveFeaturedSeries,
+} from "@/components/home/LivingArchiveHero";
+import { SecondaryDiscoveryStrip } from "@/components/home/SecondaryDiscoveryStrip";
 import {
   LatestCommentsSection,
   type HomeLatestComment,
@@ -546,24 +530,16 @@ function HomeContent({ initialData }: { initialData?: HomeInitialData }) {
   return (
     <div className="min-h-screen">
       {liveSettings.showHeroBanner && (() => {
-        // Unwrap nested CarouselItem `{ id, headline_top, ..., series: { ... } }` properly
+        // Resolve editorially selected featured series strictly by canonical series.id
         const liveCarouselList =
           Array.isArray(initialData?.carouselItems) && initialData.carouselItems.length > 0
             ? initialData.carouselItems
-                .map((ci: any) =>
-                  ci?.series
-                    ? {
-                        ...ci.series,
-                        headline_top: ci.headline_top ?? null,
-                        headline_bottom: ci.headline_bottom ?? null,
-                        accent_tagline: ci.accent_tagline ?? null,
-                        banner_url: ci.banner_url || ci.series.banner_url || null,
-                      }
-                    : ci
-                )
+                .map((ci: any) => (ci?.series ? ci.series : ci))
                 .filter(Boolean)
             : [];
-        const hasLiveCatalog = isSupabaseConfigured() && (liveCarouselList.length > 0 || (initialData?.popular?.length ?? 0) > 0);
+        const hasLiveCatalog =
+          isSupabaseConfigured() &&
+          (liveCarouselList.length > 0 || (initialData?.popular?.length ?? 0) > 0);
         const liveSupplement = [
           ...(initialData?.popular ?? []),
           ...(initialData?.highScore ?? []),
@@ -572,44 +548,87 @@ function HomeContent({ initialData }: { initialData?: HomeInitialData }) {
           ? [...liveCarouselList, ...liveSupplement]
           : [...liveCarouselList, ...DEMO_SERIES];
 
-        // Deduplicate by slug and support up to 20 distinct featured series
-        const seen = new Set<string>();
-        const mergedSeries: any[] = [];
+        const latestLookup = new Map(
+          (initialData?.latestUpdates ?? []).map((u) => [u.id, u])
+        );
+
+        const seenIds = new Set<string>();
+        const featuredSeries: LivingArchiveFeaturedSeries[] = [];
+
         for (const s of sourcePool) {
+          const id = String(s?.id || "").trim();
           const slug = String(s?.slug || "").trim();
-          if (!slug || seen.has(slug)) continue;
-          seen.add(slug);
-          const demoMatch = DEMO_SERIES.find((d) => d.slug === slug);
-          mergedSeries.push({
-            ...(!hasLiveCatalog && demoMatch ? demoMatch : {}),
-            ...s,
+          if (!id || !slug || seenIds.has(id)) continue;
+          seenIds.add(id);
+
+          const updateRow = latestLookup.get(id);
+          const recentChs = Array.isArray(updateRow?.recent_chapters)
+            ? updateRow!.recent_chapters
+            : Array.isArray(s?.chapters)
+              ? s.chapters
+              : [];
+          const sortedNums = recentChs
+            .filter((c: any) => Number.isFinite(Number(c?.chapter_number)))
+            .sort((a: any, b: any) => Number(a.chapter_number) - Number(b.chapter_number));
+
+          const firstCh = s?.first_chapter || sortedNums[0] || null;
+          const latestCh =
+            s?.latest_chapter ||
+            (sortedNums.length > 0 ? sortedNums[sortedNums.length - 1] : null);
+
+          const genres: string[] = Array.isArray(s?.genres)
+            ? s.genres.filter((g: unknown): g is string => typeof g === "string" && g.length > 0)
+            : Array.isArray(s?.genreSlugs)
+              ? s.genreSlugs.map((g: string) => g.charAt(0).toUpperCase() + g.slice(1))
+              : [];
+
+          featuredSeries.push({
+            id,
             slug,
-            title: s?.title || demoMatch?.title || slug,
-            cover_url: s?.cover_url || demoMatch?.cover_url,
-            banner_url: s?.banner_url || s?.cover_url || demoMatch?.banner_url,
-            description: s?.description || demoMatch?.description,
-            type: s?.type || demoMatch?.type || "manhwa",
-            status: s?.status || demoMatch?.status || "ongoing",
-            rating_average: s?.rating_average ?? demoMatch?.rating_average ?? 0,
-            chapters: s?.chapters || demoMatch?.chapters || [],
-            genreSlugs: demoMatch?.genreSlugs || ["action", "fantasy"],
-            accentHex: EDITORIAL_DECK_COPY[slug]?.accent || demoMatch?.accentHex || "#a855f7",
+            title: String(s?.title || slug),
+            coverUrl: String(s?.cover_url || "/brand/opt/logo-crest-384.webp"),
+            type: String(s?.type || "manhwa"),
+            status: String(s?.status || "ongoing"),
+            genres,
+            synopsis: typeof s?.description === "string" ? s.description : null,
+            chapterCount:
+              Number(s?.chapter_count) > 0
+                ? Number(s.chapter_count)
+                : recentChs.length,
+            firstChapterSlug: firstCh?.slug ? getCleanChapterSlug(firstCh) : null,
+            firstChapterNumber:
+              firstCh?.chapter_number != null ? Number(firstCh.chapter_number) : null,
+            latestChapterSlug: latestCh?.slug ? getCleanChapterSlug(latestCh) : null,
+            latestChapterNumber:
+              latestCh?.chapter_number != null ? Number(latestCh.chapter_number) : null,
           });
-          if (mergedSeries.length >= 20) break;
+          if (featuredSeries.length >= 5) break;
         }
 
-        const heroSlides: HiveHeroSlide[] = mergedSeries.map((item: any) =>
-          mapRecordToHeroSlide(
-            item,
-            liveSettings.heroBannerUrl || "/brand/mommyscans-hero.jpg?v=manhwa2k"
-          )
-        );
+        const topHistory = readingHistory.data?.[0];
+        const initialContinue =
+          topHistory?.series?.slug
+            ? {
+                seriesId: String(topHistory.series.id || topHistory.series_id || ""),
+                seriesSlug: String(topHistory.series.slug),
+                seriesTitle: String(topHistory.series.title || topHistory.series.slug),
+                chapterSlug: topHistory.chapters?.slug
+                  ? getCleanChapterSlug(topHistory.chapters.slug)
+                  : null,
+                chapterNumber:
+                  topHistory.chapters?.chapter_number != null
+                    ? Number(topHistory.chapters.chapter_number)
+                    : null,
+              }
+            : null;
 
         return (
           <>
             <div aria-hidden className="winter-bough" />
-            <HiveEditorialHero slides={heroSlides} />
-            <ChristmasLibraryBanner />
+            <LivingArchiveHero
+              featuredSeries={featuredSeries}
+              initialContinueItem={initialContinue}
+            />
           </>
         );
       })()}
@@ -651,7 +670,7 @@ function HomeContent({ initialData }: { initialData?: HomeInitialData }) {
           <div className="container mx-auto px-4 sm:px-6 md:px-8 lg:px-12 xl:px-16">
             <div className="flex items-center gap-2.5">
               <span className="h-[2px] w-8 rounded-full bg-primary" />
-              <span className="editorial-eyebrow">01 / Latest Releases</span>
+              <span className="editorial-eyebrow">Latest Releases</span>
             </div>
           </div>
           <LatestUpdatesSection
@@ -666,6 +685,9 @@ function HomeContent({ initialData }: { initialData?: HomeInitialData }) {
           />
         </div>
       )}
+
+      {/* Secondary Discovery Area (Fate Roller, Share, Discord & VIP Support) */}
+      <SecondaryDiscoveryStrip />
 
       {/* Popular Manhwa Section */}
       {liveSettings.showTrendingSection && !isSectionHidden('popular') && (

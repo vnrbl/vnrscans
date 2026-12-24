@@ -42,6 +42,7 @@ import {
   type RegistrationMode,
 } from "@/lib/site-settings-store";
 import { appendAdminActivity } from "@/lib/admin-profile-store";
+import { HeroSceneStudioPanel } from "@/components/admin/HeroSceneStudioPanel";
 import { useReaderSettings } from "@/contexts/ReaderSettingsContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -208,7 +209,9 @@ export default function AdminSettingsPage() {
 
       {/* TAB 1: IDENTITY & ARTWORK */}
       {activeTab === "identity" && (
-        <div className="grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
+        <div className="space-y-6">
+          <HeroSceneStudioPanel />
+          <div className="grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
           <div className="rounded-2xl border border-white/10 bg-[var(--surface-1)]/90 p-5 sm:p-6 space-y-5">
             <div>
               <h2 className="text-base font-bold text-white">Site Identity &amp; Links</h2>
@@ -382,6 +385,7 @@ export default function AdminSettingsPage() {
                 </div>
               </div>
             </div>
+          </div>
           </div>
         </div>
       )}

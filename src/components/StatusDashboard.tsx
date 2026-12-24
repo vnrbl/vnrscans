@@ -15,6 +15,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { BrandLogo } from "@/components/BrandLogo";
 
 type ProbeStatus = "checking" | "operational" | "degraded" | "outage";
 
@@ -225,10 +226,8 @@ export function StatusDashboard({ site }: StatusDashboardProps) {
         </div>
 
         {/* Heading */}
-        <div className="flex items-center gap-3.5">
-          <div className="grid h-11 w-11 place-items-center rounded-xl border border-[var(--border)] bg-[var(--surface-1)] font-black text-foreground text-sm shrink-0">
-            MS
-          </div>
+        <div className="flex items-center gap-3.5 pt-1">
+          <BrandLogo size="lg" />
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-foreground">
               {site === "asura" ? "Asura Scans Status" : "MommyScans Platform Status"}
