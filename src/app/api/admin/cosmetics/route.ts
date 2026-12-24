@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 const ManualGrantSchema = z.object({
   targetUserId: z.string().uuid(),
   cosmeticId: z.string().min(1).max(80).optional(),
-  cosmeticIds: z.array(z.string().min(1).max(80)).min(1).max(60).optional(),
+  cosmeticIds: z.array(z.string().min(1).max(80)).min(1).max(1000).optional(),
   action: z.enum(["grant", "revoke"]),
   reason: z.string().trim().min(3).max(300),
 });
@@ -160,7 +160,7 @@ export async function POST(req: NextRequest) {
   }
 
   for (const id of requestedIds) {
-    if (!COSMETIC_MAP.has(id) || COSMETIC_MAP.get(id)?.edition) {
+    if (!COSMETIC_MAP.has(id)) {
       return NextResponse.json(
         { error: `Unknown cosmetic ID: ${id}` },
         { status: 400, headers: NO_STORE_HEADERS },
@@ -203,17 +203,43 @@ export async function POST(req: NextRequest) {
     const failed: Array<{ id: string; error: string }> = [];
     let succeeded = 0;
 
-    for (const id of targetIds) {
-      const { error } = await actor.rpc("admin_manage_cosmetic_entitlement", {
-        _target_user_id: parsed.data.targetUserId,
-        _cosmetic_id: id,
-        _action: parsed.data.action,
-        _reason: parsed.data.reason,
-      });
-      if (error) {
-        failed.push({ id, error: error.message });
+    if (targetIds.length > 1) {
+      const { data: batchRes, error: batchErr } = await actor.rpc(
+        "admin_manage_cosmetic_entitlements_batch",
+        {
+          _target_user_id: parsed.data.targetUserId,
+          _cosmetic_ids: targetIds,
+          _action: parsed.data.action,
+          _reason: parsed.data.reason,
+        },
+      );
+      if (!batchErr && batchRes) {
+        succeeded = Number((batchRes as { count?: number }).count ?? targetIds.length);
       } else {
-        succeeded += 1;
+        for (const id of targetIds) {
+          const { error } = await actor.rpc("admin_manage_cosmetic_entitlement", {
+            _target_user_id: parsed.data.targetUserId,
+            _cosmetic_id: id,
+            _action: parsed.data.action,
+            _reason: parsed.data.reason,
+          });
+          if (error) failed.push({ id, error: error.message });
+          else succeeded += 1;
+        }
+      }
+    } else {
+      for (const id of targetIds) {
+        const { error } = await actor.rpc("admin_manage_cosmetic_entitlement", {
+          _target_user_id: parsed.data.targetUserId,
+          _cosmetic_id: id,
+          _action: parsed.data.action,
+          _reason: parsed.data.reason,
+        });
+        if (error) {
+          failed.push({ id, error: error.message });
+        } else {
+          succeeded += 1;
+        }
       }
     }
 

@@ -108,7 +108,7 @@ test("Revoked entitlements override achievement or VIP eligibility", () => {
   assert.equal(res.eligible, false);
 });
 
-test("Staff cosmetics require a verified grant and do not confer rank or purchases", () => {
+test("Admins unlock 100% of active cosmetics and can gift any paid/prestige item for free to readers", () => {
   const adminCtx = {
     unlockedAchievementSlugs: new Set<string>(),
     explicitEntitlementIds: new Set<string>(),
@@ -119,15 +119,22 @@ test("Staff cosmetics require a verified grant and do not confer rank or purchas
 
   for (const item of COSMETIC_CATALOG.filter((c) => c.isActive)) {
     const adminRes = evaluateCosmeticEligibility(item, adminCtx);
-    assert.equal(adminRes.eligible, item.eligibilityType==="default", `Unexpected admin access for ${item.id}`);
+    assert.equal(adminRes.eligible, true, `Admin must unlock ${item.id}`);
   }
 
-  const staff=COSMETIC_MAP.get("p-primordial-dao-ancestor-profile_frame")!;
-  assert.ok(evaluateCosmeticEligibility(staff,{...adminCtx,prestigeIds:new Set([staff.id])}).eligible);
   const paidFrame = COSMETIC_MAP.get("p-emerald-dominion-profile_frame")!;
-  assert.ok(paidFrame, "Paid prestige frame must exist");
-  assert.equal(evaluateCosmeticEligibility(paidFrame, adminCtx).eligible, false);
+  assert.ok(paidFrame, "Paid Doomsday Mantle frame must exist");
+  assert.equal(evaluateCosmeticEligibility(paidFrame, adminCtx).eligible, true);
   assert.equal(evaluateCosmeticEligibility(paidFrame, nonAdminCtx).eligible, false);
+
+  // Free admin gift to a regular non-admin reader unlocks the paid item immediately
+  const giftedReaderCtx = {
+    ...nonAdminCtx,
+    explicitEntitlementIds: new Set<string>([paidFrame.id]),
+  };
+  const giftedRes = evaluateCosmeticEligibility(paidFrame, giftedReaderCtx);
+  assert.equal(giftedRes.eligible, true);
+  assert.equal(giftedRes.source, "admin_grant");
 
   const founderFrame = COSMETIC_MAP.get("frame-vip-sovereign-archive")!;
   assert.equal(evaluateCosmeticEligibility(founderFrame, nonAdminCtx).eligible, false);
@@ -137,7 +144,7 @@ test("Staff cosmetics require a verified grant and do not confer rank or purchas
     profileFrameId: "p-emerald-dominion-profile_frame",
     featuredBadgeIds: ["eternal-reader"],
   };
-  assert.equal(sanitizeEquippedForEligibility(equipped, adminCtx).strippedIds.length, 1);
+  assert.equal(sanitizeEquippedForEligibility(equipped, adminCtx).strippedIds.length, 0);
   assert.equal(sanitizeEquippedForEligibility(equipped, nonAdminCtx).strippedIds.length, 1);
   assert.deepEqual(sanitizeEquippedForEligibility(equipped, nonAdminCtx).sanitized.featuredBadgeIds, []);
 });

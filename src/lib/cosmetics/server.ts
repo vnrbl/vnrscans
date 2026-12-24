@@ -341,7 +341,7 @@ export async function saveEquippedCosmetics(
   { ok: true; equipped: EquippedCosmeticsState } | { ok: false; status: number; error: string }
 > {
   const current = await loadUserCosmeticsState(userId);
-
+  const isAdmin = current.roles.includes("admin");
   for (const [slot, key] of Object.entries(SLOT_FIELD)) {
     const id = next[key];
     if (!id) continue;
@@ -357,6 +357,7 @@ export async function saveEquippedCosmetics(
     );
     if (
       !badge &&
+      !isAdmin &&
       !current.achievements.some((a) => a.definition.slug === id && a.unlocked && !a.newlyUnlocked)
     )
       return { ok: false, status: 403, error: "Badge not earned." };

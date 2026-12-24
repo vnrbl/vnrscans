@@ -86,7 +86,7 @@ export async function GET(req: NextRequest) {
             ? []
             : row.featured_badge_ids.filter(
                 (k: string) =>
-                  active.has(k) || unlockedAchievementSlugs.has(k),
+                  active.has(k) || adminIds.has(id) || unlockedAchievementSlugs.has(k),
               ),
         hideOptionalBadges: false,
       },

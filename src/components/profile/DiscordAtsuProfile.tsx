@@ -1194,7 +1194,7 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
         </ProfileFrameShell>
         <MyRank/>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          {([["Level",earnedPath?.level ?? "—"],["Qi",earnedPath?.qi ?? "—"],["Reading streak",reading?.streak],["Bookmarks",liveBookmarkCount]] as const).map(([label,value])=>
+          {([["Level",earnedPath?.admin ? "∞" : (earnedPath?.level ?? "—")],["Qi",earnedPath?.admin ? "∞" : (earnedPath?.qi ?? "—")],["Reading streak",reading?.streak],["Bookmarks",liveBookmarkCount]] as const).map(([label,value])=>
           <div key={label} className="rounded-xl bg-[var(--surface-1)] p-4 text-center">
           <strong className="block text-xl tabular-nums">{value??"—"}</strong><span className="text-xs text-muted-foreground">{label}</span></div>)}
         </div>

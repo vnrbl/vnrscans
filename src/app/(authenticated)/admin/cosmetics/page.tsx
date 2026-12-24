@@ -36,7 +36,7 @@ interface UserSearchHit {
 type GrantScope = "single" | "collection" | "all";
 
 import PrestigeAdmin from "@/components/cosmetics/PrestigeAdmin";
-const GRANTABLE_ITEMS = COSMETIC_CATALOG.filter((c) => !c.edition && c.isActive && c.eligibilityType !== "default");
+const GRANTABLE_ITEMS = COSMETIC_CATALOG.filter((c) => c.isActive && c.eligibilityType !== "default");
 const COLLECTIONS = Array.from(new Set(GRANTABLE_ITEMS.map((c) => c.collection)));
 
 export default function AdminCosmeticsPage() {
@@ -170,7 +170,7 @@ export default function AdminCosmeticsPage() {
             Cosmetics &amp; Achievements Studio
           </h1>
           <p className="text-xs text-[var(--muted-foreground)] mt-1">
-            Use gifting for archive pieces. Prestige rewards require a verified source.
+            Gift or revoke any single item, full 8-piece set (including paid Dr. Doomsday, VIP, seasonal, and event sets), or the entire catalog to any user for free.
           </p>
         </div>
         <button

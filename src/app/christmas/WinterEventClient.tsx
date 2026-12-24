@@ -77,7 +77,7 @@ interface WinterEventResponse {
     ends: string | null;
   };
   authenticated: boolean;
-
+  isAdmin?: boolean;
   viewerDisplayName: string | null;
   progress: {
     winterChapters: number;
@@ -401,10 +401,10 @@ export function WinterEventClient() {
   const claimedSlugs = useMemo(() => {
     const s = new Set<string>();
     for (const m of data?.missions ?? []) {
-      if (m.claimedAt) s.add(m.slug);
+      if (data?.isAdmin || m.claimedAt) s.add(m.slug);
     }
     return s;
-  }, [data?.missions]);
+  }, [data?.missions, data?.isAdmin]);
 
   const activeCollection =
     data?.collections.find((c) => c.edition === selectedEdition) ??

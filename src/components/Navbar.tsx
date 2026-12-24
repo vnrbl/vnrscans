@@ -351,7 +351,7 @@ export function Navbar() {
                         <div className="flex items-center justify-between">
                           <span className="flex items-center gap-2">
                             <UserIcon className="h-4 w-4" />
-                            {isAdmin ? "Primordial Dao Ancestor · Staff" : `Realm · Lv. ${userStats.data.user_level}`}
+                            {isAdmin ? "Primordial Dao Ancestor · Lv. ∞" : `Realm · Lv. ${userStats.data.user_level}`}
                             {userStats.data.is_vip && <Badge className="bg-gradient-to-r from-yellow-500 to-orange-500">VIP</Badge>}
                           </span>
                         </div>

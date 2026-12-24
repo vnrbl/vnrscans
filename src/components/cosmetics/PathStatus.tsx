@@ -39,8 +39,8 @@ export function usePathStatus() {
   });
 }
 export function RankBadge({ status }: { status: RankSummary }) {
-  const realm = realmAt(status.level);
-  const rank = tiers[status.tier - 1];
+  const realm = status.admin ? ancestor : realmAt(status.level);
+  const rank = tiers[status.admin ? tiers.length - 1 : status.tier - 1];
   return (
     <Link
       href="/cultivation"
@@ -58,10 +58,10 @@ export function RankBadge({ status }: { status: RankSummary }) {
       />
       <span>
         <strong className="block">
-          S{status.season} · {rank ? rank.name + " · Tier " + status.tier : "Unranked"}
+          S{status.season} · {rank ? rank.name + " · Tier " + (status.admin ? tiers.length : status.tier) : "Unranked"}
         </strong>
         <span className="text-xs">
-          {realm.name} · Lv. {status.level}{status.admin && " · Staff · "+ancestor.name}
+          {realm.name} · Lv. {status.admin ? "∞" : status.level}
         </span>
       </span>
     </Link>

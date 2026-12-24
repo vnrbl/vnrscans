@@ -42,6 +42,7 @@ function buildMissionsList(
   progress: VerifiedWinterProgress | null,
   claims: Map<string, string>,
   config: { targets: number[]; crownDays: number },
+  isAdmin = false,
 ) {
   const [first, genres, ritual, archive, crown, bell] = config.targets;
   const chapters = progress?.winterChapters ?? 0;
@@ -108,11 +109,12 @@ function buildMissionsList(
       description,
       ornamentName,
       target,
-      current: Math.min(value, target),
+      current: isAdmin ? target : Math.min(value, target),
       eligible: Boolean(
-        progress &&
-        value >= target &&
-        (slug !== "advent-series-complete" || days >= config.crownDays),
+        isAdmin ||
+          (progress &&
+            value >= target &&
+            (slug !== "advent-series-complete" || days >= config.crownDays)),
       ),
       claimedAt: claims.get(slug) ?? null,
     };
@@ -217,7 +219,7 @@ export async function GET(req: NextRequest) {
       for (const id of rights.data?.[auth.userId]?.ids ?? []) ownedCosmeticIds.add(id);
     }
 
-    const missions = buildMissionsList(progress, userClaims, contract.data);
+    const missions = buildMissionsList(progress, userClaims, contract.data, Boolean(auth?.isAdmin));
 
     const questsBySlug = new Map<string, any>();
     for (const q of questsRes.data ?? []) {
@@ -285,7 +287,7 @@ export async function GET(req: NextRequest) {
         event: winterEvent,
         newYearEvent,
         authenticated: Boolean(auth),
-
+        isAdmin: Boolean(auth?.isAdmin),
         viewerDisplayName,
         progress,
         missions,

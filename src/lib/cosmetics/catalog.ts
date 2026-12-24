@@ -1251,10 +1251,16 @@ export function evaluateCosmeticEligibility(
   if (item.eligibilityType === "default") {
     return { eligible: true, reason: "default", source: "default" };
   }
+  if (ctx.isAdmin) {
+    return { eligible: true, reason: "owned_grant", source: "admin_grant" };
+  }
   if (ctx.revokedEntitlementIds?.has(item.id)) {
     return { eligible: false, reason: "locked", source: null };
   }
   if (item.edition) {
+    if (ctx.explicitEntitlementIds.has(item.id)) {
+      return { eligible: true, reason: "owned_grant", source: "admin_grant" };
+    }
     const allowed = !!ctx.prestigeIds?.has(item.id);
     return allowed
       ? {
@@ -1350,7 +1356,7 @@ export function sanitizeEquippedForEligibility(
 
   const featuredBadgeIds = (Array.isArray(equipped.featuredBadgeIds)?equipped.featuredBadgeIds:[]).slice(0, 6).filter((id) => {
     const item = COSMETIC_MAP.get(id);
-    if (!item) return ctx.unlockedAchievementSlugs.has(id);
+    if (!item) return Boolean(ctx.isAdmin) || ctx.unlockedAchievementSlugs.has(id);
     if (item.slot !== "achievement_badge") return false;
     const ok = evaluateCosmeticEligibility(item, ctx).eligible;
     if (!ok) strippedIds.push(id);

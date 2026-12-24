@@ -95,8 +95,9 @@ function tryItem(o: EquippedCosmeticsState, i: CosmeticItem, remove = false) {
   const rest = o.featuredBadgeIds.filter((id) => id !== i.id);
   return { ...o, featuredBadgeIds: remove ? rest : [...rest, i.id] };
 }
-function achievementItem(a: EvaluatedAchievement): EnrichedCosmetic {
+function achievementItem(a: EvaluatedAchievement, isAdmin = false): EnrichedCosmetic {
   const d = a.definition;
+  const unlocked = a.unlocked && !a.newlyUnlocked;
   return {
     id: d.slug,
     slug: d.slug,
@@ -114,13 +115,15 @@ function achievementItem(a: EvaluatedAchievement): EnrichedCosmetic {
     unlockHint: d.isLegacy ? "Historical awards only" : d.description,
     isActive: true,
     version: d.ruleVersion,
-    eligible: a.unlocked && !a.newlyUnlocked,
-    reason: d.isLegacy
+    eligible: isAdmin || unlocked,
+    reason: isAdmin && !unlocked
+      ? "owned_grant"
+      : d.isLegacy
         ? "legacy"
         : d.catalogStatus === "future_catalog"
           ? "retired"
           : "achievement",
-    source: "achievement",
+    source: isAdmin && !unlocked ? "admin_grant" : "achievement",
   };
 }
 export function ProfileStudio({
@@ -319,7 +322,8 @@ export function ProfileStudio({
       </div>
     );
 
-  const inventory = [...data.catalog, ...data.achievements.map((a) => achievementItem(a))];
+  const isAdmin = data.roles.includes("admin");
+  const inventory = [...data.catalog, ...data.achievements.map((a) => achievementItem(a, isAdmin))];
   const dirty = JSON.stringify(draft) !== JSON.stringify(savedSnapshot);
   const blocked =
     inventory.some((i) => wearing(draft, i) && !i.eligible) ||

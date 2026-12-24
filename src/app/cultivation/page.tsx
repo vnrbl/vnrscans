@@ -57,7 +57,7 @@ export default function Cultivation() {
   const tiers = designs.map((d) => ({ ...d, ...rules.tiers[d.id] }));
   const active = realmAt(p?.level ?? 1);
   const next = tiers[tier];
-  const seen = (s: PathStep) => (s.track === "ancestor" && !!admin) || !!p?.claimed.includes(s.id);
+  const seen = (s: PathStep) => !!admin || (s.track === "ancestor" && !!admin) || !!p?.claimed.includes(s.id);
   function ready(s: PathStep) {
     if (!p || seen(s)) return false;
     if (s.track === "tier")
@@ -147,7 +147,8 @@ export default function Cultivation() {
               <h2>{admin ? ancestor.name : (tiers[tier - 1]?.name ?? "New disciple")}</h2>
               {p ? (
                 <span>
-                  {active.name} · Lv. {p.level} · {p.qi.toLocaleString("en-US")} Qi
+                  {admin ? ancestor.name : active.name} · Lv. {admin ? "∞" : p.level} ·{" "}
+                  {admin ? "∞" : p.qi.toLocaleString("en-US")} Qi
                 </span>
               ) : (
                 <Link href="/auth">Sign in to track your progress →</Link>
