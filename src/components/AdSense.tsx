@@ -1,7 +1,13 @@
 "use client";
 
+import { useEffect, useState } from "react";
+import {
+  COOKIE_CONSENT_EVENT,
+  performanceCookiesAllowed,
+} from "@/lib/cookie-settings";
+
 /**
- * AdSense integration for vnrscans.
+ * AdSense integration for MommyScans.
  *
  * ─── Pre-approval state (now) ────────────────────────────────────
  * The AdSense library is NOT loaded. Both <AdSenseScript/> and
@@ -32,7 +38,16 @@ export function isAdSenseEnabled() {
 
 /** One-time AdSense library loader. Render once, near the app root. */
 export function AdSenseScript() {
-  if (!isAdSenseEnabled()) return null;
+  const [consented, setConsented] = useState(false);
+
+  useEffect(() => {
+    const sync = () => setConsented(performanceCookiesAllowed());
+    sync();
+    window.addEventListener(COOKIE_CONSENT_EVENT, sync);
+    return () => window.removeEventListener(COOKIE_CONSENT_EVENT, sync);
+  }, []);
+
+  if (!isAdSenseEnabled() || !consented) return null;
 
   return (
     <script
@@ -64,7 +79,16 @@ export function AdUnit({
   className,
   label = "Advertisement",
 }: AdUnitProps) {
-  if (!isAdSenseEnabled()) return null;
+  const [consented, setConsented] = useState(false);
+
+  useEffect(() => {
+    const sync = () => setConsented(performanceCookiesAllowed());
+    sync();
+    window.addEventListener(COOKIE_CONSENT_EVENT, sync);
+    return () => window.removeEventListener(COOKIE_CONSENT_EVENT, sync);
+  }, []);
+
+  if (!isAdSenseEnabled() || !consented) return null;
 
   return (
     <ins

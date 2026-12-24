@@ -7,6 +7,7 @@ import { useLiveSiteSettings } from "@/lib/site-settings-store";
 import { BrandLogo } from "@/components/BrandLogo";
 import { ChristmasSnowMountains } from "@/components/footer/ChristmasSnowMountains";
 import { useReaderSettings } from "@/contexts/ReaderSettingsContext";
+import { openCookieSettingsModal } from "@/lib/cookie-settings";
 
 const LINK_COLUMNS: Array<{
   heading: string;
@@ -193,6 +194,13 @@ export function MarkopoloFooter() {
           </p>
 
           <div className="flex items-center gap-4 text-[var(--muted-foreground)]">
+            <button
+              type="button"
+              onClick={openCookieSettingsModal}
+              className="text-[11px] sm:text-xs text-[var(--muted-foreground)] hover:text-foreground transition-colors cursor-pointer"
+            >
+              Cookie Settings
+            </button>
             <a
               href={liveSettings.twitterUrl || "https://x.com/"}
               target="_blank"

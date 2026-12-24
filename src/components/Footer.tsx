@@ -14,6 +14,7 @@ import {
 } from "@/lib/site-layout-store";
 import { MarkopoloFooter } from "@/components/footer/MarkopoloFooter";
 import { ChristmasSnowMountains } from "@/components/footer/ChristmasSnowMountains";
+import { openCookieSettingsModal } from "@/lib/cookie-settings";
 
 /**
  * Global Site Footer — Controlled ONLY by Admins (never editable by regular users).
@@ -168,6 +169,13 @@ function SelemenFooter() {
                 <NextLink href="/terms" className="hover:text-primary transition-colors">
                   Terms
                 </NextLink>
+                <button
+                  type="button"
+                  onClick={openCookieSettingsModal}
+                  className="hover:text-primary transition-colors cursor-pointer"
+                >
+                  Cookie Settings
+                </button>
               </div>
             </div>
           </div>

@@ -2,6 +2,10 @@
 
 import { useEffect, useRef } from "react";
 import { useReportWebVitals } from "next/web-vitals";
+import {
+  COOKIE_CONSENT_EVENT,
+  performanceCookiesAllowed,
+} from "@/lib/cookie-settings";
 
 type RumEvent = {
   name: string;
@@ -64,8 +68,13 @@ export function WebVitalsReporter() {
   const enabledRef = useRef<boolean | null>(null);
 
   const isSampled = () => {
-    if (enabledRef.current !== null) return enabledRef.current;
     if (typeof window === "undefined") return false;
+    // Strictly enforce real cookie consent: zero telemetry beacons unless performance cookies are accepted
+    if (!performanceCookiesAllowed()) {
+      queueRef.current = [];
+      return false;
+    }
+    if (enabledRef.current !== null) return enabledRef.current;
     const buckets = getDeviceBuckets();
     if (buckets.saveData) {
       enabledRef.current = false;
@@ -115,6 +124,10 @@ export function WebVitalsReporter() {
   useEffect(() => {
     const flush = () => {
       if (!queueRef.current.length) return;
+      if (!performanceCookiesAllowed()) {
+        queueRef.current = [];
+        return;
+      }
       const payload = JSON.stringify({ events: queueRef.current.splice(0, 10) });
       try {
         if (navigator.sendBeacon) {
@@ -124,12 +137,20 @@ export function WebVitalsReporter() {
         // Ignore beacon errors when blocked or unloading
       }
     };
+    const onConsentUpdate = () => {
+      if (!performanceCookiesAllowed()) {
+        queueRef.current = [];
+        enabledRef.current = null;
+      }
+    };
     const onVisibility = () => {
       if (document.visibilityState === "hidden") flush();
     };
+    window.addEventListener(COOKIE_CONSENT_EVENT, onConsentUpdate);
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("pagehide", flush);
     return () => {
+      window.removeEventListener(COOKIE_CONSENT_EVENT, onConsentUpdate);
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("pagehide", flush);
       flush();

@@ -62,6 +62,12 @@ import {
   ThemeIcon,
   type ThemeIconName,
 } from "@/components/icons/ThemeIcons";
+import {
+  COOKIE_CONSENT_EVENT,
+  isCustomCursorActive,
+  openCookieSettingsModal,
+  setCustomCursorCookiePreference,
+} from "@/lib/cookie-settings";
 import { cn } from "@/lib/utils";
 
 const NavbarSearch = lazy(() =>
@@ -98,6 +104,7 @@ export function SimpleSidenav() {
   const [quickMenuOpen, setQuickMenuOpen] = useState(false);
   const [themePopoverOpen, setThemePopoverOpen] = useState(false);
   const [notifPopoverOpen, setNotifPopoverOpen] = useState(false);
+  const [customCursorOn, setCustomCursorOn] = useState(false);
   const [displayName, setDisplayName] = useState<string>(liveSettings.siteName);
   const [username, setUsername] = useState<string>("reader");
   const [presence, setPresence] = useState<PresenceStatus>("online");
@@ -118,6 +125,10 @@ export function SimpleSidenav() {
     } catch {
       // Storage unavailable
     }
+    const syncCursor = () => setCustomCursorOn(isCustomCursorActive());
+    syncCursor();
+    window.addEventListener(COOKIE_CONSENT_EVENT, syncCursor);
+    return () => window.removeEventListener(COOKIE_CONSENT_EVENT, syncCursor);
   }, []);
 
   useEffect(() => {
@@ -955,13 +966,43 @@ export function SimpleSidenav() {
                   </label>
                 </div>
               </div>
-              <Link
-                href="/settings"
-                onClick={() => setThemePopoverOpen(false)}
-                className="block rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1.5 text-center text-[11px] font-medium text-foreground hover:bg-[var(--surface-3)] transition-colors"
+              <button
+                type="button"
+                onClick={() => setCustomCursorCookiePreference(!customCursorOn)}
+                className="flex w-full items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] hover:bg-[var(--surface-3)] px-2.5 py-2 text-[11px] font-medium text-foreground cursor-pointer transition-colors"
               >
-                All Appearance Settings
-              </Link>
+                <span>Theme Custom Cursor</span>
+                <span
+                  className={cn(
+                    "rounded-full px-2 py-0.5 text-[10px] font-bold uppercase",
+                    customCursorOn
+                      ? "bg-primary text-primary-foreground"
+                      : "bg-[var(--surface-3)] text-[var(--muted-foreground)]"
+                  )}
+                >
+                  {customCursorOn ? "On" : "Off"}
+                </span>
+              </button>
+
+              <div className="grid grid-cols-2 gap-1.5">
+                <Link
+                  href="/settings"
+                  onClick={() => setThemePopoverOpen(false)}
+                  className="block rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2 py-1.5 text-center text-[11px] font-medium text-foreground hover:bg-[var(--surface-3)] transition-colors"
+                >
+                  Appearance
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setThemePopoverOpen(false);
+                    openCookieSettingsModal();
+                  }}
+                  className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2 py-1.5 text-center text-[11px] font-medium text-[var(--text-secondary)] hover:text-foreground hover:bg-[var(--surface-3)] transition-colors cursor-pointer"
+                >
+                  Cookies
+                </button>
+              </div>
             </div>
           )}
         </div>

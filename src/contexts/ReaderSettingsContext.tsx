@@ -15,6 +15,14 @@ import {
 } from "@/config/template";
 import { isSupabaseConfigured, supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
+import {
+  COOKIE_CONSENT_EVENT,
+  applyCursorConsentAttribute,
+  cookiesAllowed,
+  getCookieConsentState,
+  readSitePrefsCookie,
+  writeSitePrefsCookie,
+} from "@/lib/cookie-settings";
 
 export type ReaderDeviceType = "mobile" | "tablet" | "desktop";
 export type ReaderSizePreset = "auto" | "compact" | "comfortable" | "wide" | "full" | "custom";
@@ -424,7 +432,9 @@ export function ReaderSettingsProvider({ children }: { children: React.ReactNode
 
   useEffect(() => {
     setMounted(true);
+    applyCursorConsentAttribute(getCookieConsentState());
     const stored = localStorage.getItem("readerSettings");
+    const cookiePrefs = readSitePrefsCookie();
     let hasLocalOverride = false;
     let initial: ReaderSettings = defaultSettings;
     if (stored) {
@@ -443,11 +453,40 @@ export function ReaderSettingsProvider({ children }: { children: React.ReactNode
       } catch (e) {
         console.error("Failed to parse reader settings:", e);
       }
+    } else if (cookiePrefs) {
+      // Cross-subdomain hydration from `mommy_prefs` cookie (e.g. vnrscans.com <-> www.vnrscans.com)
+      hasLocalOverride = true;
+      initial = {
+        ...defaultSettings,
+        colorTheme: migrateThemeKey(cookiePrefs.theme, defaultSettings.colorTheme as ResolvedThemeKey),
+        themeMode: cookiePrefs.themeMode === "system" ? "system" : "custom",
+        readingMode: cookiePrefs.readingMode === "page" ? "page" : "webtoon",
+        snowfallEnabled: cookiePrefs.snowfall !== false,
+      };
     }
     setSettings(initial);
     applyGlobalAppearance(initial);
 
-    if (!isSupabaseConfigured()) return;
+    const onConsentChange = () => {
+      const consent = getCookieConsentState();
+      applyCursorConsentAttribute(consent);
+      if (consent?.preferences) {
+        writeSitePrefsCookie({
+          theme: migrateThemeKey(initial.colorTheme, "obsidian"),
+          themeMode: initial.themeMode,
+          readingMode: initial.readingMode,
+          snowfall: initial.snowfallEnabled !== false,
+          customCursor: consent.customCursor,
+        });
+      }
+    };
+    window.addEventListener(COOKIE_CONSENT_EVENT, onConsentChange);
+
+    if (!isSupabaseConfigured()) {
+      return () => {
+        window.removeEventListener(COOKIE_CONSENT_EVENT, onConsentChange);
+      };
+    }
 
     // 1. Load admin global defaults for visitors with no personal override
     if (!hasLocalOverride) {
@@ -522,6 +561,7 @@ export function ReaderSettingsProvider({ children }: { children: React.ReactNode
     });
 
     return () => {
+      window.removeEventListener(COOKIE_CONSENT_EVENT, onConsentChange);
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
       sub?.subscription?.unsubscribe();
     };
@@ -548,6 +588,14 @@ export function ReaderSettingsProvider({ children }: { children: React.ReactNode
       if (mounted) {
         localStorage.setItem("readerSettings", JSON.stringify(updated));
         applyGlobalAppearance(updated);
+        if (cookiesAllowed()) {
+          writeSitePrefsCookie({
+            theme: migrateThemeKey(updated.colorTheme, "obsidian"),
+            themeMode: updated.themeMode,
+            readingMode: updated.readingMode,
+            snowfall: updated.snowfallEnabled !== false,
+          });
+        }
         scheduleProfileSync(updated);
       }
       return updated;
@@ -559,6 +607,14 @@ export function ReaderSettingsProvider({ children }: { children: React.ReactNode
     if (mounted) {
       localStorage.setItem("readerSettings", JSON.stringify(defaultSettings));
       applyGlobalAppearance(defaultSettings);
+      if (cookiesAllowed()) {
+        writeSitePrefsCookie({
+          theme: migrateThemeKey(defaultSettings.colorTheme, "obsidian"),
+          themeMode: defaultSettings.themeMode,
+          readingMode: defaultSettings.readingMode,
+          snowfall: defaultSettings.snowfallEnabled !== false,
+        });
+      }
       scheduleProfileSync(defaultSettings);
     }
   };
