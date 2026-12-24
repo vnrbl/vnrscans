@@ -19,6 +19,11 @@ import {
 } from "../../src/lib/admin/server-service";
 import { loadStudioState } from "../../src/lib/studio-store";
 import { analyzeChapterManifest } from "../../src/lib/chapter-integrity";
+import {
+  extractAnilistCreators,
+  fetchExternalSeriesMetadataDetails,
+  normalizeExtractedTaxonomy,
+} from "../../src/lib/series-metadata-import";
 
 test("Phase 1 (DEF-01/03/05/10): studio-store never fabricates DEMO_SERIES when Supabase is configured", () => {
   const prevUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -259,5 +264,183 @@ test("Phase 9: server-side admin API routes fail closed (401/403) on unauthentic
     if (prevKey === undefined)
       delete process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
     else process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = prevKey;
+  }
+});
+
+test("Metadata Import: normalizeExtractedTaxonomy maps canonical aliases, classifies core genres, and strips packaging/NSFW noise", () => {
+  const { genres, tags } = normalizeExtractedTaxonomy({
+    rawGenres: ["Action", "Adventure", "Fantasy", "Tragedy"],
+    rawTags: [
+      "Super Power",
+      "Super Powers",
+      "Dungeon",
+      "Necromancy",
+      "Web Comic",
+      "Video Games",
+      "Monsters",
+      "Shounen",
+      "Full Color",
+      "User Created",
+      "Official Colored",
+      "Long Strip",
+      "Action",
+    ],
+  });
+
+  // Monsters & Shounen promote cleanly to core genres alongside Action, Adventure, Fantasy, Tragedy
+  assert.deepEqual(genres, [
+    "Action",
+    "Adventure",
+    "Fantasy",
+    "Tragedy",
+    "Monsters",
+    "Shounen",
+  ]);
+
+  // Canonical tag aliases deduplicate and packaging flags are excluded
+  assert.deepEqual(tags, [
+    "Superpowers",
+    "Dungeons",
+    "Necromancer",
+    "Webtoon",
+    "Game Elements",
+    "Full Color",
+  ]);
+});
+
+test("Metadata Import: extractAnilistCreators separates Story vs Art and excludes translators and letterers", () => {
+  const { writers, artists } = extractAnilistCreators([
+    { role: "Art (chs 1-179)", node: { name: { full: "Seong-Rak Jang" } } },
+    { role: "Story (chs 1-92)", node: { name: { full: "So-Ryeong Gi" } } },
+    { role: "Original Story", node: { name: { full: "Chu-Gong" } } },
+    { role: "Lettering (English)", node: { name: { full: "Abigail Blackman" } } },
+    { role: "Translator (Polish)", node: { name: { full: "Adrianna Jarzębowska" } } },
+  ]);
+
+  assert.deepEqual(writers, ["So-Ryeong Gi", "Chu-Gong"]);
+  assert.deepEqual(artists, ["Seong-Rak Jang"]);
+});
+
+test("Metadata Import (Cloudflare Worker edge regression): extracts genres, tags, authors & artists when atsu.moe returns 403", async () => {
+  const originalFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+
+      // Simulate Cloudflare Worker AS13335 403 HTML block from atsu.moe
+      if (url.includes("atsu.moe")) {
+        return new Response("<!DOCTYPE html><html>Cloudflare Challenge</html>", {
+          status: 403,
+          headers: { "content-type": "text/html" },
+        });
+      }
+
+      if (url.includes("api.comick.dev/genre")) {
+        return new Response(
+          JSON.stringify([
+            { id: 244, name: "Action", group: "Genre" },
+            { id: 245, name: "Adventure", group: "Genre" },
+            { id: 250, name: "Drama", group: "Genre" },
+            { id: 252, name: "Fantasy", group: "Genre" },
+            { id: 273, name: "Tragedy", group: "Genre" },
+            { id: 7, name: "Shounen", group: "demographic" },
+            { id: 30, name: "Urban Fantasy", group: "theme" },
+            { id: 282, name: "Full Color", group: "Format" },
+            { id: 303, name: "Magic", group: "Theme" },
+            { id: 305, name: "Monsters", group: "Theme" },
+          ]),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
+
+      if (url.includes("api.comick.dev/v1.0/search")) {
+        return new Response(
+          JSON.stringify([
+            {
+              hid: "71gMd0vF",
+              slug: "00-solo-leveling",
+              title: "Solo Leveling",
+              country: "kr",
+              status: 2,
+              year: 2018,
+              desc: "Known as the Weakest Hunter of All Mankind...",
+              genres: [7, 30, 244, 245, 250, 252, 273, 282, 303, 305],
+              external_ids: { anilist: "105398" },
+              md_titles: [
+                { title: "Na Honjaman Level Up" },
+                { title: "나 혼자만 레벨업" },
+              ],
+            },
+          ]),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
+
+      if (url.includes("graphql.anilist.co")) {
+        return new Response(
+          JSON.stringify({
+            data: {
+              Media: {
+                id: 105398,
+                countryOfOrigin: "KR",
+                format: "MANGA",
+                status: "FINISHED",
+                startDate: { year: 2018 },
+                title: {
+                  romaji: "Na Honjaman Level Up",
+                  english: "Solo Leveling",
+                  native: "나 혼자만 레벨업",
+                },
+                synonyms: ["Only I Level Up"],
+                description: "Known as the Weakest Hunter...",
+                genres: ["Action", "Adventure", "Fantasy"],
+                tags: [
+                  { name: "Dungeon", rank: 94, isMediaSpoiler: false, isGeneralSpoiler: false },
+                  { name: "Super Power", rank: 88, isMediaSpoiler: false, isGeneralSpoiler: false },
+                  { name: "Necromancy", rank: 82, isMediaSpoiler: false, isGeneralSpoiler: false },
+                  { name: "War", rank: 70, isMediaSpoiler: true, isGeneralSpoiler: false },
+                ],
+                staff: {
+                  edges: [
+                    { role: "Story", node: { name: { full: "So-Ryeong Gi" } } },
+                    { role: "Art", node: { name: { full: "Seong-Rak Jang" } } },
+                    { role: "Lettering (English)", node: { name: { full: "Abigail Blackman" } } },
+                  ],
+                },
+              },
+            },
+          }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
+
+      return new Response("Not found", { status: 404 });
+    }) as typeof fetch;
+
+    const meta = await fetchExternalSeriesMetadataDetails({
+      comickHid: "71gMd0vF",
+      comickSlug: "00-solo-leveling",
+      title: "Solo Leveling",
+    });
+
+    assert.ok(meta, "Must resolve metadata even when atsu.moe returns 403");
+    assert.ok(meta.genres.length >= 6, `Expected >=6 genres, got ${meta.genres.join(", ")}`);
+    assert.ok(meta.genres.includes("Action"));
+    assert.ok(meta.genres.includes("Fantasy"));
+    assert.ok(meta.genres.includes("Drama"));
+    assert.ok(meta.genres.includes("Monsters"));
+    assert.ok(meta.tags.length >= 4, `Expected >=4 tags, got ${meta.tags.join(", ")}`);
+    assert.ok(meta.tags.includes("Dungeons"));
+    assert.ok(meta.tags.includes("Superpowers"));
+    assert.ok(meta.tags.includes("Necromancer"));
+    assert.ok(meta.tags.includes("Urban Fantasy"));
+    assert.equal(meta.tags.includes("War"), false, "Spoiler tags must be excluded");
+    assert.equal(meta.author, "So-Ryeong Gi");
+    assert.equal(meta.artist, "Seong-Rak Jang");
+    assert.equal(meta.type, "manhwa");
+    assert.equal(meta.status, "completed");
+    assert.equal(meta.releaseYear, 2018);
+  } finally {
+    globalThis.fetch = originalFetch;
   }
 });

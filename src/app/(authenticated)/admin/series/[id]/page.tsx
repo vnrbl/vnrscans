@@ -22,7 +22,7 @@ import { uploadAdminMedia } from "@/lib/admin-db";
 import { AdminApiError, adminApiFetch } from "@/lib/admin/api-client";
 import { adminHref, publicReaderHref } from "@/lib/admin-routing";
 import { SeriesOriginFlag } from "@/components/series/SeriesOriginFlag";
-import { ComickMetadataImporter } from "@/components/admin/ComickMetadataImporter";
+import { SeriesMetadataImportDialog } from "@/components/admin/ComickMetadataImporter";
 import {
   ConfirmDangerDialog,
   EmptyWorkspaceState,
@@ -566,54 +566,15 @@ export default function AdminSeriesWorkspacePage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <ComickMetadataImporter
+            <SeriesMetadataImportDialog
               seriesId={payload.series.id}
               seriesTitle={draft.title}
               slug={draft.slug}
-              onMetadataImported={(meta) => {
-                setDraft((prev) => {
-                  if (!prev) return prev;
-                  const matchedGenreIds = payload.allGenres
-                    .filter((g) =>
-                      meta.genres.some(
-                        (mg) => mg.toLowerCase() === g.name.toLowerCase()
-                      )
-                    )
-                    .map((g) => g.id);
-                  const matchedTagIds = payload.allTags
-                    .filter((t) =>
-                      meta.tags.some(
-                        (mt) => mt.toLowerCase() === t.name.toLowerCase()
-                      )
-                    )
-                    .map((t) => t.id);
-
-                  return {
-                    ...prev,
-                    title: meta.title || prev.title,
-                    alternativeTitles:
-                      meta.alternativeTitles || prev.alternativeTitles,
-                    description: meta.description || prev.description,
-                    author: meta.author || prev.author,
-                    artist: meta.artist || prev.artist,
-                    type: meta.type || prev.type,
-                    status: meta.status || prev.status,
-                    releaseYear: meta.releaseYear
-                      ? String(meta.releaseYear)
-                      : prev.releaseYear,
-                    genreIds:
-                      matchedGenreIds.length > 0
-                        ? matchedGenreIds
-                        : prev.genreIds,
-                    tagIds:
-                      matchedTagIds.length > 0 ? matchedTagIds : prev.tagIds,
-                  };
-                });
-                setNotice(
-                  "Imported bibliographic metadata into workspace draft. Review and click Save Changes."
-                );
+              triggerClassName="adm-btn adm-btn-secondary"
+              onApplied={() => {
+                setNotice("Imported external metadata and linked genres & tags.");
+                void loadWorkspace();
               }}
-              onApplied={() => void loadWorkspace()}
             />
 
             <Link

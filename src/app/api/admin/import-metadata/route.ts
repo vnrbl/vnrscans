@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { NO_STORE_HEADERS } from "@/lib/security";
@@ -51,6 +52,7 @@ const DetailsSchema = z.object({
   atsuId: z.string().trim().max(60).nullable().optional(),
   comickHid: z.string().trim().max(60).nullable().optional(),
   comickSlug: z.string().trim().max(160).nullable().optional(),
+  anilistId: z.number().int().positive().nullable().optional(),
   title: z.string().trim().max(240).nullable().optional(),
   releaseYear: z.number().int().min(1950).max(2100).nullable().optional(),
 });
@@ -109,7 +111,7 @@ export async function POST(req: NextRequest) {
       const parsed = SearchSchema.safeParse(body);
       if (!parsed.success) {
         return NextResponse.json(
-          { error: "Enter a series title or an atsu.moe / comick.dev link." },
+          { error: "Enter a series title or an atsu.moe / comick.dev / anilist.co link." },
           { status: 400, headers: NO_STORE_HEADERS }
         );
       }
@@ -148,6 +150,26 @@ export async function POST(req: NextRequest) {
         parsed.data.metadata,
         parsed.data.selection
       );
+
+      // Revalidate server-rendered series, catalog, and home caches immediately
+      try {
+        const { data: seriesRow } = await supabaseAdmin
+          .from("series")
+          .select("slug")
+          .eq("id", parsed.data.seriesId)
+          .maybeSingle();
+
+        revalidateTag("catalog-series");
+        revalidatePath("/browse");
+        revalidatePath("/home");
+        if (seriesRow?.slug) {
+          revalidateTag(`series:${seriesRow.slug}`);
+          revalidatePath(`/title/${seriesRow.slug}`);
+        }
+      } catch {
+        // Non-fatal in standalone test runners outside Next.js request store
+      }
+
       return NextResponse.json({ success: true, ...result }, { headers: NO_STORE_HEADERS });
     }
 

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   Check,
@@ -13,6 +14,7 @@ import {
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { revalidateCatalog, seriesCacheTags } from "@/lib/catalog-revalidate";
+import type { MetadataProviderSource } from "@/lib/series-metadata-import";
 import { SeriesOriginFlag } from "@/components/series/SeriesOriginFlag";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -51,6 +53,7 @@ interface CandidateItem {
   atsuId: string | null;
   comickHid: string | null;
   comickSlug: string | null;
+  anilistId?: number | null;
   title: string;
   englishTitle: string | null;
   otherNames: string[];
@@ -59,13 +62,14 @@ interface CandidateItem {
   status: "ongoing" | "completed" | "hiatus";
   releaseYear: number | null;
   synopsisPreview: string;
-  sources: Array<"atsu.moe" | "comick.dev">;
+  sources: MetadataProviderSource[];
 }
 
 interface FullExtractedMeta {
   atsuId: string | null;
   comickHid: string | null;
   comickSlug: string | null;
+  anilistId?: number | null;
   title: string;
   alternativeTitles: string;
   altTitlesList: string[];
@@ -77,7 +81,7 @@ interface FullExtractedMeta {
   type: "manhwa" | "manhua" | "manga" | "novel";
   status: "ongoing" | "completed" | "hiatus";
   releaseYear: number | null;
-  sources: Array<"atsu.moe" | "comick.dev">;
+  sources: MetadataProviderSource[];
 }
 
 export function ComickMetadataImporter({
@@ -88,6 +92,7 @@ export function ComickMetadataImporter({
   onMetadataImported,
   onApplied,
 }: ComickMetadataImporterProps) {
+  const router = useRouter();
   const qc = useQueryClient();
   const [query, setQuery] = useState(seriesTitle || "");
   const [searching, setSearching] = useState(false);
@@ -115,7 +120,7 @@ export function ComickMetadataImporter({
     if (e) e.preventDefault();
     const trimmed = query.trim();
     if (!trimmed) {
-      toast.info("Enter a series title or paste an atsu.moe / comick.dev URL");
+      toast.info("Enter a series title or paste an atsu.moe / comick.dev / anilist.co URL");
       return;
     }
     try {
@@ -135,7 +140,7 @@ export function ComickMetadataImporter({
       const items: CandidateItem[] = json?.items || [];
       setCandidates(items);
       if (items.length === 0) {
-        toast.info("No matches found on atsu.moe or comick.dev for that query.");
+        toast.info("No matches found on atsu.moe, comick.dev, or AniList for that query.");
       } else if (items.length === 1) {
         await handleSelectCandidate(items[0]);
       }
@@ -146,8 +151,11 @@ export function ComickMetadataImporter({
     }
   };
 
+  const candidateKeyOf = (item: CandidateItem) =>
+    item.atsuId || item.comickHid || (item.anilistId ? `ani-${item.anilistId}` : item.title);
+
   const handleSelectCandidate = async (item: CandidateItem) => {
-    const key = item.atsuId || item.comickHid || item.title;
+    const key = candidateKeyOf(item);
     try {
       setLoadingDetailsKey(key);
       const token = await getAccessToken();
@@ -162,6 +170,7 @@ export function ComickMetadataImporter({
           atsuId: item.atsuId,
           comickHid: item.comickHid,
           comickSlug: item.comickSlug,
+          anilistId: item.anilistId ?? null,
           title: item.title,
           releaseYear: item.releaseYear,
         }),
@@ -240,10 +249,17 @@ export function ComickMetadataImporter({
           qc.invalidateQueries({ queryKey: ["series", "detail", slug] }),
           qc.invalidateQueries({ queryKey: ["series"] }),
           qc.invalidateQueries({ queryKey: ["browse-manhwa"] }),
+          qc.invalidateQueries({ queryKey: ["genres"] }),
+          qc.invalidateQueries({ queryKey: ["tags"] }),
         ]);
+        router.refresh();
 
+        const gCount = Number(json.genresLinked ?? 0);
+        const tCount = Number(json.tagsLinked ?? 0);
         toast.success(
-          `Imported metadata (${json.genresLinked ?? 0} genres, ${json.tagsLinked ?? 0} tags)`
+          importGenresAndTags
+            ? `Imported metadata (${gCount} genres, ${tCount} tags linked)`
+            : "Imported series metadata"
         );
         onApplied?.();
       } catch (err: any) {
@@ -273,7 +289,7 @@ export function ComickMetadataImporter({
                 void handleSearch();
               }
             }}
-            placeholder="Title or paste https://atsu.moe/manga/... or comick.dev/comic/..."
+            placeholder="Title or paste atsu.moe/manga/..., comick.dev/comic/..., or anilist.co/manga/..."
             className="h-9 pl-9 text-xs bg-[var(--surface-2)] border-[var(--border)]"
           />
         </div>
@@ -297,8 +313,9 @@ export function ComickMetadataImporter({
       {!preview && candidates.length > 0 && (
         <div className="max-h-60 overflow-y-auto space-y-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] p-2">
           {candidates.map((item, idx) => {
-            const key = item.atsuId || item.comickHid || `${item.title}-${idx}`;
-            const isLoading = loadingDetailsKey === (item.atsuId || item.comickHid || item.title);
+            const cKey = candidateKeyOf(item);
+            const key = `${cKey}-${idx}`;
+            const isLoading = loadingDetailsKey === cKey;
             return (
               <button
                 key={key}
@@ -415,11 +432,11 @@ export function ComickMetadataImporter({
             </div>
           )}
 
-          {(preview.genres.length > 0 || preview.tags.length > 0) && (
-            <div className="space-y-1.5">
-              <div className="text-[10px] font-mono uppercase text-muted-foreground">
-                Genres ({preview.genres.length}) &amp; Tags ({preview.tags.length})
-              </div>
+          <div className="space-y-1.5">
+            <div className="text-[10px] font-mono uppercase text-muted-foreground">
+              Genres ({preview.genres.length}) &amp; Tags ({preview.tags.length})
+            </div>
+            {preview.genres.length > 0 || preview.tags.length > 0 ? (
               <div className="flex flex-wrap gap-1 max-h-24 overflow-y-auto">
                 {preview.genres.map((g) => (
                   <span
@@ -443,8 +460,12 @@ export function ComickMetadataImporter({
                   </span>
                 )}
               </div>
-            </div>
-          )}
+            ) : (
+              <p className="text-[11px] text-muted-foreground">
+                No genres or tags reported by external sources for this entry.
+              </p>
+            )}
+          </div>
 
           {preview.description && (
             <div className="space-y-1">
@@ -537,10 +558,14 @@ export function SeriesMetadataImportDialog({
   seriesId,
   seriesTitle,
   slug,
+  triggerClassName,
+  onApplied,
 }: {
   seriesId: string;
   seriesTitle: string;
   slug: string;
+  triggerClassName?: string;
+  onApplied?: () => void;
 }) {
   const [open, setOpen] = useState(false);
 
@@ -549,8 +574,11 @@ export function SeriesMetadataImportDialog({
       <DialogTrigger asChild>
         <button
           type="button"
-          title="Import metadata from atsu.moe or comick.dev"
-          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--accent-border)] bg-[var(--accent-soft)] hover:bg-[var(--surface-2)] px-3 text-xs font-semibold text-foreground transition-colors cursor-pointer"
+          title="Import metadata from atsu.moe, comick.dev, or AniList"
+          className={
+            triggerClassName ||
+            "inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--accent-border)] bg-[var(--accent-soft)] hover:bg-[var(--surface-2)] px-3 text-xs font-semibold text-foreground transition-colors cursor-pointer"
+          }
         >
           <Download className="h-3.5 w-3.5 text-primary" />
           <span>Import Metadata</span>
@@ -560,11 +588,12 @@ export function SeriesMetadataImportDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-base font-bold">
             <Sparkles className="h-4 w-4 text-primary" />
-            <span>Import Series Metadata (atsu.moe &amp; comick.dev)</span>
+            <span>Import Series Metadata (atsu.moe, comick.dev &amp; AniList)</span>
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">
-            Search by title or paste an <code className="font-mono">atsu.moe/manga/...</code> or{" "}
-            <code className="font-mono">comick.dev/comic/...</code> link to import genres, tags,
+            Search by title or paste an <code className="font-mono">atsu.moe/manga/...</code>,{" "}
+            <code className="font-mono">comick.dev/comic/...</code>, or{" "}
+            <code className="font-mono">anilist.co/manga/...</code> link to import genres, tags,
             synopsis, author, artist, and other language names.
           </DialogDescription>
         </DialogHeader>
@@ -575,7 +604,10 @@ export function SeriesMetadataImportDialog({
             seriesTitle={seriesTitle}
             slug={slug}
             directSaveToDb
-            onApplied={() => setOpen(false)}
+            onApplied={() => {
+              setOpen(false);
+              onApplied?.();
+            }}
           />
         </div>
       </DialogContent>
