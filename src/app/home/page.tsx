@@ -83,40 +83,25 @@ async function fetchHomeInitialData(): Promise<HomeInitialData> {
     ]);
 
     const rawCarousel = (carouselRes.data ?? []).filter((item: any) => item.series);
-    // Fetch each carousel series' actual earliest & latest published chapter by stable series.id
-    // so Read/Resume never guesses chapter-1 and displays real hosted chapter ranges.
-    const chapterBoundPairs = await Promise.all(
-      rawCarousel.slice(0, 8).map(async (item: any) => {
+    // Fetch each carousel series' actual lowest published chapter so "Read Ch. X"
+    // across all 20 deck slides never guesses chapter-1.
+    const firstChapterPairs = await Promise.all(
+      rawCarousel.map(async (item: any) => {
         try {
-          const [firstRes, latestRes] = await Promise.all([
-            supabase
-              .from("chapters")
-              .select("slug,chapter_number,scanlation_group")
-              .eq("series_id", item.series.id)
-              .eq("status", "published")
-              .order("chapter_number", { ascending: true })
-              .limit(1),
-            supabase
-              .from("chapters")
-              .select("slug,chapter_number,scanlation_group")
-              .eq("series_id", item.series.id)
-              .eq("status", "published")
-              .order("chapter_number", { ascending: false })
-              .limit(1),
-          ]);
-          return [
-            item.series.id,
-            {
-              first: firstRes.data?.[0] ?? null,
-              latest: latestRes.data?.[0] ?? null,
-            },
-          ] as const;
+          const { data: chRows } = await supabase
+            .from("chapters")
+            .select("slug,chapter_number,scanlation_group")
+            .eq("series_id", item.series.id)
+            .eq("status", "published")
+            .order("chapter_number", { ascending: true })
+            .limit(1);
+          return [item.series.id, chRows?.[0] ?? null] as const;
         } catch {
-          return [item.series.id, { first: null, latest: null }] as const;
+          return [item.series.id, null] as const;
         }
       })
     );
-    const chapterBoundsMap = new Map(chapterBoundPairs);
+    const firstChapterMap = new Map(firstChapterPairs);
 
     const carouselItems = rawCarousel.map((item: any) => {
       const rawGenres = Array.isArray(item.series?.series_genres)
@@ -124,7 +109,6 @@ async function fetchHomeInitialData(): Promise<HomeInitialData> {
             .map((sg: any) => sg?.genres?.name)
             .filter((name: unknown): name is string => typeof name === "string" && name.length > 0)
         : [];
-      const bounds = chapterBoundsMap.get(item.series.id);
       return {
         id: item.id,
         position: item.position,
@@ -143,8 +127,7 @@ async function fetchHomeInitialData(): Promise<HomeInitialData> {
           rating_average: item.series.rating_average ?? null,
           chapter_count: item.series.chapter_count ?? null,
           genres: rawGenres,
-          first_chapter: bounds?.first ?? null,
-          latest_chapter: bounds?.latest ?? null,
+          first_chapter: firstChapterMap.get(item.series.id) ?? null,
         },
       };
     });

@@ -532,6 +532,9 @@ export default async function RootLandingPage() {
         </section>
       )}
 
+      {/* ─── 2b. Secondary Discovery Tools (3D Fate Roller, Share, Community & Support) ─── */}
+      <SecondaryDiscoveryStrip />
+
       {/* ─── 3. Featured Series in the Catalog ─── */}
       {series.length > 0 && (
         <section

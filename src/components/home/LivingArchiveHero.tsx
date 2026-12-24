@@ -25,6 +25,7 @@ import {
 } from "@/config/template";
 import {
   resolveHeroSceneForTheme,
+  type Hero3DEngineMode,
   type HeroSceneOverrideConfig,
 } from "@/config/hero-scenes";
 import { useReaderSettings } from "@/contexts/ReaderSettingsContext";
@@ -403,12 +404,20 @@ export function LivingArchiveHero({
   const [playbackState, setPlaybackState] = useState<{
     isPlaying: boolean;
     canAnimate: boolean;
+    activeEngine?: "threejs" | "spline" | "video" | "poster";
     reason: "playing" | "paused-user" | "reduced-motion" | "save-data" | "loading" | "fallback";
   }>({
     isPlaying: false,
     canAnimate: true,
+    activeEngine: "threejs",
     reason: "loading",
   });
+
+  const engineMode: Hero3DEngineMode =
+    liveSettings.hero3dEngine === "spline" || liveSettings.hero3dEngine === "video"
+      ? liveSettings.hero3dEngine
+      : "threejs";
+  const splineSceneUrl = liveSettings.heroSplineSceneUrl || "";
 
   const animatedEnabled = settings.animatedBackgrounds !== false;
   const handleToggleMotion = () => {
@@ -445,9 +454,12 @@ export function LivingArchiveHero({
       data-testid="living-archive-hero"
       className="relative w-full border-b border-[var(--border)] bg-[var(--bg-canvas)] text-foreground overflow-hidden"
     >
-      {/* Dedicated Theme-Adaptive Poster + Seamless Silent Loop Controller */}
+      {/* Dedicated Theme-Adaptive 3D WebGL + Poster Controller */}
       <HeroBackground
         scene={activeScene}
+        engineMode={engineMode}
+        splineSceneUrl={splineSceneUrl}
+        activeSeriesIndex={activeIdx}
         animatedEnabled={animatedEnabled}
         userReducedMotion={Boolean(settings.reducedMotion)}
         onPlaybackStateChange={setPlaybackState}
@@ -464,6 +476,18 @@ export function LivingArchiveHero({
               style={{ backgroundColor: "var(--accent-primary)" }}
             />
             <span>{eyebrowText}</span>
+            {playbackState.isPlaying &&
+              (playbackState.activeEngine === "threejs" ||
+                playbackState.activeEngine === "spline") && (
+                <span className="hidden md:inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface-1)]/80 px-2.5 py-0.5 font-mono text-[10px] text-[var(--muted-foreground)]">
+                  <Sparkles className="h-2.5 w-2.5 text-[var(--accent-text)]" />
+                  <span>
+                    {playbackState.activeEngine === "spline"
+                      ? "3D Spline Stage"
+                      : "Interactive 3D"}
+                  </span>
+                </span>
+              )}
           </div>
 
           <button
@@ -572,7 +596,7 @@ export function LivingArchiveHero({
               <article
                 aria-label={`Featured series: ${activeSeries.title}`}
                 data-testid="hero-featured-folio"
-                className="rounded-2xl border border-[var(--border)] bg-[var(--surface-1)]/92 p-3.5 sm:p-4 shadow-lg"
+                className="rounded-2xl border border-[var(--border)] bg-[var(--surface-1)]/86 backdrop-blur-md p-3.5 sm:p-4 shadow-lg"
               >
                 <div className="flex items-stretch gap-3.5 sm:gap-4">
                   {/* Authorized 2:3 Portrait Cover (via OptimizedImage — zero broken-image icon) */}

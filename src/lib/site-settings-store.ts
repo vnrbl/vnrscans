@@ -29,6 +29,8 @@ export interface LiveSiteSettings {
   heroHeadline: string;
   heroSubheadline: string;
   heroFeaturedLimit: number;
+  hero3dEngine: "threejs" | "spline" | "video";
+  heroSplineSceneUrl: string;
   heroSeasonalSceneThemeId: string;
   heroSeasonalStartsAt: string;
   heroSeasonalEndsAt: string;
@@ -146,6 +148,8 @@ export const DEFAULT_LIVE_SITE_SETTINGS: LiveSiteSettings = {
   heroSubheadline:
     "Explore high-resolution manhwa, manga, manhua, and serialized light novels — curated for everyday readers and synced across every screen.",
   heroFeaturedLimit: 5,
+  hero3dEngine: "threejs",
+  heroSplineSceneUrl: "",
   heroSeasonalSceneThemeId: "",
   heroSeasonalStartsAt: "",
   heroSeasonalEndsAt: "",
@@ -359,6 +363,8 @@ export async function persistLiveSiteSettings(
       "heroHeadline",
       "heroSubheadline",
       "heroFeaturedLimit",
+      "hero3dEngine",
+      "heroSplineSceneUrl",
       "heroSeasonalSceneThemeId",
       "heroSeasonalStartsAt",
       "heroSeasonalEndsAt",

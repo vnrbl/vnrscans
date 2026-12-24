@@ -1,10 +1,27 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
-import type { HeroThemeScene } from "@/config/hero-scenes";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
+import {
+  getHero3DProfileForTheme,
+  type Hero3DEngineMode,
+  type HeroThemeScene,
+} from "@/config/hero-scenes";
+
+const LivingArchiveThreeScene = dynamic(
+  () =>
+    import("./LivingArchiveThreeScene").then((m) => m.LivingArchiveThreeScene),
+  { ssr: false }
+);
 
 export interface HeroBackgroundProps {
   scene: HeroThemeScene;
+  /** 3D/motion rendering engine: Three.js WebGL (default), Spline.design scene, or silent video loop */
+  engineMode?: Hero3DEngineMode;
+  /** Optional validated Spline.design .splinecode or embed URL */
+  splineSceneUrl?: string | null;
+  /** Active featured series index (0..4) — drives orbital step in the 3D scene */
+  activeSeriesIndex?: number;
   /** Whether the user allows animated background playback (`readerSettings.animatedBackgrounds`) */
   animatedEnabled: boolean;
   /** Explicit reduced-motion preference from `readerSettings.reducedMotion` */
@@ -13,23 +30,32 @@ export interface HeroBackgroundProps {
   onPlaybackStateChange?: (state: {
     isPlaying: boolean;
     canAnimate: boolean;
-    reason: "playing" | "paused-user" | "reduced-motion" | "save-data" | "loading" | "fallback";
+    activeEngine: "threejs" | "spline" | "video" | "poster";
+    reason:
+      | "playing"
+      | "paused-user"
+      | "reduced-motion"
+      | "save-data"
+      | "loading"
+      | "fallback";
   }) => void;
 }
 
 /**
- * Dedicated Theme-Adaptive Cinematic Background Controller ("The Living Archive")
+ * Dedicated Theme-Adaptive 3D WebGL + Cinematic Background Controller ("The Living Archive")
  *
  * Architecture & Performance Guarantees:
- *  - Renders responsive `<picture>` WebP poster immediately as the LCP candidate (`fetchPriority="high"`, no `loading="lazy"`).
- *  - Crossfades posters over 360ms (`opacity` only, compositor-accelerated) when switching themes — zero white flash or layout shift.
- *  - Defers `<video>` source attachment until idle + intersecting + motion/data-saver checks pass.
- *  - Debounces rapid theme switches (180ms) and tears down stale sources immediately so cycling themes never triggers multiple video downloads.
- *  - Pauses playback automatically when scrolled offscreen (`IntersectionObserver`) or when the browser tab is hidden (`visibilitychange`).
- *  - Degrades cleanly to the static illustrated poster on codec/network error or autoplay rejection.
+ *  - Renders responsive `<picture>` WebP poster immediately on frame 0 as the SSR LCP candidate (`fetchPriority="high"`).
+ *  - Code-splits Three.js (`LivingArchiveThreeScene`) via `next/dynamic(..., { ssr: false })` so `/home`, `/browse`, and chapter reader bundles stay lean.
+ *  - Morphs 3D materials, lighting, and particle physics smoothly across all 19 themes without recreating the WebGL context.
+ *  - Pauses `requestAnimationFrame` / video playback immediately when offscreen (`IntersectionObserver` + `contentvisibilityautostatechange`), when the browser tab is hidden (`visibilitychange`), under `prefers-reduced-motion: reduce` / `Save-Data`, or when paused by the user.
+ *  - Degrades gracefully from Spline -> Three.js WebGL -> silent loop video -> static illustrated poster.
  */
 export function HeroBackground({
   scene,
+  engineMode = "threejs",
+  splineSceneUrl = null,
+  activeSeriesIndex = 0,
   animatedEnabled,
   userReducedMotion,
   onPlaybackStateChange,
@@ -44,15 +70,25 @@ export function HeroBackground({
 
   const [isMobileViewport, setIsMobileViewport] = useState(false);
   const [isInViewport, setIsInViewport] = useState(true);
+  const [isContentSkipped, setIsContentSkipped] = useState(false);
   const [isTabVisible, setIsTabVisible] = useState(true);
   const [osReducedMotion, setOsReducedMotion] = useState(false);
   const [isSaveData, setIsSaveData] = useState(false);
 
-  // Settled video source state (debounced on rapid theme switching)
+  // 3D WebGL state
+  const [threeReady, setThreeReady] = useState(false);
+  const [threeFailed, setThreeFailed] = useState(false);
+
+  // Settled video fallback / video-mode state (debounced on rapid theme switching)
   const [attachedScene, setAttachedScene] = useState<HeroThemeScene | null>(null);
   const [videoReady, setVideoReady] = useState(false);
   const [videoFailed, setVideoFailed] = useState(false);
   const [isVideoPlaying, setIsVideoPlaying] = useState(false);
+
+  const threeProfile = useMemo(
+    () => getHero3DProfileForTheme(scene.themeId),
+    [scene.themeId]
+  );
 
   // 1. Detect viewport crop bucket, OS reduced-motion, and Network Save-Data
   useEffect(() => {
@@ -89,7 +125,7 @@ export function HeroBackground({
     const outgoing = activeSceneRef.current;
     activeSceneRef.current = scene;
 
-    // Immediately drop previous video visibility & pause obsolete playback
+    // Reset video state when switching themes (Three.js morphs colors in-place without unmounting!)
     setVideoReady(false);
     setVideoFailed(false);
     setIsVideoPlaying(false);
@@ -115,7 +151,7 @@ export function HeroBackground({
     };
   }, [scene]);
 
-  // 3. IntersectionObserver & Document Visibility lifecycle (pause offscreen or background tab)
+  // 3. IntersectionObserver + contentvisibilityautostatechange + Document Visibility lifecycle
   useEffect(() => {
     const el = containerRef.current;
     if (!el || typeof window === "undefined") return;
@@ -125,9 +161,15 @@ export function HeroBackground({
         const entry = entries[0];
         if (entry) setIsInViewport(entry.isIntersecting);
       },
-      { threshold: 0.05 }
+      { threshold: 0.05, rootMargin: "120px" }
     );
     obs.observe(el);
+
+    const onContentVis = (event: Event) => {
+      const skipped = Boolean((event as Event & { skipped?: boolean }).skipped);
+      setIsContentSkipped(skipped);
+    };
+    el.addEventListener("contentvisibilityautostatechange", onContentVis);
 
     const onVis = () => {
       setIsTabVisible(document.visibilityState === "visible");
@@ -136,18 +178,32 @@ export function HeroBackground({
 
     return () => {
       obs.disconnect();
+      el.removeEventListener("contentvisibilityautostatechange", onContentVis);
       document.removeEventListener("visibilitychange", onVis);
     };
   }, []);
 
   const reducedMotionActive = Boolean(userReducedMotion || osReducedMotion);
   const canAnimate = !reducedMotionActive && !isSaveData;
-  const shouldPlayVideo =
-    canAnimate && animatedEnabled && isInViewport && isTabVisible && !videoFailed;
+  const isVisibleOnScreen = isInViewport && !isContentSkipped && isTabVisible;
 
-  // 4. Deferred & debounced video source attachment (cancels obsolete downloads during rapid theme switches)
+  const use3DStage =
+    (engineMode === "threejs" || engineMode === "spline") && !threeFailed;
+  const shouldMount3D = use3DStage && canAnimate && animatedEnabled;
+  const shouldPlay3D = shouldMount3D && isVisibleOnScreen;
+
+  // Video loop is only used when admin explicitly chooses "video" mode OR if WebGL fails
+  const useVideoStage = !use3DStage;
+  const shouldPlayVideo =
+    useVideoStage &&
+    canAnimate &&
+    animatedEnabled &&
+    isVisibleOnScreen &&
+    !videoFailed;
+
+  // 4. Deferred & debounced video source attachment (only when in video mode or WebGL fallback)
   useEffect(() => {
-    if (!canAnimate || !animatedEnabled) {
+    if (!useVideoStage || !canAnimate || !animatedEnabled) {
       setAttachedScene(null);
       setVideoReady(false);
       setIsVideoPlaying(false);
@@ -161,12 +217,12 @@ export function HeroBackground({
     return () => {
       window.clearTimeout(timer);
     };
-  }, [scene, canAnimate, animatedEnabled]);
+  }, [useVideoStage, scene, canAnimate, animatedEnabled]);
 
-  // 5. Imperative play/pause synchronization when visibility or user preference changes
+  // 5. Imperative video play/pause synchronization
   useEffect(() => {
     const vid = videoRef.current;
-    if (!vid || !attachedScene) return;
+    if (!vid || !attachedScene || !useVideoStage) return;
 
     if (!shouldPlayVideo) {
       try {
@@ -183,33 +239,85 @@ export function HeroBackground({
           setIsVideoPlaying(true);
         })
         .catch(() => {
-          // Autoplay blocked by browser power-saving or policy — keep calm poster without error
           setIsVideoPlaying(false);
         });
     }
-  }, [shouldPlayVideo, attachedScene, isMobileViewport, videoReady]);
+  }, [useVideoStage, shouldPlayVideo, attachedScene, isMobileViewport, videoReady]);
 
   // 6. Report playback telemetry to accessible motion control pill
   useEffect(() => {
     if (!onPlaybackStateChange) return;
+    const resolvedEngine: "threejs" | "spline" | "video" | "poster" = !canAnimate || !animatedEnabled
+      ? "poster"
+      : use3DStage
+      ? engineMode === "spline" && Boolean(splineSceneUrl)
+        ? "spline"
+        : "threejs"
+      : !videoFailed
+      ? "video"
+      : "poster";
+
     if (reducedMotionActive) {
-      onPlaybackStateChange({ isPlaying: false, canAnimate: false, reason: "reduced-motion" });
+      onPlaybackStateChange({
+        isPlaying: false,
+        canAnimate: false,
+        activeEngine: "poster",
+        reason: "reduced-motion",
+      });
     } else if (isSaveData) {
-      onPlaybackStateChange({ isPlaying: false, canAnimate: false, reason: "save-data" });
+      onPlaybackStateChange({
+        isPlaying: false,
+        canAnimate: false,
+        activeEngine: "poster",
+        reason: "save-data",
+      });
     } else if (!animatedEnabled) {
-      onPlaybackStateChange({ isPlaying: false, canAnimate: true, reason: "paused-user" });
+      onPlaybackStateChange({
+        isPlaying: false,
+        canAnimate: true,
+        activeEngine: "poster",
+        reason: "paused-user",
+      });
+    } else if (use3DStage) {
+      onPlaybackStateChange({
+        isPlaying: shouldPlay3D && threeReady,
+        canAnimate: true,
+        activeEngine: resolvedEngine,
+        reason: threeReady ? "playing" : "loading",
+      });
     } else if (videoFailed) {
-      onPlaybackStateChange({ isPlaying: false, canAnimate: false, reason: "fallback" });
+      onPlaybackStateChange({
+        isPlaying: false,
+        canAnimate: false,
+        activeEngine: "poster",
+        reason: "fallback",
+      });
     } else if (isVideoPlaying && videoReady) {
-      onPlaybackStateChange({ isPlaying: true, canAnimate: true, reason: "playing" });
+      onPlaybackStateChange({
+        isPlaying: true,
+        canAnimate: true,
+        activeEngine: "video",
+        reason: "playing",
+      });
     } else {
-      onPlaybackStateChange({ isPlaying: false, canAnimate: true, reason: "loading" });
+      onPlaybackStateChange({
+        isPlaying: false,
+        canAnimate: true,
+        activeEngine: resolvedEngine,
+        reason: "loading",
+      });
     }
   }, [
     onPlaybackStateChange,
+    canAnimate,
+    animatedEnabled,
+    use3DStage,
+    engineMode,
+    splineSceneUrl,
     reducedMotionActive,
     isSaveData,
-    animatedEnabled,
+    shouldPlay3D,
+    threeReady,
     videoFailed,
     isVideoPlaying,
     videoReady,
@@ -229,6 +337,7 @@ export function HeroBackground({
       data-testid="hero-background"
       data-scene-id={scene.sceneId}
       data-theme-id={scene.themeId}
+      data-engine-mode={use3DStage ? engineMode : "video"}
       className="pointer-events-none select-none absolute inset-0 overflow-hidden bg-[var(--bg-canvas)]"
     >
       {/* Active Theme Responsive WebP Poster (LCP candidate — eager + high fetchPriority) */}
@@ -248,7 +357,9 @@ export function HeroBackground({
           height={scene.desktop.height}
           decoding="async"
           fetchPriority="high"
-          className="h-full w-full object-cover transition-opacity duration-300"
+          className={`h-full w-full object-cover transition-opacity duration-500 ${
+            shouldMount3D && threeReady ? "opacity-45" : "opacity-100"
+          }`}
           style={{
             objectPosition: isMobileViewport
               ? scene.focalPointMobile
@@ -288,8 +399,30 @@ export function HeroBackground({
         </picture>
       )}
 
-      {/* Deferred Silent Seamless 6.0s Loop Video (VP9 WebM + H.264 MP4, 0 audio tracks) */}
-      {attachedScene && attachedVariant && shouldPlayVideo && (
+      {/* Interactive Three.js WebGL 3D Orrery & Floating Folio Stage (+ optional Spline.design scene) */}
+      {shouldMount3D && (
+        <div
+          className={`absolute inset-0 h-full w-full transition-opacity duration-[420ms] ease-out ${
+            threeReady ? "opacity-100" : "opacity-0"
+          }`}
+        >
+          <LivingArchiveThreeScene
+            profile={threeProfile}
+            engine={engineMode}
+            splineUrl={splineSceneUrl}
+            playing={shouldPlay3D}
+            activeSeriesIndex={activeSeriesIndex}
+            onReady={() => setThreeReady(true)}
+            onFallback={() => {
+              setThreeFailed(true);
+              setThreeReady(false);
+            }}
+          />
+        </div>
+      )}
+
+      {/* Deferred Silent Seamless 6.0s Loop Video (used in "video" mode or WebGL fallback) */}
+      {useVideoStage && attachedScene && attachedVariant && shouldPlayVideo && (
         <video
           key={`${attachedScene.sceneId}-${isMobileViewport ? "m" : "d"}`}
           ref={videoRef}
@@ -318,7 +451,9 @@ export function HeroBackground({
             setIsVideoPlaying(false);
           }}
           className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-[380ms] ease-out ${
-            videoReady && attachedScene.sceneId === scene.sceneId ? "opacity-100" : "opacity-0"
+            videoReady && attachedScene.sceneId === scene.sceneId
+              ? "opacity-100"
+              : "opacity-0"
           }`}
           style={{
             objectPosition: isMobileViewport
@@ -331,26 +466,26 @@ export function HeroBackground({
         </video>
       )}
 
-      {/* Theme-Adaptive Readability Scrims (guarantees >= 7:1 WCAG contrast over left copy & seamless bottom transition) */}
+      {/* Theme-Adaptive Readability Scrims (guarantees >= 7:1 WCAG contrast on left copy while keeping right 3D stage crystal-clear) */}
       <div
         className="hidden md:block absolute inset-0"
         style={{
           background:
-            "linear-gradient(90deg, var(--bg-canvas) 0%, color-mix(in srgb, var(--bg-canvas) 92%, transparent) 34%, color-mix(in srgb, var(--bg-canvas) 54%, transparent) 58%, color-mix(in srgb, var(--bg-canvas) 18%, transparent) 100%)",
+            "linear-gradient(90deg, var(--bg-canvas) 0%, color-mix(in srgb, var(--bg-canvas) 93%, transparent) 38%, color-mix(in srgb, var(--bg-canvas) 52%, transparent) 56%, transparent 80%)",
         }}
       />
       <div
         className="md:hidden absolute inset-0"
         style={{
           background:
-            "linear-gradient(180deg, color-mix(in srgb, var(--bg-canvas) 90%, transparent) 0%, color-mix(in srgb, var(--bg-canvas) 68%, transparent) 48%, var(--bg-canvas) 100%)",
+            "linear-gradient(180deg, color-mix(in srgb, var(--bg-canvas) 84%, transparent) 0%, color-mix(in srgb, var(--bg-canvas) 62%, transparent) 48%, var(--bg-canvas) 100%)",
         }}
       />
       <div
-        className="absolute inset-x-0 bottom-0 h-28"
+        className="absolute inset-x-0 bottom-0 h-24"
         style={{
           background:
-            "linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--bg-canvas) 75%, transparent) 62%, var(--bg-canvas) 100%)",
+            "linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--bg-canvas) 72%, transparent) 64%, var(--bg-canvas) 100%)",
         }}
       />
     </div>

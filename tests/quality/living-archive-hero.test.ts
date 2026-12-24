@@ -5,9 +5,12 @@ import path from "node:path";
 import { ALL_RESOLVED_THEME_KEYS, migrateThemeKey } from "../../src/config/themes";
 import {
   HERO_THEME_SCENES,
+  classifySplineSceneUrl,
   getAllHeroThemeScenes,
+  getHero3DProfileForTheme,
   isSeasonalSceneScheduleActive,
   isValidHeroMediaUrl,
+  isValidSplineSceneUrl,
   resolveHeroSceneForTheme,
 } from "../../src/config/hero-scenes";
 
@@ -123,4 +126,55 @@ test("Seasonal scene scheduling & media URL validation enforce safe boundaries",
   assert.equal(isValidHeroMediaUrl("http://insecure.example.com/a.webp", "poster"), false);
   assert.equal(isValidHeroMediaUrl("https://pinterest.com/pin/12345/", "poster"), false);
   assert.equal(isValidHeroMediaUrl("/../etc/passwd.webp", "poster"), false);
+});
+
+test("Every single ResolvedThemeKey maps to a valid Three.js 3D profile across all 5 sculptural archetypes", () => {
+  const archetypes = new Set<string>();
+  const driftModes = new Set<string>();
+
+  for (const themeId of ALL_RESOLVED_THEME_KEYS) {
+    const profile = getHero3DProfileForTheme(themeId);
+    assert.equal(profile.themeId, themeId);
+    assert.match(profile.coreHex, /^#[0-9a-fA-F]{6}$/);
+    assert.match(profile.coreEmissiveHex, /^#[0-9a-fA-F]{6}$/);
+    assert.match(profile.ringPrimaryHex, /^#[0-9a-fA-F]{6}$/);
+    assert.match(profile.ringSecondaryHex, /^#[0-9a-fA-F]{6}$/);
+    assert.match(profile.folioSlabHex, /^#[0-9a-fA-F]{6}$/);
+    assert.match(profile.folioEdgeHex, /^#[0-9a-fA-F]{6}$/);
+    assert.ok(profile.ringSpeed > 0.5 && profile.ringSpeed < 2.0);
+    archetypes.add(profile.archetype);
+    driftModes.add(profile.driftMode);
+  }
+
+  assert.equal(archetypes.size, 5);
+  assert.equal(driftModes.size, 5);
+});
+
+test("Spline.design scene URL validator strictly permits official HTTPS Spline endpoints and safe local assets", () => {
+  assert.deepEqual(
+    classifySplineSceneUrl("https://prod.spline.design/6Wq1Q7YGyM-iab9i/scene.splinecode"),
+    {
+      kind: "splinecode",
+      url: "https://prod.spline.design/6Wq1Q7YGyM-iab9i/scene.splinecode",
+    }
+  );
+  assert.deepEqual(
+    classifySplineSceneUrl("https://my.spline.design/livingarchive-abc123/"),
+    {
+      kind: "embed",
+      url: "https://my.spline.design/livingarchive-abc123/",
+    }
+  );
+  assert.deepEqual(
+    classifySplineSceneUrl("/hero-scenes/obsidian/archive.splinecode"),
+    {
+      kind: "splinecode",
+      url: "/hero-scenes/obsidian/archive.splinecode",
+    }
+  );
+
+  assert.equal(isValidSplineSceneUrl("javascript:alert(1)"), false);
+  assert.equal(isValidSplineSceneUrl("http://prod.spline.design/abc/scene.splinecode"), false);
+  assert.equal(isValidSplineSceneUrl("https://evil.example.com/scene.splinecode"), false);
+  assert.equal(isValidSplineSceneUrl("/../secret.splinecode"), false);
 });

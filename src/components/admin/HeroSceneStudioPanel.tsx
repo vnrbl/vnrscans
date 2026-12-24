@@ -8,7 +8,9 @@ import {
   HERO_THEME_SCENES,
   getAllHeroThemeScenes,
   isValidHeroMediaUrl,
+  isValidSplineSceneUrl,
   resolveHeroSceneForTheme,
+  type Hero3DEngineMode,
 } from "@/config/hero-scenes";
 import {
   persistLiveSiteSettings,
@@ -31,6 +33,14 @@ export function HeroSceneStudioPanel() {
   const [subheadline, setSubheadline] = useState(liveSettings.heroSubheadline);
   const [featuredLimit, setFeaturedLimit] = useState<number>(
     Math.min(5, Math.max(3, Number(liveSettings.heroFeaturedLimit) || 5))
+  );
+  const [hero3dEngine, setHero3dEngine] = useState<Hero3DEngineMode>(
+    liveSettings.hero3dEngine === "spline" || liveSettings.hero3dEngine === "video"
+      ? liveSettings.hero3dEngine
+      : "threejs"
+  );
+  const [heroSplineUrl, setHeroSplineUrl] = useState(
+    liveSettings.heroSplineSceneUrl || ""
   );
 
   const [seasonalTheme, setSeasonalTheme] = useState(
@@ -100,6 +110,16 @@ export function HeroSceneStudioPanel() {
       toast.error("Mobile video URL must be a valid HTTPS or /path .webm or .mp4 file");
       return;
     }
+    if (heroSplineUrl.trim() && !isValidSplineSceneUrl(heroSplineUrl)) {
+      toast.error(
+        "Spline URL must be an HTTPS prod.spline.design/*.splinecode, my.spline.design/*, or /hero-scenes/*.splinecode path"
+      );
+      return;
+    }
+    if (hero3dEngine === "spline" && !heroSplineUrl.trim()) {
+      toast.error("Paste a valid Spline.design scene URL or switch engine to Three.js 3D");
+      return;
+    }
 
     const res = await persistLiveSiteSettings({
       heroEyebrow: eyebrow.trim() || "Your next story awaits",
@@ -108,6 +128,8 @@ export function HeroSceneStudioPanel() {
         subheadline.trim() ||
         "Explore high-resolution manhwa, manga, manhua, and serialized light novels — curated for everyday readers and synced across every screen.",
       heroFeaturedLimit: Math.min(5, Math.max(3, featuredLimit)),
+      hero3dEngine,
+      heroSplineSceneUrl: heroSplineUrl.trim(),
       heroSeasonalSceneThemeId: seasonalTheme,
       heroSeasonalStartsAt: seasonalStart.trim(),
       heroSeasonalEndsAt: seasonalEnd.trim(),
@@ -206,6 +228,41 @@ export function HeroSceneStudioPanel() {
               onChange={(e) => setSubheadline(e.target.value)}
               className="bg-black/40 border-white/15 text-xs"
             />
+          </div>
+
+          {/* 3D Motion Engine (Three.js WebGL Orrery vs Spline.design vs Silent Video) */}
+          <div className="rounded-xl border border-white/10 bg-black/25 p-3.5 space-y-2.5">
+            <div className="flex items-center justify-between gap-2 text-xs font-semibold text-foreground">
+              <span>Root Landing (/) 3D Motion Engine</span>
+              <span className="font-mono text-[10px] text-[var(--accent-text)]">
+                /home keeps 20-Series Deck
+              </span>
+            </div>
+            <div className="grid gap-2.5 sm:grid-cols-2">
+              <div className="space-y-1">
+                <Label className="text-[11px] text-neutral-400">Active Engine</Label>
+                <select
+                  value={hero3dEngine}
+                  onChange={(e) => setHero3dEngine(e.target.value as Hero3DEngineMode)}
+                  className="h-8 w-full rounded-md border border-white/15 bg-black/40 px-2 text-xs text-foreground"
+                >
+                  <option value="threejs">Three.js Interactive 3D Orrery (Default)</option>
+                  <option value="spline">Spline.design 3D Scene (.splinecode / Embed)</option>
+                  <option value="video">Cinematic Silent 6s Video Loop</option>
+                </select>
+              </div>
+              <div className="space-y-1">
+                <Label className="text-[11px] text-neutral-400">
+                  Spline.design URL (optional)
+                </Label>
+                <Input
+                  value={heroSplineUrl}
+                  onChange={(e) => setHeroSplineUrl(e.target.value)}
+                  placeholder="https://prod.spline.design/.../scene.splinecode"
+                  className="h-8 bg-black/40 border-white/15 font-mono text-[11px]"
+                />
+              </div>
+            </div>
           </div>
 
           {/* Seasonal Default Scene Schedule */}

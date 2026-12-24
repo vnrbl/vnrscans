@@ -72,6 +72,7 @@ const URL_BRANDING_KEYS = new Set([
   "heroCustomMobilePosterUrl",
   "heroCustomDesktopVideoUrl",
   "heroCustomMobileVideoUrl",
+  "heroSplineSceneUrl",
   "discordUrl",
   "twitterUrl",
   "instagramUrl",

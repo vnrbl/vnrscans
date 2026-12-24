@@ -14,9 +14,40 @@
 import {
   ALL_RESOLVED_THEME_KEYS,
   SITE_COLOR_THEMES,
+  getThemeStyleFamily,
   migrateThemeKey,
   type ResolvedThemeKey,
 } from "./themes";
+
+export type Hero3DEngineMode = "threejs" | "spline" | "video";
+
+export type Hero3DDriftMode = "embers" | "snow" | "petals" | "qi" | "aurora";
+
+export type Hero3DArchetype =
+  | "celestial-orrery"
+  | "yuletide-sanctum"
+  | "scriptorium-folios"
+  | "jade-talismans"
+  | "prism-citadel";
+
+export interface Hero3DThemeProfile {
+  themeId: ResolvedThemeKey;
+  archetype: Hero3DArchetype;
+  mode: "dark" | "light";
+  coreHex: string;
+  coreEmissiveHex: string;
+  ringPrimaryHex: string;
+  ringSecondaryHex: string;
+  folioSlabHex: string;
+  folioEdgeHex: string;
+  particleHex: string;
+  particleSecondaryHex: string;
+  ambientHex: string;
+  fogHex: string;
+  driftMode: Hero3DDriftMode;
+  ringSpeed: number;
+  folioSpread: number;
+}
 
 export interface HeroSceneMediaVariant {
   width: number;
@@ -346,4 +377,164 @@ export function resolveHeroSceneForTheme(
 
 export function getAllHeroThemeScenes(): HeroThemeScene[] {
   return ALL_RESOLVED_THEME_KEYS.map((key) => HERO_THEME_SCENES[key]);
+}
+
+/**
+ * Classifies and validates an external or self-hosted Spline 3D scene URL.
+ * Only permits HTTPS URLs from official Spline hosts (`prod.spline.design`,
+ * `my.spline.design`, `draft.spline.design`) or safe same-origin `/hero-scenes/.../*.splinecode`.
+ */
+export function classifySplineSceneUrl(
+  rawUrl: string | null | undefined
+): { kind: "splinecode" | "embed"; url: string } | null {
+  if (!rawUrl || typeof rawUrl !== "string") return null;
+  const trimmed = rawUrl.trim();
+  if (!trimmed || trimmed.length > 500) return null;
+
+  if (trimmed.startsWith("/")) {
+    if (trimmed.startsWith("//") || trimmed.includes("..")) return null;
+    if (/^\/hero-scenes\/[a-z0-9/_-]+\.splinecode(\?[a-z0-9=&_.-]*)?$/i.test(trimmed)) {
+      return { kind: "splinecode", url: trimmed };
+    }
+    return null;
+  }
+
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== "https:") return null;
+    const host = parsed.hostname.toLowerCase();
+    if (
+      (host === "prod.spline.design" || host === "draft.spline.design") &&
+      /\.splinecode$/i.test(parsed.pathname)
+    ) {
+      return { kind: "splinecode", url: parsed.toString() };
+    }
+    if (host === "my.spline.design" && parsed.pathname.replace(/^\/+|\/+$/g, "").length >= 3) {
+      return { kind: "embed", url: parsed.toString() };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function isValidSplineSceneUrl(rawUrl: string | null | undefined): boolean {
+  return classifySplineSceneUrl(rawUrl) !== null;
+}
+
+/**
+ * Resolves the bespoke Three.js 3D sculpture, material, lighting, and particle
+ * physics profile for any of the 19 MommyScans color themes.
+ */
+export function getHero3DProfileForTheme(
+  rawThemeKey: string | null | undefined
+): Hero3DThemeProfile {
+  const themeId = migrateThemeKey(rawThemeKey, "obsidian");
+  const theme = SITE_COLOR_THEMES[themeId];
+  const family = getThemeStyleFamily(themeId);
+
+  if (family === "winter") {
+    const isIvory = themeId === "christmas-ivory";
+    return {
+      themeId,
+      archetype: "yuletide-sanctum",
+      mode: theme.mode,
+      coreHex: isIvory ? "#A52639" : "#164A3B",
+      coreEmissiveHex: "#D9B674",
+      ringPrimaryHex: isIvory ? "#8A6421" : "#D9B674",
+      ringSecondaryHex: "#A52639",
+      folioSlabHex: isIvory ? "#EFE6D4" : "#103C2F",
+      folioEdgeHex: isIvory ? "#A52639" : "#D9B674",
+      particleHex: isIvory ? "#8A6421" : "#FFF8E7",
+      particleSecondaryHex: isIvory ? "#A52639" : "#D9B674",
+      ambientHex: theme.fg,
+      fogHex: theme.bg,
+      driftMode: "snow",
+      ringSpeed: 0.88,
+      folioSpread: 1.02,
+    };
+  }
+
+  if (family === "literary") {
+    return {
+      themeId,
+      archetype: "scriptorium-folios",
+      mode: theme.mode,
+      coreHex: theme.accentHex,
+      coreEmissiveHex: theme.highlightHex,
+      ringPrimaryHex: theme.accentHex,
+      ringSecondaryHex: theme.secondaryHex,
+      folioSlabHex: theme.surfaceElevated,
+      folioEdgeHex: theme.accentHex,
+      particleHex: theme.accentHex,
+      particleSecondaryHex: theme.secondaryHex,
+      ambientHex: "#FFFFFF",
+      fogHex: theme.bg,
+      driftMode: "petals",
+      ringSpeed: 0.82,
+      folioSpread: 1.05,
+    };
+  }
+
+  if (family === "murim") {
+    return {
+      themeId,
+      archetype: "jade-talismans",
+      mode: theme.mode,
+      coreHex: theme.surface3,
+      coreEmissiveHex: theme.accentHex,
+      ringPrimaryHex: theme.accentHex,
+      ringSecondaryHex: theme.highlightHex,
+      folioSlabHex: theme.surfaceElevated,
+      folioEdgeHex: theme.accentText,
+      particleHex: theme.accentText,
+      particleSecondaryHex: theme.highlightHex,
+      ambientHex: theme.fgSecondary,
+      fogHex: theme.bg,
+      driftMode: "qi",
+      ringSpeed: 0.96,
+      folioSpread: 1.0,
+    };
+  }
+
+  if (family === "cyber") {
+    return {
+      themeId,
+      archetype: "prism-citadel",
+      mode: theme.mode,
+      coreHex: theme.surface3,
+      coreEmissiveHex: theme.accentHex,
+      ringPrimaryHex: theme.accentText,
+      ringSecondaryHex: theme.secondaryHex,
+      folioSlabHex: theme.surfaceElevated,
+      folioEdgeHex: theme.accentHex,
+      particleHex: theme.accentText,
+      particleSecondaryHex: theme.secondaryHex,
+      ambientHex: theme.fgSecondary,
+      fogHex: theme.bg,
+      driftMode: "aurora",
+      ringSpeed: 1.08,
+      folioSpread: 1.04,
+    };
+  }
+
+  // Default: "sovereign" family (obsidian, midnight-oled, crimson-noir, obsidian-violet, atsu-default, monochrome-studio)
+  return {
+    themeId,
+    archetype: "celestial-orrery",
+    mode: theme.mode,
+    coreHex: theme.surface3,
+    coreEmissiveHex: theme.accentHex,
+    ringPrimaryHex: theme.accentText,
+    ringSecondaryHex: theme.highlightHex,
+    folioSlabHex: theme.surfaceElevated,
+    folioEdgeHex: theme.accentText,
+    particleHex: theme.accentText,
+    particleSecondaryHex: theme.highlightHex,
+    ambientHex: theme.fgSecondary,
+    fogHex: theme.bg,
+    driftMode: "embers",
+    ringSpeed: 1.0,
+    folioSpread: 1.0,
+  };
 }
