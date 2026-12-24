@@ -27,6 +27,20 @@ import {
 
 export type ReaderDeviceType = "mobile" | "tablet" | "desktop";
 export type ReaderSizePreset = "auto" | "compact" | "comfortable" | "wide" | "full" | "custom";
+export type ReaderClickBehavior = "hybrid" | "scroll" | "settings" | "nothing";
+export type ReaderProgressBarEdge = "bottom" | "left" | "top" | "right";
+export type ReaderCommentsDisplayMode = "visible" | "click-to-reveal" | "hidden";
+
+export interface ReaderControlBarItems {
+  fullscreen: boolean;
+  focusMode: boolean;
+  seriesInfo: boolean;
+  home: boolean;
+  captureMoment: boolean;
+  download: boolean;
+  reloadPages: boolean;
+  comments: boolean;
+}
 
 export interface ReaderDeviceWidths {
   mobile: number; // percentage (75-100)
@@ -87,6 +101,16 @@ export interface ReaderSettings {
   snowfallEnabled: boolean;
   focusMode: boolean;
   animatedBackgrounds: boolean;
+  // Upgraded atsu.moe parity & enhancements
+  readerWidthScale: number; // 10 - 200 (100 = comfortable 780px baseline)
+  spreadOffsetCover: boolean;
+  clickBehavior: ReaderClickBehavior;
+  progressBarEdge: ReaderProgressBarEdge;
+  commentsDisplayMode: ReaderCommentsDisplayMode;
+  showReaderToasts: boolean;
+  wakeDistance: number; // 0 - 50px
+  controlBarEnabled: boolean;
+  controlBarItems: ReaderControlBarItems;
 }
 
 const defaultSettings: ReaderSettings = {
@@ -123,14 +147,14 @@ const defaultSettings: ReaderSettings = {
   pageGap: 0,
   autoScrollMode: "off",
   preloadMode: "partial",
-  progressPosition: "br",
+  progressPosition: "bc",
   showProgressBar: true,
   imageDim: 0,
   imageWarmth: 0,
   imageGrayscale: 0,
   imageSaturation: 100,
   imageContrast: 100,
-  readerBgColor: "#000000",
+  readerBgColor: "",
   sizingMode: "clamp",
   continuousScroll: true,
   chapterTransition: true,
@@ -150,6 +174,24 @@ const defaultSettings: ReaderSettings = {
   snowfallEnabled: true,
   focusMode: false,
   animatedBackgrounds: true,
+  readerWidthScale: 100,
+  spreadOffsetCover: true,
+  clickBehavior: "hybrid",
+  progressBarEdge: "bottom",
+  commentsDisplayMode: "visible",
+  showReaderToasts: true,
+  wakeDistance: 22,
+  controlBarEnabled: false,
+  controlBarItems: {
+    fullscreen: true,
+    focusMode: true,
+    seriesInfo: true,
+    home: true,
+    captureMoment: true,
+    download: true,
+    reloadPages: true,
+    comments: true,
+  },
 };
 
 export function detectReaderDevice(viewportWidth: number): ReaderDeviceType {
@@ -159,15 +201,20 @@ export function detectReaderDevice(viewportWidth: number): ReaderDeviceType {
 }
 
 export function resolveReaderContainerLayout(
-  settings: Pick<ReaderSettings, "sizingMode" | "sizePreset" | "deviceWidths">,
+  settings: Pick<
+    ReaderSettings,
+    "sizingMode" | "sizePreset" | "deviceWidths" | "readerWidthScale"
+  >,
   viewportWidth: number
 ): {
   device: ReaderDeviceType;
   maxWidthCss: string;
   paddingClass: string;
   readableLabel: string;
+  scaleValue: number;
 } {
   const device = detectReaderDevice(viewportWidth);
+  const scale = Math.max(10, Math.min(200, Math.round(settings.readerWidthScale ?? 100)));
 
   if (settings.sizingMode === "natural") {
     return {
@@ -175,6 +222,7 @@ export function resolveReaderContainerLayout(
       maxWidthCss: "none",
       paddingClass: "px-0",
       readableLabel: "Natural 1:1",
+      scaleValue: scale,
     };
   }
 
@@ -183,63 +231,150 @@ export function resolveReaderContainerLayout(
 
   if (device === "mobile") {
     if (preset === "compact") {
-      return { device, maxWidthCss: "92%", paddingClass: "px-2", readableLabel: "92%" };
-    }
-    if (preset === "custom") {
-      const pct = Math.max(75, Math.min(100, Math.round(widths.mobile || 100)));
       return {
         device,
-        maxWidthCss: `${pct}%`,
-        paddingClass: pct >= 98 ? "px-0" : "px-2",
-        readableLabel: `${pct}%`,
+        maxWidthCss: "92%",
+        paddingClass: "px-2",
+        readableLabel: "92%",
+        scaleValue: 82,
       };
     }
-    return { device, maxWidthCss: "100%", paddingClass: "px-0", readableLabel: "100% Full" };
+    if (preset === "custom") {
+      // Scale 10-200 maps smoothly onto 55% - 100% on phones
+      const pctFromScale =
+        settings.readerWidthScale != null
+          ? Math.max(55, Math.min(100, Math.round(52 + (scale / 200) * 48)))
+          : Math.max(75, Math.min(100, Math.round(widths.mobile || 100)));
+      return {
+        device,
+        maxWidthCss: `${pctFromScale}%`,
+        paddingClass: pctFromScale >= 98 ? "px-0" : "px-2",
+        readableLabel: `${pctFromScale}%`,
+        scaleValue: scale,
+      };
+    }
+    return {
+      device,
+      maxWidthCss: "100%",
+      paddingClass: "px-0",
+      readableLabel: "100%",
+      scaleValue: 200,
+    };
   }
 
   if (device === "tablet") {
     if (preset === "compact") {
-      return { device, maxWidthCss: "min(74vw, 640px)", paddingClass: "px-3", readableLabel: "74%" };
-    }
-    if (preset === "wide") {
-      return { device, maxWidthCss: "94%", paddingClass: "px-2", readableLabel: "94%" };
-    }
-    if (preset === "full") {
-      return { device, maxWidthCss: "100%", paddingClass: "px-0", readableLabel: "100% Full" };
-    }
-    if (preset === "custom") {
-      const pct = Math.max(60, Math.min(100, Math.round(widths.tablet || 84)));
       return {
         device,
-        maxWidthCss: `${pct}%`,
-        paddingClass: pct >= 98 ? "px-0" : "px-2",
-        readableLabel: `${pct}%`,
+        maxWidthCss: "min(74vw, 640px)",
+        paddingClass: "px-3",
+        readableLabel: "74%",
+        scaleValue: 82,
+      };
+    }
+    if (preset === "wide") {
+      return {
+        device,
+        maxWidthCss: "94%",
+        paddingClass: "px-2",
+        readableLabel: "94%",
+        scaleValue: 135,
+      };
+    }
+    if (preset === "full") {
+      return {
+        device,
+        maxWidthCss: "100%",
+        paddingClass: "px-0",
+        readableLabel: "100%",
+        scaleValue: 200,
+      };
+    }
+    if (preset === "custom") {
+      const pctFromScale =
+        settings.readerWidthScale != null
+          ? Math.max(50, Math.min(100, Math.round(45 + (scale / 200) * 55)))
+          : Math.max(60, Math.min(100, Math.round(widths.tablet || 84)));
+      return {
+        device,
+        maxWidthCss: `${pctFromScale}%`,
+        paddingClass: pctFromScale >= 98 ? "px-0" : "px-2",
+        readableLabel: `${pctFromScale}%`,
+        scaleValue: scale,
       };
     }
     return {
       device,
       maxWidthCss: "min(86vw, 760px)",
       paddingClass: "px-3",
-      readableLabel: "Auto (86%)",
+      readableLabel: "86%",
+      scaleValue: 100,
     };
   }
 
   // Desktop / PC / 2K+
   if (preset === "compact") {
-    return { device, maxWidthCss: "640px", paddingClass: "px-4", readableLabel: "640px" };
+    return {
+      device,
+      maxWidthCss: "640px",
+      paddingClass: "px-4",
+      readableLabel: "640px",
+      scaleValue: 82,
+    };
   }
   if (preset === "comfortable") {
-    return { device, maxWidthCss: "780px", paddingClass: "px-4", readableLabel: "780px" };
+    return {
+      device,
+      maxWidthCss: "780px",
+      paddingClass: "px-4",
+      readableLabel: "780px",
+      scaleValue: 100,
+    };
   }
   if (preset === "wide") {
-    return { device, maxWidthCss: "980px", paddingClass: "px-4", readableLabel: "980px" };
+    return {
+      device,
+      maxWidthCss: "1020px",
+      paddingClass: "px-4",
+      readableLabel: "1020px",
+      scaleValue: 132,
+    };
   }
   if (preset === "full") {
-    return { device, maxWidthCss: "100%", paddingClass: "px-0", readableLabel: "100% Full" };
+    return {
+      device,
+      maxWidthCss: "100%",
+      paddingClass: "px-0",
+      readableLabel: "100%",
+      scaleValue: 200,
+    };
   }
   if (preset === "custom") {
-    const px = Math.max(480, Math.min(1440, Math.round(widths.desktop || 780)));
-    return { device, maxWidthCss: `${px}px`, paddingClass: "px-4", readableLabel: `${px}px` };
+    if (scale >= 198) {
+      return {
+        device,
+        maxWidthCss: "100%",
+        paddingClass: "px-0",
+        readableLabel: "100%",
+        scaleValue: 200,
+      };
+    }
+    // Scale 10 -> 360px, Scale 100 -> 780px, Scale 195 -> 1520px
+    const px =
+      settings.readerWidthScale != null
+        ? Math.round(
+            scale <= 100
+              ? 360 + ((scale - 10) / 90) * (780 - 360)
+              : 780 + ((scale - 100) / 98) * (1540 - 780)
+          )
+        : Math.max(480, Math.min(1440, Math.round(widths.desktop || 780)));
+    return {
+      device,
+      maxWidthCss: `${px}px`,
+      paddingClass: "px-4",
+      readableLabel: `${px}px`,
+      scaleValue: scale,
+    };
   }
 
   const autoPx = viewportWidth >= 1800 ? 840 : 780;
@@ -247,7 +382,8 @@ export function resolveReaderContainerLayout(
     device,
     maxWidthCss: `${autoPx}px`,
     paddingClass: "px-4",
-    readableLabel: `Auto (${autoPx}px)`,
+    readableLabel: `${autoPx}px`,
+    scaleValue: 100,
   };
 }
 
@@ -461,6 +597,10 @@ export function ReaderSettingsProvider({ children }: { children: React.ReactNode
             ...defaultSettings.deviceWidths,
             ...(parsed?.deviceWidths || {}),
           },
+          controlBarItems: {
+            ...defaultSettings.controlBarItems,
+            ...(parsed?.controlBarItems || {}),
+          },
         };
       } catch (e) {
         console.error("Failed to parse reader settings:", e);
@@ -553,6 +693,10 @@ export function ReaderSettingsProvider({ children }: { children: React.ReactNode
             deviceWidths: {
               ...prev.deviceWidths,
               ...(remote.deviceWidths || {}),
+            },
+            controlBarItems: {
+              ...prev.controlBarItems,
+              ...(remote.controlBarItems || {}),
             },
           };
           localStorage.setItem("readerSettings", JSON.stringify(merged));

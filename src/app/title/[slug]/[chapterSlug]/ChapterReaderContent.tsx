@@ -228,8 +228,11 @@ export default function Reader({
   const [novelSettingsOpen, setNovelSettingsOpen] = useState(false);
   const [activePageIndex, setActivePageIndex] = useState(0);
   const [scrollPercent, setScrollPercent] = useState(0);
+  const [commentsRevealed, setCommentsRevealed] = useState(false);
   const visitedPagesRef = useRef<Set<number>>(new Set([0]));
   const cancelPendingPagedTapRef = useRef<(() => void) | null>(null);
+  const openCaptureCurrentPageRef = useRef<(() => void) | null>(null);
+  const singleClickTimerRef = useRef<number | null>(null);
   const readerPointerDownRef = useRef<{
     id: number;
     x: number;
@@ -1335,6 +1338,111 @@ export default function Reader({
     };
   }, [isAutoScrolling, autoScrollSpeed]);
 
+  // Reset spoiler-guarded comments reveal state when switching chapters
+  const activeChapterId = chapterQ.data?.id as string | undefined;
+  const activeSeriesId = chapterQ.data?.series_id as string | undefined;
+  useEffect(() => {
+    setCommentsRevealed(false);
+    return () => {
+      if (singleClickTimerRef.current != null) {
+        window.clearTimeout(singleClickTimerRef.current);
+        singleClickTimerRef.current = null;
+      }
+    };
+  }, [activeChapterId]);
+
+  // On-demand drawer metadata queries (only fire when Reader Settings drawer opens — 0 cost on load)
+  const drawerMetaEnabled =
+    atsuSettingsOpen &&
+    Boolean(activeChapterId) &&
+    isSupabaseConfigured() &&
+    !isDemoSeriesId(activeSeriesId);
+
+  const drawerCommentsCountQ = useQuery({
+    queryKey: ["chapter-comments-count", activeChapterId],
+    queryFn: async () => {
+      if (!activeChapterId) return 0;
+      const { count, error } = await supabase
+        .from("comments")
+        .select("*", { count: "exact", head: true })
+        .eq("chapter_id", activeChapterId);
+      if (error) return 0;
+      return count ?? 0;
+    },
+    enabled: drawerMetaEnabled,
+    staleTime: 1000 * 60 * 2,
+  });
+
+  const drawerReactionsQ = useQuery({
+    queryKey: ["chapter-reactions", activeChapterId],
+    queryFn: async () => {
+      if (!activeChapterId) return {} as Record<string, number>;
+      const { data, error } = await supabase
+        .from("chapter_reactions")
+        .select("reaction_type")
+        .eq("chapter_id", activeChapterId);
+      if (error) return {} as Record<string, number>;
+      const counts: Record<string, number> = {};
+      for (const row of data || []) {
+        const k = (row as { reaction_type: string }).reaction_type;
+        counts[k] = (counts[k] || 0) + 1;
+      }
+      return counts;
+    },
+    enabled: drawerMetaEnabled,
+    staleTime: 1000 * 60,
+  });
+
+  const drawerUserReactionsQ = useQuery({
+    queryKey: ["user-chapter-reactions", activeChapterId, user?.id],
+    queryFn: async () => {
+      if (!activeChapterId || !user?.id) return [] as string[];
+      const { data, error } = await supabase
+        .from("chapter_reactions")
+        .select("reaction_type")
+        .eq("chapter_id", activeChapterId)
+        .eq("user_id", user.id);
+      if (error) return [] as string[];
+      return (data || []).map((r: { reaction_type: string }) => r.reaction_type);
+    },
+    enabled: drawerMetaEnabled && Boolean(user?.id),
+    staleTime: 1000 * 60,
+  });
+
+  const drawerToggleLike = useMutation({
+    mutationFn: async (hasLiked: boolean) => {
+      if (!user || !activeChapterId) {
+        throw new Error("Please sign in to like this chapter");
+      }
+      if (hasLiked) {
+        const { error } = await supabase
+          .from("chapter_reactions")
+          .delete()
+          .eq("chapter_id", activeChapterId)
+          .eq("user_id", user.id)
+          .eq("reaction_type", "heart");
+        if (error) throw error;
+      } else {
+        const { error } = await supabase.from("chapter_reactions").insert({
+          chapter_id: activeChapterId,
+          user_id: user.id,
+          reaction_type: "heart",
+        });
+        if (error) throw error;
+      }
+    },
+    onSettled: () => {
+      if (!activeChapterId) return;
+      qc.invalidateQueries({ queryKey: ["chapter-reactions", activeChapterId] });
+      qc.invalidateQueries({
+        queryKey: ["user-chapter-reactions", activeChapterId, user?.id],
+      });
+    },
+    onError: (err: Error) => {
+      toast.error(err.message || "Could not update chapter like");
+    },
+  });
+
   // Redirect stale /covers URLs to the series page (covers are no longer a chapter)
   useEffect(() => {
     if (chapterSlug === "covers") {
@@ -1434,28 +1542,88 @@ export default function Reader({
         readerPointerDownRef.current = null;
         if (!down || down.id !== e.pointerId) return;
         const now = performance.now();
-        if (now - down.time > 380 || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 22) {
+        const moveTol = Math.max(8, settings.wakeDistance ?? 22);
+        if (now - down.time > 380 || Math.hypot(e.clientX - down.x, e.clientY - down.y) > moveTol) {
           return;
         }
         if (isInteractiveReaderTarget(e.target)) return;
+
+        // If Click Behavior is "settings", a single tap toggles Settings immediately
+        if (!isNovel && settings.clickBehavior === "settings") {
+          lastReaderTouchTapRef.current = null;
+          lastTouchDoubleTapAtRef.current = Date.now();
+          cancelPendingPagedTapRef.current?.();
+          setAtsuSettingsOpen((v) => !v);
+          return;
+        }
+
         const prevTap = lastReaderTouchTapRef.current;
         if (
           prevTap &&
           now - prevTap.time <= 340 &&
-          Math.hypot(e.clientX - prevTap.x, e.clientY - prevTap.y) <= 60
+          Math.hypot(e.clientX - prevTap.x, e.clientY - prevTap.y) <= Math.max(50, moveTol * 2.5)
         ) {
           lastReaderTouchTapRef.current = null;
           lastTouchDoubleTapAtRef.current = Date.now();
+          if (singleClickTimerRef.current != null) {
+            window.clearTimeout(singleClickTimerRef.current);
+            singleClickTimerRef.current = null;
+          }
           cancelPendingPagedTapRef.current?.();
           if (isNovel) setNovelSettingsOpen((v) => !v);
           else setAtsuSettingsOpen((v) => !v);
         } else {
           lastReaderTouchTapRef.current = { x: e.clientX, y: e.clientY, time: now };
+          if (
+            !isNovel &&
+            settings.clickBehavior === "scroll" &&
+            settings.readingMode === "webtoon"
+          ) {
+            const tapY = e.clientY;
+            if (singleClickTimerRef.current != null) {
+              window.clearTimeout(singleClickTimerRef.current);
+            }
+            singleClickTimerRef.current = window.setTimeout(() => {
+              singleClickTimerRef.current = null;
+              const delta = Math.round(window.innerHeight * 0.72);
+              window.scrollBy({
+                top: tapY < window.innerHeight * 0.3 ? -delta : delta,
+                behavior: "smooth",
+              });
+            }, 250);
+          }
+        }
+      }}
+      onClick={(e) => {
+        if (Date.now() - lastTouchDoubleTapAtRef.current < 500) return;
+        if (isNovel || isInteractiveReaderTarget(e.target)) return;
+        if (settings.clickBehavior === "settings") {
+          cancelPendingPagedTapRef.current?.();
+          setAtsuSettingsOpen((v) => !v);
+          return;
+        }
+        if (settings.clickBehavior === "scroll" && settings.readingMode === "webtoon") {
+          const clickY = e.clientY;
+          if (singleClickTimerRef.current != null) {
+            window.clearTimeout(singleClickTimerRef.current);
+          }
+          singleClickTimerRef.current = window.setTimeout(() => {
+            singleClickTimerRef.current = null;
+            const delta = Math.round(window.innerHeight * 0.72);
+            window.scrollBy({
+              top: clickY < window.innerHeight * 0.3 ? -delta : delta,
+              behavior: "smooth",
+            });
+          }, 240);
         }
       }}
       onDoubleClick={(e) => {
         if (Date.now() - lastTouchDoubleTapAtRef.current < 500) return;
         if (isInteractiveReaderTarget(e.target)) return;
+        if (singleClickTimerRef.current != null) {
+          window.clearTimeout(singleClickTimerRef.current);
+          singleClickTimerRef.current = null;
+        }
         cancelPendingPagedTapRef.current?.();
         if (!isNovel && typeof window !== "undefined") {
           window.getSelection?.()?.removeAllRanges();
@@ -1606,8 +1774,13 @@ export default function Reader({
               chapterSlug={getCleanChapterSlug(c)}
               activePageIndex={activePageIndex}
               onActivePageChange={setActivePageIndex}
+              commentsRevealed={commentsRevealed}
+              onRevealComments={() => setCommentsRevealed(true)}
               registerCancelPagedTap={(fn) => {
                 cancelPendingPagedTapRef.current = fn;
+              }}
+              registerOpenCaptureCurrentPage={(fn) => {
+                openCaptureCurrentPageRef.current = fn;
               }}
             />
           )}
@@ -1706,6 +1879,38 @@ export default function Reader({
             canManage={canManage}
             onLiveEdit={() => setLiveEditOpen(true)}
             onLiveCreate={() => setLiveCreateOpen(true)}
+            scanlationGroup={
+              c.scanlation_group
+                ? normalizeScanlationGroup(c.scanlation_group)
+                : "MommyScans Official"
+            }
+            commentsCount={drawerCommentsCountQ.data}
+            onJumpToComments={() => {
+              if (settings.focusMode) updateSettings({ focusMode: false });
+              if (settings.commentsDisplayMode === "hidden") {
+                updateSettings({ commentsDisplayMode: "visible" });
+              }
+              setCommentsRevealed(true);
+              window.setTimeout(() => {
+                const target =
+                  document.getElementById("comments-section") ||
+                  document.getElementById("chapter-bottom-completion-anchor");
+                target?.scrollIntoView({ behavior: "smooth", block: "start" });
+              }, 80);
+            }}
+            likeCount={drawerReactionsQ.data?.["heart"] || 0}
+            isLiked={Boolean(drawerUserReactionsQ.data?.includes("heart"))}
+            onToggleLike={() => {
+              if (!user) {
+                toast.error("Please sign in to like this chapter");
+                return;
+              }
+              const liked = Boolean(drawerUserReactionsQ.data?.includes("heart"));
+              drawerToggleLike.mutate(liked);
+            }}
+            onCaptureCurrentPage={() => {
+              openCaptureCurrentPageRef.current?.();
+            }}
           />
 
           {/* Quick Chapters Drawer triggered from Reader Settings */}
@@ -2557,7 +2762,10 @@ function ImageView({
   chapterSlug,
   activePageIndex = 0,
   onActivePageChange,
+  commentsRevealed = false,
+  onRevealComments,
   registerCancelPagedTap,
+  registerOpenCaptureCurrentPage,
 }: {
   pages?: any[];
   loading: boolean;
@@ -2574,7 +2782,10 @@ function ImageView({
   chapterSlug?: string;
   activePageIndex?: number;
   onActivePageChange?: (idx: number) => void;
+  commentsRevealed?: boolean;
+  onRevealComments?: () => void;
   registerCancelPagedTap?: (cancelFn: () => void) => void;
+  registerOpenCaptureCurrentPage?: (openFn: () => void) => void;
 }) {
   // ALL HOOKS MUST BE AT THE TOP - BEFORE ANY CONDITIONAL RETURNS
   const { user } = useAuth();
@@ -2612,7 +2823,26 @@ function ImageView({
   const imageFilterCss = useMemo(() => buildReaderImageFilter(settings), [settings]);
   const isPagedMode = settings.readingMode === "page";
   const isRtlPaged = isPagedMode && settings.readingDirection === "rtl";
-  const spreadStep = settings.pageLayout === "spread" ? 2 : 1;
+  const isDoubleSpread = settings.pageLayout === "spread";
+  const offsetCover = isDoubleSpread && settings.spreadOffsetCover !== false;
+  const getSpreadStepAt = useCallback(
+    (idx: number) => {
+      if (!isDoubleSpread) return 1;
+      if (offsetCover && idx === 0) return 1;
+      return 2;
+    },
+    [isDoubleSpread, offsetCover]
+  );
+  const getPrevSpreadIndex = useCallback(
+    (idx: number) => {
+      if (idx <= 0) return 0;
+      if (!isDoubleSpread) return idx - 1;
+      if (offsetCover && idx <= 2) return idx === 1 ? 0 : 1;
+      return Math.max(0, idx - 2);
+    },
+    [isDoubleSpread, offsetCover]
+  );
+  const spreadStep = getSpreadStepAt(activePageIndex);
   const prevIsPagedRef = useRef<boolean>(isPagedMode);
 
   // ---------------------------------------------------------------
@@ -2639,6 +2869,21 @@ function ImageView({
     }
     holdOriginRef.current = null;
   }, []);
+
+  useEffect(() => {
+    registerOpenCaptureCurrentPage?.(() => {
+      if (!pages || pages.length === 0) return;
+      const idx = Math.max(0, Math.min(pages.length - 1, activePageIndex));
+      const pg = pages[idx];
+      if (!pg?.image_url) return;
+      setCaptureTarget({
+        imageUrl: pg.image_url,
+        offsetRatio: 0.5,
+        pageNumber: Number(pg.page_number ?? idx + 1),
+        pageIndex: idx,
+      });
+    });
+  }, [registerOpenCaptureCurrentPage, pages, activePageIndex]);
 
   useEffect(() => {
     return () => clearHold();
@@ -2806,29 +3051,31 @@ function ImageView({
       if (target && ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)) return;
       if (e.key === "ArrowRight") {
         e.preventDefault();
+        const stepNow = getSpreadStepAt(activePageIndex);
         if (isRtlPaged) {
-          onActivePageChange(Math.max(0, activePageIndex - spreadStep));
-        } else if (activePageIndex + spreadStep < pages.length) {
-          onActivePageChange(activePageIndex + spreadStep);
+          onActivePageChange(getPrevSpreadIndex(activePageIndex));
+        } else if (activePageIndex + stepNow < pages.length) {
+          onActivePageChange(activePageIndex + stepNow);
         } else if (hasNext) {
           onNext();
         }
       } else if (e.key === "ArrowLeft") {
         e.preventDefault();
+        const stepNow = getSpreadStepAt(activePageIndex);
         if (isRtlPaged) {
-          if (activePageIndex + spreadStep < pages.length) {
-            onActivePageChange(activePageIndex + spreadStep);
+          if (activePageIndex + stepNow < pages.length) {
+            onActivePageChange(activePageIndex + stepNow);
           } else if (hasNext) {
             onNext();
           }
         } else {
-          onActivePageChange(Math.max(0, activePageIndex - spreadStep));
+          onActivePageChange(getPrevSpreadIndex(activePageIndex));
         }
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isPagedMode, isRtlPaged, pages, activePageIndex, spreadStep, hasNext, onNext, onActivePageChange]);
+  }, [isPagedMode, isRtlPaged, pages, activePageIndex, getSpreadStepAt, getPrevSpreadIndex, hasNext, onNext, onActivePageChange]);
 
   // Exact reading position tracking & continue where left off prompt
   type ContinuePromptData = {
@@ -3255,21 +3502,22 @@ function ImageView({
         <div className="mx-auto w-full px-2 sm:px-4 py-4 pb-24 flex flex-col items-center">
           {(() => {
             const safeIdx = Math.max(0, Math.min(pages.length - 1, activePageIndex));
-            const slice = pages.slice(safeIdx, safeIdx + spreadStep);
+            const currentStep = getSpreadStepAt(safeIdx);
+            const slice = pages.slice(safeIdx, safeIdx + currentStep);
             const orderedPages = isRtlPaged ? [...slice].reverse() : slice;
             const zoom = Math.max(1, Math.min(2.5, settings.pagedZoom || 1));
 
             const goPrevPage = () => {
               if (safeIdx > 0) {
-                onActivePageChange?.(Math.max(0, safeIdx - spreadStep));
+                onActivePageChange?.(getPrevSpreadIndex(safeIdx));
                 window.scrollTo({ top: 0, behavior: "smooth" });
               } else if (hasPrev) {
                 onPrev();
               }
             };
             const goNextPage = () => {
-              if (safeIdx + spreadStep < pages.length) {
-                onActivePageChange?.(safeIdx + spreadStep);
+              if (safeIdx + currentStep < pages.length) {
+                onActivePageChange?.(safeIdx + currentStep);
                 window.scrollTo({ top: 0, behavior: "smooth" });
               } else if (hasNext) {
                 onNext();
@@ -3348,35 +3596,42 @@ function ImageView({
                     );
                   })}
 
-                  {/* Tap Left / Right Invisible Navigation Zones (220ms deferred so double-tap opens Settings without turning page) */}
-                  <button
-                    type="button"
-                    data-paged-nav-zone="left"
-                    aria-label="Tap left page zone"
-                    onClick={() => {
-                      clearPendingPagedTap();
-                      pagedTapTimerRef.current = window.setTimeout(() => {
-                        pagedTapTimerRef.current = null;
-                        if (isRtlPaged) goNextPage();
-                        else goPrevPage();
-                      }, 220);
-                    }}
-                    className="absolute inset-y-0 left-0 w-1/3 cursor-w-resize bg-transparent"
-                  />
-                  <button
-                    type="button"
-                    data-paged-nav-zone="right"
-                    aria-label="Tap right page zone"
-                    onClick={() => {
-                      clearPendingPagedTap();
-                      pagedTapTimerRef.current = window.setTimeout(() => {
-                        pagedTapTimerRef.current = null;
-                        if (isRtlPaged) goPrevPage();
-                        else goNextPage();
-                      }, 220);
-                    }}
-                    className="absolute inset-y-0 right-0 w-1/3 cursor-e-resize bg-transparent"
-                  />
+                  {/* Tap Left / Right Invisible Navigation Zones (respects clickBehavior; 220ms deferred so double-tap opens Settings) */}
+                  {settings.clickBehavior !== "nothing" &&
+                    settings.clickBehavior !== "settings" && (
+                      <>
+                        <button
+                          type="button"
+                          data-paged-nav-zone="left"
+                          aria-label="Tap left page zone"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            clearPendingPagedTap();
+                            pagedTapTimerRef.current = window.setTimeout(() => {
+                              pagedTapTimerRef.current = null;
+                              if (isRtlPaged) goNextPage();
+                              else goPrevPage();
+                            }, 220);
+                          }}
+                          className="absolute inset-y-0 left-0 w-1/3 cursor-w-resize bg-transparent"
+                        />
+                        <button
+                          type="button"
+                          data-paged-nav-zone="right"
+                          aria-label="Tap right page zone"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            clearPendingPagedTap();
+                            pagedTapTimerRef.current = window.setTimeout(() => {
+                              pagedTapTimerRef.current = null;
+                              if (isRtlPaged) goPrevPage();
+                              else goNextPage();
+                            }, 220);
+                          }}
+                          className="absolute inset-y-0 right-0 w-1/3 cursor-e-resize bg-transparent"
+                        />
+                      </>
+                    )}
                 </div>
 
                 {/* Inline Page Stepper */}
@@ -3400,7 +3655,7 @@ function ImageView({
                   <button
                     type="button"
                     onClick={goNextPage}
-                    disabled={safeIdx + spreadStep >= pages.length && !hasNext}
+                    disabled={safeIdx + currentStep >= pages.length && !hasNext}
                     className="px-2 py-0.5 rounded-md hover:bg-[var(--surface-2)] disabled:opacity-30 cursor-pointer transition-colors"
                   >
                     Next
@@ -3427,6 +3682,28 @@ function ImageView({
                 >
                   <Eye className="h-3.5 w-3.5" />
                   Exit Focus Mode to view reactions &amp; comments
+                </button>
+              </div>
+            ) : settings.commentsDisplayMode === "hidden" ? (
+              <div className="my-4 flex justify-center">
+                <button
+                  type="button"
+                  onClick={() => updateSettings({ commentsDisplayMode: "visible" })}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface-1)]/85 hover:bg-[var(--surface-2)] px-4 py-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground cursor-pointer transition-colors"
+                >
+                  <MessageSquare className="h-3.5 w-3.5" />
+                  Comments hidden · Show comments
+                </button>
+              </div>
+            ) : settings.commentsDisplayMode === "click-to-reveal" && !commentsRevealed ? (
+              <div className="my-6 flex justify-center">
+                <button
+                  type="button"
+                  onClick={() => onRevealComments?.()}
+                  className="inline-flex items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] hover:bg-[var(--surface-2)] px-5 py-2.5 text-xs font-semibold text-foreground shadow-sm cursor-pointer transition-colors"
+                >
+                  <MessageSquare className="h-3.5 w-3.5 text-primary" />
+                  Click to reveal comments &amp; reactions
                 </button>
               </div>
             ) : (
@@ -3490,6 +3767,28 @@ function ImageView({
                 >
                   <Eye className="h-3.5 w-3.5" />
                   Exit Focus Mode to view reactions &amp; comments
+                </button>
+              </div>
+            ) : settings.commentsDisplayMode === "hidden" ? (
+              <div className="my-4 flex justify-center pb-8">
+                <button
+                  type="button"
+                  onClick={() => updateSettings({ commentsDisplayMode: "visible" })}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface-1)]/85 hover:bg-[var(--surface-2)] px-4 py-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground cursor-pointer transition-colors"
+                >
+                  <MessageSquare className="h-3.5 w-3.5" />
+                  Comments hidden · Show comments
+                </button>
+              </div>
+            ) : settings.commentsDisplayMode === "click-to-reveal" && !commentsRevealed ? (
+              <div className="my-6 flex justify-center pb-8">
+                <button
+                  type="button"
+                  onClick={() => onRevealComments?.()}
+                  className="inline-flex items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] hover:bg-[var(--surface-2)] px-5 py-2.5 text-xs font-semibold text-foreground shadow-sm cursor-pointer transition-colors"
+                >
+                  <MessageSquare className="h-3.5 w-3.5 text-primary" />
+                  Click to reveal comments &amp; reactions
                 </button>
               </div>
             ) : (
