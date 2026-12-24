@@ -34,7 +34,9 @@ export function AvatarMedia({
     isGif: boolean;
   }>({ src: "", isVideo: false, isGif: false });
 
+  const [failed,setFailed]=useState("");
   useEffect(() => {
+    setFailed("");
     let cancelled = false;
     let revokeFn: (() => void) | undefined;
 
@@ -61,7 +63,7 @@ export function AvatarMedia({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [src]);
 
-  if (!resolved.src) {
+  if (!resolved.src || failed === resolved.src) {
     return <>{fallback}</>;
   }
 
@@ -78,6 +80,7 @@ export function AvatarMedia({
       <video
         key={resolved.src}
         src={resolved.src}
+        onError={() => setFailed(resolved.src)}
         preload={staticOnly ? "metadata" : "auto"}
         autoPlay={!staticOnly}
         loop={!staticOnly}
@@ -89,5 +92,5 @@ export function AvatarMedia({
     );
   }
 
-  return <img src={resolved.src} alt={alt} className={className} style={mediaStyle} />;
+  return <img onError={() => setFailed(resolved.src)} src={resolved.src} alt={alt} className={className} style={mediaStyle} />;
 }

@@ -183,7 +183,8 @@ const nextConfig: NextConfig = {
         headers: [
           {
             key: "Cache-Control",
-            value: "public, max-age=31536000, immutable",
+            // Dev chunks reuse filenames across rebuilds and local previews.
+            value: process.env.NODE_ENV === "development" ? "no-store" : "public, max-age=31536000, immutable",
           },
         ],
       },
