@@ -1,82 +1,64 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { safeJsonLd } from "@/lib/security";
 import {
-  BookOpen,
-  Layers,
-  Users,
-  Zap,
-  Trophy,
-  Bell,
-  ShieldCheck,
-  Lock,
   ArrowRight,
-  Scale,
-  Compass,
-  Eye,
-  Heart,
+  BookOpen,
+  Clock,
+  Crown,
+  Layers,
+  Palette,
+  Sparkles,
+  Star,
+  Trophy,
 } from "lucide-react";
 import nextDynamic from "next/dynamic";
-const LandingFaq = nextDynamic(() => import("./LandingFaq").then((m) => m.LandingFaq), {
-  ssr: true,
-});
-import { Badge } from "@/components/ui/badge";
+import { safeJsonLd } from "@/lib/security";
 import { supabase, isSupabaseConfigured } from "@/integrations/supabase/client";
 import { TEMPLATE_CONFIG, isDemoFallbackEnabled } from "@/config/template";
-import {
-  getDemoShowcaseSeries,
-  getDemoStats,
-  getDemoTrailCovers,
-} from "@/data/demo-catalog";
-import { HomeStats } from "./HomeStats";
-import { FlipFadeText } from "@/components/ui/flip-fade-text";
-import { LiquidMetalButton } from "@/components/ui/liquid-metal";
-import { AnimatedButton } from "@/components/ui/animated-button";
-import { PixelatedImageTrail } from "@/components/ui/pixelated-image-trail";
+import { getDemoShowcaseSeries, getDemoStats } from "@/data/demo-catalog";
+import { BrandLogo } from "@/components/BrandLogo";
+import { getCleanChapterSlug } from "@/lib/chapter-utils";
+import { formatTimeAgo } from "@/lib/date";
+import { LandingNewYearStrip } from "@/components/home/LandingNewYearStrip";
 import { VNR_FAQ_ITEMS } from "@/lib/faq-content";
 
-export const revalidate = 120; // ISR cache for 2 minutes — instant edge HTML response
+const LandingFaq = nextDynamic(
+  () => import("./LandingFaq").then((m) => m.LandingFaq),
+  { ssr: true }
+);
+
+export const revalidate = 60;
 
 export const metadata: Metadata = {
-  title: `${TEMPLATE_CONFIG.siteName} - ${TEMPLATE_CONFIG.tagline}`,
+  title: `${TEMPLATE_CONFIG.siteName} — ${TEMPLATE_CONFIG.tagline}`,
   description: TEMPLATE_CONFIG.description,
   keywords: [
-    "read manga online free",
-    "read manhwa online free",
-    "read manhua online free",
-    "top rated manga",
-    "light novels online",
-    "trending manhwa series",
-    "most popular manhwa",
-    "latest manga updates",
-    "manga reader experience",
-    "manga by genre",
-    "manhwa by genre",
-    "browse manga by tag",
-    "high quality manga scans",
-    "web novels online",
-    "free manga reader",
-    "online manga platform",
-    "cultivation manhwa",
+    "read manhwa online",
+    "read manga online",
+    "read manhua online",
+    "webtoon reader",
+    "high quality manhwa scans",
     "manga reading tracker",
+    "mommyscans",
+    "vnrscans",
   ],
   alternates: {
     canonical: "/",
   },
   openGraph: {
-    title: `${TEMPLATE_CONFIG.siteName} - ${TEMPLATE_CONFIG.tagline}`,
+    title: `${TEMPLATE_CONFIG.siteName} — ${TEMPLATE_CONFIG.tagline}`,
     description: TEMPLATE_CONFIG.description,
     type: "website",
     url: TEMPLATE_CONFIG.siteUrl,
   },
   twitter: {
     card: "summary_large_image",
-    title: `${TEMPLATE_CONFIG.siteName} - ${TEMPLATE_CONFIG.tagline}`,
+    title: `${TEMPLATE_CONFIG.siteName} — ${TEMPLATE_CONFIG.tagline}`,
     description: TEMPLATE_CONFIG.description,
   },
 };
 
-type ShowcaseSeries = {
+type LandingSeries = {
   id: string;
   slug: string;
   title: string;
@@ -84,97 +66,125 @@ type ShowcaseSeries = {
   cover_url: string | null;
   type: string;
   status: string;
+  rating_average: number | null;
+  chapter_count: number | null;
   view_count: number | null;
 };
 
-async function getShowcaseSeries(): Promise<ShowcaseSeries[]> {
+type LandingRecentChapter = {
+  id: string;
+  slug: string;
+  chapter_number: number;
+  title: string | null;
+  created_at: string;
+  series: {
+    id: string;
+    slug: string;
+    title: string;
+    cover_url: string | null;
+    type: string;
+  } | null;
+};
+
+async function getLandingData() {
   if (!isSupabaseConfigured()) {
-    return isDemoFallbackEnabled() ? getDemoShowcaseSeries() : [];
-  }
-  try {
-    const { data, error } = await supabase
-      .from("series")
-      .select(
-        "id, slug, title, description, cover_url, type, status, view_count"
-      )
-      .eq("is_hidden", false)
-      .order("view_count", { ascending: false })
-      .limit(6);
-
-    if (error || !data || data.length === 0) {
-      return isDemoFallbackEnabled() ? getDemoShowcaseSeries() : [];
-    }
-    return data;
-  } catch {
-    return isDemoFallbackEnabled() ? getDemoShowcaseSeries() : [];
-  }
-}
-
-async function getTrailCovers(): Promise<string[]> {
-  if (!isSupabaseConfigured()) {
-    return isDemoFallbackEnabled() ? getDemoTrailCovers() : [];
-  }
-  try {
-    const { data, error } = await supabase
-      .from("series")
-      .select("cover_url")
-      .eq("is_hidden", false)
-      .not("cover_url", "is", null)
-      .order("view_count", { ascending: false })
-      .limit(8);
-
-    if (error || !data || data.length === 0) {
-      return isDemoFallbackEnabled() ? getDemoTrailCovers() : [];
-    }
-    return data
-      .map((s) => s.cover_url)
-      .filter((url): url is string =>
-        Boolean(url && (url.startsWith("http") || url.startsWith("/")))
-      );
-  } catch {
-    return isDemoFallbackEnabled() ? getDemoTrailCovers() : [];
-  }
-}
-
-async function getStats() {
-  if (!isSupabaseConfigured()) {
-    return isDemoFallbackEnabled()
+    const demoSeries = isDemoFallbackEnabled() ? getDemoShowcaseSeries() : [];
+    const demoStats = isDemoFallbackEnabled()
       ? getDemoStats()
       : { chapters: 0, series: 0, readers: 0 };
-  }
-  try {
-    const [seriesRes, chapterRes, userRes] = await Promise.all([
-      supabase.from("series").select("*", { count: "exact", head: true }).eq("is_hidden", false),
-      supabase.from("chapters").select("*", { count: "exact", head: true }).eq("status", "published"),
-      supabase.from("profiles").select("*", { count: "exact", head: true }),
-    ]);
-    if (
-      (seriesRes.count || 0) === 0 &&
-      (chapterRes.count || 0) === 0 &&
-      isDemoFallbackEnabled()
-    ) {
-      return getDemoStats();
-    }
     return {
-      chapters: chapterRes.count || 0,
-      series: seriesRes.count || 0,
-      readers: userRes.count || 0,
+      series: demoSeries.map((s: any) => ({
+        ...s,
+        rating_average: null,
+        chapter_count: null,
+      })) as LandingSeries[],
+      latestChapters: [] as LandingRecentChapter[],
+      stats: {
+        series: demoStats.series,
+        chapters: demoStats.chapters,
+        genres: 0,
+        cosmetics: 368,
+      },
+    };
+  }
+
+  try {
+    const [
+      featuredRes,
+      latestChaptersRes,
+      seriesCountRes,
+      chapterCountRes,
+      genreCountRes,
+      cosmeticCountRes,
+    ] = await Promise.all([
+      supabase
+        .from("series")
+        .select(
+          "id, slug, title, description, cover_url, type, status, rating_average, chapter_count, view_count"
+        )
+        .eq("is_hidden", false)
+        .order("view_count", { ascending: false })
+        .order("rating_average", { ascending: false })
+        .limit(8),
+      supabase
+        .from("chapters")
+        .select(
+          "id, slug, chapter_number, title, created_at, series:series_id(id, slug, title, cover_url, type)"
+        )
+        .eq("status", "published")
+        .order("created_at", { ascending: false })
+        .order("chapter_number", { ascending: false })
+        .limit(8),
+      supabase
+        .from("series")
+        .select("*", { count: "exact", head: true })
+        .eq("is_hidden", false),
+      supabase
+        .from("chapters")
+        .select("*", { count: "exact", head: true })
+        .eq("status", "published"),
+      supabase.from("genres").select("*", { count: "exact", head: true }),
+      (supabase as any)
+        .from("cosmetic_catalog")
+        .select("*", { count: "exact", head: true })
+        .eq("is_active", true),
+    ]);
+
+    const series = (featuredRes.data ?? []) as LandingSeries[];
+    const latestChapters = ((latestChaptersRes.data ?? []) as any[])
+      .map((row) => ({
+        id: String(row.id),
+        slug: String(row.slug),
+        chapter_number: Number(row.chapter_number),
+        title: row.title ?? null,
+        created_at: String(row.created_at),
+        series: Array.isArray(row.series) ? row.series[0] ?? null : row.series ?? null,
+      }))
+      .filter((row) => row.series?.slug);
+
+    return {
+      series,
+      latestChapters,
+      stats: {
+        series: seriesCountRes.count ?? series.length,
+        chapters: chapterCountRes.count ?? 0,
+        genres: genreCountRes.count ?? 0,
+        cosmetics: cosmeticCountRes.count || 368,
+      },
     };
   } catch {
-    return isDemoFallbackEnabled()
-      ? getDemoStats()
-      : { chapters: 0, series: 0, readers: 0 };
+    return {
+      series: [] as LandingSeries[],
+      latestChapters: [] as LandingRecentChapter[],
+      stats: { series: 0, chapters: 0, genres: 0, cosmetics: 368 },
+    };
   }
 }
 
-export default async function Home() {
-  const [series, stats, trailCovers] = await Promise.all([
-    getShowcaseSeries(),
-    getStats(),
-    getTrailCovers(),
-  ]);
+export default async function RootLandingPage() {
+  const { series, latestChapters, stats } = await getLandingData();
+  const heroCovers = series.filter((s) => s.cover_url).slice(0, 4);
 
-  // WebSite + Organization structured data for richer search presence
   const websiteLd = {
     "@context": "https://schema.org",
     "@type": "WebSite",
@@ -194,7 +204,6 @@ export default async function Home() {
     logo: `${TEMPLATE_CONFIG.siteUrl}/favicon.svg`,
     sameAs: [],
   };
-  // FAQPage structured data — makes the Q&A below eligible for rich results.
   const faqLd = {
     "@context": "https://schema.org",
     "@type": "FAQPage",
@@ -220,420 +229,399 @@ export default async function Home() {
         dangerouslySetInnerHTML={{ __html: safeJsonLd(faqLd) }}
       />
 
-      {/* ─── Hero Section ─── */}
-      <section className="relative border-b border-border/20 pb-16 pt-24 md:pb-28 md:pt-40 overflow-hidden bg-tech-grid">
-        {/* Ambient Top Glow */}
-        <div 
-          aria-hidden="true"
-          className="absolute -top-40 left-1/2 -translate-x-1/2 w-[800px] h-[400px] bg-purple-600/10 rounded-full blur-[120px] pointer-events-none -z-10"
-        />
-
-        {/* Pixelated Manhwa Covers Cursor Trail */}
-        <PixelatedImageTrail
-          images={trailCovers}
-          className="z-0 opacity-80"
-          slices={5}
-          imageSize={165}
-          aspectRatio={1.42}
-          spawnThreshold={34}
-        />
-
-        <div className="container mx-auto px-4 text-center sm:px-6 md:px-8 lg:px-12 xl:px-16 relative z-10">
-          <div className="inline-flex items-center gap-2 mb-6 px-3 py-1 rounded-full border border-purple-500/30 bg-purple-950/20 text-purple-300 text-3xs font-mono font-bold tracking-[0.12em] uppercase backdrop-blur-md">
-            <span className="h-1.5 w-1.5 rounded-full bg-purple-400 animate-pulse" />
-            Next-Gen Reading Platform
-          </div>
-
-          <h1 className="mx-auto max-w-5xl text-4xl font-bold leading-[0.95] tracking-[0.06em] sm:text-6xl md:text-7xl lg:text-8xl min-h-[2.15em] flex items-center justify-center">
-            <span className="sr-only">DISCOVER STORIES DRAWN BY IMAGINATION</span>
-            <FlipFadeText
-              words={[
-                { text: "DISCOVER\nSTORIES", className: "text-white" },
-                { text: "DRAWN BY\nIMAGINATION", className: "text-zinc-200" }
-              ]}
-              interval={3200}
-              className="my-0 py-0 w-full min-h-[2.15em] flex items-center justify-center"
-              textClassName="text-4xl font-bold leading-[0.95] tracking-[0.06em] sm:text-6xl md:text-7xl lg:text-8xl"
-            />
-          </h1>
-
-          <p className="mx-auto mt-8 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base md:text-lg tracking-[0.02em] font-light">
-            Follow your favorite manhwa, track new releases, level up your reader rank, and explore creator-first web novels in a premium reading environment.
-          </p>
-
-          <div className="mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row">
-            <Link href="/home" className="w-full sm:w-auto">
-              <LiquidMetalButton
-                size="md"
-                rightIcon={<ArrowRight className="h-4 w-4" />}
-                className="w-full sm:w-auto"
-                metalConfig={{
-                  colorBack: "#2e0854",
-                  colorTint: "#e9d5ff",
-                  speed: 0.6,
-                }}
-              >
-                Start Reading
-              </LiquidMetalButton>
-            </Link>
-            <Link href="/browse" className="w-full sm:w-auto">
-              <AnimatedButton className="w-full sm:w-auto px-7 py-2.5 text-sm font-semibold rounded-full border border-purple-500/30 bg-neutral-950/80 hover:bg-neutral-900 text-neutral-200">
-                Explore Library
-              </AnimatedButton>
-            </Link>
-          </div>
-
-          {/* ─── Platform Stats (server-rendered for SEO) ─── */}
-          <div className="mx-auto mt-24 grid max-w-4xl grid-cols-1 gap-6 sm:grid-cols-3">
-            {[
-              {
-                value: stats.chapters.toLocaleString(),
-                label: "CHAPTERS INDEXED",
-                icon: BookOpen,
-                fallback: "12,840+",
-              },
-              {
-                value: stats.series.toLocaleString(),
-                label: "MANHWA SERIES",
-                icon: Layers,
-                fallback: "342",
-              },
-              {
-                value: stats.readers.toLocaleString(),
-                label: "GLOBAL READERS",
-                icon: Users,
-                fallback: "18,490+",
-              },
-            ].map((stat, i) => {
-              const Icon = stat.icon;
-              const shown = stat.value !== "0" ? stat.value : stat.fallback;
-              return (
-                <div
-                  key={i}
-                  className="glass-card p-8 text-left hover-lift rounded-[4px] group"
-                >
-                  <div className="mb-4 text-muted-foreground group-hover:text-purple-400 transition-colors duration-300">
-                    <Icon className="h-5 w-5 stroke-[1.5]" />
-                  </div>
-                  <HomeStats value={shown} />
-                  <div className="eyebrow mt-2 text-2xs tracking-[0.1em] text-muted-foreground">
-                    {stat.label}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      {/* ─── Featured Showcase Section (REAL series, real internal links) ─── */}
-      <section className="py-24 border-b border-border/20">
-        <div className="container mx-auto px-4 sm:px-6 md:px-8 lg:px-12 xl:px-16">
-          <div className="flex flex-col md:flex-row md:items-end justify-between mb-16">
-            <div>
-              <div className="eyebrow mb-3 tracking-[0.1em] text-purple-400/90 font-medium">
-                <Compass className="inline h-4.5 w-4.5 mr-1.5 align-text-bottom stroke-[1.5]" /> Discover Content
-              </div>
-              <h2 className="text-3xl font-bold tracking-[0.04em] text-white uppercase leading-none">
-                {series.length > 0 ? "Popular Series on vnrscans" : "Featured Series on vnrscans"}
-              </h2>
-              <p className="mt-3 text-sm text-muted-foreground max-w-xl font-light tracking-[0.01em]">
-                Experience fluid chapter loading and HD art. Start reading some of our most highly-rated manhwa series.
-              </p>
-            </div>
-            <Link href="/browse" className="mt-6 md:mt-0">
-              <span className="btn-ghost-pill cursor-pointer transition-all">
-                Browse Catalog <ArrowRight className="ml-1 h-3.5 w-3.5" />
-              </span>
-            </Link>
-          </div>
-
-          {series.length > 0 ? (
-            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {series.map((item) => (
-                <Link
-                  key={item.id}
-                  href={`/title/${item.slug}`}
-                  className="glass-card group flex flex-col h-full rounded-[4px] overflow-hidden hover-lift"
-                >
-                  <div className="relative aspect-[16/10] overflow-hidden bg-neutral-900">
-                    <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent to-transparent opacity-90 z-10 pointer-events-none" />
-                    {item.cover_url ? (
-                      item.cover_url.toLowerCase().split("?")[0].endsWith(".mp4") ? (
-                        <video
-                          src={item.cover_url}
-                          autoPlay
-                          loop
-                          muted
-                          playsInline
-                          className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
-                        />
-                      ) : (
-                        <img
-                          src={item.cover_url}
-                          alt={`${item.title} cover`}
-                          className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
-                          referrerPolicy="no-referrer"
-                          loading="lazy"
-                        />
-                      )
-                    ) : (
-                      <div className="grid h-full w-full place-items-center text-muted-foreground">
-                        <BookOpen className="h-8 w-8" />
-                      </div>
-                    )}
-                    <div className="absolute top-3 left-3 z-20 flex gap-2">
-                      <Badge variant="outline" className="capitalize text-3xs font-semibold badge-glass tracking-[0.05em] py-0.5 px-2">
-                        {item.type}
-                      </Badge>
-                      <Badge
-                        variant="outline"
-                        className={`capitalize text-3xs font-semibold py-0.5 px-2 tracking-[0.05em] backdrop-blur-md ${
-                          item.status === "ongoing"
-                            ? "bg-emerald-950/40 border-emerald-800/50 text-emerald-400"
-                            : "bg-neutral-900/60 border-neutral-700/50 text-neutral-300"
-                        }`}
-                      >
-                        {item.status}
-                      </Badge>
-                    </div>
-                  </div>
-
-                  <div className="p-6 flex-1 flex flex-col justify-between">
-                    <div>
-                      <h3 className="text-lg font-bold tracking-[0.02em] text-white uppercase group-hover:text-purple-300 transition-colors line-clamp-1">
-                        {item.title}
-                      </h3>
-                      <p className="mt-3 text-xs text-muted-foreground line-clamp-3 leading-relaxed font-light">
-                        {item.description || `Read ${item.title} ${item.type} online in high quality on vnrscans.`}
-                      </p>
-                    </div>
-
-                    <div className="mt-6 pt-4 border-t border-border/30 flex items-center justify-between text-3xs font-bold text-muted-foreground uppercase tracking-widest">
-                      <span className="flex items-center gap-1.5">
-                        <Eye className="h-3.5 w-3.5 text-neutral-400 stroke-[1.5]" />
-                        {item.view_count?.toLocaleString() || "0"} Views
-                      </span>
-                      <span className="flex items-center gap-1 text-white group-hover:text-purple-300 transition-colors">
-                        Read Now <ArrowRight className="h-3 w-3" />
-                      </span>
-                    </div>
-                  </div>
-                </Link>
-              ))}
-            </div>
-          ) : (
-            <div className="glass-panel p-12 text-center rounded-[4px]">
-              <BookOpen className="mx-auto h-10 w-10 text-muted-foreground mb-4" />
-              <h3 className="text-lg font-bold text-white">New series are being added</h3>
-              <p className="mt-2 text-sm text-muted-foreground">
-                Our catalog is growing daily. Explore what&apos;s available now.
-              </p>
-              <Link href="/browse" className="inline-block mt-6">
-                <span className="btn-solid-pill cursor-pointer">
-                  Browse Library <ArrowRight className="ml-1 h-3.5 w-3.5" />
+      {/* ─── 1. Editorial Front-Door Hero ─── */}
+      <section className="relative border-b border-[var(--border)] pt-10 pb-14 sm:pt-14 sm:pb-20">
+        <div className="container mx-auto max-w-6xl px-4 sm:px-6 lg:px-10 space-y-8">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+            <div className="lg:col-span-7 space-y-5">
+              <div className="inline-flex items-center gap-2.5 rounded-full border border-[var(--border)] bg-[var(--surface-1)] px-3.5 py-1.5 text-xs text-[var(--text-secondary)]">
+                <BrandLogo size="xs" />
+                <span className="font-medium text-foreground">{TEMPLATE_CONFIG.siteName}</span>
+                <span aria-hidden="true" className="text-[var(--muted-foreground)]">
+                  ·
                 </span>
-              </Link>
-            </div>
-          )}
-        </div>
-      </section>
-
-      {/* ─── Value Propositions (Showroom) ─── */}
-      <section className="py-24 bg-surface-1/40 border-b border-border/20">
-        <div className="container mx-auto px-4 sm:px-6 md:px-8 lg:px-12 xl:px-16">
-          <div className="text-center max-w-2xl mx-auto mb-20">
-            <div className="eyebrow mb-3 tracking-[0.1em] text-purple-400 font-medium">
-              <Zap className="inline h-4 w-4 mr-1.5 align-text-bottom stroke-[1.5]" /> Ultimate Reader
-            </div>
-            <h2 className="text-3xl font-bold tracking-[0.04em] text-white uppercase leading-none">
-              Engineered For True Fans
-            </h2>
-            <p className="mt-4 text-sm text-muted-foreground leading-relaxed font-light">
-              We rebuilt the manga reading experience from the ground up. Fast, immersive, and responsive.
-            </p>
-          </div>
-
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-            {[
-              {
-                title: "Lightning Speed",
-                desc: "Images load instantly. Next chapters are intelligently pre-loaded in the background.",
-                icon: Zap,
-              },
-              {
-                title: "Fluid Reading",
-                desc: "Designed for seamless scrolling. Swipe through high-definition chapters with zero lag.",
-                icon: BookOpen,
-              },
-              {
-                title: "Cultivation & Progression",
-                desc: "Gather Spiritual Qi, break through cultivation realms, climb reading streaks, and customize your profile badges.",
-                icon: Trophy,
-              },
-              {
-                title: "Instant Releases",
-                desc: "Follow your favorite creators and get instant push notifications the second a chapter drops.",
-                icon: Bell,
-              },
-            ].map((prop, i) => {
-              const Icon = prop.icon;
-              return (
-                <div
-                  key={i}
-                  className="glass-card p-8 hover-lift rounded-[4px] group"
-                >
-                  <div className="mb-5 text-neutral-400 group-hover:text-purple-400 group-hover:scale-110 transition-all duration-300 w-fit">
-                    <Icon className="h-6 w-6 stroke-[1.5]" />
-                  </div>
-                  <h3 className="text-sm font-bold uppercase tracking-[0.04em] text-white mb-2 group-hover:text-purple-300 transition-colors">
-                    {prop.title}
-                  </h3>
-                  <p className="text-xs text-muted-foreground leading-relaxed font-light">{prop.desc}</p>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      {/* ─── Trust, Legal & Compliance Section ─── */}
-      <section className="py-24 border-b border-border/20 relative">
-        <div className="container mx-auto px-4 sm:px-6 md:px-8 lg:px-12 xl:px-16">
-          <div className="grid gap-12 lg:grid-cols-2 items-center">
-            <div>
-              <div className="eyebrow mb-3 tracking-[0.1em] text-emerald-400 font-medium">
-                <ShieldCheck className="inline h-4.5 w-4.5 mr-1.5 align-text-bottom stroke-[1.5]" /> Trust & Security
+                <span>Manhwa, Manga, Manhua &amp; Novels</span>
               </div>
-              <h2 className="text-3xl font-bold tracking-[0.04em] text-white uppercase leading-tight">
-                A Legitimate, Law-Abiding Reading Community
-              </h2>
-              <p className="mt-4 text-sm text-muted-foreground leading-relaxed font-light">
-                {TEMPLATE_CONFIG.siteName} is committed to respecting legal boundaries and protecting user privacy. If you have copyright concerns, please visit our DMCA registry page.
+
+              <h1
+                className="text-3xl sm:text-5xl lg:text-[54px] font-bold tracking-tight text-foreground leading-[1.08]"
+                style={{ fontFamily: "var(--font-novel-lora), Georgia, serif" }}
+              >
+                High-resolution chapters, curated themes &amp; a living reader archive
+              </h1>
+
+              <p className="text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed max-w-xl">
+                Read vertical manhwa, manhua, manga, and light novels with instant chapter navigation, cloud-synced bookmarks and reading progress, 18 WCAG-verified color themes, and collectible profile decorations.
               </p>
 
-              <div className="mt-10 space-y-6">
+              <div className="pt-1 flex flex-wrap items-center gap-3">
+                <Link
+                  href="/home"
+                  data-christmas-cta="true"
+                  className="christmas-special-btn inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-primary px-6 py-2.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-95"
+                >
+                  <BookOpen className="h-4 w-4" />
+                  <span>Open Reader Home</span>
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+
+                <Link
+                  href="/browse"
+                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-5 py-2.5 text-sm font-semibold text-foreground hover:bg-[var(--surface-2)] transition-colors"
+                >
+                  <span>Browse Full Catalog</span>
+                </Link>
+
+                <Link
+                  href="/leaderboard"
+                  className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-4 py-2.5 text-sm font-medium text-[var(--text-secondary)] hover:text-foreground hover:bg-[var(--surface-2)] transition-colors"
+                >
+                  <Trophy className="h-4 w-4 text-[var(--accent-text)]" />
+                  <span>Leaderboards</span>
+                </Link>
+              </div>
+
+              {/* Real Database Counts (Zero Fabricated Numbers) */}
+              <dl className="pt-3 grid grid-cols-2 sm:grid-cols-4 gap-3">
                 {[
                   {
-                    title: "Active Compliance (DMCA)",
-                    desc: "We enforce a fast-response copyright takedown policy. Rights holders can request safe removal at any time.",
-                    icon: Scale,
+                    label: "Curated Series",
+                    value: stats.series.toLocaleString(),
+                    href: "/browse",
                   },
                   {
-                    title: "Secure Reader Accounts",
-                    desc: "Secure login system with no invasive trackers or background cookies harvesting your data.",
-                    icon: Lock,
+                    label: "Published Chapters",
+                    value: stats.chapters.toLocaleString(),
+                    href: "/home",
                   },
                   {
-                    title: "Support Creators First",
-                    desc: "We route readers back to official sources and share platform traffic with verified artists.",
-                    icon: Heart,
+                    label: "Indexed Genres",
+                    value: stats.genres.toLocaleString(),
+                    href: "/tags",
                   },
-                ].map((item, idx) => {
-                  const ItemIcon = item.icon;
-                  return (
-                    <div key={idx} className="flex gap-4 group">
-                      <div className="grid h-10 w-10 shrink-0 place-items-center rounded bg-surface-1 border border-border/40 text-neutral-400 group-hover:text-purple-300 transition-colors">
-                        <ItemIcon className="h-5 w-5 stroke-[1.5]" />
-                      </div>
-                      <div>
-                        <h4 className="text-sm font-bold uppercase tracking-[0.02em] text-white group-hover:text-purple-200 transition-colors">{item.title}</h4>
-                        <p className="mt-1 text-xs text-muted-foreground leading-relaxed font-light">
-                          {item.desc}
+                  {
+                    label: "Profile Collectibles",
+                    value: stats.cosmetics.toLocaleString(),
+                    href: "/collections",
+                  },
+                ].map((metric) => (
+                  <Link
+                    key={metric.label}
+                    href={metric.href}
+                    className="rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-3.5 py-3 hover:bg-[var(--surface-2)] transition-colors"
+                  >
+                    <dd className="font-mono text-xl sm:text-2xl font-bold tabular-nums text-foreground">
+                      {metric.value}
+                    </dd>
+                    <dt className="text-[11px] text-[var(--muted-foreground)] mt-0.5">
+                      {metric.label}
+                    </dt>
+                  </Link>
+                ))}
+              </dl>
+            </div>
+
+            {/* Right 4-Cover Live Archive Mosaic */}
+            <div className="lg:col-span-5">
+              {heroCovers.length > 0 ? (
+                <div className="grid grid-cols-2 gap-3 sm:gap-3.5">
+                  {heroCovers.map((item, idx) => (
+                    <Link
+                      key={item.id}
+                      href={`/title/${item.slug}`}
+                      className={`series-christmas-card group relative overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface-1)] aspect-[2/3] ${
+                        idx % 2 === 1 ? "sm:translate-y-4" : ""
+                      }`}
+                    >
+                      <img
+                        src={item.cover_url!}
+                        alt={item.title}
+                        width={320}
+                        height={480}
+                        decoding="async"
+                        fetchPriority={idx === 0 ? "high" : "low"}
+                        loading={idx < 2 ? "eager" : "lazy"}
+                        referrerPolicy="no-referrer"
+                        className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03]"
+                      />
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent p-3 pt-10"
+                      >
+                        <span className="inline-block rounded bg-black/70 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-white">
+                          {item.type}
+                        </span>
+                        <p className="mt-1 line-clamp-1 text-xs font-semibold text-white">
+                          {item.title}
                         </p>
                       </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="relative max-w-md mx-auto lg:max-w-none w-full">
-              <div className="glass-card p-8 rounded-[4px] hover-lift">
-                <Badge variant="outline" className="border-emerald-500/40 text-emerald-400 bg-emerald-950/30 mb-5 text-3xs font-bold uppercase tracking-widest py-0.5 px-2.5 backdrop-blur-md">
-                  Safe Browsing Certified
-                </Badge>
-                <h3 className="text-xl font-bold uppercase tracking-[0.02em] text-white">Creator-First Ecosystem</h3>
-                <p className="mt-4 text-xs text-muted-foreground leading-relaxed font-light">
-                  We believe that the future of scanlation lies in legal partnership. If you are an artist, translator, or writer looking to publish your story, {TEMPLATE_CONFIG.siteName} provides the tools, traffic, and community to launch your career.
-                </p>
-                <div className="mt-8 flex flex-wrap gap-4">
-                  <Link href="/about">
-                    <span className="btn-ghost-pill cursor-pointer py-2 px-4 text-xs transition-all">
-                      Policy Details
-                    </span>
-                  </Link>
-                  <Link href="/contact">
-                    <span className="btn-solid-pill cursor-pointer py-2 px-4 text-xs hover:scale-[1.02] transition-all">
-                      Submit Your Work
-                    </span>
+                    </Link>
+                  ))}
+                </div>
+              ) : (
+                <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] p-8 text-center space-y-3">
+                  <BookOpen className="h-8 w-8 mx-auto text-[var(--accent-text)]" />
+                  <p className="text-sm font-semibold text-foreground">
+                    Catalog ready to explore
+                  </p>
+                  <Link
+                    href="/browse"
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent-text)] hover:underline"
+                  >
+                    Open Catalog <ArrowRight className="h-3.5 w-3.5" />
                   </Link>
                 </div>
+              )}
+            </div>
+          </div>
+
+          {/* Live Winter Solstice & New Year 2027 Countdown + Preview Strip */}
+          <LandingNewYearStrip />
+        </div>
+      </section>
+
+      {/* ─── 2. Latest Chapter Releases (Direct 1-Click Reading) ─── */}
+      {latestChapters.length > 0 && (
+        <section
+          className="border-b border-[var(--border)] py-12 sm:py-16"
+          style={{ contentVisibility: "auto", containIntrinsicSize: "auto 420px" }}
+        >
+          <div className="container mx-auto max-w-6xl px-4 sm:px-6 lg:px-10 space-y-6">
+            <div className="flex items-end justify-between gap-4">
+              <div>
+                <h2
+                  className="text-xl sm:text-2xl font-bold text-foreground"
+                  style={{ fontFamily: "var(--font-novel-lora), Georgia, serif" }}
+                >
+                  Latest Chapter Releases
+                </h2>
+                <p className="text-xs sm:text-sm text-[var(--muted-foreground)] mt-0.5">
+                  Jump directly into the newest published chapters in the archive.
+                </p>
               </div>
+              <Link
+                href="/home"
+                className="inline-flex items-center gap-1 text-xs sm:text-sm font-semibold text-[var(--accent-text)] hover:underline shrink-0"
+              >
+                <span>All Updates</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+              {latestChapters.map((ch) => {
+                const s = ch.series!;
+                const cleanSlug = getCleanChapterSlug(ch);
+                return (
+                  <Link
+                    key={ch.id}
+                    href={`/title/${s.slug}/${cleanSlug}`}
+                    className="series-christmas-card group flex items-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] p-2.5 hover:bg-[var(--surface-2)] transition-colors"
+                  >
+                    <div className="h-16 w-12 shrink-0 overflow-hidden rounded-lg bg-[var(--surface-2)]">
+                      {s.cover_url ? (
+                        <img
+                          src={s.cover_url}
+                          alt={s.title}
+                          width={96}
+                          height={128}
+                          loading="lazy"
+                          decoding="async"
+                          referrerPolicy="no-referrer"
+                          className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
+                        />
+                      ) : null}
+                    </div>
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <p className="truncate text-xs font-semibold text-foreground group-hover:text-[var(--accent-text)] transition-colors">
+                        {s.title}
+                      </p>
+                      <div className="flex items-center gap-1.5 text-xs font-mono font-semibold text-[var(--text-secondary)]">
+                        <span>Chapter {ch.chapter_number}</span>
+                      </div>
+                      <div className="flex items-center gap-1 text-[11px] text-[var(--muted-foreground)]">
+                        <Clock className="h-3 w-3 shrink-0" />
+                        <span className="truncate">{formatTimeAgo(ch.created_at)}</span>
+                      </div>
+                    </div>
+                  </Link>
+                );
+              })}
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
-      {/* ─── SEO content section (keyword-rich, readable copy) ─── */}
-      <section className="py-24 bg-surface-1/40 border-b border-border/20">
-        <div className="container mx-auto max-w-5xl px-4 sm:px-6 md:px-8">
-          <h2 className="text-3xl font-bold tracking-[0.04em] text-white uppercase leading-tight text-center">
-            Read Manga, Manhwa &amp; Manhua Online — Free Forever
-          </h2>
-          <p className="mt-4 text-sm text-muted-foreground leading-relaxed font-light text-center max-w-3xl mx-auto">
-            {TEMPLATE_CONFIG.siteName} is a modern online manga platform where you can read manhwa, manhua, manga,
-            and web novels online in high quality. Browse manga by tag or explore series by
-            genre — from cultivation and martial arts to romance, isekai, and slice of life —
-            and stay caught up with the latest manga updates the moment chapters drop.
-          </p>
-          <div className="mt-10 grid gap-8 md:grid-cols-3 text-sm leading-relaxed">
-            <div>
-              <h3 className="text-xs font-bold uppercase tracking-[0.08em] text-white mb-2">
-                Top rated &amp; trending series
-              </h3>
-              <p className="text-muted-foreground font-light">
-                Our manga series ranking tables surface the top rated manga and the most
-                popular manhwa each week, while trending lists highlight new manhwa chapters
-                readers are binging right now.
-              </p>
+      {/* ─── 3. Featured Series in the Catalog ─── */}
+      {series.length > 0 && (
+        <section
+          className="border-b border-[var(--border)] py-12 sm:py-16"
+          style={{ contentVisibility: "auto", containIntrinsicSize: "auto 520px" }}
+        >
+          <div className="container mx-auto max-w-6xl px-4 sm:px-6 lg:px-10 space-y-6">
+            <div className="flex items-end justify-between gap-4">
+              <div>
+                <h2
+                  className="text-xl sm:text-2xl font-bold text-foreground"
+                  style={{ fontFamily: "var(--font-novel-lora), Georgia, serif" }}
+                >
+                  Popular in the Archive
+                </h2>
+                <p className="text-xs sm:text-sm text-[var(--muted-foreground)] mt-0.5">
+                  Most-read manhwa, manhua, and manga series synced live from our catalog.
+                </p>
+              </div>
+              <Link
+                href="/rankings"
+                className="inline-flex items-center gap-1 text-xs sm:text-sm font-semibold text-[var(--accent-text)] hover:underline shrink-0"
+              >
+                <span>View Rankings</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
             </div>
-            <div>
-              <h3 className="text-xs font-bold uppercase tracking-[0.08em] text-white mb-2">
-                A reader built for true fans
-              </h3>
-              <p className="text-muted-foreground font-light">
-                A fast, high quality manga reader experience: HD scans, seamless vertical
-                scrolling, light novels online with customizable typography, and a clean
-                reading view with zero intrusive ads.
-              </p>
-            </div>
-            <div>
-              <h3 className="text-xs font-bold uppercase tracking-[0.08em] text-white mb-2">
-                Track every chapter
-              </h3>
-              <p className="text-muted-foreground font-light">
-                Your built-in manga reading tracker keeps bookmarks, reading history, and
-                daily streaks in sync — earn XP, collect badges, and level up as you read,
-                all for free.
-              </p>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3.5">
+              {series.map((item) => {
+                const rating = item.rating_average ? Number(item.rating_average) : 0;
+                return (
+                  <Link
+                    key={item.id}
+                    href={`/title/${item.slug}`}
+                    className="series-christmas-card group flex flex-col rounded-xl overflow-hidden border border-[var(--border)] bg-[var(--surface-1)] transition-transform duration-200 hover:-translate-y-0.5"
+                  >
+                    <div className="relative aspect-[2/3] overflow-hidden bg-[var(--surface-2)]">
+                      {item.cover_url ? (
+                        <img
+                          src={item.cover_url}
+                          alt={item.title}
+                          width={240}
+                          height={360}
+                          loading="lazy"
+                          decoding="async"
+                          referrerPolicy="no-referrer"
+                          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                        />
+                      ) : null}
+                      <span className="absolute left-1.5 top-1.5 rounded bg-black/75 px-1.5 py-0.5 text-[9px] font-semibold uppercase text-white">
+                        {item.type}
+                      </span>
+                      {rating > 0 && (
+                        <span className="absolute right-1.5 bottom-1.5 inline-flex items-center gap-0.5 rounded bg-black/80 px-1.5 py-0.5 text-[10px] font-mono font-semibold text-white">
+                          <Star className="h-2.5 w-2.5 fill-amber-400 text-amber-400" />
+                          {rating.toFixed(1)}
+                        </span>
+                      )}
+                    </div>
+                    <div className="p-2.5">
+                      <h3 className="line-clamp-2 text-xs font-semibold leading-snug text-foreground group-hover:text-[var(--accent-text)] transition-colors min-h-[2rem]">
+                        {item.title}
+                      </h3>
+                      <p className="mt-1 text-[11px] font-mono text-[var(--muted-foreground)]">
+                        {item.chapter_count ? `${item.chapter_count} Chs` : item.status}
+                      </p>
+                    </div>
+                  </Link>
+                );
+              })}
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
-      {/* ─── FAQ Section (with structured-data-friendly markup) ─── */}
-      <section className="py-24">
-        <div className="container mx-auto max-w-4xl px-6">
-          <div className="text-center mb-16">
-            <h2 className="text-3xl font-bold tracking-[0.04em] text-white uppercase leading-none">
-              Frequently Asked Questions
+      {/* ─── 4. Authentic Platform Features (What Actually Powers MommyScans) ─── */}
+      <section
+        className="border-b border-[var(--border)] py-12 sm:py-16"
+        style={{ contentVisibility: "auto", containIntrinsicSize: "auto 380px" }}
+      >
+        <div className="container mx-auto max-w-6xl px-4 sm:px-6 lg:px-10 space-y-6">
+          <div>
+            <h2
+              className="text-xl sm:text-2xl font-bold text-foreground"
+              style={{ fontFamily: "var(--font-novel-lora), Georgia, serif" }}
+            >
+              Built for Everyday Readers
             </h2>
-            <p className="mt-3 text-sm text-muted-foreground font-light">
-              Have questions about {TEMPLATE_CONFIG.siteName}? We have answers.
+            <p className="text-xs sm:text-sm text-[var(--muted-foreground)] mt-0.5">
+              Every tool on {TEMPLATE_CONFIG.siteName} is synced to your account across desktop and mobile.
             </p>
           </div>
 
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {[
+              {
+                icon: BookOpen,
+                title: "Zero-Shift Chapter Reader",
+                desc: "Vertical webtoon and paginated modes with pre-reserved panel dimensions, independent canvas colors, and chapter Moment capture.",
+                href: "/home",
+                cta: "Start Reading",
+              },
+              {
+                icon: Palette,
+                title: "18 Curated Color Themes",
+                desc: "Switch instantly between Obsidian, Midnight OLED, Paper Light, Manga Sepia, Catppuccin, Nord, Tokyo Night, and Christmas editions.",
+                href: "/settings?tab=appearance",
+                cta: "Customize Theme",
+              },
+              {
+                icon: Sparkles,
+                title: "Profile Studio & Collectibles",
+                desc: "Equip hand-crafted vector avatar halos, profile frames, 24K metallic nameplates, titles, and earned reading badges.",
+                href: "/collections",
+                cta: "Explore Gallery",
+              },
+              {
+                icon: Crown,
+                title: "Leaderboards & VIP Perks",
+                desc: "Climb verified reader and completionist leaderboards, join seasonal events, or unlock Supporter, Empress, and Royal Founder sets.",
+                href: "/leaderboard",
+                cta: "View Standings",
+              },
+            ].map((feat) => {
+              const Icon = feat.icon;
+              return (
+                <Link
+                  key={feat.title}
+                  href={feat.href}
+                  className="editorial-card group flex flex-col justify-between rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] p-5 hover:bg-[var(--surface-2)] transition-colors space-y-4"
+                >
+                  <div className="space-y-2.5">
+                    <div className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--surface-2)] text-[var(--accent-text)]">
+                      <Icon className="h-4.5 w-4.5" />
+                    </div>
+                    <h3 className="text-sm font-bold text-foreground">{feat.title}</h3>
+                    <p className="text-xs text-[var(--muted-foreground)] leading-relaxed">
+                      {feat.desc}
+                    </p>
+                  </div>
+                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--accent-text)] group-hover:underline">
+                    <span>{feat.cta}</span>
+                    <ArrowRight className="h-3 w-3" />
+                  </span>
+                </Link>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* ─── 5. FAQ Section ─── */}
+      <section
+        className="py-12 sm:py-16"
+        style={{ contentVisibility: "auto", containIntrinsicSize: "auto 480px" }}
+      >
+        <div className="container mx-auto max-w-4xl px-4 sm:px-6">
+          <div className="mb-10 text-center">
+            <h2
+              className="text-xl sm:text-2xl font-bold text-foreground"
+              style={{ fontFamily: "var(--font-novel-lora), Georgia, serif" }}
+            >
+              Frequently Asked Questions
+            </h2>
+            <p className="mt-1.5 text-xs sm:text-sm text-[var(--muted-foreground)]">
+              Common questions about reading, accounts, and creator policies on{" "}
+              {TEMPLATE_CONFIG.siteName}.
+            </p>
+          </div>
           <LandingFaq />
         </div>
       </section>

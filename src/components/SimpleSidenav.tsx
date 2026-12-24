@@ -95,6 +95,7 @@ export function SimpleSidenav() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [catalogExpanded, setCatalogExpanded] = useState(true);
   const [communityExpanded, setCommunityExpanded] = useState(false);
+  const [communityMenuOpen, setCommunityMenuOpen] = useState(false);
   const [quickMenuOpen, setQuickMenuOpen] = useState(false);
   const [themePopoverOpen, setThemePopoverOpen] = useState(false);
   const [notifPopoverOpen, setNotifPopoverOpen] = useState(false);
@@ -106,6 +107,7 @@ export function SimpleSidenav() {
   const [avatarShape, setAvatarShape] = useState<AvatarShape>("rounded");
   const themePopoverRef = useRef<HTMLDivElement | null>(null);
   const notifPopoverRef = useRef<HTMLDivElement | null>(null);
+  const communityPopoverRef = useRef<HTMLDivElement | null>(null);
   const notifState = useSidenavNotifications();
   const { unreadCount } = notifState;
 
@@ -154,6 +156,7 @@ export function SimpleSidenav() {
       }
       if (e.key === "Escape") {
         setQuickMenuOpen(false);
+        setCommunityMenuOpen(false);
         setThemePopoverOpen(false);
         setNotifPopoverOpen(false);
         setMobileOpen(false);
@@ -166,6 +169,7 @@ export function SimpleSidenav() {
   useEffect(() => {
     setMobileOpen(false);
     setQuickMenuOpen(false);
+    setCommunityMenuOpen(false);
   }, [pathname]);
 
   // Lock the page behind the mobile drawer so touch/wheel scrolling only
@@ -207,6 +211,20 @@ export function SimpleSidenav() {
     return () => document.removeEventListener("mousedown", onMouseDown);
   }, [notifPopoverOpen]);
 
+  useEffect(() => {
+    if (!communityMenuOpen) return;
+    const onMouseDown = (e: MouseEvent) => {
+      if (
+        communityPopoverRef.current &&
+        !communityPopoverRef.current.contains(e.target as Node)
+      ) {
+        setCommunityMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onMouseDown);
+    return () => document.removeEventListener("mousedown", onMouseDown);
+  }, [communityMenuOpen]);
+
   const toggleCollapsed = () => {
     setCollapsed((prev) => {
       const next = !prev;
@@ -216,6 +234,7 @@ export function SimpleSidenav() {
         // Storage unavailable
       }
       setQuickMenuOpen(false);
+      setCommunityMenuOpen(false);
       return next;
     });
   };
@@ -346,6 +365,11 @@ export function SimpleSidenav() {
             label: "Rankings",
             href: "/rankings",
             icon: isChristmasNav ? FestiveAchievementIcon : Trophy,
+          },
+          {
+            label: "Leaderboard",
+            href: "/leaderboard",
+            icon: isChristmasNav ? FestiveShopCrownIcon : Crown,
           },
           {
             label: "Winter Event",
@@ -511,15 +535,25 @@ export function SimpleSidenav() {
           )}
         </div>
 
-        {/* Community Group */}
-        <div>
+        {/* Community Group (works both expanded inline AND minimized via floating pop-out menu) */}
+        <div ref={communityPopoverRef} className="relative">
           <button
             type="button"
-            onClick={() => (isSlim ? router.push("/leaderboard") : setCommunityExpanded((v) => !v))}
+            onClick={() => {
+              if (isSlim) {
+                setQuickMenuOpen(false);
+                setThemePopoverOpen(false);
+                setNotifPopoverOpen(false);
+                setCommunityMenuOpen((v) => !v);
+              } else {
+                setCommunityExpanded((v) => !v);
+              }
+            }}
+            aria-expanded={isSlim ? communityMenuOpen : communityExpanded}
             className={cn(
               "group relative flex w-full items-center rounded-lg transition-colors cursor-pointer",
               isSlim ? "mx-auto h-10 w-10 justify-center" : "gap-2.5 px-2.5 py-2 text-[13px] font-medium",
-              communityExpanded && !isSlim
+              (isSlim ? communityMenuOpen : communityExpanded)
                 ? "bg-[var(--surface-2)] text-white"
                 : "text-neutral-400 hover:bg-[var(--surface-1)] hover:text-white"
             )}
@@ -539,11 +573,43 @@ export function SimpleSidenav() {
             {renderRailTooltip("Community", isSlim)}
           </button>
 
+          {/* Floating Community Pop-Out Menu when sidebar is minimized/shrunk */}
+          {isSlim && communityMenuOpen && (
+            <div className="absolute left-full top-0 ml-2.5 z-50 w-52 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] p-1.5 shadow-2xl space-y-0.5">
+              <div className="px-2.5 py-1 text-[10px] font-mono font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
+                Community
+              </div>
+              {[
+                { label: "Leaderboards", href: "/leaderboard" },
+                { label: "Winter & 2027 Event", href: "/christmas" },
+                { label: "Seasonal Collections", href: "/collections" },
+                { label: "VIP Membership", href: "/vip" },
+                { label: "For You", href: "/recommendations" },
+                { label: "Articles & Guides", href: "/articles" },
+              ].map((sub) => (
+                <Link
+                  key={sub.href}
+                  href={sub.href}
+                  onClick={() => setCommunityMenuOpen(false)}
+                  className={cn(
+                    "flex items-center justify-between rounded-lg px-2.5 py-2 text-xs font-medium transition-colors",
+                    isActive(sub.href)
+                      ? "bg-[var(--surface-2)] text-foreground font-semibold"
+                      : "text-[var(--text-secondary)] hover:bg-[var(--surface-2)] hover:text-foreground"
+                  )}
+                >
+                  <span className="truncate">{sub.label}</span>
+                </Link>
+              ))}
+            </div>
+          )}
+
           {!isSlim && communityExpanded && (
             <div className="mt-1 space-y-0.5 pl-9 pr-1">
               {[
                 { label: "Leaderboards", href: "/leaderboard" },
-                { label:"Seasonal collections",href:"/collections" },
+                { label: "Winter & 2027 Event", href: "/christmas" },
+                { label: "Seasonal Collections", href: "/collections" },
                 { label: "For You", href: "/recommendations" },
                 { label: "Articles", href: "/articles" },
               ].map((sub) => (

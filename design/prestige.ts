@@ -68,6 +68,8 @@ const cuts: Record<string, string> = {
     "M-12-1H12V26L35 13L22 36L0 42L-22 36L-35 13L-12 26ZM0-6Q-19-14 4-44Q3-29 11-24Q17-12 0-6Z",
   YuleCrown:
     "M0-45L9-23L27-35L21-10L41-19L30 12H-30L-41-19L-21-10L-27-35L-9-23ZM-32 18H32L26 28Q0 23-26 28ZM0 31L12 39L0 45L-12 39Z",
+  SolsticeClock:
+    "M0-44A44 44 0 1 0 .1-44ZM0-36A36 36 0 1 1-.1-36ZM0-34V2L16-12L4 4H-4V-34ZM0-44L6-30L0-22L-6-30ZM38 0L26 5L20 0L26-5ZM-38 0L-26 5L-20 0L-26-5ZM0 38L5 26L0 20L-5 26Z",
 };
 const dir = "public/cosmetics/svg/";
 const metal = "url(#alloy)",
@@ -189,6 +191,7 @@ for (const [n, e] of editions.entries()) {
       Holly: "M-4 4Q-15-5-15-16Q-26-9-31-18Q-37-13-49-18Q-40-7-47-2Q-31-3-34 8Q-22 2-20 13Z",
       Candle: "M-7 7L-24-11L-25-6L-36-20L-35-13L-48-7L-40-7L-53 1L-36 0L-45 6L-29 3L-24 11Z",
       YuleCrown: "M-5 3Q-18-16-36-20L-26-8Q-41-11-52-3Q-36 4-24 1Q-34 9-44 13Q-22 15-5 3Z",
+      SolsticeClock: "M-6 2L-24-16L-20-5L-46-18L-34-4L-50 2L-32 5L-40 15L-21 8Z",
       Dragon: "M-7 4Q-52-33-34 0Q-58-6-48-23L-38-16L-44-26L-21-18Z",
       Aurora: "M-7 4C-31-40-29 20-52-8C-35 31-24-24-7 4Z",
       Lotus: "M-5 6Q-17-18-31-17Q-32-5-19 1Q-32-10-47-2Q-26 13-5 6Z",
@@ -279,7 +282,7 @@ for (const [n, e] of editions.entries()) {
     const foot = at(0, 37, 0.25, face);
     const top = at(0, -36, high ? 0.235 : 0.15, face);
     const angle = royal
-      ? [0, 38, -32, 18, 45, -12, 0, 33, 0, -18, 28, 0, 43, -32, 6, 0][n - 30]
+      ? [0, 38, -32, 18, 45, -12, 0, 33, 0, -18, 28, 0, 43, -32, 6, 0, 24][n - 30]
       : [-34, 0, 35][n % 3];
     const halo =
       ring +
@@ -358,7 +361,7 @@ seed +=
         ")",
     )
     .join(",\n") +
-  "\non conflict(slug) where slug is not null do nothing;\nupdate public.achievements set is_active=false where slug in ('quest-holly-gold','quest-midnight-noel','quest-christmas-sovereign') and rule_version=3;\ncommit;\n";
+  "\non conflict(slug) where slug is not null do nothing;\nupdate public.achievements set is_active=false where slug in ('quest-holly-gold','quest-midnight-noel','quest-christmas-sovereign','quest-first-dawn-2027') and rule_version=3;\ncommit;\n";
 writeFileSync("supabase/prestige-seed.sql", seed);
 writeFileSync(
   "docs/prestige/inventory.csv",

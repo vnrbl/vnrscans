@@ -42,6 +42,7 @@ interface WinterMissionItem {
 interface WinterCollectionSummary {
   edition: string;
   name: string;
+  season?: string;
   tagline: string;
   questActive: boolean;
   rules: { eventChapters?: number; eventDays?: number } | null;
@@ -68,7 +69,14 @@ interface WinterEventResponse {
     starts: string | null;
     ends: string | null;
   };
+  newYearEvent?: {
+    id: string;
+    enabled: boolean;
+    starts: string | null;
+    ends: string | null;
+  };
   authenticated: boolean;
+  isAdmin?: boolean;
   viewerDisplayName: string | null;
   progress: {
     winterChapters: number;
@@ -349,6 +357,39 @@ export function WinterEventClient() {
   }, [data?.event, syncedNow]);
 
   const countdown = formatRemaining(eventTiming.remainingMs);
+
+  const newYearTiming = useMemo(() => {
+    // Midnight Jan 1, 2027 in reader's local timezone (plus DB new_year window end)
+    const localNewYearMidnight = new Date(2027, 0, 1, 0, 0, 0, 0).getTime();
+    const dbEndMs = data?.newYearEvent?.ends
+      ? Date.parse(data.newYearEvent.ends)
+      : Date.parse("2027-01-21T23:59:59Z");
+
+    const fmt = new Intl.DateTimeFormat(undefined, {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+      timeZoneName: "short",
+    });
+
+    if (syncedNow < localNewYearMidnight) {
+      return {
+        phase: "countdown" as const,
+        remainingMs: localNewYearMidnight - syncedNow,
+        label: fmt.format(new Date(localNewYearMidnight)),
+      };
+    }
+    return {
+      phase: "live" as const,
+      remainingMs: Math.max(0, dbEndMs - syncedNow),
+      label: fmt.format(new Date(dbEndMs)),
+    };
+  }, [data?.newYearEvent, syncedNow]);
+
+  const nyCountdown = formatRemaining(newYearTiming.remainingMs);
+  const firstDawnCollection = data?.collections.find((c) => c.edition === "first-dawn-2027");
 
   const claimedSlugs = useMemo(() => {
     const s = new Set<string>();
@@ -683,6 +724,130 @@ export function WinterEventClient() {
         </div>
       </section>
 
+      {/* ─── 1B. New Year 2027 Countdown & First Dawn Collection Preview ─── */}
+      <section
+        id="new-year-2027"
+        className="rounded-2xl p-5 sm:p-7"
+        style={{
+          background: isIvory
+            ? "linear-gradient(135deg, #F6EFE0 0%, #EAE0CC 100%)"
+            : "linear-gradient(135deg, #0D1B2E 0%, #0E2820 100%)",
+          border: isIvory
+            ? "1px solid rgba(16, 60, 47, 0.10)"
+            : "1px solid rgba(243, 207, 122, 0.12)",
+        }}
+      >
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+          <div className="lg:col-span-7 space-y-3.5">
+            <div className="inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-medium"
+              style={{
+                backgroundColor: isIvory ? "rgba(27, 53, 86, 0.10)" : "rgba(243, 207, 122, 0.14)",
+                color: isIvory ? "#1B3556" : "#F3CF7A",
+              }}
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              <span>
+                {newYearTiming.phase === "countdown"
+                  ? "Upcoming Drop · New Year 2027 Preview"
+                  : "New Year 2027 Celebration Live"}
+              </span>
+            </div>
+
+            <h2
+              className="text-xl sm:text-2xl md:text-3xl font-bold text-foreground leading-tight"
+              style={{ fontFamily: "var(--font-novel-lora), Georgia, serif" }}
+            >
+              Countdown to New Year 2027 — First Dawn Collection
+            </h2>
+
+            <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed max-w-xl">
+              Preview the upcoming 8-piece{" "}
+              <strong className="text-foreground font-semibold">First Dawn 2027</strong>{" "}
+              astronomical clockwork &amp; champagne-gold fireworks set arriving at midnight on January 1, 2027.
+            </p>
+
+            <div className="flex flex-wrap items-center gap-2.5 pt-1">
+              {[
+                { v: nyCountdown.days, label: "Days" },
+                { v: nyCountdown.hours, label: "Hours" },
+                { v: nyCountdown.minutes, label: "Min" },
+                { v: nyCountdown.seconds, label: "Sec" },
+              ].map((u) => (
+                <div
+                  key={u.label}
+                  className="min-w-[64px] rounded-xl px-3 py-2 text-center"
+                  style={{
+                    backgroundColor: isIvory ? "#FCF8EF" : "rgba(11, 24, 38, 0.72)",
+                    border: isIvory
+                      ? "1px solid rgba(27, 53, 86, 0.12)"
+                      : "1px solid rgba(243, 207, 122, 0.14)",
+                  }}
+                >
+                  <div className="font-mono text-lg sm:text-xl font-bold tabular-nums text-foreground">
+                    {String(u.v).padStart(2, "0")}
+                  </div>
+                  <div className="text-[10px] uppercase tracking-wider text-[var(--muted-foreground)]">
+                    {u.label}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <p className="text-xs text-[var(--muted-foreground)]">
+              {newYearTiming.phase === "countdown"
+                ? "Midnight drop: "
+                : "New Year window closes: "}
+              <span className="font-medium text-foreground">{newYearTiming.label}</span>
+              {firstDawnCollection?.rules
+                ? ` · Goal: ${firstDawnCollection.rules.eventChapters ?? 50} chapters across ${firstDawnCollection.rules.eventDays ?? 7} days`
+                : ""}
+            </p>
+
+            <div className="pt-1 flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                data-christmas-cta="true"
+                onClick={() => {
+                  setSelectedEdition("first-dawn-2027");
+                  document
+                    .getElementById("seasonal-collections-gallery")
+                    ?.scrollIntoView({ behavior: "smooth", block: "center" });
+                }}
+                className="christmas-special-btn inline-flex items-center gap-2 rounded-lg bg-[#1B3556] px-4 py-2 text-xs font-semibold text-[#F7F0E2] hover:bg-[#23446E] cursor-pointer"
+              >
+                <Sparkles className="h-3.5 w-3.5 text-[#F3CF7A]" />
+                Inspect All 8 New Year Pieces
+              </button>
+              <Link
+                href="/collections#first-dawn-2027"
+                data-no-snow=""
+                className="inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold text-foreground hover:bg-black/10 transition-colors"
+                style={{ border: "1px solid rgba(243, 207, 122, 0.18)" }}
+              >
+                Open in Collector’s Gallery →
+              </Link>
+            </div>
+          </div>
+
+          {/* Live New Year 2027 ProfileCover Preview */}
+          <div className="lg:col-span-5 flex flex-col items-center gap-2">
+            <ProfileCover
+              mode={isIvory ? "light" : "dark"}
+              outfit={collectionOutfit("First Dawn 2027")}
+              displayName={data?.viewerDisplayName || "MommyScans"}
+              username={
+                data?.viewerDisplayName
+                  ? data.viewerDisplayName.toLowerCase().replace(/\s+/g, "")
+                  : "2027"
+              }
+            />
+            <span className="text-[11px] font-mono text-[var(--muted-foreground)]">
+              Live New Year 2027 Outfit Preview · First Dawn 2027
+            </span>
+          </div>
+        </div>
+      </section>
+
       {/* ─── 2. Daily & Seasonal Advent Gift-Box Missions (100% DB Verified) ─── */}
       <section className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
@@ -783,7 +948,11 @@ export function WinterEventClient() {
                       className="christmas-special-btn inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#A52639] py-2 text-xs font-semibold text-[#F7F0E2] hover:bg-[#B82B40] cursor-pointer disabled:opacity-60"
                     >
                       <Gift className="h-3.5 w-3.5" />
-                      {claimingSlug === m.slug ? "Unwrapping…" : "Unwrap Gift & Claim"}
+                      {claimingSlug === m.slug
+                        ? "Unwrapping…"
+                        : m.slug === "easter-egg-bell"
+                          ? "Ring Golden Bell & Claim"
+                          : "Unwrap Gift & Claim"}
                     </button>
                   ) : (
                     <div className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg py-2 text-xs text-[var(--muted-foreground)] bg-black/15">
@@ -802,18 +971,18 @@ export function WinterEventClient() {
         </div>
       </section>
 
-      {/* ─── 3. Exclusive Christmas Collections Gallery & Locked Preview ─── */}
-      <section className="space-y-4">
+      {/* ─── 3. Exclusive Christmas & New Year Collections Gallery & Locked Preview ─── */}
+      <section id="seasonal-collections-gallery" className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
           <div>
             <h2
               className="text-xl sm:text-2xl font-bold text-foreground"
               style={{ fontFamily: "var(--font-novel-lora), Georgia, serif" }}
             >
-              Exclusive Winter Cosmetic Collections
+              Exclusive Winter &amp; New Year Cosmetic Collections
             </h2>
             <p className="text-xs text-[var(--muted-foreground)] mt-0.5">
-              Preview all four 8-piece winter sets on a live profile card before equipping them in Profile Studio.
+              Preview all five 8-piece seasonal sets (including First Dawn 2027) on a live profile card.
             </p>
           </div>
           <Link

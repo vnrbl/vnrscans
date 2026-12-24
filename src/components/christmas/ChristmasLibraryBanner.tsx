@@ -414,7 +414,7 @@ export function ChristmasLibraryBanner() {
             </Link>
 
             <Link
-              href="/collections#winter-wish"
+              href="/christmas#new-year-2027"
               data-no-snow=""
               className="inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2.5 text-xs font-semibold transition-colors"
               style={{
@@ -423,7 +423,7 @@ export function ChristmasLibraryBanner() {
                 border: "1px solid rgba(217, 182, 116, 0.16)",
               }}
             >
-              Christmas Sets Gallery
+              New Year 2027 Preview
             </Link>
 
             {/* Optional Christmas Hearth Ambience toggle — strictly OFF by default */}

@@ -168,6 +168,7 @@ function AppShell({ children }: { children: ReactNode }) {
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
+        style={{ contain: "strict", transform: "translateZ(0)" }}
       >
         <img
           src={ambientBgSrc}
@@ -183,7 +184,7 @@ function AppShell({ children }: { children: ReactNode }) {
           decoding="async"
           fetchPriority="low"
           alt=""
-          className="h-full w-full object-cover object-top opacity-[0.18] saturate-110 scale-105"
+          className="h-full w-full object-cover object-top opacity-[0.18]"
         />
         <div className="absolute inset-0 bg-gradient-to-b from-background/75 via-background/88 to-background" />
       </div>

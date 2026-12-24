@@ -130,6 +130,7 @@ export default function Collections() {
         {[
           ["sovereign", "Dark Sovereign"],
           ["winter", "Christmas"],
+          ["new_year", "New Year 2027"],
           [null, "Paid VIP"],
         ].map(([key, label]) => (
           <button

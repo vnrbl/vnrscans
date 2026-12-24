@@ -167,6 +167,14 @@ const designs: Partial<Record<CosmeticRarity, Design[]>> = {
       "ascend",
       { eventChapters: 90, eventDays: 14 },
     ],
+    [
+      "First Dawn 2027",
+      "SolsticeClock",
+      "1b3556",
+      "f3cf7a",
+      "orbit",
+      { eventChapters: 50, eventDays: 7 },
+    ],
   ],
 };
 const slots: Record<CosmeticSlot, string> = {
@@ -184,7 +192,14 @@ export const editions = Object.entries(designs).flatMap(([tier, rows]) =>
     const id = name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
     const rule = typeof policy === "object" ? policy : null;
     const rank = typeof policy === "number" ? policy : null;
-    const event = tier === "limited" ? (index < 3 ? "sovereign" : "winter") : null;
+    const event =
+      tier === "limited"
+        ? index < 3
+          ? "sovereign"
+          : index < 7
+            ? "winter"
+            : "new_year"
+        : null;
     const vip =
       policy === "supporter" || policy === "empress" || policy === "founder" ? policy : null;
     const hint = rule

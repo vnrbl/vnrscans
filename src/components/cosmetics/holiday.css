@@ -31,6 +31,7 @@ html[data-color-theme="christmas-ivory"] body {
   --xmas-tree-trim: rgba(217, 182, 116, 0.28);
   --xmas-tree-snow: #f7f0e2;
   pointer-events: none;
+  contain: layout style;
 }
 
 html[data-color-theme="christmas-ivory"] .christmas-overlay-root,
@@ -48,6 +49,9 @@ html[data-color-theme="christmas-ivory"] .christmas-overlay-root,
   pointer-events: none;
   z-index: 1;
   overflow: hidden;
+  contain: strict;
+  transform: translateZ(0);
+  backface-visibility: hidden;
 }
 
 .christmas-bg-tree {
@@ -86,15 +90,16 @@ html[data-color-theme="christmas-ivory"] .christmas-bg-tree {
   background: url(/cosmetics/garland.svg) center top/420px auto repeat-x;
   z-index: 46;
   overflow: visible;
+  transform: translateZ(0);
+  backface-visibility: hidden;
 }
 
 .christmas-fairy-bulb {
   position: absolute;
-  width: 4.5px;
-  height: 4.5px;
+  width: 5px;
+  height: 5px;
   border-radius: 9999px;
   opacity: 0.85;
-  filter: drop-shadow(0 0 4px rgba(255, 232, 163, 0.65));
   will-change: transform, opacity;
 }
 
@@ -120,7 +125,6 @@ html[data-color-theme="christmas-ivory"] .christmas-bg-tree {
 .christmas-bell-svg {
   display: block;
   transform-origin: 50% 0%;
-  filter: drop-shadow(0 3px 6px rgba(8, 22, 18, 0.36));
 }
 
 @media (max-width: 640px) {
@@ -170,8 +174,8 @@ html[data-color-theme="christmas-ivory"] .christmas-snowfall,
   top: -36px;
   display: block;
   color: var(--snow-crystal);
-  filter: var(--snow-filter);
   opacity: 0;
+  backface-visibility: hidden;
   will-change: transform, opacity;
 }
 
@@ -583,8 +587,4 @@ html[data-color-theme^="christmas-"] .folio-cover[data-tone="dark"] {
 html[data-color-theme^="christmas-"] .folio-cover[data-tone="light"] {
   --folio: #f7f0e2;
   --foil: #103c2f;
-}
-
-body:has(.cabinet, .atelier, .winter-bough) .solstice {
-  background-image: url(/cosmetics/garland.svg);
 }
