@@ -20,6 +20,7 @@ import {prestigeItems} from "./prestige";
 export type CosmeticSlot =
   | "avatar_decoration"
   | "profile_frame"
+  | "comment_decoration"
   | "nameplate"
   | "name_style"
   | "tag"
@@ -139,6 +140,7 @@ export const RARITY_META: Record<
 
 export interface CosmeticItem {
   edition?: string;
+  frameSourceId?: string;
   motion?: string;
   rank?: number;
   id: string;
@@ -201,6 +203,22 @@ const definitions: CosmeticItem[] = [
     slot: "profile_frame",
     name: "Editorial Hairline",
     description: "Restrained default card border matching the active theme.",
+    rarity: "common",
+    eligibilityType: "default",
+    permanentOnVipEnd: true,
+    accentColor: "#2A2F3A",
+    secondaryColor: "#14161B",
+    unlockHint: "Available to all readers",
+    isActive: true,
+    version: 1,
+  },
+  {
+    id: "comment-none",
+    slug: "comment-none",
+    collection: "Default",
+    slot: "comment_decoration",
+    name: "Editorial Comment Card",
+    description: "Clean default comment surface matching the active theme.",
     rarity: "common",
     eligibilityType: "default",
     permanentOnVipEnd: true,
@@ -1177,12 +1195,47 @@ const definitions: CosmeticItem[] = [
   }),
 ];
 
-export const COSMETIC_CATALOG = [...definitions,...prestigeItems].map((item):CosmeticItem => {
-  if(!item.edition && item.collection==="Astral Codex") item={...item,collection:"Astral Codex · Archive"}
-  if (item.eligibilityType === "default") return item
-  const assetSvg = "/cosmetics/svg/" + item.id + ".svg?v=baroque2"
-  return {...item, assetSvg, staticFallbackSvg: assetSvg}
-})
+export function frameToCommentDecorationId(frameId?: string | null): string {
+  if (!frameId || frameId === "frame-none") return "comment-none";
+  if (frameId.startsWith("p-") && frameId.endsWith("-profile_frame")) {
+    return frameId.replace(/-profile_frame$/, "-comment_decoration");
+  }
+  if (frameId.startsWith("frame-")) {
+    return frameId.replace(/^frame-/, "comment-");
+  }
+  return `comment-${frameId}`;
+}
+
+const baseCatalogItems = [...definitions, ...prestigeItems].map((item): CosmeticItem => {
+  if (!item.edition && item.collection === "Astral Codex") {
+    item = { ...item, collection: "Astral Codex · Archive" };
+  }
+  if (item.eligibilityType === "default") return item;
+  const assetSvg = "/cosmetics/svg/" + item.id + ".svg?v=baroque2";
+  return { ...item, assetSvg, staticFallbackSvg: assetSvg };
+});
+
+const derivedCommentDecorations: CosmeticItem[] = baseCatalogItems
+  .filter((item) => item.slot === "profile_frame" && item.eligibilityType !== "default")
+  .map((frameItem): CosmeticItem => {
+    const commentId = frameToCommentDecorationId(frameItem.id);
+    return {
+      ...frameItem,
+      id: commentId,
+      slug: commentId,
+      slot: "comment_decoration",
+      frameSourceId: frameItem.id,
+      name: `${frameItem.collection} Comment Frame`,
+      description: `Matching sculpted comment border & ${frameItem.collection} frame tint.`,
+      assetSvg: frameItem.assetSvg,
+      staticFallbackSvg: frameItem.staticFallbackSvg,
+    };
+  });
+
+export const COSMETIC_CATALOG: CosmeticItem[] = [
+  ...baseCatalogItems,
+  ...derivedCommentDecorations,
+];
 
 export const COSMETIC_MAP = new Map<string, CosmeticItem>(
   COSMETIC_CATALOG.map((item) => [item.id, item])
@@ -1242,7 +1295,12 @@ export function evaluateCosmeticEligibility(
   item: CosmeticItem,
   ctx: EligibilityContext
 ): EligibilityResult {
-  if (!item.isActive || ctx.unavailable?.has(item.id)) {
+  const sourceId = item.frameSourceId;
+  if (
+    !item.isActive ||
+    ctx.unavailable?.has(item.id) ||
+    (sourceId ? ctx.unavailable?.has(sourceId) : false)
+  ) {
     return { eligible: false, reason: "retired", source: null };
   }
   if (item.eligibilityType === "default") {
@@ -1251,14 +1309,22 @@ export function evaluateCosmeticEligibility(
   if (ctx.isAdmin) {
     return { eligible: true, reason: "owned_grant", source: "admin_grant" };
   }
-  if (ctx.revokedEntitlementIds?.has(item.id)) {
+  if (
+    ctx.revokedEntitlementIds?.has(item.id) ||
+    (sourceId ? ctx.revokedEntitlementIds?.has(sourceId) : false)
+  ) {
     return { eligible: false, reason: "locked", source: null };
   }
+  const hasExplicitGrant =
+    ctx.explicitEntitlementIds.has(item.id) ||
+    (sourceId ? ctx.explicitEntitlementIds.has(sourceId) : false);
   if (item.edition) {
-    if (ctx.explicitEntitlementIds.has(item.id)) {
+    if (hasExplicitGrant) {
       return { eligible: true, reason: "owned_grant", source: "admin_grant" };
     }
-    const allowed = !!ctx.prestigeIds?.has(item.id);
+    const allowed =
+      !!ctx.prestigeIds?.has(item.id) ||
+      (sourceId ? !!ctx.prestigeIds?.has(sourceId) : false);
     return allowed
       ? {
           eligible: true,
@@ -1280,7 +1346,7 @@ export function evaluateCosmeticEligibility(
           source: null,
         };
   }
-  if (ctx.explicitEntitlementIds.has(item.id)) {
+  if (hasExplicitGrant) {
     return { eligible: true, reason: "owned_grant", source: "admin_grant" };
   }
   if (item.eligibilityType === "achievement" && item.requiredAchievementSlug) {
@@ -1306,6 +1372,7 @@ export interface EquippedCosmeticsState {
   rankLabels?:Record<string,string>;
   avatarDecorationId: string | null;
   profileFrameId: string | null;
+  commentDecorationId?: string | null;
   nameplateId: string | null;
   nameStyleId: string | null;
   tagId: string | null;
@@ -1318,6 +1385,7 @@ export interface EquippedCosmeticsState {
 export const DEFAULT_EQUIPPED_COSMETICS: EquippedCosmeticsState = {
   avatarDecorationId: "deco-none",
   profileFrameId: "frame-none",
+  commentDecorationId: "comment-none",
   nameplateId: "nameplate-none",
   nameStyleId: "namestyle-default",
   tagId: null,
@@ -1360,11 +1428,18 @@ export function sanitizeEquippedForEligibility(
     return ok;
   });
 
+  const resolvedFrameId = check(equipped.profileFrameId, "frame-none", "profile_frame");
+  const rawCommentId =
+    equipped.commentDecorationId !== undefined
+      ? equipped.commentDecorationId
+      : frameToCommentDecorationId(resolvedFrameId);
+
   return {
     sanitized: {
       rankLabels: ctx.rankLabels,
       avatarDecorationId: check(equipped.avatarDecorationId, "deco-none", "avatar_decoration"),
-      profileFrameId: check(equipped.profileFrameId, "frame-none", "profile_frame"),
+      profileFrameId: resolvedFrameId,
+      commentDecorationId: check(rawCommentId ?? "comment-none", "comment-none", "comment_decoration"),
       nameplateId: check(equipped.nameplateId, "nameplate-none", "nameplate"),
       nameStyleId: check(equipped.nameStyleId, "namestyle-default", "name_style"),
       tagId: check(equipped.tagId, null, "tag"),
@@ -1378,13 +1453,13 @@ export function sanitizeEquippedForEligibility(
 }
 
 export const SLOT_FIELD = {
- avatar_decoration:"avatarDecorationId",profile_frame:"profileFrameId",nameplate:"nameplateId",
+ avatar_decoration:"avatarDecorationId",profile_frame:"profileFrameId",comment_decoration:"commentDecorationId",nameplate:"nameplateId",
  name_style:"nameStyleId",tag:"tagId",title:"titleId",profile_effect:"profileEffectId"
 } as const
 
 /** Restrict provenance sent to other readers to pieces the wearer displays. */
 export function displayedLabels(outfit:EquippedCosmeticsState){
- const ids=[outfit.avatarDecorationId,outfit.profileFrameId,outfit.nameplateId,outfit.nameStyleId,outfit.tagId,outfit.titleId,outfit.profileEffectId,...outfit.featuredBadgeIds];
+ const ids=[outfit.avatarDecorationId,outfit.profileFrameId,outfit.commentDecorationId,outfit.nameplateId,outfit.nameStyleId,outfit.tagId,outfit.titleId,outfit.profileEffectId,...outfit.featuredBadgeIds];
  const keys=new Set(ids.map(id=>id?COSMETIC_MAP.get(id):undefined).map(i=>String(i?.rank||i?.edition||"")));
  return Object.fromEntries(Object.entries(outfit.rankLabels??{}).filter(([k])=>keys.has(k)));
 }

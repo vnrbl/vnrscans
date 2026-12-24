@@ -3,7 +3,9 @@ import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { NO_STORE_HEADERS } from "@/lib/security";
 import {
-  normalizeVipTier,displayedLabels,
+  normalizeVipTier,
+  displayedLabels,
+  frameToCommentDecorationId,
   sanitizeEquippedForEligibility,
   type EquippedCosmeticsState,
 } from "@/lib/cosmetics/catalog";
@@ -23,7 +25,7 @@ export async function GET(req: NextRequest) {
   const [profiles, equipment, grants, awards, catalog, adminRoles, access] = await Promise.all([
     supabaseAdmin
       .from("profiles")
-      .select("user_id,show_statistics,show_achievements,is_vip,vip_tier,vip_expires_at")
+      .select("user_id,show_statistics,show_achievements,is_vip,vip_tier,vip_expires_at,reader_settings")
       .eq("is_banned", false)
       .eq("profile_visibility", "public")
       .in("user_id", ids),
@@ -72,14 +74,21 @@ export async function GET(req: NextRequest) {
         explicitEntitlementIds.add(e.cosmetic_id);
     }
     const valid = (key: string) => (active.has(key) ? key : null);
+    const validFrameId = valid(row.profile_frame_id);
+    const rsEq = ((p as any).reader_settings?.equippedCosmetics ?? {}) as Record<string, any>;
+    const rawCommentDeco =
+      typeof rsEq.commentDecorationId === "string"
+        ? rsEq.commentDecorationId
+        : frameToCommentDecorationId(validFrameId);
     const { sanitized } = sanitizeEquippedForEligibility(
       {
         avatarDecorationId: valid(row.avatar_decoration_id),
+        profileFrameId: validFrameId,
+        commentDecorationId: rawCommentDeco,
         nameplateId: valid(row.nameplate_id),
         nameStyleId: valid(row.name_style_id),
         tagId: valid(row.tag_id),
         titleId: valid(row.title_id),
-        profileFrameId: null,
         profileEffectId: null,
         featuredBadgeIds:
           p.show_achievements !== true || row.hide_optional_badges

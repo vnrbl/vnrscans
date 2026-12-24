@@ -178,7 +178,7 @@ const designs: Partial<Record<CosmeticRarity, Design[]>> = {
     ],
   ],
 };
-const slots: Record<CosmeticSlot, string> = {
+const slots: Partial<Record<CosmeticSlot, string>> = {
   avatar_decoration: "Halo",
   profile_frame: "Surround",
   nameplate: "Plaque",

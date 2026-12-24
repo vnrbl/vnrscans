@@ -276,8 +276,8 @@ export async function GET(req: NextRequest) {
         tagline: c.tagline,
         questActive: Boolean(q?.is_active),
         rules: q?.eligibility_rules ?? null,
-        pieceCount: items.length || 8,
-        owned: items.length === 8 && ownedCount === items.length,
+        pieceCount: items.length ? items.length + 1 : 9,
+        owned: items.length >= 8 && ownedCount === items.length,
       };
     });
 

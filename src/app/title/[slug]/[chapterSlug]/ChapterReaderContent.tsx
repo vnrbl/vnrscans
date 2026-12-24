@@ -1,6 +1,6 @@
 "use client";
 
-import {MemberName,MemberPortrait} from "@/components/cosmetics/Identity"
+import {MemberCommentBox,MemberName,MemberPortrait} from "@/components/cosmetics/Identity"
 import NextLink from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
@@ -1658,24 +1658,25 @@ export default function Reader({
             }}
           />
 
-          {/* Quick Chapters Drawer triggered from AtsuReaderHud dock */}
+          {/* Quick Chapters Drawer triggered from Reader Dock / Mobile Bottom Bar */}
           {showChapters && (
             <div
               data-reader-overlay
-              className="fixed right-16 top-16 z-[65] w-72 sm:w-80 max-w-[calc(100vw-4.5rem)] max-h-[70vh] overflow-hidden rounded-2xl border border-white/12 bg-[#141418] shadow-2xl"
+              data-no-snow
+              className="fixed inset-x-3 bottom-16 md:inset-x-auto md:bottom-auto md:right-16 md:top-16 z-[65] md:w-80 max-h-[65vh] md:max-h-[70vh] overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] shadow-2xl"
             >
-              <div className="sticky top-0 flex items-center justify-between border-b border-white/10 bg-[#141418]/95 px-4 py-3">
-                <span className="text-sm font-bold text-white">Chapters ({navChapters.length})</span>
+              <div className="sticky top-0 flex items-center justify-between border-b border-[var(--border)] bg-[var(--surface-1)]/98 px-4 py-3">
+                <span className="text-sm font-bold text-foreground">Chapters ({navChapters.length})</span>
                 <button
                   type="button"
                   onClick={() => setShowChapters(false)}
-                  className="grid h-7 w-7 place-items-center rounded-lg text-neutral-400 hover:bg-white/10 hover:text-white cursor-pointer"
+                  className="grid h-7 w-7 place-items-center rounded-lg text-muted-foreground hover:bg-[var(--surface-2)] hover:text-foreground cursor-pointer"
                   aria-label="Close chapters list"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
-              <div data-lenis-prevent className="max-h-[calc(70vh-3.5rem)] overflow-y-auto p-2.5 space-y-1">
+              <div data-lenis-prevent className="max-h-[calc(65vh-3.5rem)] md:max-h-[calc(70vh-3.5rem)] overflow-y-auto p-2.5 space-y-1">
                 {navChapters.map((ch) => {
                   const cleanChSlug = getCleanChapterSlug(ch);
                   const isCurrent = cleanChSlug === getCleanChapterSlug(chapterSlug);
@@ -1692,8 +1693,8 @@ export default function Reader({
                       }}
                       className={`w-full rounded-xl px-3 py-2 text-left type-chapter cursor-pointer transition-colors ${
                         isCurrent
-                          ? "bg-purple-600 text-white font-semibold"
-                          : "text-neutral-300 hover:bg-white/10 hover:text-white"
+                          ? "bg-primary text-primary-foreground font-semibold"
+                          : "text-muted-foreground hover:bg-[var(--surface-2)] hover:text-foreground"
                       }`}
                     >
                       Chapter {ch.chapter_number}
@@ -1753,10 +1754,11 @@ export default function Reader({
         </div>
       )}
 
-      {/* Bottom Nav - HiveToons-inspired floating pill dock (Mobile only) */}
+      {/* Unified Mobile Bottom Dock (Single clean bar with inline progress — zero collision) */}
       <nav
         data-reader-bottomnav
-        className={`fixed bottom-0 left-0 right-0 z-30 border-t border-white/10 bg-[#0d0d12] md:hidden transition-transform duration-300 pb-[max(0.5rem,env(safe-area-inset-bottom,0px))] shadow-2xl ${
+        data-no-snow
+        className={`fixed bottom-0 left-0 right-0 z-30 border-t border-[var(--border)] bg-[var(--surface-1)]/96 backdrop-blur-md md:hidden transition-transform duration-300 pb-[max(0.5rem,env(safe-area-inset-bottom,0px))] shadow-2xl ${
           controlsVisible && (!settings.hideControls || atsuSettingsOpen)
             ? "translate-y-0"
             : "translate-y-full"
@@ -1774,22 +1776,29 @@ export default function Reader({
                 params: { titleSlug: seriesSlug, chapterSlug: getCleanChapterSlug(prev) },
               })
             }
-            className="shrink-0 h-9 px-3 text-xs font-semibold rounded-full border-white/15 bg-white/[0.04]"
+            className="shrink-0 h-9 px-3 text-xs font-semibold rounded-full border-[var(--border)] bg-[var(--surface-2)] text-foreground hover:bg-[var(--accent-soft)]"
           >
             <ChevronLeft className="h-4 w-4 mr-0.5" />
             Prev
           </Button>
 
-          <div className="flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] px-1.5 py-1">
+          <div className="flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface-2)]/90 px-1.5 py-1 min-w-0">
             {!isNovel && (
               <button
                 type="button"
                 onClick={() => setShowChapters((s) => !s)}
-                title="Chapters"
-                aria-label="Open chapters"
-                className="grid h-7 w-7 place-items-center rounded-full text-neutral-300 hover:bg-white/10 hover:text-white cursor-pointer"
+                title="Chapters & Reading Progress"
+                aria-label="Open chapters list"
+                className="inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold text-foreground hover:bg-[var(--accent-soft)] cursor-pointer transition-colors tabular-nums"
               >
-                <List className="h-4 w-4" />
+                <List className="h-3.5 w-3.5 text-primary shrink-0" />
+                <span className="truncate">
+                  Ch. {c.chapter_number}
+                  {" · "}
+                  {settings.readingMode === "webtoon"
+                    ? `${Math.max(0, Math.min(100, Math.round(scrollPercent)))}%`
+                    : `${Math.min(Math.max(1, pagesQ.data?.length || 1), activePageIndex + 1)}/${Math.max(1, pagesQ.data?.length || 1)}`}
+                </span>
               </button>
             )}
             {!isNovel && (
@@ -1798,10 +1807,9 @@ export default function Reader({
                 onClick={() => setAtsuSettingsOpen(true)}
                 title="Reader Settings"
                 aria-label="Open reader settings"
-                className="inline-flex h-7 items-center gap-1 rounded-full bg-purple-600 px-2.5 text-[11px] font-bold text-white shadow cursor-pointer"
+                className="grid h-7 w-7 place-items-center rounded-full bg-[var(--accent-soft)] border border-[var(--accent-border)] text-foreground hover:bg-primary hover:text-primary-foreground cursor-pointer transition-colors shrink-0"
               >
                 <Settings className="h-3.5 w-3.5" />
-                <span>Size</span>
               </button>
             )}
             <button
@@ -1809,7 +1817,7 @@ export default function Reader({
               onClick={toggleFullscreen}
               title={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
               aria-label="Toggle fullscreen"
-              className="grid h-7 w-7 place-items-center rounded-full text-neutral-300 hover:bg-white/10 hover:text-white cursor-pointer"
+              className="grid h-7 w-7 place-items-center rounded-full text-muted-foreground hover:bg-[var(--surface-1)] hover:text-foreground cursor-pointer transition-colors shrink-0"
             >
               {isFullscreen ? <Minimize className="h-3.5 w-3.5" /> : <Maximize className="h-3.5 w-3.5" />}
             </button>
@@ -1825,7 +1833,7 @@ export default function Reader({
                 params: { titleSlug: seriesSlug, chapterSlug: getCleanChapterSlug(next) },
               })
             }
-            className="shrink-0 h-9 px-3 text-xs font-semibold rounded-full bg-purple-600 hover:bg-purple-500 text-white"
+            className="shrink-0 h-9 px-3 text-xs font-semibold rounded-full bg-primary hover:opacity-90 text-primary-foreground"
           >
             Next
             <ChevronRight className="h-4 w-4 ml-0.5" />
@@ -1949,12 +1957,16 @@ function ReaderTopBar({
   const showGroupSwitcher = alternateGroups.length > 1;
 
   return (
-    <header className="sticky top-0 z-30 w-full border-b border-border/50 bg-background">
-      <div className="w-full max-w-7xl mx-auto flex items-center justify-between gap-1 min-[360px]:gap-1.5 sm:gap-2 px-2 min-[360px]:px-3 sm:px-6 py-1.5 min-[360px]:py-2 sm:py-2.5">
+    <header
+      data-reader-topbar
+      data-no-snow
+      className="sticky top-0 z-30 w-full border-b border-border/60 bg-background/95 backdrop-blur-md"
+    >
+      <div className="w-full max-w-7xl mx-auto flex items-center justify-between gap-2 sm:gap-3 px-3 sm:px-6 py-2 sm:py-2.5">
         <Link
           to="/title/$slug"
           params={{ slug: seriesSlug }}
-          className="flex min-w-0 items-center gap-1.5 sm:gap-2 text-sm hover:opacity-85 transition-opacity flex-1 sm:flex-initial max-w-[125px] min-[360px]:max-w-[155px] min-[420px]:max-w-[200px] sm:max-w-xs md:max-w-md shrink-0"
+          className="flex min-w-0 flex-1 items-center gap-2 text-sm hover:opacity-85 transition-opacity sm:max-w-sm md:max-w-md"
         >
           <ArrowLeft className="h-4 w-4 shrink-0 text-muted-foreground" />
           <div className="min-w-0">
@@ -1968,14 +1980,14 @@ function ReaderTopBar({
             </h1>
           </div>
         </Link>
-        <div className="flex items-center gap-1 sm:gap-2 shrink-0">
-          {/* Quick Search Shortcut */}
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          {/* Quick Search Shortcut (Desktop/Tablet) */}
           <button
             type="button"
             onClick={() => window.dispatchEvent(new Event("open-global-search"))}
             title="Search (Ctrl+K)"
             aria-label="Open search"
-            className="h-8 w-8 sm:h-9 sm:w-9 grid place-items-center rounded-lg border border-border/50 bg-background/50 hover:bg-secondary/60 text-muted-foreground hover:text-foreground transition-colors cursor-pointer shrink-0"
+            className="hidden sm:grid h-9 w-9 place-items-center rounded-lg border border-border/60 bg-[var(--surface-2)]/60 hover:bg-[var(--surface-2)] text-muted-foreground hover:text-foreground transition-colors cursor-pointer shrink-0"
           >
             <Search className="h-3.5 w-3.5" />
           </button>
@@ -1988,10 +2000,10 @@ function ReaderTopBar({
               title={focusMode ? "Exit Focus Mode (Z)" : "Focus Mode — hide clutter & comments (Z)"}
               aria-label={focusMode ? "Exit Focus Mode" : "Enable Focus Mode"}
               aria-pressed={Boolean(focusMode)}
-              className={`flex items-center justify-center gap-1 text-xs h-8 sm:h-9 px-2 sm:px-2.5 rounded-lg border transition-colors cursor-pointer shrink-0 ${
+              className={`flex items-center justify-center gap-1.5 text-xs h-8 sm:h-9 px-2 sm:px-2.5 rounded-lg border transition-colors cursor-pointer shrink-0 ${
                 focusMode
                   ? "border-emerald-500/50 bg-emerald-950/35 text-emerald-300"
-                  : "border-border/50 bg-background/50 hover:bg-secondary/60 text-muted-foreground hover:text-foreground"
+                  : "border-border/60 bg-[var(--surface-2)]/60 hover:bg-[var(--surface-2)] text-muted-foreground hover:text-foreground"
               }`}
             >
               {focusMode ? (
@@ -1999,41 +2011,27 @@ function ReaderTopBar({
               ) : (
                 <Eye className="h-3.5 w-3.5 shrink-0" />
               )}
-              <span className="hidden min-[560px]:inline text-[11px] font-medium">
+              <span className="hidden md:inline text-xs font-medium">
                 {focusMode ? "Focused" : "Focus"}
               </span>
             </button>
           )}
 
-          {/* Eye Comfort Filter Toggle */}
+          {/* Eye Comfort Filter Quick Cycle (Desktop — also in Settings → Filters) */}
           {onCycleFilter && (
             <button
               type="button"
               onClick={onCycleFilter}
               title={`Eye Comfort Filter: ${currentFilter?.toUpperCase()}`}
               aria-label={`Eye comfort filter: ${currentFilter}`}
-              className="flex items-center justify-center gap-1 text-xs h-8 sm:h-9 px-2 sm:px-2.5 rounded-lg border border-border/50 bg-background/50 hover:bg-secondary/60 text-muted-foreground hover:text-foreground transition-colors cursor-pointer shrink-0"
+              className="hidden md:flex items-center justify-center gap-1.5 text-xs h-9 px-2.5 rounded-lg border border-border/60 bg-[var(--surface-2)]/60 hover:bg-[var(--surface-2)] text-muted-foreground hover:text-foreground transition-colors cursor-pointer shrink-0"
             >
               <SunMoon className="h-3.5 w-3.5 text-amber-400 shrink-0" />
-              <span className="hidden min-[520px]:inline capitalize text-[11px] font-medium">{currentFilter}</span>
+              <span className="capitalize text-xs font-medium">{currentFilter}</span>
             </button>
           )}
 
-          {/* atsu.moe Reader Settings Drawer Trigger */}
-          {!isNovel && onOpenSettings && (
-            <button
-              type="button"
-              onClick={onOpenSettings}
-              title="Reader Settings (Modes, Width, Filters)"
-              aria-label="Open reader settings"
-              className="flex items-center justify-center gap-1.5 text-xs h-8 sm:h-9 px-2 sm:px-2.5 rounded-lg border border-purple-500/40 bg-purple-600/15 hover:bg-purple-600/25 text-purple-200 transition-colors cursor-pointer shrink-0"
-            >
-              <Settings className="h-3.5 w-3.5 shrink-0" />
-              <span className="hidden sm:inline text-[11px] font-semibold">Settings</span>
-            </button>
-          )}
-
-          {/* Offline Download Button */}
+          {/* Offline Download Button (Tablet/Desktop) */}
           {!isNovel && onDownload && (
             <button
               type="button"
@@ -2047,28 +2045,28 @@ function ReaderTopBar({
                     : "Save Chapter Offline"
               }
               aria-label={isDownloaded ? "Saved Offline" : "Save Chapter Offline"}
-              className={`flex items-center justify-center gap-1 text-xs h-8 sm:h-9 px-2 sm:px-2.5 rounded-lg border transition-colors cursor-pointer shrink-0 ${
+              className={`hidden sm:flex items-center justify-center gap-1.5 text-xs h-9 px-2.5 rounded-lg border transition-colors cursor-pointer shrink-0 ${
                 isDownloaded
                   ? "border-emerald-500/50 bg-emerald-950/30 text-emerald-400"
                   : isSampleChapter
                     ? "border-amber-500/35 bg-amber-950/20 text-amber-300/80"
-                    : "border-border/50 bg-background/50 hover:bg-secondary/60 text-muted-foreground hover:text-foreground"
+                    : "border-border/60 bg-[var(--surface-2)]/60 hover:bg-[var(--surface-2)] text-muted-foreground hover:text-foreground"
               }`}
             >
               {isDownloading ? (
                 <>
                   <Loader2 className="h-3.5 w-3.5 animate-spin text-primary shrink-0" />
-                  <span className="text-[11px] font-mono">{downloadProgress}%</span>
+                  <span className="text-xs font-mono">{downloadProgress}%</span>
                 </>
               ) : isDownloaded ? (
                 <>
                   <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
-                  <span className="hidden min-[580px]:inline text-[11px] font-medium">Offline</span>
+                  <span className="hidden lg:inline text-xs font-medium">Offline</span>
                 </>
               ) : (
                 <>
                   <Download className="h-3.5 w-3.5 shrink-0" />
-                  <span className="hidden min-[580px]:inline text-[11px] font-medium">Save</span>
+                  <span className="hidden lg:inline text-xs font-medium">Save</span>
                 </>
               )}
             </button>
@@ -2084,7 +2082,7 @@ function ReaderTopBar({
                 })
               }
             >
-              <SelectTrigger className="w-[75px] min-[360px]:w-[85px] sm:w-[130px] text-xs h-8 sm:h-9 px-1.5 sm:px-2 shrink-0">
+              <SelectTrigger className="w-[82px] sm:w-[130px] text-xs h-8 sm:h-9 px-2 shrink-0">
                 <SelectValue placeholder="Group" />
               </SelectTrigger>
               <SelectContent>
@@ -2097,7 +2095,7 @@ function ReaderTopBar({
             </Select>
           )}
           {!showGroupSwitcher && currentGroup && (
-            <span className="hidden text-xs text-muted-foreground md:inline">{currentGroup}</span>
+            <span className="hidden text-xs text-muted-foreground lg:inline">{currentGroup}</span>
           )}
           {allChapters.length > 0 && (
             <Select
@@ -2109,8 +2107,8 @@ function ReaderTopBar({
                 })
               }
             >
-              <SelectTrigger className="w-[86px] min-[360px]:w-[96px] min-[400px]:w-[110px] sm:w-[150px] md:w-[170px] text-xs h-8 sm:h-9 px-1.5 min-[360px]:px-2 sm:px-2.5 shrink-0">
-                <List className="mr-1 h-3.5 w-3.5 shrink-0 text-muted-foreground hidden min-[360px]:inline-block" />
+              <SelectTrigger className="w-[96px] min-[400px]:w-[108px] sm:w-[148px] md:w-[164px] text-xs h-8 sm:h-9 px-2 sm:px-2.5 shrink-0">
+                <List className="mr-1 h-3.5 w-3.5 shrink-0 text-muted-foreground hidden sm:inline-block" />
                 <SelectValue placeholder="Chapter" />
               </SelectTrigger>
               <SelectContent className="max-h-72">
@@ -2122,6 +2120,20 @@ function ReaderTopBar({
                 ))}
               </SelectContent>
             </Select>
+          )}
+
+          {/* Reader Settings Drawer Trigger */}
+          {!isNovel && onOpenSettings && (
+            <button
+              type="button"
+              onClick={onOpenSettings}
+              title="Reader Settings (S)"
+              aria-label="Open reader settings"
+              className="flex items-center justify-center gap-1.5 text-xs h-8 sm:h-9 px-2.5 sm:px-3 rounded-lg border border-[var(--accent-border)] bg-[var(--accent-soft)] hover:bg-primary hover:text-primary-foreground text-foreground transition-colors cursor-pointer shrink-0"
+            >
+              <Settings className="h-3.5 w-3.5 shrink-0" />
+              <span className="hidden sm:inline text-xs font-semibold">Settings</span>
+            </button>
           )}
         </div>
       </div>
@@ -3287,10 +3299,14 @@ function ImageView({
 
   return (
     <>
-      {/* Floating Continue Where You Left Off Prompt (Matching site purple theme & user screenshot) */}
+      {/* Top-Docked Continue Where You Left Off Prompt (Zero overlap with bottom pagination/strip) */}
       {continuePrompt && (
-        <div className="fixed bottom-14 min-[400px]:bottom-16 md:bottom-8 left-1/2 -translate-x-1/2 z-50 animate-in fade-in slide-in-from-bottom-5 duration-300 pointer-events-auto select-none max-w-[calc(100vw-1.5rem)]">
-          <div className="flex items-center gap-1.5 sm:gap-2 px-3 sm:pl-4 sm:pr-2.5 py-2 sm:py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white shadow-2xl shadow-purple-950/80 border border-purple-400/40 backdrop-blur-md transition-all">
+        <div
+          data-reader-overlay
+          data-no-snow
+          className="fixed top-16 left-1/2 -translate-x-1/2 z-40 animate-in fade-in slide-in-from-top-3 duration-250 pointer-events-auto select-none max-w-[calc(100vw-1.5rem)]"
+        >
+          <div className="flex items-center gap-1.5 sm:gap-2 px-3 sm:pl-3.5 sm:pr-2 py-2 rounded-full bg-[var(--surface-1)]/96 text-foreground shadow-xl border border-[var(--accent-border)] backdrop-blur-md transition-all">
             <button
               type="button"
               onClick={() => {
@@ -3301,12 +3317,12 @@ function ImageView({
                   true
                 );
               }}
-              className="flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm font-semibold text-white hover:text-purple-100 transition-colors cursor-pointer truncate"
+              className="flex items-center gap-1.5 sm:gap-2 text-xs sm:text-[13px] font-semibold text-foreground hover:text-primary transition-colors cursor-pointer truncate"
             >
-              <ArrowDown className="h-3.5 w-3.5 sm:h-4 sm:w-4 stroke-[2.5] shrink-0 animate-bounce" />
+              <ArrowDown className="h-3.5 w-3.5 text-primary stroke-[2.5] shrink-0" />
               <span className="truncate">Continue where you left off</span>
               {continuePrompt.percent > 0 && (
-                <span className="text-3xs bg-black/25 px-1.5 py-0.5 rounded font-mono font-bold shrink-0">
+                <span className="text-[11px] bg-primary text-primary-foreground px-1.5 py-0.5 rounded-full font-mono font-bold shrink-0 tabular-nums">
                   {continuePrompt.percent}%
                 </span>
               )}
@@ -3317,7 +3333,7 @@ function ImageView({
                 e.stopPropagation();
                 setContinuePrompt(null);
               }}
-              className="ml-0.5 sm:ml-1 p-1 rounded-lg hover:bg-white/20 text-white/80 hover:text-white transition-colors cursor-pointer shrink-0"
+              className="ml-0.5 p-1 rounded-full hover:bg-[var(--surface-2)] text-muted-foreground hover:text-foreground transition-colors cursor-pointer shrink-0"
               title="Dismiss"
               aria-label="Dismiss continue prompt"
             >
@@ -3438,16 +3454,19 @@ function ImageView({
                 </div>
 
                 {/* Inline Page Stepper */}
-                <div className="mt-5 flex items-center gap-3 rounded-full border border-white/12 bg-[#141418]/90 px-4 py-1.5 text-xs font-mono text-neutral-200">
+                <div
+                  data-no-snow
+                  className="mt-5 flex items-center gap-3 rounded-full border border-[var(--border)] bg-[var(--surface-1)]/95 px-4 py-1.5 text-xs font-mono text-foreground shadow-sm"
+                >
                   <button
                     type="button"
                     onClick={goPrevPage}
                     disabled={safeIdx === 0 && !hasPrev}
-                    className="px-2 py-0.5 rounded-md hover:bg-white/10 disabled:opacity-30 cursor-pointer"
+                    className="px-2 py-0.5 rounded-md hover:bg-[var(--surface-2)] disabled:opacity-30 cursor-pointer transition-colors"
                   >
                     Prev
                   </button>
-                  <span className="text-purple-300 font-bold">
+                  <span className="text-primary font-bold tabular-nums">
                     {safeIdx + 1}
                     {slice.length > 1 ? `–${safeIdx + slice.length}` : ""} / {pages.length}
                   </span>
@@ -3455,7 +3474,7 @@ function ImageView({
                     type="button"
                     onClick={goNextPage}
                     disabled={safeIdx + spreadStep >= pages.length && !hasNext}
-                    className="px-2 py-0.5 rounded-md hover:bg-white/10 disabled:opacity-30 cursor-pointer"
+                    className="px-2 py-0.5 rounded-md hover:bg-[var(--surface-2)] disabled:opacity-30 cursor-pointer transition-colors"
                   >
                     Next
                   </button>
@@ -4101,11 +4120,15 @@ function NovelView({
         ["--accent-foreground" as any]: "#ffffff",
       }}
     >
-      {/* Floating Continue Where You Left Off Prompt */}
+      {/* Top-Docked Continue Where You Left Off Prompt */}
       {continuePrompt && (
-        <div className="fixed bottom-14 min-[400px]:bottom-16 md:bottom-8 left-1/2 -translate-x-1/2 z-50 animate-in fade-in slide-in-from-bottom-5 duration-300 pointer-events-auto select-none max-w-[calc(100vw-1.5rem)]">
+        <div
+          data-reader-overlay
+          data-no-snow
+          className="fixed top-16 left-1/2 -translate-x-1/2 z-40 animate-in fade-in slide-in-from-top-3 duration-250 pointer-events-auto select-none max-w-[calc(100vw-1.5rem)]"
+        >
           <div
-            className="flex items-center gap-1.5 sm:gap-2 px-3 sm:pl-4 sm:pr-2.5 py-2 sm:py-2.5 rounded-xl text-white shadow-2xl border border-white/20 backdrop-blur-md transition-all"
+            className="flex items-center gap-1.5 sm:gap-2 px-3 sm:pl-3.5 sm:pr-2 py-2 rounded-full text-white shadow-xl border border-white/20 backdrop-blur-md transition-all"
             style={{ backgroundColor: activeAccent.hex }}
           >
             <button
@@ -4113,12 +4136,12 @@ function NovelView({
               onClick={() => {
                 performNovelScrollToTarget(continuePrompt.scrollRatio, continuePrompt.scrollTop, true);
               }}
-              className="flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm font-semibold text-white hover:opacity-90 transition-opacity cursor-pointer truncate"
+              className="flex items-center gap-1.5 sm:gap-2 text-xs sm:text-[13px] font-semibold text-white hover:opacity-90 transition-opacity cursor-pointer truncate"
             >
-              <ArrowDown className="h-3.5 w-3.5 sm:h-4 sm:w-4 stroke-[2.5] shrink-0 animate-bounce" />
+              <ArrowDown className="h-3.5 w-3.5 stroke-[2.5] shrink-0" />
               <span className="truncate">Continue where you left off</span>
               {continuePrompt.percent > 0 && (
-                <span className="text-3xs bg-black/25 px-1.5 py-0.5 rounded font-mono font-bold shrink-0">
+                <span className="text-[11px] bg-black/25 px-1.5 py-0.5 rounded-full font-mono font-bold shrink-0 tabular-nums">
                   {continuePrompt.percent}%
                 </span>
               )}
@@ -4129,7 +4152,7 @@ function NovelView({
                 e.stopPropagation();
                 setContinuePrompt(null);
               }}
-              className="ml-0.5 sm:ml-1 p-1 rounded-lg hover:bg-white/20 text-white/80 hover:text-white transition-colors cursor-pointer shrink-0"
+              className="ml-0.5 p-1 rounded-full hover:bg-white/20 text-white/80 hover:text-white transition-colors cursor-pointer shrink-0"
               title="Dismiss"
               aria-label="Dismiss continue prompt"
             >
@@ -5126,7 +5149,7 @@ function ChapterLikeAndMemes({
       </div>
 
       {/* Chapter Memes & Reactions Stats Bar */}
-      <div className="mb-6">
+      <div data-no-snow className="mb-6">
         <div className="flex items-center justify-between mb-4">
           <h4
             className="text-base font-bold flex items-center gap-2"
@@ -6001,14 +6024,20 @@ function ChapterComments({
             )}
           </>
         )}
-        <div 
-          className="rounded-xl border p-4 transition-all duration-300 hover:shadow-md"
-          style={{
-            backgroundColor: theme ? theme.panelHex : undefined,
-            borderColor: theme ? theme.borderHex : undefined,
-            color: theme ? theme.textHex : undefined,
-            borderLeft: profile?.accent_color ? `3px solid ${profile.accent_color}` : undefined
-          }}
+        <MemberCommentBox
+          userId={comment.user_id}
+          personal={isOwnComment}
+          fallbackColor={profile?.accent_color}
+          className="p-4 transition-all duration-300 hover:shadow-md"
+          style={
+            theme
+              ? {
+                  backgroundColor: theme.panelHex,
+                  borderColor: theme.borderHex,
+                  color: theme.textHex,
+                }
+              : undefined
+          }
         >
           <div className="flex items-start justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
@@ -6023,16 +6052,15 @@ function ChapterComments({
               </div>
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span 
+                  <span
                     className="truncate text-sm font-semibold hover:underline cursor-pointer transition-colors"
-                    style={{ color: profile?.accent_color || undefined }}
                     onClick={() => navigate({ to: "/user/$username", params: { username: profile?.username || "" } })}
                   >
                     <MemberName id={comment.user_id} name={profile?.username ?? "Reader"}/>
                   </span>
-                  
+
                   {profile?.earned_tag && (
-                    <span 
+                    <span
                       className="rounded bg-gradient-to-r from-amber-500/20 to-yellow-500/20 text-amber-400 border border-amber-500/40 font-black text-[9px] tracking-wider px-1.5 py-0.5 uppercase shadow-sm"
                       style={{
                         borderColor: profile.accent_color ? `${profile.accent_color}60` : undefined,
@@ -6048,13 +6076,7 @@ function ChapterComments({
                       Lvl {profile.user_level}
                     </span>
                   )}
-                  
-                  {profile?.is_vip && (
-                    <span className="rounded bg-gradient-to-r from-amber-500 to-yellow-400 text-black font-black text-[8px] tracking-wider px-1.5 py-0.5 uppercase shadow-sm">
-                      VIP
-                    </span>
-                  )}
-                  
+
                   {comment.is_pinned && (
                     <span className="rounded bg-primary/15 px-1.5 py-0.5 text-[9px] font-bold text-primary border border-primary/20">
                       PINNED
@@ -6066,12 +6088,12 @@ function ChapterComments({
                     </span>
                   )}
                 </div>
-                <div className="text-[10px] text-muted-foreground mt-0.5">
+                <div className="text-[11px] text-muted-foreground mt-0.5">
                   {formatTimeAgo(comment.created_at)}
                 </div>
               </div>
             </div>
-            <div className="flex shrink-0 items-center gap-1">
+            <div data-no-snow className="flex shrink-0 items-center gap-1">
               {comment.is_spoiler && (
                 <Button
                   variant="ghost"
@@ -6144,7 +6166,7 @@ function ChapterComments({
             </Button>
           )}
 
-          <div className="mt-4 flex flex-wrap items-center gap-2">
+          <div data-no-snow className="mt-4 flex flex-wrap items-center gap-2">
             {COMMENT_REACTIONS.map((reaction) => {
               const Icon = reaction.icon;
               const count = reactionCounts[reaction.type] ?? 0;
@@ -6274,7 +6296,7 @@ function ChapterComments({
                 </div>
               )}
 
-              <div className="mt-3 pt-3 border-t border-border/30 flex flex-wrap items-center justify-between gap-3">
+              <div data-no-snow className="mt-3 pt-3 border-t border-border/30 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <Button
                     type="button"
@@ -6388,7 +6410,7 @@ function ChapterComments({
               )}
             </div>
           )}
-        </div>
+        </MemberCommentBox>
 
         {!isReply && (repliesByParent.get(comment.id) ?? []).length > 0 && (
           <div className="mt-3 space-y-3">
@@ -6455,13 +6477,19 @@ function ChapterComments({
         </Select>
       </div>
 
-      <div
-        className="mb-6 rounded-xl border p-4 transition-all duration-300 relative z-10"
-        style={{
-          backgroundColor: theme ? theme.panelHex : undefined,
-          borderColor: theme ? theme.borderHex : undefined,
-          color: theme ? theme.textHex : undefined,
-        }}
+      <MemberCommentBox
+        personal={Boolean(user)}
+        userId={user?.id}
+        className="mb-6 p-4 transition-all duration-300 relative z-10"
+        style={
+          theme
+            ? {
+                backgroundColor: theme.panelHex,
+                borderColor: theme.borderHex,
+                color: theme.textHex,
+              }
+            : undefined
+        }
       >
         <div className="flex gap-4 items-start">
           {/* Active User Avatar with Frame */}
@@ -6544,7 +6572,7 @@ function ChapterComments({
           </div>
         )}
 
-        <div className="mt-4 pt-3 border-t border-border/30 flex flex-wrap items-center justify-between gap-3">
+        <div data-no-snow className="mt-4 pt-3 border-t border-border/30 flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
             {/* Live Web Meme & GIF Search Trigger Button */}
             <Button
@@ -6653,7 +6681,7 @@ function ChapterComments({
             onClose={() => setShowMemePicker(false)}
           />
         )}
-      </div>
+      </MemberCommentBox>
 
       {commentsQ.isLoading ? (
         <div className="space-y-3">

@@ -1,6 +1,6 @@
 "use client";
 
-import {MemberName,MemberPortrait} from "@/components/cosmetics/Identity"
+import {MemberCommentBox,MemberName,MemberPortrait} from "@/components/cosmetics/Identity"
 import React, { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -871,15 +871,15 @@ export function SeriesReviewsSection({
             const parsedReview = parseReviewTags(review.content);
 
             return (
-              <div
+              <MemberCommentBox
                 key={review.id}
-                id={`review-${review.id}`}
-                className={`rounded-2xl border transition-all duration-200 p-4 sm:p-5 space-y-3 scroll-mt-24 ${
-                  review.is_pinned
-                    ? "border-purple-500/40 bg-purple-950/15 shadow-sm"
-                    : "border-border/40 bg-card/30"
+                userId={review.user_id}
+                personal={isAuthor}
+                className={`p-4 sm:p-5 space-y-3 scroll-mt-24 transition-all duration-200 ${
+                  review.is_pinned ? "ring-1 ring-primary/40 shadow-sm" : ""
                 }`}
               >
+                <div id={`review-${review.id}`} className="sr-only" />
                 {/* Author Info & Rating Bar */}
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
@@ -893,16 +893,13 @@ export function SeriesReviewsSection({
                         {author.roles?.includes("admin") && (
                           <Badge className="bg-red-600/80 text-white text-[10px] px-1.5 py-0">Admin</Badge>
                         )}
-                        {author.is_vip && (
-                          <Badge className="bg-amber-500/80 text-black text-[10px] px-1.5 py-0 font-bold">VIP</Badge>
-                        )}
                         {author.user_level && (
                           <span className="text-2xs px-1.5 py-0.5 rounded bg-secondary text-muted-foreground font-mono">
                             Lv.{author.user_level}
                           </span>
                         )}
                         {review.is_pinned && (
-                          <Badge variant="outline" className="text-2xs text-purple-400 border-purple-500/40 gap-1">
+                          <Badge variant="outline" className="text-2xs text-primary border-primary/40 gap-1">
                             <Pin className="h-2.5 w-2.5" /> Pinned Review
                           </Badge>
                         )}
@@ -1156,7 +1153,7 @@ export function SeriesReviewsSection({
                     })}
                   </div>
                 )}
-              </div>
+              </MemberCommentBox>
             );
           })}
         </div>

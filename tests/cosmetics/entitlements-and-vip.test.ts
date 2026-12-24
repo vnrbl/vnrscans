@@ -5,6 +5,7 @@ import {
   COSMETIC_MAP,
   DEFAULT_EQUIPPED_COSMETICS,
   evaluateCosmeticEligibility,
+  frameToCommentDecorationId,
   isReservedStaffLabel,
   normalizeVipTier,
   sanitizeEquippedForEligibility,
@@ -147,4 +148,41 @@ test("Admins unlock 100% of active cosmetics and can gift any paid/prestige item
   assert.equal(sanitizeEquippedForEligibility(equipped, adminCtx).strippedIds.length, 0);
   assert.equal(sanitizeEquippedForEligibility(equipped, nonAdminCtx).strippedIds.length, 1);
   assert.deepEqual(sanitizeEquippedForEligibility(equipped, nonAdminCtx).sanitized.featuredBadgeIds, []);
+});
+
+test("Every cosmetic set with a profile frame includes a matching comment_decoration piece", () => {
+  const frames = COSMETIC_CATALOG.filter(
+    (c) => c.slot === "profile_frame" && c.id !== "frame-none"
+  );
+  assert.ok(frames.length >= 65, `Expected 65+ frames across archive, VIP & prestige sets, got ${frames.length}`);
+
+  for (const frame of frames) {
+    const commentId = frameToCommentDecorationId(frame.id);
+    assert.ok(commentId, `frameToCommentDecorationId must return an ID for ${frame.id}`);
+    const commentDeco = COSMETIC_MAP.get(commentId!);
+    assert.ok(commentDeco, `Missing comment_decoration ${commentId} for collection ${frame.collection}`);
+    assert.equal(commentDeco.slot, "comment_decoration");
+    assert.equal(commentDeco.collection, frame.collection);
+    assert.equal(commentDeco.accentColor, frame.accentColor);
+    assert.ok(commentDeco.assetSvg, `comment_decoration ${commentId} must reference frame hardware SVG`);
+  }
+
+  // Legacy outfit without explicit commentDecorationId auto-derives matching comment decoration from equipped frame
+  const ctx = {
+    unlockedAchievementSlugs: new Set<string>(["first-chapter", "archive-initiate"]),
+    explicitEntitlementIds: new Set<string>(),
+    activeVipTier: null,
+  };
+  const legacyEquipped = {
+    avatarDecorationId: "deco-inkbound",
+    profileFrameId: "frame-inkbound",
+    nameplateId: "nameplate-inkbound",
+    nameStyleId: "namestyle-inkbound",
+    tagId: null,
+    titleId: null,
+    profileEffectId: "effect-none",
+    featuredBadgeIds: [],
+  };
+  const { sanitized } = sanitizeEquippedForEligibility(legacyEquipped, ctx);
+  assert.equal(sanitized.commentDecorationId, "comment-inkbound");
 });

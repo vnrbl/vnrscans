@@ -34,6 +34,7 @@ import {
 import type { EvaluatedAchievement, VerifiedProgressionStats } from "@/lib/achievements/catalog";
 import {
   ProfileCover,
+  CommentDecorationCard,
   Portrait,
   IdentityName,
   CosmeticThumbnailPreview,
@@ -73,6 +74,7 @@ const PAGE_SIZE = 6;
 const sections = {
   avatar_decoration: "Avatars",
   profile_frame: "Frames",
+  comment_decoration: "Comments",
   nameplate: "Nameplates",
   name_style: "Styles",
   tag: "Tags",
@@ -375,7 +377,7 @@ export function ProfileStudio({
     inventory.find(i => i.requiredAchievementSlug === rewards[0] && i.eligible);
   const rewardSet = reward?.edition && inventory.filter(i => i.edition === reward.edition && i.eligible);
   const nextReward = () => showRewards(queue => queue.slice(1));
-  const rewardLook = reward && (rewardSet && rewardSet.length === 8
+  const rewardLook = reward && (rewardSet && rewardSet.length >= 8
     ? collectionOutfit(reward.collection, rewardSet) : tryItem(savedSnapshot, reward));
   const status = (i: EnrichedCosmetic) =>
     wearing(savedSnapshot, i)
@@ -486,30 +488,46 @@ export function ProfileStudio({
           <button className="replay" type="button" aria-pressed={!settings.reducedMotion} onClick={()=>updateSettings({reducedMotion:!settings.reducedMotion})}>Effects {settings.reducedMotion?"off":"on"}</button>
           <details className="atelier-rows" ref={rows}>
             <summary>Comments & rankings</summary>
-            {[false, true].map((rank) => (
-              <div data-tone={mode} key={String(rank)}>
-                {rank ? (
+            {[false, true].map((rank) =>
+              rank ? (
+                <div data-tone={mode} key="rank">
                   <ChartNoAxesColumn size={16} aria-label="Ranking" />
-                ) : (
-                  <MessageSquare size={16} aria-label="Comment" />
-                )}
-                <Portrait labels={data.equipped.rankLabels}
-                  {...me}
-                  decorationId={draft.avatarDecorationId}
-                  size={rank ? 32 : 40}
-                  staticOnly
-                />
-                <IdentityName name={displayName} outfit={draft} mode={mode} compact />
-                {rank ? (
+                  <Portrait
+                    labels={data.equipped.rankLabels}
+                    {...me}
+                    decorationId={draft.avatarDecorationId}
+                    size={32}
+                    staticOnly
+                  />
+                  <IdentityName name={displayName} outfit={draft} mode={mode} compact />
                   <BadgeRow
                     outfit={{ ...draft, featuredBadgeIds: draft.featuredBadgeIds.slice(0, 1) }}
                     size={24}
                   />
-                ) : (
-                  <CosmeticTagChip labels={data.equipped.rankLabels} tagId={draft.tagId} />
-                )}
-              </div>
-            ))}
+                </div>
+              ) : (
+                <CommentDecorationCard
+                  key="comment"
+                  outfit={draft}
+                  compact
+                  staticOnly
+                  className="p-2"
+                >
+                  <div data-tone={mode} className="flex items-center gap-2 flex-wrap">
+                    <MessageSquare size={15} aria-label="Comment" />
+                    <Portrait
+                      labels={data.equipped.rankLabels}
+                      {...me}
+                      decorationId={draft.avatarDecorationId}
+                      size={34}
+                      staticOnly
+                    />
+                    <IdentityName name={displayName} outfit={draft} mode={mode} compact />
+                    <CosmeticTagChip labels={data.equipped.rankLabels} tagId={draft.tagId} />
+                  </div>
+                </CommentDecorationCard>
+              )
+            )}
           </details>
           <label>
             <input

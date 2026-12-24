@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import {
   BadgeRow,
+  CommentDecorationCard,
   CosmeticTagChip,
   CosmeticTitleLine,
   Portrait,
@@ -114,5 +115,41 @@ export function MemberName({
         <CosmeticTagChip labels={outfit?.rankLabels} tagId={outfit?.tagId} />
       )}
     </span>
+  );
+}
+export function MemberCommentBox({
+  userId,
+  personal = false,
+  fallbackColor,
+  className,
+  style,
+  children,
+}: {
+  userId?: string;
+  personal?: boolean;
+  fallbackColor?: string | null;
+  className?: string;
+  style?: React.CSSProperties;
+  children: React.ReactNode;
+}) {
+  const outfit = useOutfit(userId, personal);
+  const untintedFallbackStyle =
+    !outfit?.commentDecorationId &&
+    !outfit?.profileFrameId &&
+    fallbackColor &&
+    !/^#?(8b5cf6|a855f7|7c3aed)$/i.test(fallbackColor.trim())
+      ? ({
+          borderLeft: `3px solid ${fallbackColor}`,
+          ...style,
+        } as React.CSSProperties)
+      : style;
+  return (
+    <CommentDecorationCard
+      outfit={outfit}
+      className={className}
+      style={untintedFallbackStyle}
+    >
+      {children}
+    </CommentDecorationCard>
   );
 }

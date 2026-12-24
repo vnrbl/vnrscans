@@ -355,6 +355,95 @@ export function ProfileFrameShell({
     </div>
   );
 }
+export function CommentDecorationCard({
+  outfit,
+  commentDecorationId,
+  fallbackFrameId,
+  children,
+  className,
+  style,
+  compact = false,
+  staticOnly = false,
+}: {
+  outfit?: Outfit | null;
+  commentDecorationId?: string | null;
+  fallbackFrameId?: string | null;
+  children: React.ReactNode;
+  className?: string;
+  style?: React.CSSProperties;
+  compact?: boolean;
+  staticOnly?: boolean;
+}) {
+  const explicitCommentId = commentDecorationId ?? outfit?.commentDecorationId;
+  const commentItem = itemFor(explicitCommentId, "comment_decoration");
+  const frameFallback =
+    explicitCommentId === "comment-none"
+      ? null
+      : itemFor(fallbackFrameId ?? outfit?.profileFrameId, "profile_frame");
+  const activeItem =
+    commentItem && commentItem.eligibilityType !== "default"
+      ? commentItem
+      : frameFallback && frameFallback.eligibilityType !== "default"
+        ? frameFallback
+        : null;
+  const decorated = Boolean(activeItem?.assetSvg);
+  const finish = getMaterialFinish(activeItem);
+  const isLive = Boolean(decorated && finish && !staticOnly && !compact);
+
+  return (
+    <div
+      className={cn("folio-comment", compact && "folio-comment-mini", className)}
+      data-decorated={decorated ? "true" : undefined}
+      data-finish={decorated ? finish : undefined}
+      data-live={isLive ? "true" : undefined}
+      style={
+        decorated && activeItem
+          ? ({
+              "--comment-dye": activeItem.accentColor,
+              "--comment-metal": activeItem.secondaryColor || activeItem.accentColor,
+              ...style,
+            } as React.CSSProperties)
+          : style
+      }
+    >
+      {children}
+      {decorated && activeItem && (
+        <span
+          aria-hidden="true"
+          className="folio-comment-fittings"
+          data-finish={finish}
+          data-live={isLive ? "true" : undefined}
+        >
+          {[0, 1, 2, 3].map((n) => (
+            <img
+              key={n}
+              className={"folio-comment-corner c-corner-" + n}
+              alt=""
+              loading="lazy"
+              src={asset(activeItem, true)}
+            />
+          ))}
+          <img
+            alt=""
+            loading="lazy"
+            className="folio-comment-crest"
+            src={asset(activeItem, true, "-crest")}
+          />
+          {!compact &&
+            [false, true].map((right) => (
+              <img
+                key={String(right)}
+                alt=""
+                loading="lazy"
+                className={"folio-comment-side" + (right ? " right" : "")}
+                src={asset(activeItem, true, "-side")}
+              />
+            ))}
+        </span>
+      )}
+    </div>
+  );
+}
 export function NameplateBanner({
   nameplateId,
   children,
@@ -597,6 +686,23 @@ export function CosmeticThumbnailPreview({
             <bdi>{displayName}</bdi>
           </div>
         </ProfileFrameShell>
+      );
+    case "comment_decoration":
+      return (
+        <CommentDecorationCard
+          commentDecorationId={item.id}
+          compact
+          staticOnly
+          className="w-full"
+        >
+          <div className="folio-comment-sample" data-tone={mode}>
+            <div className="flex items-center gap-2 min-w-0">
+              <Portrait {...me} size={26} />
+              <bdi className="font-semibold text-xs truncate">{displayName}</bdi>
+            </div>
+            <p className="text-[11px] opacity-85 text-left truncate">Peak chapter artwork!</p>
+          </div>
+        </CommentDecorationCard>
       );
     case "nameplate":
       return (

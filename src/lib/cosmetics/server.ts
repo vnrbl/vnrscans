@@ -17,6 +17,7 @@ import {
   VIP_TIER_RANK,
   DEFAULT_EQUIPPED_COSMETICS,
   evaluateCosmeticEligibility,
+  frameToCommentDecorationId,
   isReservedStaffLabel,
   normalizeVipTier,
   sanitizeEquippedForEligibility,
@@ -216,6 +217,7 @@ export async function loadUserCosmeticsState(userId: string): Promise<FullUserCo
     ]);
     if (entRes.error || eqRes.error || catRes.error) throw new Error("Cannot verify inventory");
     for (const item of COSMETIC_CATALOG) {
+      if (item.slot === "comment_decoration") continue;
       const row = catRes.data?.find((c: { id: string }) => c.id === item.id);
       if (
         !row?.is_active ||
@@ -237,9 +239,15 @@ export async function loadUserCosmeticsState(userId: string): Promise<FullUserCo
         if (e.status === "revoked") revokedEntitlementIds.add(e.cosmetic_id);
       }
       if (eqRes.data) {
+        const rsEq = ((prof?.reader_settings as any)?.equippedCosmetics ?? {}) as Record<string, any>;
+        const rawCommentDeco =
+          typeof rsEq.commentDecorationId === "string"
+            ? rsEq.commentDecorationId
+            : frameToCommentDecorationId(eqRes.data.profile_frame_id);
         equippedRow = {
           avatarDecorationId: eqRes.data.avatar_decoration_id ?? "deco-none",
           profileFrameId: eqRes.data.profile_frame_id ?? "frame-none",
+          commentDecorationId: rawCommentDeco ?? "comment-none",
           nameplateId: eqRes.data.nameplate_id ?? "nameplate-none",
           nameStyleId: eqRes.data.name_style_id ?? "namestyle-default",
           tagId: eqRes.data.tag_id ?? null,
@@ -366,6 +374,7 @@ export async function saveEquippedCosmetics(
   const cleaned: EquippedCosmeticsState = {
     avatarDecorationId: next.avatarDecorationId || "deco-none",
     profileFrameId: next.profileFrameId || "frame-none",
+    commentDecorationId: next.commentDecorationId || "comment-none",
     nameplateId: next.nameplateId || "nameplate-none",
     nameStyleId: next.nameStyleId || "namestyle-default",
     tagId: next.tagId || null,

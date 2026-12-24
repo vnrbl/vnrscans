@@ -135,6 +135,97 @@
 .folio-mini .folio-end {
   width: 58%;
 }
+
+/* ─── Sculpted Comment Card Decoration & Frame-Matched Surface Tint ─── */
+.folio-comment {
+  position: relative;
+  isolation: isolate;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface-1);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.folio-comment[data-decorated="true"] {
+  margin-block: 6px;
+  margin-inline: 3px;
+  border-color: color-mix(in srgb, var(--comment-metal) 46%, var(--border));
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--comment-dye) 16%, var(--surface-1)) 0%,
+    color-mix(in srgb, var(--comment-metal) 7%, var(--surface-1)) 58%,
+    var(--surface-1) 100%
+  );
+  box-shadow:
+    inset 3px 0 0 var(--comment-metal),
+    0 0 0 1px color-mix(in srgb, var(--comment-dye) 26%, transparent),
+    0 8px 22px -12px color-mix(in srgb, var(--comment-dye) 38%, transparent);
+}
+.folio-comment-fittings {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 3;
+}
+.folio-comment-fittings img {
+  position: absolute;
+  object-fit: contain;
+  pointer-events: none;
+}
+.folio-comment-corner {
+  width: 26px;
+  height: 26px;
+}
+.folio-comment-mini .folio-comment-corner {
+  width: 19px;
+  height: 19px;
+}
+.c-corner-0 {
+  left: -5px;
+  top: -5px;
+}
+.c-corner-1 {
+  right: -5px;
+  top: -5px;
+  scale: -1 1;
+}
+.c-corner-2 {
+  left: -5px;
+  bottom: -5px;
+  scale: 1 -1;
+}
+.c-corner-3 {
+  right: -5px;
+  bottom: -5px;
+  scale: -1 -1;
+}
+.folio-comment-crest {
+  width: 68px;
+  left: 50%;
+  top: 0;
+  translate: -50% -54%;
+}
+.folio-comment-mini .folio-comment-crest {
+  width: 48px;
+}
+.folio-comment-side {
+  width: 13px;
+  left: -9px;
+  top: 50%;
+  translate: 0 -50%;
+}
+.folio-comment-side.right {
+  left: auto;
+  right: -9px;
+  scale: -1 1;
+}
+.folio-comment-sample {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 10px 12px;
+  color: var(--foil, var(--foreground));
+}
 [data-tone="dark"] {
   --foil: #faf5ea;
   --folio: #151826;

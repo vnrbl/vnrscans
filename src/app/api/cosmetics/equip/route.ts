@@ -8,6 +8,7 @@ export const dynamic = "force-dynamic";
 const EquipSchema = z.object({
   avatarDecorationId: z.string().max(80).nullable().optional(),
   profileFrameId: z.string().max(80).nullable().optional(),
+  commentDecorationId: z.string().max(80).nullable().optional(),
   nameplateId: z.string().max(80).nullable().optional(),
   nameStyleId: z.string().max(80).nullable().optional(),
   tagId: z.string().max(80).nullable().optional(),
@@ -41,6 +42,7 @@ export async function PUT(req: NextRequest) {
   const result = await saveEquippedCosmetics(auth.userId, {
     avatarDecorationId: parsed.data.avatarDecorationId ?? "deco-none",
     profileFrameId: parsed.data.profileFrameId ?? "frame-none",
+    commentDecorationId: parsed.data.commentDecorationId ?? "comment-none",
     nameplateId: parsed.data.nameplateId ?? "nameplate-none",
     nameStyleId: parsed.data.nameStyleId ?? "namestyle-default",
     tagId: parsed.data.tagId ?? null,

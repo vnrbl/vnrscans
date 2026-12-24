@@ -81,7 +81,7 @@ export default function Collections() {
     ends = Date.parse(event?.ends || "");
   const open = event?.enabled && now >= starts && now < ends;
   const pieces = state?.catalog.filter((c) => c.edition === e.id) ?? [],
-    owned = pieces.length === 8 && pieces.every((c) => c.eligible);
+    owned = pieces.length >= 8 && pieces.every((c) => c.eligible);
   const active =
     offers.data?.items.filter((i) => i.is_active && i.id.startsWith("p-" + e.id + "-")).length ===
     8;
@@ -224,7 +224,7 @@ export default function Collections() {
             {status}
           </small>
           <h2>{e.name}</h2>
-          <p>Eight matching pieces · {e.rarity.replace("_", " ")}</p>
+          <p>Nine matching pieces · {e.rarity.replace("_", " ")}</p>
           {(!state || !e.rule) && (
             <p>
               {product

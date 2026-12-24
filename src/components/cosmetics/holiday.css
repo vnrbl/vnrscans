@@ -388,13 +388,42 @@ html[data-reduced-motion="true"] .christmas-snowfall {
   }
 }
 
-/* Low specificity keeps positioned controls and their click areas unchanged. */
+/* Low specificity keeps positioned controls and their click areas unchanged.
+   Exclude reader chrome, settings drawers/dialogs, switches, tabs, and [data-no-snow] toolbars. */
 @layer base {
-  :where(html[data-color-theme^="christmas-"] :is(button, [role="button"], a.bg-primary, .christmas-special-btn, [data-christmas-cta="true"])) {
+  :where(
+    html[data-color-theme^="christmas-"]
+      :is(button, [role="button"], a.bg-primary, .christmas-special-btn, [data-christmas-cta="true"]):not(
+        [data-reader-overlay] *,
+        [data-reader-topbar] *,
+        [data-reader-bottomnav] *,
+        [data-no-snow] *,
+        [data-no-snow],
+        [role="dialog"] *,
+        [role="tablist"] *,
+        [role="menu"] *,
+        [role="listbox"] *,
+        [role="tab"],
+        [role="switch"]
+      )
+  ) {
     position: relative;
   }
 }
-:where(html[data-color-theme^="christmas-"]) :where(button, [role="button"], a.bg-primary, .christmas-special-btn, [data-christmas-cta="true"])::before,
+:where(html[data-color-theme^="christmas-"])
+  :where(button, [role="button"], a.bg-primary, .christmas-special-btn, [data-christmas-cta="true"]):not(
+    [data-reader-overlay] *,
+    [data-reader-topbar] *,
+    [data-reader-bottomnav] *,
+    [data-no-snow] *,
+    [data-no-snow],
+    [role="dialog"] *,
+    [role="tablist"] *,
+    [role="menu"] *,
+    [role="listbox"] *,
+    [role="tab"],
+    [role="switch"]
+  )::before,
 .solstice::after {
   content: "";
   position: absolute;
@@ -409,7 +438,20 @@ html[data-reduced-motion="true"] .christmas-snowfall {
   background-repeat: repeat-x;
 }
 .solstice::after { mask-image: none; inset: -1px 0 auto; height: 8px; background-size: 164px 100%; }
-:where(html[data-color-theme^="christmas-"]) :where(button, [role="button"], a.bg-primary, .christmas-special-btn, [data-christmas-cta="true"])::after {
+:where(html[data-color-theme^="christmas-"])
+  :where(button, [role="button"], a.bg-primary, .christmas-special-btn, [data-christmas-cta="true"]):not(
+    [data-reader-overlay] *,
+    [data-reader-topbar] *,
+    [data-reader-bottomnav] *,
+    [data-no-snow] *,
+    [data-no-snow],
+    [role="dialog"] *,
+    [role="tablist"] *,
+    [role="menu"] *,
+    [role="listbox"] *,
+    [role="tab"],
+    [role="switch"]
+  )::after {
   content: "";
   position: absolute;
   pointer-events: none;
@@ -423,14 +465,51 @@ html[data-reduced-motion="true"] .christmas-snowfall {
 }
 @media (prefers-reduced-motion: no-preference) {
   html[data-button-snow]:not([data-reduced-motion="true"])
-    :where(button, [role="button"], a.bg-primary, .christmas-special-btn, [data-christmas-cta="true"])::after {
+    :where(button, [role="button"], a.bg-primary, .christmas-special-btn, [data-christmas-cta="true"]):not(
+      [data-reader-overlay] *,
+      [data-reader-topbar] *,
+      [data-reader-bottomnav] *,
+      [data-no-snow] *,
+      [data-no-snow],
+      [role="dialog"] *,
+      [role="tablist"] *,
+      [role="menu"] *,
+      [role="listbox"] *,
+      [role="tab"],
+      [role="switch"]
+    )::after {
     animation: settle-powder 5.4s ease-in-out infinite;
   }
-  html[data-button-snow] :where(button,[role="button"],a.bg-primary,.christmas-special-btn):nth-child(even)::after {
+  html[data-button-snow]
+    :where(button, [role="button"], a.bg-primary, .christmas-special-btn):not(
+      [data-reader-overlay] *,
+      [data-reader-topbar] *,
+      [data-reader-bottomnav] *,
+      [data-no-snow] *,
+      [data-no-snow],
+      [role="dialog"] *,
+      [role="tablist"] *,
+      [role="menu"] *,
+      [role="listbox"] *,
+      [role="tab"],
+      [role="switch"]
+    ):nth-child(even)::after {
     animation-delay: -2.1s;
   }
   html[data-color-theme^="christmas-"]:not([data-reduced-motion="true"])
-    :where(button, [role="button"], a.bg-primary, .christmas-special-btn, [data-christmas-cta="true"]):is(:hover,:focus-visible)::before {
+    :where(button, [role="button"], a.bg-primary, .christmas-special-btn, [data-christmas-cta="true"]):not(
+      [data-reader-overlay] *,
+      [data-reader-topbar] *,
+      [data-reader-bottomnav] *,
+      [data-no-snow] *,
+      [data-no-snow],
+      [role="dialog"] *,
+      [role="tablist"] *,
+      [role="menu"] *,
+      [role="listbox"] *,
+      [role="tab"],
+      [role="switch"]
+    ):is(:hover,:focus-visible)::before {
     animation: loosen-snow .65s ease-out;
   }
   html:not([data-reduced-motion="true"]) .snow-trace { animation: loosen-snow 6s ease-in-out infinite; }
