@@ -1177,10 +1177,13 @@ const definitions: CosmeticItem[] = [
   }),
 ];
 
+const DOOMSDAY_EDITIONS = new Set(["iron-oath", "emerald-dominion", "throne-of-doom"]);
+
 export const COSMETIC_CATALOG = [...definitions,...prestigeItems].map((item):CosmeticItem => {
   if(!item.edition && item.collection==="Astral Codex") item={...item,collection:"Astral Codex · Archive"}
   if (item.eligibilityType === "default") return item
-  const assetSvg = "/cosmetics/svg/" + item.id + ".svg"
+  const rev = item.edition && DOOMSDAY_EDITIONS.has(item.edition) ? "?v=doom1" : ""
+  const assetSvg = "/cosmetics/svg/" + item.id + ".svg" + rev
   return {...item, assetSvg, staticFallbackSvg: assetSvg}
 })
 

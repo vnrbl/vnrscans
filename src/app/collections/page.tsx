@@ -178,7 +178,12 @@ export default function Collections() {
               locked
               title={e.name}
               onClose={() => setDetails(false)}
-              image={"/cosmetics/svg/p-" + e.id + "-achievement_badge.svg"}
+              image={
+                "/cosmetics/svg/p-" +
+                e.id +
+                "-achievement_badge.svg" +
+                (e.event === "sovereign" ? "?v=doom1" : "")
+              }
             >
               <p>{status}</p>
               {product ? (
@@ -203,7 +208,12 @@ export default function Collections() {
           >
             <img
               className="edition-seal"
-              src={"/cosmetics/svg/p-" + e.id + "-achievement_badge.svg"}
+              src={
+                "/cosmetics/svg/p-" +
+                e.id +
+                "-achievement_badge.svg" +
+                (e.event === "sovereign" ? "?v=doom1" : "")
+              }
               width="80"
               height="80"
               alt=""
@@ -275,7 +285,12 @@ export default function Collections() {
                 }}
               >
                 <img
-                  src={"/cosmetics/svg/p-" + item.id + "-achievement_badge.svg"}
+                  src={
+                    "/cosmetics/svg/p-" +
+                    item.id +
+                    "-achievement_badge.svg" +
+                    (item.event === "sovereign" ? "?v=doom1" : "")
+                  }
                   alt=""
                   width={64}
                   height={64}

@@ -164,7 +164,7 @@ html body .cabinet :is(h1, h2) {
   background-image: url(/cosmetics/noel.svg);
 }
 .collection-scene[data-season="sovereign"] .folio-scene:not(:has(> *)) {
-  background-image: url(/cosmetics/keep.svg);
+  background-image: url(/cosmetics/keep.svg?v=doom1);
 }
 @media (min-width: 801px) {
   .podium .folio-shell:nth-child(1) {
