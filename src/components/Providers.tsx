@@ -29,6 +29,7 @@ import { ThemeProvider } from "@/contexts/ThemeContext";
 import { ReaderSettingsProvider } from "@/contexts/ReaderSettingsContext";
 import { AuthProvider } from "@/hooks/useAuth";
 import { NavigationProgress } from "@/components/NavigationProgress";
+import { KnitWovenTrim } from "@/components/knit/KnitSurface";
 
 import { ProcessingTaskProvider } from "@/contexts/ProcessingTaskContext";
 
@@ -206,6 +207,7 @@ function AppShell({ children }: { children: ReactNode }) {
     liveSettings.enableAmbientBg && liveSettings.siteAmbientBgUrl ? (
       <div
         aria-hidden="true"
+        data-site-ambient-backdrop="true"
         className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
         style={{ contain: "strict", transform: "translateZ(0)" }}
       >
@@ -235,6 +237,7 @@ function AppShell({ children }: { children: ReactNode }) {
         <PathWelcome />
         <ReadingRewards />
         <div
+          data-app-shell-root="true"
           className="relative flex min-h-screen flex-col lg:flex-row bg-background"
           suppressHydrationWarning
         >
@@ -248,6 +251,7 @@ function AppShell({ children }: { children: ReactNode }) {
             <SimpleSidenav />
           </div>
           <div className="relative z-10 flex min-w-0 flex-1 flex-col pb-[calc(5.25rem+env(safe-area-inset-bottom,0px))] lg:pb-0">
+            <KnitWovenTrim />
             <main id="main-content" tabIndex={-1} className="flex-1 outline-none">{children}</main>
             <Footer />
           </div>
@@ -265,13 +269,18 @@ function AppShell({ children }: { children: ReactNode }) {
     <SmoothScrollProvider>
       <PathWelcome />
       <ReadingRewards />
-      <div className="relative flex min-h-screen flex-col bg-background" suppressHydrationWarning>
+      <div
+        data-app-shell-root="true"
+        className="relative flex min-h-screen flex-col bg-background"
+        suppressHydrationWarning
+      >
         {ambientBackdrop}
         <div className="relative z-10 flex min-h-screen flex-col">
           <ChristmasThemeOverlay />
           <NavigationProgress />
           <div data-nav-chrome="spotlight">
             <Navbar />
+            <KnitWovenTrim />
           </div>
           <main id="main-content" tabIndex={-1} className="flex-1 outline-none pb-[calc(5.25rem+env(safe-area-inset-bottom,0px))] lg:pb-0">
             {children}

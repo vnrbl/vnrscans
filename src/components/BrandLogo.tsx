@@ -1,6 +1,11 @@
 "use client";
 
 import React from "react";
+import { usePathname } from "next/navigation";
+import { isKnitThemeKey, migrateThemeKey } from "@/config/template";
+import { useReaderSettings } from "@/contexts/ReaderSettingsContext";
+import { isAdminHostname } from "@/lib/admin-routing";
+import { isAdminLayoutPath } from "@/lib/layout";
 import { useLiveSiteSettings } from "@/lib/site-settings-store";
 import { cn } from "@/lib/utils";
 
@@ -112,6 +117,80 @@ export function LogoSantaCapSvg({ className }: { className?: string }) {
   );
 }
 
+/**
+ * Original Winter Knit Ribbed Wool Beanie with Fluffy Yarn Pom-Pom
+ * Used exclusively on the 5 Winter Knit themes (red-knit, pine-knit, navy-knit,
+ * nordic-knit, cream-knit) so winter knitwear remains distinct from Christmas Santa hats.
+ */
+export function LogoKnittedBeanieSvg({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 44 38"
+      fill="none"
+      aria-hidden="true"
+      data-testid="brand-knit-beanie"
+      className={cn(
+        "knit-logo-beanie pointer-events-none select-none",
+        className
+      )}
+    >
+      <ellipse cx="18" cy="27.5" rx="13" ry="3" fill="rgba(0,0,0,0.24)" />
+      <g transform="rotate(-11 18 22)">
+        {/* Fluffy yarn pom-pom crown */}
+        <circle
+          cx="18"
+          cy="6.2"
+          r="4.6"
+          fill="var(--knit-motif-1, #FAF2E6)"
+          stroke="var(--knit-edge, #822A39)"
+          strokeWidth="0.85"
+        />
+        <path
+          d="M15.8 5.2 L20.2 7.2 M18 3.6 V8.8 M16.2 7.6 L19.8 4.8"
+          stroke="var(--knit-patch-primary, #A3394A)"
+          strokeWidth="0.8"
+          strokeLinecap="round"
+          opacity="0.65"
+        />
+        {/* Knitted wool dome with Fair Isle V-stitch band */}
+        <path
+          d="M5.6 22.8 C6.2 12.2, 11.4 8.8, 18 8.8 C24.6 8.8, 29.8 12.2, 30.4 22.8 Z"
+          fill="var(--knit-patch-primary, #A3394A)"
+          stroke="var(--knit-edge, #822A39)"
+          strokeWidth="1"
+          strokeLinejoin="round"
+        />
+        {/* Embroidered V-stitch band across dome */}
+        <path
+          d="M8.5 16.4 L10.3 18.4 L12.1 16.4 M13.7 16.4 L15.5 18.4 L17.3 16.4 M18.9 16.4 L20.7 18.4 L22.5 16.4 M24.1 16.4 L25.9 18.4 L27.7 16.4"
+          stroke="var(--knit-motif-1, #FAF2E6)"
+          strokeWidth="1.25"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        {/* Folded ribbed wool cuff */}
+        <rect
+          x="3.8"
+          y="21.4"
+          width="28.4"
+          height="7.4"
+          rx="3.4"
+          fill="var(--knit-motif-1, #FAF2E6)"
+          stroke="var(--knit-edge, #822A39)"
+          strokeWidth="0.95"
+        />
+        <path
+          d="M8.2 21.8 V28.4 M12.2 21.8 V28.4 M16.2 21.8 V28.4 M20.2 21.8 V28.4 M24.2 21.8 V28.4 M28.2 21.8 V28.4"
+          stroke="var(--knit-wool-shadow, #3F0C15)"
+          strokeOpacity="0.42"
+          strokeWidth="1"
+          strokeLinecap="round"
+        />
+      </g>
+    </svg>
+  );
+}
+
 interface BrandLogoProps {
   size?: LogoSize;
   withWordmark?: boolean;
@@ -130,6 +209,16 @@ export function BrandLogo({
   showChristmasCap,
 }: BrandLogoProps) {
   const liveSettings = useLiveSiteSettings();
+  const pathname = usePathname();
+  const { settings } = useReaderSettings();
+  const isAdminSurface =
+    isAdminLayoutPath(pathname) ||
+    (typeof window !== "undefined" && isAdminHostname(window.location.hostname));
+  const effectiveTheme =
+    settings.themeMode === "system" ? "obsidian" : migrateThemeKey(settings.colorTheme, "obsidian");
+  const isKnit = !isAdminSurface && isKnitThemeKey(effectiveTheme);
+  const isChristmas = !isAdminSurface && effectiveTheme.startsWith("christmas-");
+
   const rawLogo = liveSettings.logoUrl?.trim();
   const isDefaultLogo =
     !rawLogo ||
@@ -138,10 +227,11 @@ export function BrandLogo({
   const src = isDefaultLogo ? DEFAULT_LOGO_CREST_URL : rawLogo;
   const px = SIZE_PX[size];
   const name = liveSettings.siteName || "MommyScans";
-  const wearCap =
+  const wearSantaCap =
     showChristmasCap !== undefined
       ? showChristmasCap
-      : liveSettings.enableChristmasLogoCap !== false;
+      : isChristmas && liveSettings.enableChristmasLogoCap !== false;
+  const wearKnitBeanie = showChristmasCap === undefined && isKnit;
 
   const isMommyScans = /^mommy\s*scans$/i.test(name.trim());
 
@@ -162,14 +252,21 @@ export function BrandLogo({
             imgClassName
           )}
         />
-        {wearCap && (
+        {wearKnitBeanie ? (
+          <LogoKnittedBeanieSvg
+            className={cn(
+              "absolute z-10 block transition-transform duration-200 ease-out group-hover/brand:-rotate-6",
+              HAT_SIZE_CLASSES[size]
+            )}
+          />
+        ) : wearSantaCap ? (
           <LogoSantaCapSvg
             className={cn(
               "absolute z-10 block transition-transform duration-200 ease-out group-hover/brand:-rotate-6",
               HAT_SIZE_CLASSES[size]
             )}
           />
-        )}
+        ) : null}
       </span>
       {withWordmark && (
         <span

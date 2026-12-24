@@ -35,9 +35,12 @@ import { signOutDemoAdmin } from "@/lib/demo-auth";
 import {
   TEMPLATE_CONFIG,
   getAllCuratedThemes,
+  getAllKnitThemes,
   getAllLegacyThemes,
   getThemeDefinition,
+  isKnitThemeKey,
   migrateThemeKey,
+  type KnitTextureStrength,
   type SiteColorThemeKey,
 } from "@/config/template";
 import { getThemeTypographyProfile } from "@/config/typography";
@@ -335,8 +338,11 @@ export function SimpleSidenav() {
     ? settings.customAccentHex
     : activeTheme.accentHex;
   const curatedThemes = getAllCuratedThemes();
+  const knitThemes = getAllKnitThemes();
   const legacyThemes = getAllLegacyThemes();
   const effectiveThemeKey = migrateThemeKey(settings.colorTheme);
+  const isKnitNav =
+    settings.themeMode !== "system" && isKnitThemeKey(effectiveThemeKey);
   const isChristmasNav =
     settings.themeMode !== "system" && effectiveThemeKey.startsWith("christmas-");
 
@@ -438,13 +444,14 @@ export function SimpleSidenav() {
             <Link
               key={item.href}
               href={item.href}
-              className={cn(
-                "group relative flex items-center rounded-lg transition-colors",
-                isSlim ? "mx-auto h-10 w-10 justify-center" : "gap-2.5 px-2.5 py-2 type-control",
-                active
-                  ? "bg-[var(--surface-2)] text-white"
-                  : "text-neutral-400 hover:bg-[var(--surface-1)] hover:text-white"
-              )}
+                data-knit-nav-active={active ? "true" : undefined}
+                className={cn(
+                  "group relative flex items-center rounded-lg transition-colors",
+                  isSlim ? "mx-auto h-10 w-10 justify-center" : "gap-2.5 px-2.5 py-2 type-control",
+                  active
+                    ? "bg-[var(--surface-2)] text-foreground font-semibold"
+                    : "text-[var(--text-secondary)] hover:bg-[var(--surface-1)] hover:text-foreground"
+                )}
             >
               <ThemeIcon name={item.themeIcon} className="h-[18px] w-[18px] shrink-0" />
               {!isSlim && (
@@ -688,13 +695,14 @@ export function SimpleSidenav() {
             <Link
               key={item.href}
               href={item.href}
-              className={cn(
-                "group relative flex items-center rounded-lg transition-colors",
-                isSlim ? "mx-auto h-10 w-10 justify-center" : "gap-2.5 px-2.5 py-2 type-control",
-                active
-                  ? "bg-[var(--surface-2)] text-white"
-                  : "text-neutral-400 hover:bg-[var(--surface-1)] hover:text-white"
-              )}
+                data-knit-nav-active={active ? "true" : undefined}
+                className={cn(
+                  "group relative flex items-center rounded-lg transition-colors",
+                  isSlim ? "mx-auto h-10 w-10 justify-center" : "gap-2.5 px-2.5 py-2 type-control",
+                  active
+                    ? "bg-[var(--surface-2)] text-foreground font-semibold"
+                    : "text-[var(--text-secondary)] hover:bg-[var(--surface-1)] hover:text-foreground"
+                )}
             >
               {item.href === "/tags" ? (
                 <ThemeIcon name="tags" className="h-[18px] w-[18px] shrink-0" />
@@ -858,8 +866,9 @@ export function SimpleSidenav() {
                 className="space-y-2.5 max-h-60 overflow-y-auto overscroll-contain pr-1"
               >
                 {[
+                  { title: "Winter Knit (5)", list: knitThemes },
                   { title: "Curated (10)", list: curatedThemes },
-                  { title: "Classic (8)", list: legacyThemes },
+                  { title: "Classic (9)", list: legacyThemes },
                 ].map((group) => (
                   <div key={group.title} className="space-y-1">
                     <div className="px-1.5 text-[10px] font-mono uppercase tracking-wider text-[var(--muted-foreground)]">
@@ -890,17 +899,21 @@ export function SimpleSidenav() {
                         >
                           <span className="flex items-center gap-2 min-w-0">
                             <span
-                              className="flex items-center gap-0.5 rounded px-1 py-0.5 border border-[var(--border)] shrink-0"
-                              style={{ backgroundColor: t.bg }}
+                              className="flex items-center gap-0.5 rounded px-1 py-0.5 border shrink-0"
+                              style={{
+                                backgroundColor: t.knitPreview?.baseWool || t.bg,
+                                borderColor: t.knitPreview?.seamHex || "var(--border)",
+                                borderStyle: t.knitPreview ? "dashed" : "solid",
+                              }}
                               aria-hidden="true"
                             >
                               <span
                                 className="h-2.5 w-2.5 rounded-sm"
-                                style={{ backgroundColor: t.surfaceElevated }}
+                                style={{ backgroundColor: t.knitPreview?.patchHex || t.surfaceElevated }}
                               />
                               <span
                                 className="h-2.5 w-2.5 rounded-full"
-                                style={{ backgroundColor: t.accentHex }}
+                                style={{ backgroundColor: t.knitPreview?.dotHex || t.accentHex }}
                               />
                             </span>
                             <span className="truncate">{t.label}</span>
@@ -917,6 +930,44 @@ export function SimpleSidenav() {
                   </div>
                 ))}
               </div>
+
+              {isKnitNav && (
+                <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-2 space-y-1.5">
+                  <div className="text-[10px] font-mono uppercase tracking-wider text-[var(--muted-foreground)]">
+                    Knit Texture Strength
+                  </div>
+                  <div className="grid grid-cols-3 gap-1">
+                    {(
+                      [
+                        { id: "full", label: "Full" },
+                        { id: "subtle", label: "Subtle" },
+                        { id: "minimal", label: "Minimal" },
+                      ] as Array<{ id: KnitTextureStrength; label: string }>
+                    ).map((opt) => {
+                      const activeOpt =
+                        (settings.knitTextureStrength || "full") === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          aria-pressed={activeOpt}
+                          onClick={() =>
+                            updateSettings({ knitTextureStrength: opt.id })
+                          }
+                          className={cn(
+                            "rounded-md px-1.5 py-1 text-[11px] font-medium cursor-pointer transition-colors",
+                            activeOpt
+                              ? "bg-primary text-primary-foreground"
+                              : "text-[var(--muted-foreground)] hover:text-foreground"
+                          )}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               {effectiveThemeKey.startsWith("christmas-") && settings.themeMode !== "system" && (
                 <button
@@ -1059,13 +1110,14 @@ export function SimpleSidenav() {
             <Link
               key={item.href}
               href={item.href}
-              className={cn(
-                "group relative flex items-center rounded-lg transition-colors",
-                isSlim ? "mx-auto h-10 w-10 justify-center" : "gap-2.5 px-2.5 py-2 type-control",
-                active
-                  ? "bg-[var(--surface-2)] text-white"
-                  : "text-neutral-400 hover:bg-[var(--surface-1)] hover:text-white"
-              )}
+                data-knit-nav-active={active ? "true" : undefined}
+                className={cn(
+                  "group relative flex items-center rounded-lg transition-colors",
+                  isSlim ? "mx-auto h-10 w-10 justify-center" : "gap-2.5 px-2.5 py-2 type-control",
+                  active
+                    ? "bg-[var(--surface-2)] text-foreground font-semibold"
+                    : "text-[var(--text-secondary)] hover:bg-[var(--surface-1)] hover:text-foreground"
+                )}
             >
               <ThemeIcon name={item.themeIcon} className="h-[18px] w-[18px] shrink-0" />
               {!isSlim && <span className="truncate">{item.label}</span>}
@@ -1171,6 +1223,8 @@ export function SimpleSidenav() {
       <aside
         data-lenis-prevent
         data-sidenav-aside=""
+        data-knit-sidenav="true"
+        data-knit-sidenav-rail="true"
         data-sidenav-ready={hydrated ? "1" : "0"}
         className={cn(
           "hidden lg:flex relative sticky top-0 h-screen shrink-0 flex-col overflow-visible border-r border-[var(--border)] bg-[var(--sidebar)] z-40",
@@ -1193,7 +1247,10 @@ export function SimpleSidenav() {
       </aside>
 
       {/* Mobile Compact Header + Slide-Out Sidenav Drawer */}
-      <header className="lg:hidden sticky top-0 z-40 flex h-14 items-center justify-between border-b border-[var(--border)] bg-[var(--sidebar)] px-4">
+      <header
+        data-knit-sidenav="true"
+        className="lg:hidden sticky top-0 z-40 flex h-14 items-center justify-between border-b border-[var(--border)] bg-[var(--sidebar)] px-4"
+      >
         <div className="flex items-center gap-2.5">
           <button
             type="button"
@@ -1259,6 +1316,7 @@ export function SimpleSidenav() {
           />
           <aside
             data-lenis-prevent
+            data-knit-sidenav="true"
             role="dialog"
             aria-modal="true"
             aria-label="Navigation menu"

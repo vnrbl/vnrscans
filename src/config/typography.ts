@@ -306,6 +306,49 @@ export const THEME_TYPOGRAPHY_PROFILES: Record<
     rationale:
       "Clean Nordic Space Grotesk headings paired with Inter reading comfort and icy frost tabular metrics.",
   }),
+  "red-knit": makeProfile("red-knit", "lora", {
+    displayScale: 0.98,
+    heroWeight: 700,
+    headingWeight: 600,
+    headingTracking: "-0.012em",
+    useSerifProse: true,
+    rationale:
+      "Warm fireside Lora editorial display paired with crisp Inter controls over Cranberry Wool knit surfaces.",
+  }),
+  "pine-knit": makeProfile("pine-knit", "cormorant-garamond", {
+    displayScale: 1.06,
+    heroWeight: 700,
+    headingWeight: 600,
+    headingTracking: "-0.008em",
+    rationale:
+      "Refined Cormorant Garamond bookplate headings matched to Evergreen Wool timberline textures and Inter UI labels.",
+  }),
+  "navy-knit": makeProfile("navy-knit", "lora", {
+    displayScale: 0.98,
+    heroWeight: 700,
+    headingWeight: 600,
+    headingTracking: "-0.012em",
+    useSerifProse: true,
+    rationale:
+      "Quiet midnight reading-room Lora serif display balanced with high-clarity Inter navigation on Midnight Sweater wool.",
+  }),
+  "nordic-knit": makeProfile("nordic-knit", "space-grotesk", {
+    displayScale: 0.95,
+    heroWeight: 600,
+    headingWeight: 600,
+    headingTracking: "-0.018em",
+    rationale:
+      "Understated Scandinavian Space Grotesk geometry harmonized with Frost Wool lopapeysa patterns and Inter copy.",
+  }),
+  "cream-knit": makeProfile("cream-knit", "lora", {
+    displayScale: 0.98,
+    heroWeight: 700,
+    headingWeight: 600,
+    headingTracking: "-0.012em",
+    useSerifProse: true,
+    rationale:
+      "Tactile Lora editorial serif in deep espresso ink over Ivory Cashmere cable-knit panels with Inter UI controls.",
+  }),
 };
 
 export interface SemanticTypeTokenSpec {

@@ -230,6 +230,36 @@ export const HERO_THEME_SCENES: Record<ResolvedThemeKey, HeroThemeScene> = {
     "Minimalist board-formed concrete manga gallery pierced by a dramatic silver chiaroscuro skylight beam.",
     "Original MommyScans concrete skylight manga exhibition hall matte + periodic 6s chiaroscuro beam & silver dust loop"
   ),
+  "red-knit": buildSceneEntry(
+    "red-knit",
+    "Cranberry Fireside Cabin",
+    "Snow-dusted cedar cabin window, folded Fair Isle cranberry wool blanket, warm mug steam, and quiet evening snowfall.",
+    "Original MommyScans cedar fireside cabin & Fair Isle wool throw illustration + periodic 6s hearth ember & window snowfall loop"
+  ),
+  "pine-knit": buildSceneEntry(
+    "pine-knit",
+    "Evergreen Timberline Lodge",
+    "Deep forest timber-beam reading lodge overlooking snow-laden spruce ridges, brass lantern glow, and evergreen wool throw.",
+    "Original MommyScans evergreen timberline library lodge & brass lantern matte + periodic 6s spruce snowfall & lantern glow loop"
+  ),
+  "navy-knit": buildSceneEntry(
+    "navy-knit",
+    "Midnight Nordic Chalet",
+    "A-frame midnight alpine chalet framing a silver crescent moon, snow-capped peaks, coral lamp light, and knitted throw.",
+    "Original MommyScans A-frame midnight alpine chalet & crescent moon vista + periodic 6s starlight & alpine snow loop"
+  ),
+  "nordic-knit": buildSceneEntry(
+    "nordic-knit",
+    "Frost Fjord Reading Room",
+    "Scandinavian slate-and-birch fjord study with pale glacier aurora ribbons, frosted windowpanes, and storm-wool comfort.",
+    "Original MommyScans Scandinavian fjord study & glacier aurora matte + periodic 6s aurora ribbon & frost crystal loop"
+  ),
+  "cream-knit": buildSceneEntry(
+    "cream-knit",
+    "Ivory Cashmere Reading Nook",
+    "Sunlit daytime winter bay-window seat draped in an ivory Aran cable-knit throw, steaming mug, and soft daylight snow.",
+    "Original MommyScans sunlit ivory cashmere bay-window reading nook & steaming ceramic mug matte + periodic 6s steam wisp & daylight snow loop"
+  ),
 };
 
 export interface HeroSceneOverrideConfig {
@@ -432,6 +462,28 @@ export function getHero3DProfileForTheme(
   const themeId = migrateThemeKey(rawThemeKey, "obsidian");
   const theme = SITE_COLOR_THEMES[themeId];
   const family = getThemeStyleFamily(themeId);
+
+  if (family === "knit") {
+    const isLightKnit = theme.mode === "light";
+    return {
+      themeId,
+      archetype: isLightKnit ? "scriptorium-folios" : "yuletide-sanctum",
+      mode: theme.mode,
+      coreHex: theme.accentHex,
+      coreEmissiveHex: isLightKnit ? "#9A5B13" : theme.highlightHex,
+      ringPrimaryHex: isLightKnit ? "#8B2635" : theme.highlightHex,
+      ringSecondaryHex: theme.secondaryHex,
+      folioSlabHex: theme.surfaceElevated,
+      folioEdgeHex: isLightKnit ? "#8B2635" : theme.highlightHex,
+      particleHex: isLightKnit ? "#8B2635" : theme.highlightHex,
+      particleSecondaryHex: theme.secondaryHex,
+      ambientHex: theme.fg,
+      fogHex: theme.bg,
+      driftMode: "snow",
+      ringSpeed: 0.78,
+      folioSpread: 1.0,
+    };
+  }
 
   if (family === "winter") {
     const isIvory = themeId === "christmas-ivory";

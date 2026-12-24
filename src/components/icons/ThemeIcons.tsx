@@ -188,6 +188,127 @@ export function ThemeIcon({
     }
   }
 
+  /* ── 1b. WINTER KNIT (Handcrafted Wool, Yarn Stitch & Cozy Cabin Emblems) ── */
+  if (family === "knit") {
+    const seam = "var(--knit-seam, currentColor)";
+    switch (name) {
+      case "home":
+        return (
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+            <path d="M3.5 11 L12 4 L20.5 11" stroke={seam} strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M5.8 9.8 V19.5 H18.2 V9.8" stroke="currentColor" strokeWidth="1.65" fill={accentSoft} strokeLinejoin="round" />
+            <path d="M9.5 19.5 V14.5 H14.5 V19.5" stroke={seam} strokeWidth="1.45" strokeDasharray="2 1.5" />
+            <path d="M10.4 10.5 L12 12.1 L13.6 10.5" stroke={accent} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        );
+      case "browse":
+        return (
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+            <circle cx="12" cy="12" r="8.6" stroke="currentColor" strokeWidth="1.6" strokeDasharray="3 2" />
+            <path d="M12 4.8 L13.6 10.4 L19.2 12 L13.6 13.6 L12 19.2 L10.4 13.6 L4.8 12 L10.4 10.4 Z" fill={accentSoft} stroke={seam} strokeWidth="1.45" strokeLinejoin="round" />
+          </svg>
+        );
+      case "rankings":
+        return (
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+            <path d="M7 4.5 H17 V10.2 C17 13 14.8 15.2 12 15.2 C9.2 15.2 7 13 7 10.2 V4.5 Z" fill={accentSoft} stroke="currentColor" strokeWidth="1.6" />
+            <path d="M9.5 8.5 L12 11 L14.5 8.5" stroke={seam} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M12 15.2 V19.5 M8.5 19.5 H15.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+          </svg>
+        );
+      case "leaderboard":
+      case "vip":
+        return (
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+            <path d="M4.5 17.5 L6.2 8.8 L10 12.2 L12 6.2 L14 12.2 L17.8 8.8 L19.5 17.5 Z" fill={accentSoft} stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+            <line x1="5" y1="20" x2="19" y2="20" stroke={seam} strokeWidth="1.6" strokeDasharray="2.5 2" strokeLinecap="round" />
+          </svg>
+        );
+      case "event":
+        return (
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+            <path d="M12 3 V21 M3 12 H21 M5.6 5.6 L18.4 18.4 M18.4 5.6 L5.6 18.4" stroke="currentColor" strokeWidth="1.55" strokeLinecap="round" />
+            <polygon points="12,8.5 15.5,12 12,15.5 8.5,12" fill={accentSoft} stroke={seam} strokeWidth="1.35" />
+          </svg>
+        );
+      case "catalog":
+      case "library":
+        return (
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+            <rect x="5" y="3.8" width="14" height="16.4" rx="2.5" fill={accentSoft} stroke="currentColor" strokeWidth="1.6" />
+            <path d="M9 3.8 V12.5 L11.5 10.6 L14 12.5 V3.8" stroke={seam} strokeWidth="1.5" strokeLinejoin="round" />
+          </svg>
+        );
+      case "community":
+        return (
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+            <rect x="4" y="4" width="7" height="7" rx="1.8" fill={accentSoft} stroke="currentColor" strokeWidth="1.55" />
+            <rect x="13" y="4" width="7" height="7" rx="1.8" stroke={seam} strokeWidth="1.55" strokeDasharray="2.5 1.8" />
+            <rect x="4" y="13" width="7" height="7" rx="1.8" stroke={seam} strokeWidth="1.55" strokeDasharray="2.5 1.8" />
+            <rect x="13" y="13" width="7" height="7" rx="1.8" fill={accentSoft} stroke="currentColor" strokeWidth="1.55" />
+          </svg>
+        );
+      case "tags":
+        return (
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+            <path d="M4 11.4 V5.2 C4 4.5 4.5 4 5.2 4 H11.4 L20 12.6 L12.6 20 L4 11.4 Z" fill={accentSoft} stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+            <circle cx="8.2" cy="8.2" r="1.4" fill={seam} />
+          </svg>
+        );
+      case "notifications":
+        return (
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+            <path d="M6.5 16.5 V10.5 C6.5 7.4 8.9 5 12 5 C15.1 5 17.5 7.4 17.5 10.5 V16.5 L19.2 18 H4.8 L6.5 16.5 Z" fill={accentSoft} stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+            <path d="M10.2 18.5 C10.5 19.7 11.2 20.4 12 20.4 C12.8 20.4 13.5 19.7 13.8 18.5" stroke={seam} strokeWidth="1.6" strokeLinecap="round" />
+          </svg>
+        );
+      case "theme":
+        return (
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+            {/* Yarn Ball & Knitting Needle Icon */}
+            <circle cx="11.5" cy="13" r="6.8" fill={accentSoft} stroke="currentColor" strokeWidth="1.6" />
+            <path d="M6.5 10.8 Q11.5 8.5 16.5 11.5 M6.2 14.5 Q11.5 12.2 16.8 15.2" stroke={seam} strokeWidth="1.35" strokeLinecap="round" />
+            <line x1="5" y1="19.5" x2="19.5" y2="4.5" stroke={seam} strokeWidth="1.6" strokeLinecap="round" />
+            <circle cx="19.8" cy="4.2" r="1.4" fill={accent} />
+          </svg>
+        );
+      case "profile":
+        return (
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+            {/* Winter Knit Beanie Profile Icon */}
+            <circle cx="12" cy="4.5" r="2" fill={seam} />
+            <path d="M6 14 C6 9 18 9 18 14 Z" fill={accentSoft} stroke="currentColor" strokeWidth="1.6" />
+            <rect x="5" y="13.8" width="14" height="4.2" rx="1.8" stroke={seam} strokeWidth="1.5" />
+          </svg>
+        );
+      case "search":
+        return (
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+            <circle cx="10.8" cy="10.8" r="6.4" stroke="currentColor" strokeWidth="1.7" />
+            <line x1="15.5" y1="15.5" x2="20.2" y2="20.2" stroke={seam} strokeWidth="2" strokeLinecap="round" />
+          </svg>
+        );
+      case "comments":
+      case "articles":
+        return (
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+            <rect x="4" y="4.5" width="16" height="14" rx="3" fill={accentSoft} stroke="currentColor" strokeWidth="1.6" />
+            <line x1="8" y1="9.5" x2="16" y2="9.5" stroke={seam} strokeWidth="1.5" strokeDasharray="2.5 2" strokeLinecap="round" />
+            <line x1="8" y1="13.5" x2="13.5" y2="13.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+          </svg>
+        );
+      case "support":
+      case "settings":
+      default:
+        return (
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+            <circle cx="12" cy="12" r="3.4" fill={accentSoft} stroke={seam} strokeWidth="1.55" strokeDasharray="2.2 1.6" />
+            <path d="M12 3.2 V6 M12 18 V20.8 M3.2 12 H6 M18 12 H20.8 M5.8 5.8 L7.8 7.8 M16.2 16.2 L18.2 18.2 M18.2 5.8 L16.2 7.8 M7.8 16.2 L5.8 18.2" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+          </svg>
+        );
+    }
+  }
+
   /* ── 2. LITERARY (Print Folio, Tankobon Parchment & Fountain Nib) ─────── */
   if (family === "literary") {
     switch (name) {

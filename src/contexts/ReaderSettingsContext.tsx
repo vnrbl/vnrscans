@@ -7,8 +7,10 @@ import {
   SITE_COLOR_THEMES,
   TEMPLATE_CONFIG,
   getThemeStyleFamily,
+  isKnitThemeKey,
   migrateThemeKey,
   type AccentPresetKey,
+  type KnitTextureStrength,
   type ReaderBackgroundMode,
   type ResolvedThemeKey,
   type SiteColorThemeKey,
@@ -99,6 +101,7 @@ export interface ReaderSettings {
   sizePreset: ReaderSizePreset;
   deviceWidths: ReaderDeviceWidths;
   snowfallEnabled: boolean;
+  knitTextureStrength: KnitTextureStrength;
   focusMode: boolean;
   animatedBackgrounds: boolean;
   // Upgraded atsu.moe parity & enhancements
@@ -172,6 +175,7 @@ const defaultSettings: ReaderSettings = {
     desktop: 780,
   },
   snowfallEnabled: true,
+  knitTextureStrength: "full",
   focusMode: false,
   animatedBackgrounds: true,
   readerWidthScale: 100,
@@ -419,6 +423,17 @@ function resolveEffectiveThemeKey(settings: Pick<ReaderSettings, "themeMode" | "
 function applyGlobalAppearance(settings: ReaderSettings) {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
+  if (
+    root.getAttribute("data-admin-workspace") === "true" ||
+    (typeof window !== "undefined" &&
+      (window.location.hostname.startsWith("admin.") ||
+        window.location.pathname === "/admin" ||
+        window.location.pathname.startsWith("/admin/")))
+  ) {
+    root.removeAttribute("data-knit-theme");
+    root.removeAttribute("data-knit-texture");
+    return;
+  }
   const resolvedKey = resolveEffectiveThemeKey(settings);
   const themeDef = SITE_COLOR_THEMES[resolvedKey] || SITE_COLOR_THEMES.obsidian;
 
@@ -443,13 +458,16 @@ function applyGlobalAppearance(settings: ReaderSettings) {
 
   // 60% — Base Canvas, Surface Ladder, Ink & Border Tokens
   const isChristmasTheme = resolvedKey.startsWith("christmas-");
+  const isKnitTheme = isKnitThemeKey(resolvedKey);
   const borderStrong = isChristmasTheme
     ? isLightMode
       ? "rgba(16,60,47,0.15)"
       : "rgba(217,182,116,0.14)"
-    : isLightMode
-      ? "rgba(24,25,29,0.24)"
-      : `color-mix(in srgb, ${primaryHex} 38%, rgba(255,255,255,0.22))`;
+    : isKnitTheme
+      ? themeDef.border
+      : isLightMode
+        ? "rgba(24,25,29,0.24)"
+        : `color-mix(in srgb, ${primaryHex} 38%, rgba(255,255,255,0.22))`;
 
   root.style.setProperty("--bg-canvas", themeDef.bg);
   root.style.setProperty("--background", themeDef.bg);
@@ -537,6 +555,18 @@ function applyGlobalAppearance(settings: ReaderSettings) {
   root.setAttribute("data-color-theme", themeDef.key);
   root.setAttribute("data-theme-mode", themeDef.mode);
   root.setAttribute("data-theme-style", getThemeStyleFamily(themeDef.key));
+  if (isKnitTheme) {
+    root.setAttribute("data-knit-theme", "true");
+    root.setAttribute(
+      "data-knit-texture",
+      settings.knitTextureStrength === "subtle" || settings.knitTextureStrength === "minimal"
+        ? settings.knitTextureStrength
+        : "full"
+    );
+  } else {
+    root.removeAttribute("data-knit-theme");
+    root.removeAttribute("data-knit-texture");
+  }
   applyThemeTypographyToRoot(root, themeDef.key, { warmActiveDisplayFont: true });
   root.classList.remove("dark", "light");
   root.classList.add(themeDef.mode);
@@ -612,6 +642,10 @@ export function ReaderSettingsProvider({ children }: { children: React.ReactNode
         ...defaultSettings,
         colorTheme: migrateThemeKey(cookiePrefs.theme, defaultSettings.colorTheme as ResolvedThemeKey),
         themeMode: cookiePrefs.themeMode === "system" ? "system" : "custom",
+        knitTextureStrength:
+          cookiePrefs.knitTexture === "subtle" || cookiePrefs.knitTexture === "minimal"
+            ? cookiePrefs.knitTexture
+            : "full",
         readingMode: cookiePrefs.readingMode === "page" ? "page" : "webtoon",
         snowfallEnabled: cookiePrefs.snowfall !== false,
       };
@@ -626,6 +660,7 @@ export function ReaderSettingsProvider({ children }: { children: React.ReactNode
         writeSitePrefsCookie({
           theme: migrateThemeKey(initial.colorTheme, "obsidian"),
           themeMode: initial.themeMode,
+          knitTexture: initial.knitTextureStrength || "full",
           readingMode: initial.readingMode,
           snowfall: initial.snowfallEnabled !== false,
           customCursor: consent.customCursor,
@@ -679,12 +714,17 @@ export function ReaderSettingsProvider({ children }: { children: React.ReactNode
           ? (data.reader_settings as Partial<ReaderSettings>)
           : {}) as Partial<ReaderSettings>;
         const remoteTheme =
-          typeof data.theme_preference === "string"
+          typeof data.theme_preference === "string" && data.theme_preference.trim()
             ? migrateThemeKey(data.theme_preference, defaultSettings.colorTheme as ResolvedThemeKey)
             : remote.colorTheme
               ? migrateThemeKey(remote.colorTheme, defaultSettings.colorTheme as ResolvedThemeKey)
               : undefined;
-        if (Object.keys(remote).length === 0 && !remoteTheme) return;
+        if (Object.keys(remote).length === 0 && !remoteTheme) {
+          if (hasLocalOverride) {
+            scheduleProfileSync(initial);
+          }
+          return;
+        }
         setSettings((prev) => {
           const merged: ReaderSettings = {
             ...prev,
@@ -748,6 +788,7 @@ export function ReaderSettingsProvider({ children }: { children: React.ReactNode
           writeSitePrefsCookie({
             theme: migrateThemeKey(updated.colorTheme, "obsidian"),
             themeMode: updated.themeMode,
+            knitTexture: updated.knitTextureStrength || "full",
             readingMode: updated.readingMode,
             snowfall: updated.snowfallEnabled !== false,
           });
@@ -767,6 +808,7 @@ export function ReaderSettingsProvider({ children }: { children: React.ReactNode
         writeSitePrefsCookie({
           theme: migrateThemeKey(defaultSettings.colorTheme, "obsidian"),
           themeMode: defaultSettings.themeMode,
+          knitTexture: defaultSettings.knitTextureStrength,
           readingMode: defaultSettings.readingMode,
           snowfall: defaultSettings.snowfallEnabled !== false,
         });

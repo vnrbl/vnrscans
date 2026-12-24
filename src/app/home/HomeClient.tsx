@@ -603,6 +603,7 @@ function HomeContent({ initialData }: { initialData?: HomeInitialData }) {
         );
       })()}
 
+      <div data-knit-home-sheet="true">
       {user && (
         <>
           {liveSettings.showFollowedSection && !isSectionHidden('followed-chapters') && (
@@ -734,6 +735,7 @@ function HomeContent({ initialData }: { initialData?: HomeInitialData }) {
           </div>
         </section>
       )}
+      </div>
     </div>
   );
 }

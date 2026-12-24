@@ -3,8 +3,9 @@
 import { Link } from "@/lib/router-compat";
 import NextLink from "next/link";
 import { ArrowUp } from "lucide-react";
+import { isKnitThemeKey, migrateThemeKey } from "@/config/template";
 import { getConfiguredSocialUrl, useLiveSiteSettings } from "@/lib/site-settings-store";
-import { BrandLogo, LogoSantaCapSvg } from "@/components/BrandLogo";
+import { BrandLogo, LogoKnittedBeanieSvg, LogoSantaCapSvg } from "@/components/BrandLogo";
 import { ChristmasSnowMountains } from "@/components/footer/ChristmasSnowMountains";
 import { useReaderSettings } from "@/contexts/ReaderSettingsContext";
 import { openCookieSettingsModal } from "@/lib/cookie-settings";
@@ -64,7 +65,11 @@ const LINK_COLUMNS: Array<{
 export function MarkopoloFooter() {
   const liveSettings = useLiveSiteSettings();
   const { settings } = useReaderSettings();
-  const isChristmas = settings.colorTheme === "christmas-noir";
+  const effectiveTheme =
+    settings.themeMode === "system" ? "obsidian" : migrateThemeKey(settings.colorTheme, "obsidian");
+  const isChristmas = effectiveTheme === "christmas-noir";
+  const isAnyChristmas = effectiveTheme.startsWith("christmas-");
+  const isKnit = isKnitThemeKey(effectiveTheme);
   const scrollToTop = () => {
     if (typeof window !== "undefined") {
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -104,9 +109,11 @@ export function MarkopoloFooter() {
               className="h-[clamp(2.4rem,6.8vw,6rem)] w-[clamp(2.4rem,6.8vw,6rem)] rounded-full object-cover opacity-50 shrink-0 ring-1 ring-primary/30"
               style={{ filter: "drop-shadow(0 0 24px var(--accent-glow))" }}
             />
-            {liveSettings.enableChristmasLogoCap !== false && (
+            {isKnit ? (
+              <LogoKnittedBeanieSvg className="absolute -top-[24%] -left-[16%] z-10 h-[64%] w-[64%] opacity-85" />
+            ) : isAnyChristmas && liveSettings.enableChristmasLogoCap !== false ? (
               <LogoSantaCapSvg className="absolute -top-[24%] -left-[16%] z-10 h-[64%] w-[64%] opacity-75" />
-            )}
+            ) : null}
           </span>
           <span className="font-semibold leading-[0.85] tracking-[-0.055em] text-[clamp(2.1rem,12.5vw,13.5rem)] bg-gradient-to-b from-foreground/25 via-foreground/10 to-transparent bg-clip-text text-transparent">
             {wordmarkText}

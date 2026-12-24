@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-24T11:51:52.461Z",
-  "totalThemes": 19,
+  "generatedAt": "2026-12-24T20:37:53.843Z",
+  "totalThemes": 24,
   "loopDurationSec": 6,
   "fps": 24,
   "audioIncluded": false,
@@ -1104,6 +1104,296 @@
           "bytes": 93074,
           "codec": "avc1.42E01E",
           "sha256": "00869fc74a1d"
+        }
+      }
+    },
+    "red-knit": {
+      "themeId": "red-knit",
+      "title": "Cranberry Fireside Cabin",
+      "mode": "dark",
+      "provenance": "Original MommyScans cedar fireside cabin & Fair Isle wool throw illustration + periodic 6s hearth ember & window snowfall loop",
+      "license": "First-party MommyScans original artwork (authorized commercial use)",
+      "revision": "2026.12.25-knit-v1",
+      "desktop": {
+        "variant": "desktop",
+        "width": 1280,
+        "height": 640,
+        "durationSec": 6,
+        "fps": 24,
+        "audioTracks": 0,
+        "poster": {
+          "url": "/hero-scenes/red-knit/poster-desktop.webp",
+          "bytes": 12844,
+          "sha256": "af9249ce0182"
+        },
+        "webm": {
+          "url": "/hero-scenes/red-knit/loop-desktop.webm",
+          "bytes": 77386,
+          "codec": "vp9",
+          "sha256": "86f96251d334"
+        },
+        "mp4": {
+          "url": "/hero-scenes/red-knit/loop-desktop.mp4",
+          "bytes": 73677,
+          "codec": "avc1.42E01E",
+          "sha256": "0f6323987d39"
+        }
+      },
+      "mobile": {
+        "variant": "mobile",
+        "width": 640,
+        "height": 800,
+        "durationSec": 6,
+        "fps": 24,
+        "audioTracks": 0,
+        "poster": {
+          "url": "/hero-scenes/red-knit/poster-mobile.webp",
+          "bytes": 9092,
+          "sha256": "65bc38da964b"
+        },
+        "webm": {
+          "url": "/hero-scenes/red-knit/loop-mobile.webm",
+          "bytes": 41725,
+          "codec": "vp9",
+          "sha256": "34679d3f2a46"
+        },
+        "mp4": {
+          "url": "/hero-scenes/red-knit/loop-mobile.mp4",
+          "bytes": 35770,
+          "codec": "avc1.42E01E",
+          "sha256": "974469cca676"
+        }
+      }
+    },
+    "pine-knit": {
+      "themeId": "pine-knit",
+      "title": "Evergreen Timberline Lodge",
+      "mode": "dark",
+      "provenance": "Original MommyScans evergreen timberline library lodge & brass lantern matte + periodic 6s spruce snowfall & lantern glow loop",
+      "license": "First-party MommyScans original artwork (authorized commercial use)",
+      "revision": "2026.12.25-knit-v1",
+      "desktop": {
+        "variant": "desktop",
+        "width": 1280,
+        "height": 640,
+        "durationSec": 6,
+        "fps": 24,
+        "audioTracks": 0,
+        "poster": {
+          "url": "/hero-scenes/pine-knit/poster-desktop.webp",
+          "bytes": 12608,
+          "sha256": "648f2f97fc53"
+        },
+        "webm": {
+          "url": "/hero-scenes/pine-knit/loop-desktop.webm",
+          "bytes": 67695,
+          "codec": "vp9",
+          "sha256": "c1cd178df589"
+        },
+        "mp4": {
+          "url": "/hero-scenes/pine-knit/loop-desktop.mp4",
+          "bytes": 68108,
+          "codec": "avc1.42E01E",
+          "sha256": "6553c060a05c"
+        }
+      },
+      "mobile": {
+        "variant": "mobile",
+        "width": 640,
+        "height": 800,
+        "durationSec": 6,
+        "fps": 24,
+        "audioTracks": 0,
+        "poster": {
+          "url": "/hero-scenes/pine-knit/poster-mobile.webp",
+          "bytes": 9002,
+          "sha256": "5c9de0d3eb53"
+        },
+        "webm": {
+          "url": "/hero-scenes/pine-knit/loop-mobile.webm",
+          "bytes": 40628,
+          "codec": "vp9",
+          "sha256": "b3205d2bd224"
+        },
+        "mp4": {
+          "url": "/hero-scenes/pine-knit/loop-mobile.mp4",
+          "bytes": 37085,
+          "codec": "avc1.42E01E",
+          "sha256": "c02c77931679"
+        }
+      }
+    },
+    "navy-knit": {
+      "themeId": "navy-knit",
+      "title": "Midnight Nordic Chalet",
+      "mode": "dark",
+      "provenance": "Original MommyScans A-frame midnight alpine chalet & crescent moon vista + periodic 6s starlight & alpine snow loop",
+      "license": "First-party MommyScans original artwork (authorized commercial use)",
+      "revision": "2026.12.25-knit-v1",
+      "desktop": {
+        "variant": "desktop",
+        "width": 1280,
+        "height": 640,
+        "durationSec": 6,
+        "fps": 24,
+        "audioTracks": 0,
+        "poster": {
+          "url": "/hero-scenes/navy-knit/poster-desktop.webp",
+          "bytes": 15626,
+          "sha256": "de6b19e17273"
+        },
+        "webm": {
+          "url": "/hero-scenes/navy-knit/loop-desktop.webm",
+          "bytes": 81790,
+          "codec": "vp9",
+          "sha256": "cc080bf9a0ba"
+        },
+        "mp4": {
+          "url": "/hero-scenes/navy-knit/loop-desktop.mp4",
+          "bytes": 53977,
+          "codec": "avc1.42E01E",
+          "sha256": "c4829450ac11"
+        }
+      },
+      "mobile": {
+        "variant": "mobile",
+        "width": 640,
+        "height": 800,
+        "durationSec": 6,
+        "fps": 24,
+        "audioTracks": 0,
+        "poster": {
+          "url": "/hero-scenes/navy-knit/poster-mobile.webp",
+          "bytes": 10530,
+          "sha256": "bce9b9208193"
+        },
+        "webm": {
+          "url": "/hero-scenes/navy-knit/loop-mobile.webm",
+          "bytes": 42760,
+          "codec": "vp9",
+          "sha256": "5a57d8a358c2"
+        },
+        "mp4": {
+          "url": "/hero-scenes/navy-knit/loop-mobile.mp4",
+          "bytes": 30480,
+          "codec": "avc1.42E01E",
+          "sha256": "187c6538c04d"
+        }
+      }
+    },
+    "nordic-knit": {
+      "themeId": "nordic-knit",
+      "title": "Frost Fjord Reading Room",
+      "mode": "dark",
+      "provenance": "Original MommyScans Scandinavian fjord study & glacier aurora matte + periodic 6s aurora ribbon & frost crystal loop",
+      "license": "First-party MommyScans original artwork (authorized commercial use)",
+      "revision": "2026.12.25-knit-v1",
+      "desktop": {
+        "variant": "desktop",
+        "width": 1280,
+        "height": 640,
+        "durationSec": 6,
+        "fps": 24,
+        "audioTracks": 0,
+        "poster": {
+          "url": "/hero-scenes/nordic-knit/poster-desktop.webp",
+          "bytes": 12174,
+          "sha256": "c3bee87ae96f"
+        },
+        "webm": {
+          "url": "/hero-scenes/nordic-knit/loop-desktop.webm",
+          "bytes": 71714,
+          "codec": "vp9",
+          "sha256": "bd331693cb0d"
+        },
+        "mp4": {
+          "url": "/hero-scenes/nordic-knit/loop-desktop.mp4",
+          "bytes": 73232,
+          "codec": "avc1.42E01E",
+          "sha256": "b95d1673bc0b"
+        }
+      },
+      "mobile": {
+        "variant": "mobile",
+        "width": 640,
+        "height": 800,
+        "durationSec": 6,
+        "fps": 24,
+        "audioTracks": 0,
+        "poster": {
+          "url": "/hero-scenes/nordic-knit/poster-mobile.webp",
+          "bytes": 8594,
+          "sha256": "299f265802f9"
+        },
+        "webm": {
+          "url": "/hero-scenes/nordic-knit/loop-mobile.webm",
+          "bytes": 41082,
+          "codec": "vp9",
+          "sha256": "f477febd16c8"
+        },
+        "mp4": {
+          "url": "/hero-scenes/nordic-knit/loop-mobile.mp4",
+          "bytes": 40480,
+          "codec": "avc1.42E01E",
+          "sha256": "17c2d788de44"
+        }
+      }
+    },
+    "cream-knit": {
+      "themeId": "cream-knit",
+      "title": "Ivory Cashmere Reading Nook",
+      "mode": "light",
+      "provenance": "Original MommyScans sunlit ivory cashmere bay-window reading nook & steaming ceramic mug matte + periodic 6s steam wisp & daylight snow loop",
+      "license": "First-party MommyScans original artwork (authorized commercial use)",
+      "revision": "2026.12.25-knit-v1",
+      "desktop": {
+        "variant": "desktop",
+        "width": 1280,
+        "height": 640,
+        "durationSec": 6,
+        "fps": 24,
+        "audioTracks": 0,
+        "poster": {
+          "url": "/hero-scenes/cream-knit/poster-desktop.webp",
+          "bytes": 9524,
+          "sha256": "bc35133dd7be"
+        },
+        "webm": {
+          "url": "/hero-scenes/cream-knit/loop-desktop.webm",
+          "bytes": 73835,
+          "codec": "vp9",
+          "sha256": "db053e34f876"
+        },
+        "mp4": {
+          "url": "/hero-scenes/cream-knit/loop-desktop.mp4",
+          "bytes": 29624,
+          "codec": "avc1.42E01E",
+          "sha256": "0daa9ff38f0f"
+        }
+      },
+      "mobile": {
+        "variant": "mobile",
+        "width": 640,
+        "height": 800,
+        "durationSec": 6,
+        "fps": 24,
+        "audioTracks": 0,
+        "poster": {
+          "url": "/hero-scenes/cream-knit/poster-mobile.webp",
+          "bytes": 7024,
+          "sha256": "ee135d0fde95"
+        },
+        "webm": {
+          "url": "/hero-scenes/cream-knit/loop-mobile.webm",
+          "bytes": 41767,
+          "codec": "vp9",
+          "sha256": "bb3285b52245"
+        },
+        "mp4": {
+          "url": "/hero-scenes/cream-knit/loop-mobile.mp4",
+          "bytes": 17781,
+          "codec": "avc1.42E01E",
+          "sha256": "539666c1bfb8"
         }
       }
     }

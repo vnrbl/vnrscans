@@ -14,10 +14,10 @@ import {
   resolveHeroSceneForTheme,
 } from "../../src/config/hero-scenes";
 
-test("Every single ResolvedThemeKey (all 19 themes) maps to its own distinct poster and video loop", () => {
-  assert.equal(ALL_RESOLVED_THEME_KEYS.length, 19);
+test("Every single ResolvedThemeKey (all 24 themes) maps to its own distinct poster and video loop", () => {
+  assert.equal(ALL_RESOLVED_THEME_KEYS.length, 24);
   const all = getAllHeroThemeScenes();
-  assert.equal(all.length, 19);
+  assert.equal(all.length, 24);
 
   const desktopPosters = new Set<string>();
   const mobilePosters = new Set<string>();
@@ -37,11 +37,11 @@ test("Every single ResolvedThemeKey (all 19 themes) maps to its own distinct pos
     desktopMp4s.add(scene.desktop.videoMp4);
   }
 
-  // Zero shared/recolored videos: 19 distinct themes => 19 distinct posters & video loops
-  assert.equal(desktopPosters.size, 19);
-  assert.equal(mobilePosters.size, 19);
-  assert.equal(desktopWebms.size, 19);
-  assert.equal(desktopMp4s.size, 19);
+  // Zero shared/recolored videos: 24 distinct themes => 24 distinct posters & video loops
+  assert.equal(desktopPosters.size, 24);
+  assert.equal(mobilePosters.size, 24);
+  assert.equal(desktopWebms.size, 24);
+  assert.equal(desktopMp4s.size, 24);
 });
 
 test("Legacy theme aliases (pure-oled, clean-paper, mommy-default) resolve deterministically", () => {
@@ -55,13 +55,13 @@ test("Legacy theme aliases (pure-oled, clean-paper, mommy-default) resolve deter
   assert.equal(resolveHeroSceneForTheme("unknown-invalid-theme").themeId, "obsidian");
 });
 
-test("All 114 physical poster & video files exist in public/hero-scenes within performance budgets and 0 audio tracks", () => {
+test("All 144 physical poster & video files exist in public/hero-scenes within performance budgets and 0 audio tracks", () => {
   const publicDir = path.resolve(process.cwd(), "public");
   const manifestPath = path.join(publicDir, "hero-scenes", "manifest.json");
   assert.ok(fs.existsSync(manifestPath), "Expected public/hero-scenes/manifest.json to exist");
 
   const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
-  assert.equal(manifest.totalThemes, 19);
+  assert.equal(manifest.totalThemes, 24);
   assert.equal(manifest.audioIncluded, false);
 
   for (const themeId of ALL_RESOLVED_THEME_KEYS) {

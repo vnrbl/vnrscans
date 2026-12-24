@@ -39,6 +39,11 @@ const ALLOWED_THEMES = new Set([
   "dracula",
   "tokyo-night",
   "gruvbox",
+  "red-knit",
+  "pine-knit",
+  "navy-knit",
+  "nordic-knit",
+  "cream-knit",
 ]);
 
 const HexColorSchema = z

@@ -25,6 +25,15 @@ export type CuratedThemeKey =
   | "tokyo-night"
   | "gruvbox";
 
+export type KnitThemeKey =
+  | "red-knit"
+  | "pine-knit"
+  | "navy-knit"
+  | "nordic-knit"
+  | "cream-knit";
+
+export type KnitTextureStrength = "full" | "subtle" | "minimal";
+
 export type LegacyThemeKey =
   | "atsu-default"
   | "christmas-noir"
@@ -38,30 +47,38 @@ export type LegacyThemeKey =
 
 export type SiteColorThemeKey =
   | CuratedThemeKey
+  | KnitThemeKey
   | LegacyThemeKey
   | "pure-oled"
   | "clean-paper";
 
-export type ResolvedThemeKey = CuratedThemeKey | LegacyThemeKey;
+export type ResolvedThemeKey = CuratedThemeKey | KnitThemeKey | LegacyThemeKey;
 
 export type ReaderBackgroundMode = "theme" | "black" | "graphite" | "sepia" | "white";
 
 /**
- * Five distinct visual craft families that drive theme-adaptive typography,
+ * Six distinct visual craft families that drive theme-adaptive typography,
  * custom vector SVG cursors, and navigation/UI SVG icon sets:
  *  - sovereign: Condensed editorial display + sharp architectural arrowheads
  *  - winter:    Candlelit library serif + champagne-gold North-Star quill & festive icons
+ *  - knit:      Handcrafted Fair Isle & Nordic wool textiles + yarn-stitch icons & needle cursor
  *  - literary:  Print folio & tankobon serif + calligraphy fountain nib & bookplate icons
  *  - murim:     Carved scroll serif + jade/gold blade pointer & eastern sect icons
  *  - cyber:     Monospace display + geometric Roboto UI + tactical prism reticle & node icons
  */
-export type ThemeStyleFamily = "sovereign" | "winter" | "literary" | "murim" | "cyber";
+export type ThemeStyleFamily =
+  | "sovereign"
+  | "winter"
+  | "knit"
+  | "literary"
+  | "murim"
+  | "cyber";
 
 export interface SiteColorTheme {
   key: ResolvedThemeKey;
   label: string;
   description: string;
-  group: "curated" | "classic";
+  group: "curated" | "knit" | "classic";
   mode: "dark" | "light";
   bg: string;
   surface: string;
@@ -84,6 +101,15 @@ export interface SiteColorTheme {
     info: string;
     warning: string;
     danger: string;
+  };
+  knitPreview?: {
+    subtitle: string;
+    baseWool: string;
+    panelWool: string;
+    patchHex: string;
+    seamHex: string;
+    dotHex: string;
+    stitchHex: string;
   };
   sourceNote?: string;
 }
@@ -398,6 +424,203 @@ export const SITE_COLOR_THEMES: Record<ResolvedThemeKey, SiteColorTheme> = {
     sourceNote: "Inspired by Gruvbox Dark palette, verified for WCAG 2.2 AA contrast",
   },
 
+  // ── Winter Knit Collection (5 Original Handcrafted Wool Textiles) ─────────
+  "red-knit": {
+    key: "red-knit",
+    label: "Red Knit",
+    description: "Cranberry wool sweater with Fair Isle snow stars, woodland stags & cream seams",
+    group: "knit",
+    mode: "dark",
+    bg: "#5D1521",
+    surface: "#48101A",
+    surfaceElevated: "#5B1622",
+    surface3: "#6E1D2B",
+    sidebar: "#3F0D16",
+    border: "#822A39",
+    borderSubtle: "rgba(243,229,208,0.16)",
+    divider: "#681C29",
+    fg: "#FAF2E6",
+    fgSecondary: "#EAD8C7",
+    fgMuted: "#CFAEB0",
+    accentHex: "#A3394A",
+    accentText: "#F5C2C9",
+    onAccent: "#FFF9F2",
+    secondaryHex: "#2F6F52",
+    highlightHex: "#F3E5D0",
+    status: {
+      success: "#6EE7B7",
+      info: "#93C5FD",
+      warning: "#FDE68A",
+      danger: "#FDA4AF",
+    },
+    knitPreview: {
+      subtitle: "Cranberry Wool",
+      baseWool: "#5D1521",
+      panelWool: "#48101A",
+      patchHex: "#A3394A",
+      seamHex: "#F3E5D0",
+      dotHex: "#55B88B",
+      stitchHex: "#B84759",
+    },
+    sourceNote: "Original MommyScans Fair Isle cranberry wool jacquard textile",
+  },
+  "pine-knit": {
+    key: "pine-knit",
+    label: "Pine Knit",
+    description: "Deep forest evergreen wool with Nordic spruce boughs, woven argyle & cream yarn",
+    group: "knit",
+    mode: "dark",
+    bg: "#143528",
+    surface: "#0F291E",
+    surfaceElevated: "#173D2E",
+    surface3: "#20503D",
+    sidebar: "#0B2017",
+    border: "#2B5E49",
+    borderSubtle: "rgba(239,229,210,0.15)",
+    divider: "#1D4635",
+    fg: "#F4EFE4",
+    fgSecondary: "#D7E2DA",
+    fgMuted: "#A5BFB0",
+    accentHex: "#2B6E53",
+    accentText: "#8CE0BD",
+    onAccent: "#F9F6EE",
+    secondaryHex: "#A83344",
+    highlightHex: "#EFE5D2",
+    status: {
+      success: "#6EE7B7",
+      info: "#7DD3FC",
+      warning: "#FDE68A",
+      danger: "#FDA4AF",
+    },
+    knitPreview: {
+      subtitle: "Evergreen Wool",
+      baseWool: "#143528",
+      panelWool: "#0F291E",
+      patchHex: "#2B6E53",
+      seamHex: "#EFE5D2",
+      dotHex: "#6EE7B7",
+      stitchHex: "#3A7E62",
+    },
+    sourceNote: "Original MommyScans Nordic evergreen & argyle wool jacquard textile",
+  },
+  "navy-knit": {
+    key: "navy-knit",
+    label: "Navy Knit",
+    description: "Midnight indigo wool with silver-white moons, alpine peaks & muted coral stitches",
+    group: "knit",
+    mode: "dark",
+    bg: "#14243E",
+    surface: "#0F1C31",
+    surfaceElevated: "#182B49",
+    surface3: "#223B63",
+    sidebar: "#0B1526",
+    border: "#2E4C78",
+    borderSubtle: "rgba(232,239,250,0.15)",
+    divider: "#1E3354",
+    fg: "#F0F5FC",
+    fgSecondary: "#D2DDF0",
+    fgMuted: "#A2B5D2",
+    accentHex: "#2F558A",
+    accentText: "#A9C7F5",
+    onAccent: "#F8FAFF",
+    secondaryHex: "#D6685E",
+    highlightHex: "#E8EFFA",
+    status: {
+      success: "#6EE7B7",
+      info: "#93C5FD",
+      warning: "#FCD34D",
+      danger: "#FCA5A5",
+    },
+    knitPreview: {
+      subtitle: "Midnight Sweater",
+      baseWool: "#14243E",
+      panelWool: "#0F1C31",
+      patchHex: "#2F558A",
+      seamHex: "#E8EFFA",
+      dotHex: "#F28B82",
+      stitchHex: "#466FA6",
+    },
+    sourceNote: "Original MommyScans midnight alpine & celestial wool jacquard textile",
+  },
+  "nordic-knit": {
+    key: "nordic-knit",
+    label: "Nordic Knit",
+    description: "Storm slate & frost wool with symmetrical Icelandic lopapeysa yoke & ice mandalas",
+    group: "knit",
+    mode: "dark",
+    bg: "#273442",
+    surface: "#1E2935",
+    surfaceElevated: "#293847",
+    surface3: "#354759",
+    sidebar: "#19222C",
+    border: "#445A70",
+    borderSubtle: "rgba(229,236,243,0.15)",
+    divider: "#303F4F",
+    fg: "#F0F4F8",
+    fgSecondary: "#D5DFE9",
+    fgMuted: "#A8B7C7",
+    accentHex: "#4A6680",
+    accentText: "#B2D8EE",
+    onAccent: "#F8FBFF",
+    secondaryHex: "#86B6D0",
+    highlightHex: "#E6EDF4",
+    status: {
+      success: "#86EFAC",
+      info: "#93C5FD",
+      warning: "#FDE68A",
+      danger: "#FCA5A5",
+    },
+    knitPreview: {
+      subtitle: "Frost Wool",
+      baseWool: "#273442",
+      panelWool: "#1E2935",
+      patchHex: "#4A6680",
+      seamHex: "#E5ECF3",
+      dotHex: "#86B6D0",
+      stitchHex: "#5B7690",
+    },
+    sourceNote: "Original MommyScans Scandinavian lopapeysa frost wool textile",
+  },
+  "cream-knit": {
+    key: "cream-knit",
+    label: "Cream Knit",
+    description: "Warm ivory cashmere & oatmeal Aran cable-knit with espresso ink & burgundy patches",
+    group: "knit",
+    mode: "light",
+    bg: "#E6DAC5",
+    surface: "#F7F2E7",
+    surfaceElevated: "#EDE3D1",
+    surface3: "#DFD2BC",
+    sidebar: "#DDD0B9",
+    border: "#BFA98A",
+    borderSubtle: "rgba(33,25,19,0.12)",
+    divider: "#D4C3A8",
+    fg: "#211913",
+    fgSecondary: "#45372B",
+    fgMuted: "#655344",
+    accentHex: "#8B2635",
+    accentText: "#7C1F2D",
+    onAccent: "#FCF8F2",
+    secondaryHex: "#6D563E",
+    highlightHex: "#9A5B13",
+    status: {
+      success: "#166534",
+      info: "#1E40AF",
+      warning: "#92400E",
+      danger: "#991B1B",
+    },
+    knitPreview: {
+      subtitle: "Ivory Cashmere",
+      baseWool: "#E6DAC5",
+      panelWool: "#F7F2E7",
+      patchHex: "#8B2635",
+      seamHex: "#7E6A54",
+      dotHex: "#8B2635",
+      stitchHex: "#B59E7F",
+    },
+    sourceNote: "Original MommyScans Aran cable-knit ivory cashmere light textile",
+  },
+
   // ── Preserved Classic / Legacy Themes ─────────────────────────────────────
   "atsu-default": {
     key: "atsu-default",
@@ -675,6 +898,14 @@ export const CURATED_THEME_KEYS: CuratedThemeKey[] = [
   "gruvbox",
 ];
 
+export const KNIT_THEME_KEYS: KnitThemeKey[] = [
+  "red-knit",
+  "pine-knit",
+  "navy-knit",
+  "nordic-knit",
+  "cream-knit",
+];
+
 export const LEGACY_THEME_KEYS: LegacyThemeKey[] = [
   "atsu-default",
   "christmas-noir",
@@ -689,8 +920,14 @@ export const LEGACY_THEME_KEYS: LegacyThemeKey[] = [
 
 export const ALL_RESOLVED_THEME_KEYS: ResolvedThemeKey[] = [
   ...CURATED_THEME_KEYS,
+  ...KNIT_THEME_KEYS,
   ...LEGACY_THEME_KEYS,
 ];
+
+export function isKnitThemeKey(raw: string | null | undefined): raw is KnitThemeKey {
+  if (!raw || typeof raw !== "string") return false;
+  return (KNIT_THEME_KEYS as string[]).includes(raw.trim().toLowerCase());
+}
 
 const LEGACY_ALIAS_MAP: Record<string, ResolvedThemeKey> = {
   "pure-oled": "midnight-oled",
@@ -725,6 +962,10 @@ export function getAllCuratedThemes(): SiteColorTheme[] {
   return CURATED_THEME_KEYS.map((k) => SITE_COLOR_THEMES[k]);
 }
 
+export function getAllKnitThemes(): SiteColorTheme[] {
+  return KNIT_THEME_KEYS.map((k) => SITE_COLOR_THEMES[k]);
+}
+
 export function getAllLegacyThemes(): SiteColorTheme[] {
   return LEGACY_THEME_KEYS.map((k) => SITE_COLOR_THEMES[k]);
 }
@@ -738,6 +979,11 @@ const THEME_STYLE_FAMILY_MAP: Record<ResolvedThemeKey, ThemeStyleFamily> = {
   "monochrome-studio": "sovereign",
   "christmas-noir": "winter",
   "christmas-ivory": "winter",
+  "red-knit": "knit",
+  "pine-knit": "knit",
+  "navy-knit": "knit",
+  "nordic-knit": "knit",
+  "cream-knit": "knit",
   "paper-light": "literary",
   "manga-sepia": "literary",
   "catppuccin-latte": "literary",
@@ -759,6 +1005,7 @@ export function getThemeStyleFamily(raw: string | null | undefined): ThemeStyleF
 export const THEME_STYLE_FAMILY_LABELS: Record<ThemeStyleFamily, string> = {
   sovereign: "Sovereign",
   winter: "Festive",
+  knit: "Winter Knit",
   literary: "Folio",
   murim: "Murim",
   cyber: "Cyber",

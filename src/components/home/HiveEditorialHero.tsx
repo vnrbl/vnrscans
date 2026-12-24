@@ -13,7 +13,8 @@ import {
 import { toast } from "sonner";
 import { getConfiguredSocialUrl, useLiveSiteSettings } from "@/lib/site-settings-store";
 import { useReaderSettings } from "@/contexts/ReaderSettingsContext";
-import { SITE_COLOR_THEMES, migrateThemeKey } from "@/config/template";
+import { SITE_COLOR_THEMES, isKnitThemeKey, migrateThemeKey } from "@/config/template";
+import { HERO_THEME_SCENES } from "@/config/hero-scenes";
 import { IsometricDiceIcon } from "@/components/IsometricDiceIcon";
 
 export interface HiveHeroSlide {
@@ -56,6 +57,8 @@ export function HiveEditorialHero({
         : "paper-light"
       : migrateThemeKey(settings.colorTheme, "obsidian");
   const isLight = SITE_COLOR_THEMES[resolvedTheme]?.mode === "light";
+  const isKnit = isKnitThemeKey(resolvedTheme);
+  const knitHeroScene = isKnit ? HERO_THEME_SCENES[resolvedTheme] : null;
 
   const [activeIdx, setActiveIdx] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -280,7 +283,13 @@ export function HiveEditorialHero({
     >
       {/* ─── MOBILE HERO (Exact HiveToons Mobile Layout) ─── */}
       <div className={`${isLight ? "" : "theme-preserve-white "}lg:hidden w-full`}>
-        <div className="px-4 sm:px-6 pt-5 pb-3 space-y-3">
+        <div
+          className={
+            isKnit
+              ? "mx-3 mt-3 mb-2 rounded-2xl knit-surface px-4 py-4 space-y-3"
+              : "px-4 sm:px-6 pt-5 pb-3 space-y-3"
+          }
+        >
           <h1
             style={DISPLAY_FONT}
             className={`hero-display-headline type-hero uppercase ${
@@ -444,8 +453,22 @@ export function HiveEditorialHero({
 
       {/* ─── DESKTOP HERO (Exact HiveToons Desktop Layout — Full-bleed blended canvas) ─── */}
       <div
-        className={`${isLight ? "" : "theme-preserve-white "}relative hidden lg:flex w-full min-h-[540px] xl:min-h-[600px] items-center overflow-hidden bg-transparent`}
+        className={`${isLight ? "" : "theme-preserve-white "}relative hidden lg:flex w-full min-h-[540px] xl:min-h-[600px] items-center overflow-hidden ${
+          isKnit ? "bg-[var(--knit-surface-solid)] border-b border-[var(--knit-edge)]" : "bg-transparent"
+        }`}
       >
+        {/* Cozy Winter Knit Cabin / Lodge / Chalet / Fjord / Cashmere Nook Scene Layer */}
+        {isKnit && knitHeroScene && (
+          <img
+            src={knitHeroScene.desktop.posterWebp}
+            alt=""
+            aria-hidden="true"
+            width={1280}
+            height={640}
+            decoding="async"
+            className="pointer-events-none select-none absolute inset-0 h-full w-full object-cover object-right opacity-55"
+          />
+        )}
         {/* Showcase artwork anchored right so portrait covers & wide banners fit cleanly without over-zoom */}
         <div
           className="absolute inset-y-0 left-[34%] right-0 xl:left-[38%] pointer-events-none select-none overflow-hidden"
@@ -670,8 +693,10 @@ export function HiveEditorialHero({
       <div className="w-full max-w-[1680px] mx-auto px-3 sm:px-6 lg:px-8 space-y-5">
         {/* ─── DESKTOP DECK (Landscape cover-left cards — Screenshot 1) ─── */}
         <div
-          className={`hidden lg:block border-t pt-5 space-y-4 ${
-            isLight ? "border-black/[0.08]" : "border-white/[0.08]"
+          className={`hidden lg:block space-y-4 ${
+            isKnit
+              ? "knit-surface rounded-2xl p-4"
+              : `border-t pt-5 ${isLight ? "border-black/[0.08]" : "border-white/[0.08]"}`
           }`}
         >
           <div className="flex items-center gap-5">

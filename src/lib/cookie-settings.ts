@@ -35,6 +35,7 @@ export interface CookieConsentState {
 export interface SitePrefsCookiePayload {
   theme?: string;
   themeMode?: "system" | "custom";
+  knitTexture?: "full" | "subtle" | "minimal";
   nav?: "spotlight" | "sidenav";
   snc?: boolean;
   readingMode?: "page" | "webtoon";
@@ -293,6 +294,10 @@ function syncCurrentPrefsToCookie(customCursor: boolean) {
     const payload: SitePrefsCookiePayload = {
       theme: typeof parsed.colorTheme === "string" ? parsed.colorTheme : "obsidian",
       themeMode: parsed.themeMode === "system" ? "system" : "custom",
+      knitTexture:
+        parsed.knitTextureStrength === "subtle" || parsed.knitTextureStrength === "minimal"
+          ? parsed.knitTextureStrength
+          : "full",
       nav: rawNav === "spotlight" || rawNav === "sidenav" ? rawNav : undefined,
       snc: rawSnc === "1",
       readingMode: parsed.readingMode === "page" ? "page" : "webtoon",

@@ -28,23 +28,28 @@ export function PathWelcome() {
   return (
     <aside
       aria-label="New reader guide"
-      className="[[data-cookie-consent=pending]_&]:hidden fixed bottom-24 right-4 z-50 flex w-[min(22rem,calc(100vw-2rem))] items-start gap-3 rounded-2xl border border-[#c9ac70]/50 bg-[#0b282a] p-4 text-[#fdf4dd] shadow-xl lg:bottom-6"
+      className="[[data-cookie-consent=pending]_&]:hidden fixed bottom-24 right-4 z-50 flex w-[min(22rem,calc(100vw-2rem))] items-start gap-3 rounded-2xl knit-surface border border-[var(--border)] bg-[var(--surface-1)] p-4 text-foreground shadow-xl lg:bottom-6"
     >
       <img src="/cosmetics/svg/p-golden-core-achievement_badge.svg" width="48" height="48" alt="" />
       <div>
-        <strong>New to MommyScans?</strong>
-        <p className="mt-1 mb-2 text-sm">
+        <strong className="text-foreground">New to MommyScans?</strong>
+        <p className="mt-1 mb-2 text-sm text-[var(--text-secondary)]">
           Learn how to earn Qi, climb the ranks and claim your first set.
         </p>
         <Link
           href="/cultivation#guide"
-          className="font-semibold text-[#f5d68e] underline underline-offset-4"
+          className="font-semibold text-[var(--accent-text)] underline underline-offset-4"
           onClick={dismiss}
         >
           Start the guide →
         </Link>
       </div>
-      <button aria-label="Dismiss guide" onClick={dismiss}>
+      <button
+        type="button"
+        aria-label="Dismiss guide"
+        onClick={dismiss}
+        className="text-[var(--muted-foreground)] hover:text-foreground cursor-pointer"
+      >
         <X size={18} />
       </button>
     </aside>

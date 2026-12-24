@@ -268,7 +268,7 @@ export default async function RootLandingPage() {
                 className="type-body text-[var(--text-secondary)] max-w-[46ch]"
                 style={{ textWrap: "pretty" }}
               >
-                Read vertical manhwa, manga, manhua, and light novels with zero-shift chapter pages, cloud-synced progress, 19 curated themes, and collectible profile regalia.
+                Read vertical manhwa, manga, manhua, and light novels with zero-shift chapter pages, cloud-synced progress, 24 curated themes, and collectible profile regalia.
               </p>
 
               <div className="pt-1 flex flex-wrap lg:flex-nowrap items-center gap-2.5">

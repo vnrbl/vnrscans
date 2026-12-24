@@ -27,9 +27,12 @@ import { toast } from "sonner";
 import {
   READER_BACKGROUND_PRESETS,
   getAllCuratedThemes,
+  getAllKnitThemes,
   getAllLegacyThemes,
   getThemeDefinition,
+  isKnitThemeKey,
   migrateThemeKey,
+  type KnitTextureStrength,
   type ReaderBackgroundMode,
   type SiteColorTheme,
   type SiteColorThemeKey,
@@ -139,8 +142,94 @@ function SettingsConsoleInner() {
     ? settings.customAccentHex
     : activeTheme.accentHex;
   const curatedThemes = getAllCuratedThemes();
+  const knitThemes = getAllKnitThemes();
   const legacyThemes = getAllLegacyThemes();
   const effectiveThemeKey = migrateThemeKey(settings.colorTheme);
+  const isActiveKnit = settings.themeMode !== "system" && isKnitThemeKey(effectiveThemeKey);
+
+  const renderKnitSwatchCard = (t: SiteColorTheme) => {
+    const active = settings.themeMode !== "system" && effectiveThemeKey === t.key;
+    const kp = t.knitPreview;
+    return (
+      <button
+        key={t.key}
+        type="button"
+        onClick={() => {
+          updateSettings({
+            themeMode: "custom",
+            colorTheme: t.key as SiteColorThemeKey,
+            customAccentHex: "",
+            customSecondaryHex: "",
+            customHighlightHex: "",
+          });
+          setTheme(t.mode);
+        }}
+        aria-pressed={active}
+        className={`group relative flex flex-col justify-between gap-2.5 rounded-xl border p-2.5 text-left transition-all cursor-pointer ${
+          active
+            ? "border-[var(--accent-primary)] ring-2 ring-[var(--foreground)]/60 bg-[var(--surface-2)]"
+            : "border-[var(--border)] bg-[var(--surface-1)] hover:border-[var(--border-strong)]"
+        }`}
+      >
+        {/* Knitted wool textile swatch thumbnail showing actual V-stitch loops, button bars & embroidered seam */}
+        <div
+          className="relative rounded-lg border p-2.5 overflow-hidden"
+          style={{
+            backgroundColor: kp?.baseWool || t.bg,
+            backgroundImage: `url("/textures/knit/${t.key}/fine-stitch.svg")`,
+            backgroundSize: "14px 14px",
+            borderColor: t.border,
+          }}
+        >
+          {/* Dashed embroidered inner seam */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-[3px] rounded-[6px] border border-dashed opacity-55"
+            style={{ borderColor: kp?.seamHex || t.fg }}
+          />
+          <div className="relative flex items-start gap-2.5">
+            <span
+              aria-hidden="true"
+              className="mt-0.5 h-3 w-3 rounded-full shrink-0 shadow-sm border border-black/15"
+              style={{ backgroundColor: kp?.dotHex || t.secondaryHex }}
+            />
+            <div className="flex-1 space-y-1.5 py-0.5">
+              <div
+                className="h-2 w-4/5 rounded-full"
+                style={{
+                  backgroundColor: kp?.patchHex || t.accentHex,
+                  boxShadow: "inset 0 1px 0 rgba(255,255,255,0.28)",
+                }}
+              />
+              <div
+                className="h-1.5 w-3/5 rounded-full opacity-80"
+                style={{ backgroundColor: kp?.stitchHex || t.fgSecondary }}
+              />
+            </div>
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between gap-2 px-0.5">
+          <div className="min-w-0">
+            <div className="text-[13px] font-semibold text-foreground truncate">
+              {t.label}
+            </div>
+            <div className="text-[12px] text-[var(--muted-foreground)] truncate">
+              {kp?.subtitle || t.description}
+            </div>
+          </div>
+          {active && (
+            <span
+              className="inline-flex h-5 w-5 items-center justify-center rounded-full shrink-0"
+              style={{ backgroundColor: t.accentHex, color: t.onAccent }}
+            >
+              <Check className="h-3 w-3" strokeWidth={3} />
+            </span>
+          )}
+        </div>
+      </button>
+    );
+  };
 
   const renderThemePreviewCard = (t: SiteColorTheme) => {
     const active = settings.themeMode !== "system" && effectiveThemeKey === t.key;
@@ -318,16 +407,16 @@ function SettingsConsoleInner() {
   return (
     <div className="min-h-screen pb-24">
       <div className="container mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-        <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/10 pb-5">
+        <div className="knit-surface flex flex-wrap items-end justify-between gap-4 rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] p-4 sm:p-5">
           <div>
-            <span className="editorial-eyebrow text-purple-300">
+            <span className="editorial-eyebrow text-[var(--accent-text)]">
               atsu.moe Reader Engine
             </span>
-            <h1 className="type-page-title text-white flex items-center gap-2.5">
+            <h1 className="type-page-title text-foreground flex items-center gap-2.5">
               <SettingsIcon className="h-6 w-6" style={{ color: accentHex }} />
               User Settings
             </h1>
-            <p className="mt-1 type-body text-neutral-400">
+            <p className="mt-1 type-body text-[var(--muted-foreground)]">
               Personal catalog filters, homepage arrangement, reader HUD, image filters, and library backup. Zero admin controls.
             </p>
           </div>
@@ -338,7 +427,7 @@ function SettingsConsoleInner() {
               resetSettings();
               toast.success("Reader preferences reset to defaults");
             }}
-            className="border-white/15 type-control"
+            className="border-[var(--border)] type-control"
           >
             <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
             Reset Defaults
@@ -798,7 +887,7 @@ function SettingsConsoleInner() {
                   <div>
                     <h2 className="text-base font-bold text-foreground">Appearance &amp; Theme</h2>
                     <p className="text-xs text-[var(--muted-foreground)] mt-0.5">
-                      All 18 themes meet WCAG 2.2 AA (4.5:1+ contrast). Chapter artwork is never recolored by site themes.
+                      All 24 themes — including the 5 handcrafted Winter Knit textiles — meet WCAG 2.2 AA (4.5:1+ contrast). Chapter artwork is never recolored or textured.
                     </p>
                   </div>
                   <div className="inline-flex rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-1 shrink-0">
@@ -829,8 +918,60 @@ function SettingsConsoleInner() {
                   </div>
                 </div>
 
-                {/* Curated 10 Themes */}
+                {/* Handcrafted Winter Knit Collection (5) */}
                 <div className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-xs font-mono font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
+                        Winter Knit Collection (5)
+                      </h3>
+                      <p className="text-xs text-[var(--muted-foreground)] mt-0.5">
+                        Original Fair Isle, Nordic, and Aran knitted wool garments with embroidered seams and woven trims.
+                      </p>
+                    </div>
+                    {isActiveKnit && (
+                      <div
+                        role="group"
+                        aria-label="Knit texture decoration strength"
+                        className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-1"
+                      >
+                        {(
+                          [
+                            { id: "full", label: "Full Sweater" },
+                            { id: "subtle", label: "Subtle Weave" },
+                            { id: "minimal", label: "Minimal Cloth" },
+                          ] as Array<{ id: KnitTextureStrength; label: string }>
+                        ).map((opt) => {
+                          const selected =
+                            (settings.knitTextureStrength || "full") === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              aria-pressed={selected}
+                              onClick={() =>
+                                updateSettings({ knitTextureStrength: opt.id })
+                              }
+                              className={`rounded-md px-2.5 py-1 text-xs font-medium cursor-pointer transition-colors ${
+                                selected
+                                  ? "bg-primary text-primary-foreground"
+                                  : "text-[var(--muted-foreground)] hover:text-foreground"
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3">
+                    {knitThemes.map(renderKnitSwatchCard)}
+                  </div>
+                </div>
+
+                {/* Curated 10 Themes */}
+                <div className="space-y-3 pt-4 border-t border-[var(--border)]">
                   <div className="flex items-center justify-between">
                     <h3 className="text-xs font-mono font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
                       Curated Themes (10)

@@ -1,0 +1,646 @@
+/* ==========================================================================
+   MommyScans Winter Knit Theme Collection — KnitSurface Material Architecture
+   Themes:
+     1. red-knit    — Cranberry Wool (Fair Isle snow stars, woodland stags & hearts)
+     2. pine-knit   — Evergreen Wool (Nordic spruce timberline, argyle & ferns)
+     3. navy-knit   — Midnight Sweater (Crescent moons, alpine peaks & compass stars)
+     4. nordic-knit — Frost Wool (Icelandic lopapeysa yoke & 12-branch ice mandalas)
+     5. cream-knit  — Ivory Cashmere (Light Aran cable-knit twists & burgundy stitch)
+
+   Guarantees:
+     - Active-theme-only asset loading (unused theme tiles never download).
+     - Zero stitch DOM nodes; zero canvas loops; zero heavy backdrop-blur on scroll.
+     - Strictly isolated from Enterprise Admin Studio (html[data-admin-workspace="true"]).
+     - Manga covers, chapter panels, user avatars & equipped cosmetics remain 100% pure.
+   ========================================================================== */
+
+/* ── 1. Five Distinct Knit Theme Material Token Sets ─────────────────────── */
+
+html:not([data-admin-workspace="true"])[data-color-theme="red-knit"] {
+  --knit-wool-base: #5d1521;
+  --knit-wool-shadow: #3f0c15;
+  --knit-wool-highlight: #781e2d;
+  --knit-surface: rgba(68, 15, 25, 0.93);
+  --knit-surface-solid: #48101a;
+  --knit-surface-elevated: #5b1622;
+  --knit-sidebar: rgba(58, 12, 20, 0.95);
+  --knit-patch-primary: #a3394a;
+  --knit-patch-primary-hover: #b54355;
+  --knit-patch-primary-pressed: #892c3b;
+  --knit-on-patch: #fff9f2;
+  --knit-patch-secondary: #681b28;
+  --knit-patch-secondary-hover: #7a2130;
+  --knit-patch-secondary-pressed: #561520;
+  --knit-seam: #f3e5d0;
+  --knit-seam-muted: rgba(243, 229, 208, 0.34);
+  --knit-seam-strong: rgba(243, 229, 208, 0.62);
+  --knit-edge: #822a39;
+  --knit-focus: #f7dfb9;
+  --knit-motif-1: #f3e5d0;
+  --knit-motif-2: #2f6f52;
+  --knit-tile-jacquard: url("/textures/knit/red-knit/jacquard-band.webp");
+  --knit-tile-fine: url("/textures/knit/red-knit/fine-stitch.svg");
+  --knit-tile-cable: url("/textures/knit/red-knit/cable-rib.svg");
+  --knit-tile-trim: url("/textures/knit/red-knit/woven-trim.svg");
+}
+
+html:not([data-admin-workspace="true"])[data-color-theme="pine-knit"] {
+  --knit-wool-base: #143528;
+  --knit-wool-shadow: #0b2118;
+  --knit-wool-highlight: #1e4b39;
+  --knit-surface: rgba(15, 41, 30, 0.93);
+  --knit-surface-solid: #0f291e;
+  --knit-surface-elevated: #173d2e;
+  --knit-sidebar: rgba(11, 31, 23, 0.95);
+  --knit-patch-primary: #2b6e53;
+  --knit-patch-primary-hover: #348062;
+  --knit-patch-primary-pressed: #225842;
+  --knit-on-patch: #f9f6ee;
+  --knit-patch-secondary: #1b4635;
+  --knit-patch-secondary-hover: #225642;
+  --knit-patch-secondary-pressed: #15382a;
+  --knit-seam: #efe5d2;
+  --knit-seam-muted: rgba(239, 229, 210, 0.32);
+  --knit-seam-strong: rgba(239, 229, 210, 0.58);
+  --knit-edge: #2b5e49;
+  --knit-focus: #f1d79e;
+  --knit-motif-1: #efe5d2;
+  --knit-motif-2: #a83344;
+  --knit-tile-jacquard: url("/textures/knit/pine-knit/jacquard-band.webp");
+  --knit-tile-fine: url("/textures/knit/pine-knit/fine-stitch.svg");
+  --knit-tile-cable: url("/textures/knit/pine-knit/cable-rib.svg");
+  --knit-tile-trim: url("/textures/knit/pine-knit/woven-trim.svg");
+}
+
+html:not([data-admin-workspace="true"])[data-color-theme="navy-knit"] {
+  --knit-wool-base: #14243e;
+  --knit-wool-shadow: #0b1627;
+  --knit-wool-highlight: #1e3457;
+  --knit-surface: rgba(15, 28, 49, 0.93);
+  --knit-surface-solid: #0f1c31;
+  --knit-surface-elevated: #182b49;
+  --knit-sidebar: rgba(11, 21, 38, 0.95);
+  --knit-patch-primary: #2f558a;
+  --knit-patch-primary-hover: #3964a0;
+  --knit-patch-primary-pressed: #254571;
+  --knit-on-patch: #f8faff;
+  --knit-patch-secondary: #1c3356;
+  --knit-patch-secondary-hover: #233f69;
+  --knit-patch-secondary-pressed: #162844;
+  --knit-seam: #e8effa;
+  --knit-seam-muted: rgba(232, 239, 250, 0.32);
+  --knit-seam-strong: rgba(232, 239, 250, 0.58);
+  --knit-edge: #2e4c78;
+  --knit-focus: #f2a89e;
+  --knit-motif-1: #e8effa;
+  --knit-motif-2: #d6685e;
+  --knit-tile-jacquard: url("/textures/knit/navy-knit/jacquard-band.webp");
+  --knit-tile-fine: url("/textures/knit/navy-knit/fine-stitch.svg");
+  --knit-tile-cable: url("/textures/knit/navy-knit/cable-rib.svg");
+  --knit-tile-trim: url("/textures/knit/navy-knit/woven-trim.svg");
+}
+
+html:not([data-admin-workspace="true"])[data-color-theme="nordic-knit"] {
+  --knit-wool-base: #273442;
+  --knit-wool-shadow: #1a242f;
+  --knit-wool-highlight: #344658;
+  --knit-surface: rgba(30, 41, 53, 0.93);
+  --knit-surface-solid: #1e2935;
+  --knit-surface-elevated: #293847;
+  --knit-sidebar: rgba(24, 33, 43, 0.95);
+  --knit-patch-primary: #4a6680;
+  --knit-patch-primary-hover: #567592;
+  --knit-patch-primary-pressed: #3d556b;
+  --knit-on-patch: #f8fbff;
+  --knit-patch-secondary: #304152;
+  --knit-patch-secondary-hover: #3a4e62;
+  --knit-patch-secondary-pressed: #263442;
+  --knit-seam: #e5ecf3;
+  --knit-seam-muted: rgba(229, 236, 243, 0.30);
+  --knit-seam-strong: rgba(229, 236, 243, 0.56);
+  --knit-edge: #445a70;
+  --knit-focus: #9ed0e8;
+  --knit-motif-1: #e6edf4;
+  --knit-motif-2: #86b6d0;
+  --knit-tile-jacquard: url("/textures/knit/nordic-knit/jacquard-band.webp");
+  --knit-tile-fine: url("/textures/knit/nordic-knit/fine-stitch.svg");
+  --knit-tile-cable: url("/textures/knit/nordic-knit/cable-rib.svg");
+  --knit-tile-trim: url("/textures/knit/nordic-knit/woven-trim.svg");
+}
+
+html:not([data-admin-workspace="true"])[data-color-theme="cream-knit"] {
+  --knit-wool-base: #e6dac5;
+  --knit-wool-shadow: #c5b395;
+  --knit-wool-highlight: #f7f1e6;
+  --knit-surface: rgba(247, 242, 231, 0.94);
+  --knit-surface-solid: #f7f2e7;
+  --knit-surface-elevated: #ede3d1;
+  --knit-sidebar: rgba(225, 212, 190, 0.95);
+  --knit-patch-primary: #8b2635;
+  --knit-patch-primary-hover: #9e2d3e;
+  --knit-patch-primary-pressed: #731e2b;
+  --knit-on-patch: #fcf8f2;
+  --knit-patch-secondary: #dfd1ba;
+  --knit-patch-secondary-hover: #d5c4a8;
+  --knit-patch-secondary-pressed: #c9b697;
+  --knit-seam: #7e6a54;
+  --knit-seam-muted: rgba(126, 106, 84, 0.34);
+  --knit-seam-strong: rgba(139, 38, 53, 0.55);
+  --knit-edge: #bfa98a;
+  --knit-focus: #8b2635;
+  --knit-motif-1: #9a8264;
+  --knit-motif-2: #8b2635;
+  --knit-tile-jacquard: url("/textures/knit/cream-knit/jacquard-band.webp");
+  --knit-tile-fine: url("/textures/knit/cream-knit/fine-stitch.svg");
+  --knit-tile-cable: url("/textures/knit/cream-knit/cable-rib.svg");
+  --knit-tile-trim: url("/textures/knit/cream-knit/woven-trim.svg");
+}
+
+/* ── 2. Coordinated Knit Theme Typography & Custom Yarn-Needle Cursor ────── */
+
+html:not([data-admin-workspace="true"])[data-color-theme="red-knit"],
+html:not([data-admin-workspace="true"])[data-color-theme="navy-knit"],
+html:not([data-admin-workspace="true"])[data-color-theme="cream-knit"] {
+  --font-theme-display: 'Lora', 'Lora Fallback', 'Noto Serif KR', 'Noto Serif JP', Georgia, serif;
+  --font-theme-prose: 'Lora', 'Lora Fallback', 'Noto Serif KR', 'Noto Serif JP', Georgia, serif;
+  --theme-display-scale: 0.98;
+  --theme-hero-weight: 700;
+  --theme-heading-weight: 600;
+  --theme-heading-tracking: -0.012em;
+}
+
+html:not([data-admin-workspace="true"])[data-color-theme="pine-knit"] {
+  --font-theme-display: 'Cormorant Garamond', 'Cormorant Fallback', 'Noto Serif KR', 'Noto Serif JP', Georgia, serif;
+  --theme-display-scale: 1.06;
+  --theme-hero-weight: 700;
+  --theme-heading-weight: 600;
+  --theme-heading-tracking: -0.008em;
+}
+
+html:not([data-admin-workspace="true"])[data-color-theme="nordic-knit"] {
+  --font-theme-display: 'Space Grotesk', 'Space Grotesk Fallback', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --theme-display-scale: 0.95;
+  --theme-hero-weight: 600;
+  --theme-heading-weight: 600;
+  --theme-heading-tracking: -0.018em;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  html:not([data-admin-workspace="true"])[data-theme-style="knit"] {
+    --cursor-theme-default: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M3 2L18.8 10.6L12 13L15.2 20.2L12.2 21.6L9 14.4L3 18.8Z' fill='%235D1521' stroke='%23FAF2E6' stroke-width='1.55' stroke-linejoin='round'/%3E%3Cpath d='M6.5 6.8L9 9.3L11.5 6.8' fill='none' stroke='%23FAF2E6' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") 3 2, auto;
+    --cursor-theme-pointer: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M4 2L19.6 10.5L12.6 13L15.8 20.2L12.6 21.6L9.4 14.4L4 18.6Z' fill='%23A3394A' stroke='%23FAF2E6' stroke-width='1.6' stroke-linejoin='round'/%3E%3Cpath d='M4.8 4.6L14.6 10.2' stroke='%23FAF2E6' stroke-width='1.1' stroke-dasharray='2 2' stroke-linecap='round'/%3E%3C/svg%3E") 4 2, pointer;
+  }
+}
+
+/* ── 3. Browser UI Theming (Selection, Scrollbar, Form Accent) ───────────── */
+
+html:not([data-admin-workspace="true"])[data-knit-theme="true"] {
+  scrollbar-color: var(--knit-patch-primary) var(--knit-wool-shadow);
+  accent-color: var(--knit-patch-primary);
+}
+
+html:not([data-admin-workspace="true"])[data-knit-theme="true"] ::selection {
+  background-color: var(--knit-patch-primary);
+  color: var(--knit-on-patch);
+}
+
+/* ── 4. Outer Fair Isle / Nordic Sweater Canvas & Texture Strength Modes ── */
+
+html:not([data-admin-workspace="true"])[data-knit-theme="true"] [data-site-ambient-backdrop="true"] {
+  display: none !important;
+}
+
+html:not([data-admin-workspace="true"])[data-knit-theme="true"] body {
+  background-color: var(--knit-wool-base);
+  background-image: var(--knit-tile-jacquard);
+  background-repeat: repeat;
+  background-position: top center;
+  background-size: 288px 432px;
+}
+
+/* Proportional pattern repeat on phones without stretching yarn loops */
+@media (max-width: 640px) {
+  html:not([data-admin-workspace="true"])[data-knit-theme="true"] body {
+    background-size: 216px 324px;
+  }
+}
+
+/* Let the outer AppShell flex container reveal the knitted sweater body backdrop */
+html:not([data-admin-workspace="true"])[data-knit-theme="true"] [data-app-shell-root="true"] {
+  background-color: transparent !important;
+}
+
+/* Subtle Weave mode (45% jacquard contrast) */
+html:not([data-admin-workspace="true"])[data-knit-theme="true"][data-knit-texture="subtle"] body {
+  background-image:
+    linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--knit-wool-base) 56%, transparent),
+      color-mix(in oklab, var(--knit-wool-base) 56%, transparent)
+    ),
+    var(--knit-tile-jacquard);
+}
+
+/* Minimal Cloth / Reduced-Decoration mode or High-Contrast preference */
+html:not([data-admin-workspace="true"])[data-knit-theme="true"][data-knit-texture="minimal"] body {
+  background-image: var(--knit-tile-fine);
+  background-size: 16px 16px;
+}
+
+@media (prefers-contrast: more), (forced-colors: active) {
+  html:not([data-admin-workspace="true"])[data-knit-theme="true"] body {
+    background-image: none !important;
+  }
+}
+
+/* ── 5. Continuous Woven Header & Footer Trim Bars ───────────────────────── */
+
+.knit-woven-trim {
+  display: none;
+  pointer-events: none;
+}
+
+html:not([data-admin-workspace="true"])[data-knit-theme="true"] .knit-woven-trim {
+  display: block;
+  width: 100%;
+  height: 10px;
+  background-color: var(--knit-wool-shadow);
+  background-image: var(--knit-tile-trim);
+  background-repeat: repeat-x;
+  background-position: left center;
+  background-size: 32px 10px;
+  border-bottom: 1px solid var(--knit-edge);
+  flex-shrink: 0;
+}
+
+/* Footer top edge gets continuous woven sweater trim automatically */
+html:not([data-admin-workspace="true"])[data-knit-theme="true"] footer {
+  border-top: 0 !important;
+}
+html:not([data-admin-workspace="true"])[data-knit-theme="true"] footer::before {
+  content: "";
+  display: block;
+  position: relative;
+  z-index: 20;
+  width: 100%;
+  height: 10px;
+  pointer-events: none;
+  background-color: var(--knit-wool-shadow);
+  background-image: var(--knit-tile-trim);
+  background-repeat: repeat-x;
+  background-size: 32px 10px;
+  border-top: 1px solid var(--knit-edge);
+  border-bottom: 1px solid var(--knit-edge);
+}
+
+/* ── 6. Reusable KnitSurface & Public Card / Modal / Panel Styling ───────── */
+
+.knit-surface,
+html:not([data-admin-workspace="true"])[data-knit-theme="true"] .editorial-card,
+html:not([data-admin-workspace="true"])[data-knit-theme="true"] .liquid-glass,
+html:not([data-admin-workspace="true"])[data-knit-theme="true"] .liquid-glass-card,
+html:not([data-admin-workspace="true"])[data-knit-theme="true"] .liquid-glass-window,
+html:not([data-admin-workspace="true"])[data-knit-theme="true"] .glass-panel,
+html:not([data-admin-workspace="true"])[data-knit-theme="true"] .glass-card,
+html:not([data-admin-workspace="true"])[data-knit-theme="true"] .search-console-ios-glass,
+html:not([data-admin-workspace="true"])[data-knit-theme="true"] [role="dialog"]:not(.adm-shell *),
+html:not([data-admin-workspace="true"])[data-knit-theme="true"] [data-radix-popper-content-wrapper] > * {
+  background-color: var(--knit-surface) !important;
+  background-image: var(--knit-tile-fine);
+  background-repeat: repeat;
+  background-size: 16px 16px;
+  border: 1px solid var(--knit-edge) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow:
+    inset 0 0 0 3px var(--knit-surface-solid),
+    inset 0 0 0 4px var(--knit-seam-muted),
+    0 8px 22px -6px rgba(0, 0, 0, 0.36);
+}
+
+/* Popovers, dialogs & search modals use 100% opaque knit wool backing so overlapping text is razor-sharp */
+html:not([data-admin-workspace="true"])[data-knit-theme="true"] .liquid-glass-window,
+html:not([data-admin-workspace="true"])[data-knit-theme="true"] .search-console-ios-glass,
+html:not([data-admin-workspace="true"])[data-knit-theme="true"] [role="dialog"],
+html:not([data-admin-workspace="true"])[data-knit-theme="true"] [data-radix-popper-content-wrapper] > * {
+  background-color: var(--knit-surface-solid) !important;
+}
+
+/* Catch common Tailwind card panels (`rounded-2xl border bg-[var(--surface-1)]`) across Settings, Profile, Browse, Rankings, Leaderboard & VIP */
+html:not([data-admin-workspace="true"])[data-knit-theme="true"] :is(.rounded-xl, .rounded-2xl, .rounded-3xl)[class*="bg-[var(--surface-1)]"],
+html:not([data-admin-workspace="true"])[data-knit-theme="true"] :is(.rounded-xl, .rounded-2xl, .rounded-3xl).bg-card {
+  background-color: var(--knit-surface) !important;
+  background-image: var(--knit-tile-fine);
+  background-repeat: repeat;
+  background-size: 16px 16px;
+  border-color: var(--knit-edge) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 6px 18px -6px rgba(0, 0, 0, 0.3);
+}
+
+/* Give uncarded top-level page headers inside main containers a calm fine-knit wool backing so headings never collide with bright Fair Isle stitches */
+html:not([data-admin-workspace="true"])[data-knit-theme="true"] main#main-content :is(.container, .page-container) > header:not(.knit-surface) {
+  background-color: var(--knit-surface);
+  background-image: var(--knit-tile-fine);
+  background-size: 16px 16px;
+  border: 1px solid var(--knit-edge);
+  border-radius: 1rem;
+  padding: 1rem 1.25rem;
+  box-shadow:
+    inset 0 0 0 3px var(--knit-surface-solid),
+    inset 0 0 0 4px var(--knit-seam-muted),
+    0 6px 18px -6px rgba(0, 0, 0, 0.32);
+}
+
+/* Expose the outer Fair Isle / Nordic / Aran sweater canvas in the left/right page gutters across
+   catalog, series, rankings, novels, leaderboard, collections, cultivation, VIP, and legal routes,
+   while backing every central content column with a stitched fine-knit wool panel so UI prose
+   never collides with high-contrast knitted snowflakes. */
+html:not([data-admin-workspace="true"])[data-knit-theme="true"]
+  [data-app-shell-root="true"]
+  main#main-content
+  > .min-h-screen.bg-background:not(.overflow-x-clip) {
+  background-color: transparent !important;
+  padding-inline: clamp(0.375rem, 1.5vw, 1.5rem);
+  padding-top: 1rem;
+  padding-bottom: 2.5rem;
+}
+
+html:not([data-admin-workspace="true"])[data-knit-theme="true"]
+  [data-app-shell-root="true"]
+  main#main-content
+  > .min-h-screen.bg-background:not(.overflow-x-clip)
+  > .pointer-events-none.absolute.inset-0 {
+  display: none;
+}
+
+html:not([data-admin-workspace="true"])[data-knit-theme="true"]
+  [data-app-shell-root="true"]
+  main#main-content
+  > .min-h-screen.bg-background:not(.overflow-x-clip)
+  > :is(.container, [class*="max-w-"]),
+html:not([data-admin-workspace="true"])[data-knit-theme="true"]
+  [data-app-shell-root="true"]
+  main#main-content
+  > .container,
+html:not([data-admin-workspace="true"])[data-knit-theme="true"]
+  [data-app-shell-root="true"]
+  main#main-content
+  :is(.cabinet, .dao, [data-knit-home-sheet="true"]) {
+  background-color: var(--knit-surface);
+  background-image: var(--knit-tile-fine);
+  background-repeat: repeat;
+  background-size: 16px 16px;
+  border: 1px solid var(--knit-edge);
+  border-radius: 1.25rem;
+  box-shadow:
+    inset 0 0 0 3px var(--knit-surface-solid),
+    inset 0 0 0 4px var(--knit-seam-muted),
+    0 10px 28px -8px rgba(0, 0, 0, 0.42);
+}
+
+html:not([data-admin-workspace="true"])[data-knit-theme="true"]
+  [data-app-shell-root="true"]
+  main#main-content
+  > .container {
+  width: min(72rem, calc(100% - 1rem));
+  margin-block: 1.25rem 3rem;
+}
+
+html:not([data-admin-workspace="true"])[data-knit-theme="true"]
+  [data-app-shell-root="true"]
+  main#main-content
+  .cabinet {
+  width: min(1100px, calc(100% - 1rem));
+  margin-block: 1.25rem 4rem;
+}
+
+html:not([data-admin-workspace="true"])[data-knit-theme="true"]
+  [data-app-shell-root="true"]
+  main#main-content
+  .dao {
+  padding: clamp(0.875rem, 2vw, 1.5rem);
+}
+
+html:not([data-admin-workspace="true"])[data-knit-theme="true"]
+  [data-app-shell-root="true"]
+  main#main-content
+  [data-knit-home-sheet="true"] {
+  width: min(1480px, calc(100% - 1.25rem));
+  margin: 1.25rem auto 2.5rem;
+  padding-block: 0.75rem 1.25rem;
+}
+
+/* ── 7. Navigation Surfaces (Sidenav, Mobile Header, Spotlight Nav, Bottom Pill) ── */
+
+html:not([data-admin-workspace="true"])[data-knit-theme="true"] [data-nav-chrome="sidenav"] aside,
+html:not([data-admin-workspace="true"])[data-knit-theme="true"] [data-knit-sidenav="true"],
+html:not([data-admin-workspace="true"])[data-knit-theme="true"] .navbar-ios-glass,
+html:not([data-admin-workspace="true"])[data-knit-theme="true"] .sidebar-ios-glass,
+html:not([data-admin-workspace="true"])[data-knit-theme="true"] nav[aria-label="Mobile navigation"] > div {
+  background-color: var(--knit-sidebar) !important;
+  background-image: var(--knit-tile-fine) !important;
+  background-repeat: repeat !important;
+  background-size: 16px 16px !important;
+  border-color: var(--knit-edge) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Embroidered vertical rib seam on desktop sidebar */
+html:not([data-admin-workspace="true"])[data-knit-theme="true"] [data-knit-sidenav-rail="true"] {
+  box-shadow: inset -3px 0 0 var(--knit-wool-shadow), inset -4px 0 0 var(--knit-seam-muted);
+}
+
+/* Selected navigation tab becomes a sewn fabric patch with dashed embroidered seam */
+html:not([data-admin-workspace="true"])[data-knit-theme="true"] [data-knit-nav-active="true"],
+html:not([data-admin-workspace="true"])[data-knit-theme="true"] nav[aria-label="Mobile navigation"] a[aria-current="page"] {
+  background-color: var(--knit-patch-primary) !important;
+  background-image: var(--knit-tile-cable) !important;
+  background-size: 32px 16px !important;
+  color: var(--knit-on-patch) !important;
+  border: 1px solid var(--knit-seam-strong) !important;
+  outline: 1px dashed color-mix(in oklab, var(--knit-on-patch) 52%, transparent);
+  outline-offset: -3.5px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+}
+
+/* ── 8. Stitched Fabric-Patch Buttons, Inputs, Tabs, Chips & Controls ────── */
+
+html:not([data-admin-workspace="true"])[data-knit-theme="true"] :is(button, a)[class*="bg-primary"],
+html:not([data-admin-workspace="true"])[data-knit-theme="true"] .btn-solid-pill,
+html:not([data-admin-workspace="true"])[data-knit-theme="true"] .knit-patch-btn-primary {
+  background: var(--knit-patch-primary) var(--knit-tile-fine) repeat 0 0 / 16px 16px !important;
+  color: var(--knit-on-patch) !important;
+  border: 1px solid var(--knit-edge) !important;
+  outline: 1px dashed color-mix(in oklab, var(--knit-on-patch) 50%, transparent);
+  outline-offset: -3.5px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 2px 5px rgba(0, 0, 0, 0.28) !important;
+}
+
+@media (hover: hover) {
+  html:not([data-admin-workspace="true"])[data-knit-theme="true"] :is(button, a)[class*="bg-primary"]:hover:not(:disabled),
+  html:not([data-admin-workspace="true"])[data-knit-theme="true"] .btn-solid-pill:hover:not(:disabled),
+  html:not([data-admin-workspace="true"])[data-knit-theme="true"] .knit-patch-btn-primary:hover:not(:disabled) {
+    background-color: var(--knit-patch-primary-hover) !important;
+    border-color: var(--knit-seam-strong) !important;
+  }
+}
+
+html:not([data-admin-workspace="true"])[data-knit-theme="true"] :is(button, a)[class*="bg-primary"]:active:not(:disabled),
+html:not([data-admin-workspace="true"])[data-knit-theme="true"] .btn-solid-pill:active:not(:disabled),
+html:not([data-admin-workspace="true"])[data-knit-theme="true"] .knit-patch-btn-primary:active:not(:disabled) {
+  background-color: var(--knit-patch-primary-pressed) !important;
+  transform: translateY(1px);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.35) !important;
+}
+
+/* Secondary & Outline Stitched Cloth Patches */
+html:not([data-admin-workspace="true"])[data-knit-theme="true"] :is(button, a)[class*="bg-secondary"],
+html:not([data-admin-workspace="true"])[data-knit-theme="true"] :is(button, a)[class*="border-input"],
+html:not([data-admin-workspace="true"])[data-knit-theme="true"] .btn-ghost-pill,
+html:not([data-admin-workspace="true"])[data-knit-theme="true"] .knit-patch-btn-secondary {
+  background: var(--knit-patch-secondary) var(--knit-tile-fine) repeat 0 0 / 16px 16px !important;
+  color: var(--foreground) !important;
+  border: 1px solid var(--knit-edge) !important;
+  outline: 1px dashed var(--knit-seam-muted);
+  outline-offset: -3.5px;
+  backdrop-filter: none !important;
+}
+
+@media (hover: hover) {
+  html:not([data-admin-workspace="true"])[data-knit-theme="true"] :is(button, a)[class*="bg-secondary"]:hover:not(:disabled),
+  html:not([data-admin-workspace="true"])[data-knit-theme="true"] :is(button, a)[class*="border-input"]:hover:not(:disabled),
+  html:not([data-admin-workspace="true"])[data-knit-theme="true"] .btn-ghost-pill:hover:not(:disabled),
+  html:not([data-admin-workspace="true"])[data-knit-theme="true"] .knit-patch-btn-secondary:hover:not(:disabled) {
+    background-color: var(--knit-patch-secondary-hover) !important;
+    border-color: var(--knit-seam-strong) !important;
+  }
+}
+
+html:not([data-admin-workspace="true"])[data-knit-theme="true"] :is(button, a)[class*="bg-secondary"]:active:not(:disabled),
+html:not([data-admin-workspace="true"])[data-knit-theme="true"] :is(button, a)[class*="border-input"]:active:not(:disabled),
+html:not([data-admin-workspace="true"])[data-knit-theme="true"] .btn-ghost-pill:active:not(:disabled) {
+  background-color: var(--knit-patch-secondary-pressed) !important;
+  transform: translateY(1px);
+}
+
+/* Remove plastic sweep beam on knit wool buttons */
+html:not([data-admin-workspace="true"])[data-knit-theme="true"] .btn-solid-pill::after,
+html:not([data-admin-workspace="true"])[data-knit-theme="true"] .btn-ghost-pill::after {
+  display: none !important;
+}
+
+/* Unmistakable Disabled Cloth State */
+html:not([data-admin-workspace="true"])[data-knit-theme="true"] button:disabled,
+html:not([data-admin-workspace="true"])[data-knit-theme="true"] [aria-disabled="true"] {
+  opacity: 0.48 !important;
+  filter: saturate(0.55);
+  box-shadow: none !important;
+}
+
+/* High-Contrast Keyboard Focus Ring (Overrides decorative dashed stitch on focus-visible!) */
+html:not([data-admin-workspace="true"])[data-knit-theme="true"] :focus-visible {
+  outline: 2.5px solid var(--knit-focus) !important;
+  outline-offset: 2px !important;
+}
+
+/* Text Inputs, Search Fields, Selects & Textareas */
+html:not([data-admin-workspace="true"])[data-knit-theme="true"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]),
+html:not([data-admin-workspace="true"])[data-knit-theme="true"] textarea,
+html:not([data-admin-workspace="true"])[data-knit-theme="true"] select,
+html:not([data-admin-workspace="true"])[data-knit-theme="true"] [role="combobox"] {
+  background-color: color-mix(in oklab, var(--knit-wool-shadow) 42%, var(--knit-surface-solid)) !important;
+  background-image: var(--knit-tile-fine);
+  background-size: 16px 16px;
+  color: var(--foreground) !important;
+  border: 1px solid var(--knit-edge) !important;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+
+html:not([data-admin-workspace="true"])[data-knit-theme="true"] input::placeholder,
+html:not([data-admin-workspace="true"])[data-knit-theme="true"] textarea::placeholder {
+  color: var(--muted-foreground) !important;
+}
+
+/* Radix Tabs, Switches, Checkboxes & Sliders */
+html:not([data-admin-workspace="true"])[data-knit-theme="true"] [role="tablist"] {
+  background-color: color-mix(in oklab, var(--knit-wool-shadow) 45%, var(--knit-surface-solid)) !important;
+  border: 1px solid var(--knit-edge);
+}
+
+html:not([data-admin-workspace="true"])[data-knit-theme="true"] [role="tab"][data-state="active"] {
+  background-color: var(--knit-patch-primary) !important;
+  color: var(--knit-on-patch) !important;
+  border: 1px solid var(--knit-seam-strong);
+}
+
+html:not([data-admin-workspace="true"])[data-knit-theme="true"] [role="switch"][data-state="checked"],
+html:not([data-admin-workspace="true"])[data-knit-theme="true"] [role="checkbox"][data-state="checked"] {
+  background-color: var(--knit-patch-primary) !important;
+  border-color: var(--knit-seam-strong) !important;
+  color: var(--knit-on-patch) !important;
+}
+
+/* ── 9. Cream Knit (Light Ivory Cashmere) Contrast Safeguard ───────────────
+   Ensures legacy dark-assumed utility classes (`text-white`, `text-neutral-300`,
+   `bg-black/40`) inside public pages render crisp dark espresso-walnut ink on
+   Cream Knit while preserving explicit white text inside dark image overlays
+   and burgundy primary patch buttons! */
+
+html:not([data-admin-workspace="true"])[data-color-theme="cream-knit"] :is(
+  [data-knit-sidenav="true"],
+  main#main-content
+) .text-white:not([class*="bg-primary"]):not([class*="bg-rose"]):not([class*="bg-red"]):not([class*="bg-emerald"]):not([data-dark-overlay] *) {
+  color: var(--foreground);
+}
+
+html:not([data-admin-workspace="true"])[data-color-theme="cream-knit"] :is(
+  [data-knit-sidenav="true"],
+  main#main-content
+) :is(.text-neutral-200, .text-neutral-300, .text-zinc-200, .text-zinc-300):not([data-dark-overlay] *) {
+  color: var(--text-secondary);
+}
+
+html:not([data-admin-workspace="true"])[data-color-theme="cream-knit"] :is(
+  [data-knit-sidenav="true"],
+  main#main-content
+) :is(.text-neutral-400, .text-neutral-500, .text-zinc-400):not([data-dark-overlay] *) {
+  color: var(--muted-foreground);
+}
+
+html:not([data-admin-workspace="true"])[data-color-theme="cream-knit"] main#main-content .bg-black\/40:not([data-dark-overlay]) {
+  background-color: var(--knit-surface-elevated);
+}
+
+/* Always keep on-patch text crisp cream on burgundy primary patches & active nav tabs in Cream Knit */
+html:not([data-admin-workspace="true"])[data-color-theme="cream-knit"] :is(
+  [data-knit-nav-active="true"],
+  [data-knit-nav-active="true"] *,
+  button[class*="bg-primary"],
+  a[class*="bg-primary"],
+  .knit-patch-btn-primary
+) {
+  color: var(--knit-on-patch) !important;
+}
+
+/* ── 10. Strict Artwork, Reader Panel & Equipped Cosmetic Isolation ──────── */
+
+html:not([data-admin-workspace="true"])[data-knit-theme="true"] :is(
+  .reader-page-container,
+  .reader-page-container img,
+  [data-reader-canvas] img,
+  [data-series-cover] img,
+  [data-cosmetic-layer],
+  .avatar-media-img
+) {
+  background-image: none !important;
+}
+
+/* Distraction-free reader Focus Mode suppresses background Fair Isle motifs */
+html:not([data-admin-workspace="true"])[data-knit-theme="true"][data-reader-focus="true"] body {
+  background-image: none !important;
+}

@@ -13,10 +13,10 @@ import {
 
 const ROOT = process.cwd();
 
-test("all 19 canonical ResolvedThemeKey themes have coordinated typography profiles and valid WOFF2 binaries", () => {
-  assert.equal(ALL_RESOLVED_THEME_KEYS.length, 19, "Expected 19 canonical themes");
+test("all 24 canonical ResolvedThemeKey themes have coordinated typography profiles and valid WOFF2 binaries", () => {
+  assert.equal(ALL_RESOLVED_THEME_KEYS.length, 24, "Expected 24 canonical themes (19 + 5 Winter Knit)");
   const profiles = getAllThemeTypographyProfiles();
-  assert.equal(profiles.length, 19);
+  assert.equal(profiles.length, 24);
 
   for (const themeKey of ALL_RESOLVED_THEME_KEYS) {
     const profile = THEME_TYPOGRAPHY_PROFILES[themeKey];
