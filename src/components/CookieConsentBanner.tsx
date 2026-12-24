@@ -1,7 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import Link from "next/link";
+import { isAdminLayoutPath } from "@/lib/layout";
+import { isAdminHostname } from "@/lib/admin-routing";
 import { Check, Cookie, MousePointer, SlidersHorizontal, X } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -23,6 +26,10 @@ import {
  *   to toggle Preferences, Custom Theme Cursor, or Performance Telemetry, or purge non-essential cookies.
  */
 export default function CookieConsentBanner() {
+  const pathname = usePathname();
+  const isAdmin =
+    isAdminLayoutPath(pathname) ||
+    (typeof window !== "undefined" && isAdminHostname(window.location.hostname));
   const [visible, setVisible] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [hasExistingDecision, setHasExistingDecision] = useState(false);
@@ -51,6 +58,13 @@ export default function CookieConsentBanner() {
   }, []);
 
   useEffect(() => {
+    if (isAdmin) {
+      if (typeof document !== "undefined") {
+        document.documentElement.setAttribute("data-custom-cursor", "off");
+      }
+      setVisible(false);
+      return;
+    }
     const initial = refreshFromCookies();
     if (!initial) {
       setVisible(true);

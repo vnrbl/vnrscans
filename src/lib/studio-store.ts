@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { DEMO_SERIES } from "@/data/demo-catalog";
+import { isSupabaseConfigured } from "@/integrations/supabase/client";
 
 export type StudioStage =
   | "raw"
@@ -229,7 +230,18 @@ function buildSeedState(): StudioState {
   };
 }
 
+function buildEmptyState(): StudioState {
+  return {
+    series: [],
+    chapters: [],
+    announcements: [],
+    modQueue: [],
+  };
+}
+
 export function loadStudioState(): StudioState {
+  // Never fabricate demo series, chapters (1–6), or fake pipeline items when Supabase is configured.
+  if (isSupabaseConfigured()) return buildEmptyState();
   if (typeof window === "undefined") return buildSeedState();
   try {
     const raw = window.localStorage.getItem(STUDIO_STORAGE_KEY);
@@ -342,9 +354,15 @@ export function resolveModItem(
 }
 
 export function useStudioState(): StudioState {
-  const [state, setState] = useState<StudioState>(() => buildSeedState());
+  const [state, setState] = useState<StudioState>(() =>
+    isSupabaseConfigured() ? buildEmptyState() : buildSeedState()
+  );
 
   useEffect(() => {
+    if (isSupabaseConfigured()) {
+      setState(buildEmptyState());
+      return;
+    }
     const sync = () => setState(loadStudioState());
     sync();
     window.addEventListener(STUDIO_SYNC_EVENT, sync);

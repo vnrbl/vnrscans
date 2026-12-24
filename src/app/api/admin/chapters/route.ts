@@ -1,0 +1,553 @@
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import type { Database, Json } from "@/integrations/supabase/types";
+import {
+  adminJson,
+  archiveToRecycleBin,
+  invalidateAdminIntegrityCache,
+  reconcileSeriesChapterCount,
+  requireAdminApiAuth,
+  revalidatePublicReaderCache,
+  writeAdminAuditLog,
+} from "@/lib/admin/server-service";
+
+export const dynamic = "force-dynamic";
+
+export async function GET(req: Request) {
+  const guard = await requireAdminApiAuth(req, ["admin", "moderator", "uploader"]);
+  if (!guard.ok) return guard.response;
+
+  const url = new URL(req.url);
+  const seriesId = (url.searchParams.get("seriesId") || "").trim();
+  const status = (url.searchParams.get("status") || "all").toLowerCase();
+  const stage = (url.searchParams.get("stage") || "all").toLowerCase();
+  const format = (url.searchParams.get("format") || "all").toLowerCase();
+  const manifestFilter = (url.searchParams.get("manifest") || "all").toLowerCase();
+  const q = (url.searchParams.get("q") || "").trim().toLowerCase();
+  const includeStaff = url.searchParams.get("includeStaff") === "1";
+  const page = Math.max(1, Number(url.searchParams.get("page") || "1") || 1);
+  const pageSize = Math.min(
+    100,
+    Math.max(1, Number(url.searchParams.get("pageSize") || "25") || 25)
+  );
+
+  let chQuery = (supabaseAdmin.from("chapters") as any).select(
+    "id, series_id, slug, chapter_number, chapter_type, title, status, workflow_stage, scheduled_at, scanlation_group, credits, view_count, is_sample, manifest_status, created_at, updated_at, series:series_id (id, title, slug, type, cover_url)"
+  );
+
+  if (seriesId) chQuery = chQuery.eq("series_id", seriesId);
+  if (status !== "all") chQuery = chQuery.eq("status", status);
+  if (stage !== "all") chQuery = chQuery.eq("workflow_stage", stage);
+
+  chQuery = chQuery
+    .order("updated_at", { ascending: false })
+    .order("chapter_number", { ascending: false });
+
+  let { data: rows, error } = await chQuery;
+  if (error) {
+    // Fallback if is_sample / manifest_status columns are absent
+    let fbQuery = supabaseAdmin
+      .from("chapters")
+      .select(
+        "id, series_id, slug, chapter_number, chapter_type, title, status, workflow_stage, scheduled_at, scanlation_group, credits, view_count, created_at, updated_at, series:series_id (id, title, slug, type, cover_url)"
+      );
+    if (seriesId) fbQuery = fbQuery.eq("series_id", seriesId);
+    if (status !== "all") {
+      fbQuery = fbQuery.eq(
+        "status",
+        status as Database["public"]["Enums"]["chapter_status"]
+      );
+    }
+    if (stage !== "all") fbQuery = fbQuery.eq("workflow_stage", stage);
+    const fb = await fbQuery.order("updated_at", { ascending: false });
+    if (fb.error) return adminJson({ error: fb.error.message }, 500);
+    rows = (fb.data || []).map((r) => ({
+      ...r,
+      is_sample: null,
+      manifest_status: null,
+    }));
+  }
+
+  let items = (rows || []).map((r: any) => {
+    const isSample = Boolean(r.is_sample || r.manifest_status === "sample");
+    return {
+      id: r.id,
+      seriesId: r.series_id,
+      seriesTitle: r.series?.title || "Unknown Series",
+      seriesSlug: r.series?.slug || "",
+      seriesType: r.series?.type || "manhwa",
+      seriesCoverUrl: r.series?.cover_url || "",
+      slug: r.slug,
+      chapterNumber: Number(r.chapter_number),
+      chapterType: r.chapter_type,
+      title: r.title || "",
+      status: r.status,
+      workflowStage:
+        r.workflow_stage ||
+        (r.status === "published"
+          ? "published"
+          : r.status === "scheduled"
+            ? "scheduled"
+            : "qc"),
+      scheduledAt: r.scheduled_at,
+      scanlationGroup: r.scanlation_group || "",
+      credits: r.credits || {},
+      viewCount: Number(r.view_count || 0),
+      isSample,
+      manifestStatus: r.manifest_status || (isSample ? "sample" : "verified"),
+      createdAt: r.created_at,
+      updatedAt: r.updated_at,
+    };
+  });
+
+  if (format === "novel") {
+    items = items.filter(
+      (i: any) => i.seriesType === "novel" || i.chapterType === "novel"
+    );
+  } else if (format === "comic") {
+    items = items.filter(
+      (i: any) => i.seriesType !== "novel" && i.chapterType !== "novel"
+    );
+  }
+
+  if (manifestFilter === "verified") {
+    items = items.filter((i: any) => !i.isSample && i.manifestStatus === "verified");
+  } else if (manifestFilter === "sample") {
+    items = items.filter((i: any) => i.isSample);
+  }
+
+  if (q) {
+    items = items.filter(
+      (i: any) =>
+        i.seriesTitle.toLowerCase().includes(q) ||
+        i.title.toLowerCase().includes(q) ||
+        i.slug.toLowerCase().includes(q) ||
+        String(i.chapterNumber).includes(q)
+    );
+  }
+
+  const totalItems = items.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const paged = items.slice((safePage - 1) * pageSize, safePage * pageSize);
+
+  // Count pages only for the paginated slice so queries stay fast
+  const sliceIds = paged.map((c: any) => c.id);
+  const pageCountMap = new Map<string, number>();
+  if (sliceIds.length > 0) {
+    const { data: pRows } = await supabaseAdmin
+      .from("chapter_pages")
+      .select("chapter_id")
+      .in("chapter_id", sliceIds);
+    for (const p of pRows || []) {
+      pageCountMap.set(p.chapter_id, (pageCountMap.get(p.chapter_id) || 0) + 1);
+    }
+  }
+
+  let staffRoster: Array<{
+    userId: string;
+    displayName: string;
+    username: string;
+    roles: string[];
+  }> = [];
+  if (includeStaff) {
+    const { data: roleRows } = await supabaseAdmin
+      .from("user_roles")
+      .select("user_id, role")
+      .in("role", ["admin", "moderator", "uploader"]);
+    const roleMap = new Map<string, string[]>();
+    for (const r of roleRows || []) {
+      const arr = roleMap.get(r.user_id) || [];
+      arr.push(r.role);
+      roleMap.set(r.user_id, arr);
+    }
+    const staffIds = Array.from(roleMap.keys());
+    if (staffIds.length > 0) {
+      const { data: profs } = await supabaseAdmin
+        .from("profiles")
+        .select("user_id, display_name, username")
+        .in("user_id", staffIds);
+      staffRoster = (profs || []).map((p) => ({
+        userId: p.user_id,
+        displayName: p.display_name || p.username || "Staff",
+        username: p.username || p.display_name || "staff",
+        roles: roleMap.get(p.user_id) || [],
+      }));
+    }
+  }
+
+  return adminJson({
+    pagination: {
+      page: safePage,
+      pageSize,
+      totalItems,
+      totalPages,
+    },
+    items: paged.map((c: any) => ({
+      ...c,
+      pageCount: pageCountMap.get(c.id) || 0,
+    })),
+    ...(includeStaff ? { staffRoster } : {}),
+  });
+}
+
+export async function POST(req: Request) {
+  const guard = await requireAdminApiAuth(req, ["admin", "moderator", "uploader"]);
+  if (!guard.ok) return guard.response;
+
+  let body: any;
+  try {
+    body = await req.json();
+  } catch {
+    return adminJson({ error: "Invalid JSON payload." }, 400);
+  }
+
+  // Bulk stage / status transition action
+  if (body?.action === "bulk_stage" && Array.isArray(body?.chapterIds)) {
+    const chapterIds: string[] = body.chapterIds.filter(
+      (id: unknown): id is string => typeof id === "string" && id.length > 0
+    );
+    if (chapterIds.length === 0) {
+      return adminJson({ error: "No chapters selected." }, 400);
+    }
+    const nextStage = String(body.workflowStage || "qc");
+    const nextStatus: Database["public"]["Enums"]["chapter_status"] =
+      nextStage === "published"
+        ? "published"
+        : nextStage === "scheduled"
+          ? "scheduled"
+          : "draft";
+
+    const { data: affectedRows } = await supabaseAdmin
+      .from("chapters")
+      .select("id, series_id")
+      .in("id", chapterIds);
+
+    const { error: bulkErr } = await supabaseAdmin
+      .from("chapters")
+      .update({
+        status: nextStatus,
+        workflow_stage: nextStage,
+        updated_at: new Date().toISOString(),
+      })
+      .in("id", chapterIds);
+
+    if (bulkErr) return adminJson({ error: bulkErr.message }, 500);
+
+    const affectedSeriesIds = Array.from(
+      new Set((affectedRows || []).map((r) => r.series_id))
+    );
+    for (const sid of affectedSeriesIds) {
+      await reconcileSeriesChapterCount(sid);
+    }
+    revalidatePublicReaderCache();
+
+    await writeAdminAuditLog({
+      req,
+      auth: guard.auth,
+      action: "chapters.bulk_stage_updated",
+      resourceType: "chapter",
+      reason: body?.reason || null,
+      next: { count: chapterIds.length, status: nextStatus, workflowStage: nextStage },
+    });
+
+    return adminJson({ updatedCount: chapterIds.length, status: nextStatus });
+  }
+
+  // Single chapter create / atomic stage & publish
+  const seriesId = String(body?.seriesId || "").trim();
+  const chapterNumber = Number(body?.chapterNumber);
+  if (!seriesId || !Number.isFinite(chapterNumber) || chapterNumber < 0) {
+    return adminJson(
+      { error: "Valid seriesId and non-negative chapterNumber are required." },
+      400
+    );
+  }
+
+  const { data: series, error: seriesErr } = await supabaseAdmin
+    .from("series")
+    .select("id, slug, title, type")
+    .eq("id", seriesId)
+    .maybeSingle();
+
+  if (seriesErr || !series) {
+    return adminJson({ error: "Target series not found." }, 404);
+  }
+
+  const requestedType: Database["public"]["Enums"]["chapter_type"] =
+    body?.chapterType === "novel" || series.type === "novel" ? "novel" : "image";
+
+  if (series.type === "novel" && requestedType !== "novel") {
+    return adminJson(
+      { error: "Novel series only accept novel prose chapters, not comic panels." },
+      400
+    );
+  }
+  if (series.type !== "novel" && requestedType === "novel") {
+    return adminJson(
+      {
+        error: `Series "${series.title}" is a ${series.type}. Select a Novel series to publish prose.`,
+      },
+      400
+    );
+  }
+
+  const workflowStage = String(body?.workflowStage || "qc");
+  const status: Database["public"]["Enums"]["chapter_status"] =
+    workflowStage === "published" || body?.status === "published"
+      ? "published"
+      : workflowStage === "scheduled" || body?.status === "scheduled"
+        ? "scheduled"
+        : "draft";
+
+  const pagesInput: Array<{
+    pageNumber: number;
+    imageUrl: string;
+    storageKey?: string | null;
+    width?: number | null;
+    height?: number | null;
+    isCreditPage?: boolean;
+  }> = Array.isArray(body?.pages) ? body.pages : [];
+
+  const novelContent =
+    typeof body?.novelContent === "string" ? body.novelContent : null;
+
+  // Strict publication readiness validation before status='published' or 'scheduled'
+  if (status === "published" || status === "scheduled") {
+    if (requestedType === "image" && pagesInput.length === 0) {
+      return adminJson(
+        {
+          error:
+            "Cannot publish or schedule a comic chapter with 0 uploaded pages. Save as Draft (Raw/QC) or attach page images.",
+        },
+        400
+      );
+    }
+    if (
+      requestedType === "novel" &&
+      (!novelContent || novelContent.trim().length < 40)
+    ) {
+      return adminJson(
+        {
+          error:
+            "Cannot publish a novel chapter with fewer than 40 characters of prose. Save as Draft first.",
+        },
+        400
+      );
+    }
+  }
+
+  let scheduledAt: string | null = null;
+  if (status === "scheduled") {
+    if (!body?.scheduledAt || !Number.isFinite(Date.parse(body.scheduledAt))) {
+      return adminJson(
+        { error: "A valid ISO-8601 UTC scheduledAt timestamp is required." },
+        400
+      );
+    }
+    scheduledAt = new Date(body.scheduledAt).toISOString();
+  }
+
+  const slug =
+    String(body?.slug || "").trim() ||
+    `chapter-${String(chapterNumber).replace(".", "-")}`;
+
+  const { data: existingCh } = await supabaseAdmin
+    .from("chapters")
+    .select("*")
+    .eq("series_id", series.id)
+    .eq("chapter_number", chapterNumber)
+    .maybeSingle();
+
+  if (existingCh && !body?.replaceExisting) {
+    return adminJson(
+      {
+        error: `Chapter ${chapterNumber} already exists on "${series.title}". Enable "Replace existing chapter & snapshot revision" to update it safely.`,
+        existingChapterId: existingCh.id,
+      },
+      409
+    );
+  }
+
+  let chapterId: string;
+
+  if (existingCh) {
+    const { data: oldPages } = await supabaseAdmin
+      .from("chapter_pages")
+      .select("*")
+      .eq("chapter_id", existingCh.id)
+      .order("page_number", { ascending: true });
+
+    // Snapshot previous revision to recycle_bin for 1-click rollback
+    await archiveToRecycleBin({
+      req,
+      auth: guard.auth,
+      itemId: existingCh.id,
+      itemType: "chapter_revision",
+      originalTable: "chapters",
+      title: `${series.title} · Ch. ${chapterNumber} (Pre-update Revision)`,
+      reason: body?.revisionReason || "Replaced via Upload Studio",
+      snapshot: {
+        chapter: existingCh,
+        pages: oldPages || [],
+      },
+    });
+
+    const extUpdate: Record<string, unknown> = {
+      title: body?.title ? String(body.title).trim() : existingCh.title,
+      slug,
+      chapter_type: requestedType,
+      status,
+      workflow_stage: workflowStage,
+      scheduled_at: scheduledAt,
+      novel_content: requestedType === "novel" ? novelContent : null,
+      scanlation_group: body?.scanlationGroup
+        ? String(body.scanlationGroup).trim()
+        : existingCh.scanlation_group,
+      credits: (body?.credits && typeof body.credits === "object"
+        ? body.credits
+        : existingCh.credits) as Json,
+      uploaded_by: guard.auth.userId,
+      is_sample: false,
+      manifest_status:
+        requestedType === "novel" || pagesInput.length > 0
+          ? "verified"
+          : "incomplete",
+      updated_at: new Date().toISOString(),
+    };
+
+    let updRes = await (supabaseAdmin.from("chapters") as any)
+      .update(extUpdate)
+      .eq("id", existingCh.id)
+      .select("*")
+      .single();
+
+    if (updRes.error) {
+      delete extUpdate.is_sample;
+      delete extUpdate.manifest_status;
+      updRes = await supabaseAdmin
+        .from("chapters")
+        .update(extUpdate as Database["public"]["Tables"]["chapters"]["Update"])
+        .eq("id", existingCh.id)
+        .select("*")
+        .single();
+    }
+    if (updRes.error || !updRes.data) {
+      return adminJson(
+        { error: updRes.error?.message || "Failed to update chapter." },
+        500
+      );
+    }
+    chapterId = existingCh.id;
+
+    if (requestedType === "image") {
+      await supabaseAdmin
+        .from("chapter_pages")
+        .delete()
+        .eq("chapter_id", chapterId);
+    }
+  } else {
+    const extInsert: Record<string, unknown> = {
+      series_id: series.id,
+      chapter_number: chapterNumber,
+      slug,
+      title: body?.title ? String(body.title).trim() : null,
+      chapter_type: requestedType,
+      status,
+      workflow_stage: workflowStage,
+      scheduled_at: scheduledAt,
+      novel_content: requestedType === "novel" ? novelContent : null,
+      scanlation_group: body?.scanlationGroup
+        ? String(body.scanlationGroup).trim()
+        : null,
+      credits: (body?.credits && typeof body.credits === "object"
+        ? body.credits
+        : {}) as Json,
+      uploaded_by: guard.auth.userId,
+      is_sample: false,
+      manifest_status:
+        requestedType === "novel" || pagesInput.length > 0
+          ? "verified"
+          : "incomplete",
+    };
+
+    let insRes = await (supabaseAdmin.from("chapters") as any)
+      .insert(extInsert)
+      .select("*")
+      .single();
+
+    if (insRes.error) {
+      delete extInsert.is_sample;
+      delete extInsert.manifest_status;
+      insRes = await supabaseAdmin
+        .from("chapters")
+        .insert(extInsert as Database["public"]["Tables"]["chapters"]["Insert"])
+        .select("*")
+        .single();
+    }
+    if (insRes.error || !insRes.data) {
+      return adminJson(
+        { error: insRes.error?.message || "Failed to create chapter." },
+        500
+      );
+    }
+    chapterId = insRes.data.id;
+  }
+
+  if (requestedType === "image" && pagesInput.length > 0) {
+    const orderedRows = pagesInput.map((p, idx) => ({
+      chapter_id: chapterId,
+      page_number: idx + 1,
+      image_url: String(p.imageUrl).trim(),
+      storage_key: p.storageKey ? String(p.storageKey).trim() : null,
+      width: p.width && Number.isFinite(Number(p.width)) ? Number(p.width) : null,
+      height:
+        p.height && Number.isFinite(Number(p.height)) ? Number(p.height) : null,
+    }));
+
+    const { error: pageErr } = await supabaseAdmin
+      .from("chapter_pages")
+      .insert(orderedRows);
+    if (pageErr) {
+      return adminJson(
+        { error: `Chapter saved but page manifest failed: ${pageErr.message}` },
+        500
+      );
+    }
+  }
+
+  const syncedChapterCount = await reconcileSeriesChapterCount(series.id);
+  invalidateAdminIntegrityCache();
+  revalidatePublicReaderCache({
+    seriesSlug: series.slug,
+    chapterSlug: slug,
+  });
+
+  await writeAdminAuditLog({
+    req,
+    auth: guard.auth,
+    action: existingCh ? "chapter.replaced" : "chapter.created",
+    resourceType: "chapter",
+    resourceId: chapterId,
+    next: {
+      seriesId: series.id,
+      seriesTitle: series.title,
+      chapterNumber,
+      status,
+      workflowStage,
+      pageCount: pagesInput.length,
+    },
+  });
+
+  return adminJson(
+    {
+      chapterId,
+      seriesSlug: series.slug,
+      chapterSlug: slug,
+      status,
+      workflowStage,
+      pageCount: pagesInput.length,
+      syncedChapterCount,
+    },
+    existingCh ? 200 : 201
+  );
+}

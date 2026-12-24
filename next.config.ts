@@ -160,7 +160,17 @@ const nextConfig: NextConfig = {
       { source: "/signup", destination: "/auth", permanent: false },
       { source: "/register", destination: "/auth", permanent: false },
       { source: "/badges", destination: "/profile/badges", permanent: false },
-      { source: "/series/:slug", destination: "/title/:slug", permanent: true },
+      {
+        source: "/series/:slug",
+        missing: [
+          { type: "host", value: "admin.vnrscans.com" },
+          { type: "host", value: "admin.localhost" },
+          { type: "host", value: "admin.localhost:3199" },
+          { type: "host", value: "admin.localhost:3000" },
+        ],
+        destination: "/title/:slug",
+        permanent: true,
+      },
       { source: "/manga/:slug", destination: "/title/:slug", permanent: true },
     ];
   },

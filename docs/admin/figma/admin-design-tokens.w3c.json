@@ -1,0 +1,193 @@
+{
+  "$schema": "https://design-tokens.github.io/community-group/format/",
+  "$metadata": {
+    "name": "VNRScans Enterprise Admin Studio Design Tokens",
+    "targetDomain": "admin.vnrscans.com",
+    "figmaFileUrl": "https://www.figma.com/design/uHyjoxsCE3trL1bwEiDM3X",
+    "modes": ["Admin Dark", "Admin Light"],
+    "version": "1.0.0"
+  },
+  "color": {
+    "adm": {
+      "bg": {
+        "canvas": {
+          "$type": "color",
+          "$value": "#0b0d12",
+          "$extensions": {
+            "com.figma.modes": { "Admin Dark": "#0b0d12", "Admin Light": "#f8fafc" },
+            "com.figma.codeSyntax": { "WEB": "var(--adm-bg-canvas)" }
+          }
+        },
+        "sidebar": {
+          "$type": "color",
+          "$value": "#0f1219",
+          "$extensions": {
+            "com.figma.modes": { "Admin Dark": "#0f1219", "Admin Light": "#f1f5f9" },
+            "com.figma.codeSyntax": { "WEB": "var(--adm-bg-sidebar)" }
+          }
+        },
+        "surface": {
+          "$type": "color",
+          "$value": "#131720",
+          "$extensions": {
+            "com.figma.modes": { "Admin Dark": "#131720", "Admin Light": "#ffffff" },
+            "com.figma.codeSyntax": { "WEB": "var(--adm-bg-surface)" }
+          }
+        },
+        "elevated": {
+          "$type": "color",
+          "$value": "#181d28",
+          "$extensions": {
+            "com.figma.modes": { "Admin Dark": "#181d28", "Admin Light": "#ffffff" },
+            "com.figma.codeSyntax": { "WEB": "var(--adm-bg-elevated)" }
+          }
+        },
+        "hover": {
+          "$type": "color",
+          "$value": "#1d2432",
+          "$extensions": {
+            "com.figma.modes": { "Admin Dark": "#1d2432", "Admin Light": "#f1f5f9" },
+            "com.figma.codeSyntax": { "WEB": "var(--adm-bg-hover)" }
+          }
+        },
+        "input": {
+          "$type": "color",
+          "$value": "#0e1117",
+          "$extensions": {
+            "com.figma.modes": { "Admin Dark": "#0e1117", "Admin Light": "#ffffff" },
+            "com.figma.codeSyntax": { "WEB": "var(--adm-bg-input)" }
+          }
+        }
+      },
+      "border": {
+        "subtle": {
+          "$type": "color",
+          "$value": "#1e2533",
+          "$extensions": {
+            "com.figma.modes": { "Admin Dark": "#1e2533", "Admin Light": "#e2e8f0" },
+            "com.figma.codeSyntax": { "WEB": "var(--adm-border-subtle)" }
+          }
+        },
+        "default": {
+          "$type": "color",
+          "$value": "#283143",
+          "$extensions": {
+            "com.figma.modes": { "Admin Dark": "#283143", "Admin Light": "#cbd5e1" },
+            "com.figma.codeSyntax": { "WEB": "var(--adm-border-default)" }
+          }
+        },
+        "strong": {
+          "$type": "color",
+          "$value": "#39465e",
+          "$extensions": {
+            "com.figma.modes": { "Admin Dark": "#39465e", "Admin Light": "#94a3b8" },
+            "com.figma.codeSyntax": { "WEB": "var(--adm-border-strong)" }
+          }
+        }
+      },
+      "text": {
+        "primary": {
+          "$type": "color",
+          "$value": "#f1f5f9",
+          "$extensions": {
+            "com.figma.modes": { "Admin Dark": "#f1f5f9", "Admin Light": "#0f172a" },
+            "com.figma.codeSyntax": { "WEB": "var(--adm-text-primary)" }
+          }
+        },
+        "secondary": {
+          "$type": "color",
+          "$value": "#94a3b8",
+          "$extensions": {
+            "com.figma.modes": { "Admin Dark": "#94a3b8", "Admin Light": "#475569" },
+            "com.figma.codeSyntax": { "WEB": "var(--adm-text-secondary)" }
+          }
+        },
+        "muted": {
+          "$type": "color",
+          "$value": "#64748b",
+          "$extensions": {
+            "com.figma.modes": { "Admin Dark": "#64748b", "Admin Light": "#64748b" },
+            "com.figma.codeSyntax": { "WEB": "var(--adm-text-muted)" }
+          }
+        }
+      },
+      "accent": {
+        "primary": {
+          "$type": "color",
+          "$value": "#3b82f6",
+          "$extensions": {
+            "com.figma.modes": { "Admin Dark": "#3b82f6", "Admin Light": "#2563eb" },
+            "com.figma.codeSyntax": { "WEB": "var(--adm-accent)" }
+          }
+        },
+        "hover": {
+          "$type": "color",
+          "$value": "#2563eb",
+          "$extensions": {
+            "com.figma.modes": { "Admin Dark": "#2563eb", "Admin Light": "#1d4ed8" },
+            "com.figma.codeSyntax": { "WEB": "var(--adm-accent-hover)" }
+          }
+        },
+        "foreground": {
+          "$type": "color",
+          "$value": "#ffffff",
+          "$extensions": {
+            "com.figma.modes": { "Admin Dark": "#ffffff", "Admin Light": "#ffffff" },
+            "com.figma.codeSyntax": { "WEB": "var(--adm-accent-fg)" }
+          }
+        }
+      },
+      "status": {
+        "success": {
+          "$type": "color",
+          "$value": "#10b981",
+          "$extensions": { "com.figma.modes": { "Admin Dark": "#10b981", "Admin Light": "#059669" } }
+        },
+        "warning": {
+          "$type": "color",
+          "$value": "#f59e0b",
+          "$extensions": { "com.figma.modes": { "Admin Dark": "#f59e0b", "Admin Light": "#d97706" } }
+        },
+        "danger": {
+          "$type": "color",
+          "$value": "#ef4444",
+          "$extensions": { "com.figma.modes": { "Admin Dark": "#ef4444", "Admin Light": "#dc2626" } }
+        },
+        "info": {
+          "$type": "color",
+          "$value": "#38bdf8",
+          "$extensions": { "com.figma.modes": { "Admin Dark": "#38bdf8", "Admin Light": "#0284c7" } }
+        }
+      }
+    }
+  },
+  "typography": {
+    "fontFamily": {
+      "sans": { "$type": "fontFamily", "$value": ["Inter Variable", "Inter", "system-ui", "sans-serif"] },
+      "mono": { "$type": "fontFamily", "$value": ["JetBrains Mono", "ui-monospace", "monospace"] }
+    },
+    "scale": {
+      "pageTitleDesktop": { "$type": "dimension", "$value": "30px" },
+      "pageTitleMobile": { "$type": "dimension", "$value": "24px" },
+      "sectionTitle": { "$type": "dimension", "$value": "20px" },
+      "subsectionTitle": { "$type": "dimension", "$value": "17px" },
+      "body": { "$type": "dimension", "$value": "14.5px" },
+      "uiControl": { "$type": "dimension", "$value": "14px" },
+      "mobileInput": { "$type": "dimension", "$value": "16px" },
+      "metadataFloor": { "$type": "dimension", "$value": "12.5px" },
+      "kpiMetric": { "$type": "dimension", "$value": "34px" }
+    }
+  },
+  "dimension": {
+    "radius": {
+      "sm": { "$type": "dimension", "$value": "6px" },
+      "md": { "$type": "dimension", "$value": "8px" },
+      "lg": { "$type": "dimension", "$value": "12px" }
+    },
+    "layout": {
+      "sidebarExpanded": { "$type": "dimension", "$value": "248px" },
+      "sidebarCollapsed": { "$type": "dimension", "$value": "64px" },
+      "topHeaderHeight": { "$type": "dimension", "$value": "56px" }
+    }
+  }
+}

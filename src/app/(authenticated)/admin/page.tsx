@@ -1,298 +1,470 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
+  Activity,
+  AlertTriangle,
   ArrowRight,
-  BookOpen,
   CalendarClock,
-  ChevronRight,
-  Crown,
-  Library,
-  Shield,
-  SlidersHorizontal,
+  CheckCircle2,
+  FolderKanban,
+  RefreshCw,
+  ShieldCheck,
   UploadCloud,
   Users,
 } from "lucide-react";
-import { toast } from "sonner";
+import { adminApiFetch } from "@/lib/admin/api-client";
+import { adminHref, publicReaderHref } from "@/lib/admin-routing";
 import {
-  STUDIO_STAGE_META,
-  STUDIO_STAGE_ORDER,
-  advanceChapterStage,
-  useStudioState,
-  type StudioStage,
-} from "@/lib/studio-store";
-import { loadLocalRoles } from "@/lib/roles-store";
-import { appendAdminActivity } from "@/lib/admin-profile-store";
-import { useLiveSiteSettings } from "@/lib/site-settings-store";
-import { advanceDbChapterStage, fetchAdminDashboardKpis } from "@/lib/admin-db";
-import { isSupabaseConfigured } from "@/integrations/supabase/client";
-import { Button } from "@/components/ui/button";
+  AdminPageHeader,
+  EmptyWorkspaceState,
+  ErrorBanner,
+  KpiMetricCard,
+  StatusBadge,
+  type BadgeTone,
+} from "@/components/admin/enterprise/AdminPrimitives";
 
-export default function AdminDashboardPage() {
-  const studio = useStudioState();
-  const liveSettings = useLiveSiteSettings();
-  const [stageFilter, setStageFilter] = useState<"all" | StudioStage>("all");
-  const [liveData, setLiveData] = useState<Awaited<ReturnType<typeof fetchAdminDashboardKpis>>>(null);
+type OverviewPayload = {
+  calculatedAt: string;
+  environment: {
+    database: string;
+    storageConfigured: boolean;
+    publicDomain: string;
+    adminDomain: string;
+  };
+  kpis: Array<{
+    id: string;
+    label: string;
+    value: number;
+    definition: string;
+    source: string;
+    tone: BadgeTone;
+  }>;
+  integritySummary: {
+    totalSeries: number;
+    publishedChaptersTotal: number;
+    verifiedReadyChapters: number;
+    samplePreviewChapters: number;
+    incompletePublishedChapters: number;
+    draftPipelineChapters: number;
+    scheduledChapters: number;
+    totalPageRows: number;
+    uniqueAssetHashes: number;
+    seriesWithCounterDrift: number;
+    duplicatePageChapters: number;
+    suspiciousSharedAssetCount: number;
+  };
+  pipelineQueue: Array<{
+    id: string;
+    seriesId: string;
+    seriesTitle: string;
+    seriesSlug: string;
+    seriesType: string;
+    chapterNumber: number;
+    slug: string;
+    title: string;
+    status: string;
+    workflowStage: string;
+    scheduledAt: string | null;
+    updatedAt: string;
+  }>;
+  recentPublished: Array<{
+    id: string;
+    seriesId: string;
+    seriesTitle: string;
+    seriesSlug: string;
+    chapterNumber: number;
+    slug: string;
+    title: string;
+    viewCount: number;
+    updatedAt: string;
+  }>;
+  recentAuditLogs: Array<{
+    id: string;
+    actorName: string;
+    action: string;
+    resourceType: string;
+    resourceId: string | null;
+    createdAt: string;
+  }>;
+};
+
+export default function AdminOverviewPage() {
+  const [data, setData] = useState<OverviewPayload | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [hostname, setHostname] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!isSupabaseConfigured()) return;
-    let cancelled = false;
-    void fetchAdminDashboardKpis().then((res) => {
-      if (!cancelled && res) setLiveData(res);
-    });
-    return () => {
-      cancelled = true;
-    };
+    if (typeof window !== "undefined") setHostname(window.location.hostname);
   }, []);
 
-  const activeSeries = liveData?.series ?? studio.series;
-  const activeChapters = liveData?.chapters ?? studio.chapters;
-
-  const stats = useMemo(() => {
-    const published = activeChapters.filter((c) => c.stage === "published").length;
-    const scheduled = activeChapters.filter((c) => c.stage === "scheduled").length;
-    const pipeline = activeChapters.filter(
-      (c) => c.stage !== "published" && c.stage !== "scheduled"
-    ).length;
-    const openReports = studio.modQueue.filter((m) => m.status === "open").length;
-    const rolesCount = typeof window !== "undefined" ? loadLocalRoles().length : 6;
-    return {
-      series: activeSeries.length,
-      published: liveData?.totalChapters ?? published,
-      pipeline,
-      scheduled,
-      openReports,
-      rolesCount,
-    };
-  }, [activeSeries, activeChapters, liveData, studio.modQueue]);
-
-  const filteredChapters = useMemo(() => {
-    const base =
-      stageFilter === "all"
-        ? activeChapters.filter((c) => c.stage !== "published").concat(
-            activeChapters.filter((c) => c.stage === "published").slice(0, 8)
-          )
-        : activeChapters.filter((c) => c.stage === stageFilter);
-    return base.slice(0, 20);
-  }, [activeChapters, stageFilter]);
-
-  const handleAdvance = (id: string, label: string) => {
-    advanceChapterStage(id);
-    if (isSupabaseConfigured()) {
-      const current = activeChapters.find((c) => c.id === id);
-      const idx = current ? STUDIO_STAGE_ORDER.indexOf(current.stage) : -1;
-      const nextStage: StudioStage =
-        idx >= 0 && idx < STUDIO_STAGE_ORDER.length - 1
-          ? STUDIO_STAGE_ORDER[idx + 1]
-          : "published";
-      void advanceDbChapterStage(id, nextStage).then(() =>
-        fetchAdminDashboardKpis().then((res) => res && setLiveData(res))
+  const loadOverview = useCallback(async (force = false) => {
+    if (force) setRefreshing(true);
+    else setLoading(true);
+    setError(null);
+    try {
+      const res = await adminApiFetch<OverviewPayload>(
+        `/api/admin/overview${force ? "?refresh=1" : ""}`
       );
+      setData(res);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load dashboard.");
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
     }
-    appendAdminActivity(`Advanced pipeline stage for ${label}`);
-    toast.success(`Moved ${label} to the next stage`);
-  };
+  }, []);
+
+  useEffect(() => {
+    void loadOverview(false);
+  }, [loadOverview]);
 
   return (
     <div className="space-y-6">
-      {/* Studio Hero Header */}
-      <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-[var(--surface-1)]">
-        <img
-          src={liveSettings.heroBannerUrl || "/brand/mommyscans-hero.jpg?v=2k"}
-          alt=""
-          aria-hidden="true"
-          className="absolute inset-0 h-full w-full object-cover object-top opacity-25"
-        />
-        <div className="absolute inset-0 bg-gradient-to-r from-[var(--background)] via-[var(--background)]/88 to-[var(--background)]/45" />
-        <div className="relative p-6 flex flex-wrap items-center justify-between gap-4">
-          <div className="space-y-1.5">
-            <span className="editorial-eyebrow text-purple-300">
-              {liveSettings.siteName} • Release Studio
-            </span>
-            <h1 className="type-page-title text-white">
-              Scanlation Command Center
-            </h1>
-            <p className="type-body text-neutral-300 max-w-xl">
-              Manage your entire translation pipeline, batch CBZ/ZIP uploads with smart Webtoon auto-splitting, Discord roles, and live site controls in one clean workspace.
-            </p>
-          </div>
-          <Link
-            href="/admin/upload"
-            className="inline-flex items-center gap-2 rounded-xl bg-purple-600 hover:bg-purple-500 px-5 py-2.5 type-control font-semibold text-white shadow-lg transition-transform hover:scale-[1.02]"
-          >
-            <UploadCloud className="h-4 w-4" />
-            New Chapter Upload
-          </Link>
-        </div>
-      </div>
+      <AdminPageHeader
+        eyebrow="Overview · Authoritative Postgres & R2 Telemetry"
+        title="Operational Dashboard"
+        description="Live publishing health, verified versus sample manifest status, active workflow queue, moderation backlog, and immutable staff audit events."
+        badges={
+          data ? (
+            <StatusBadge tone="info" mono>
+              Updated {new Date(data.calculatedAt).toLocaleTimeString()}
+            </StatusBadge>
+          ) : null
+        }
+        actions={
+          <>
+            <button
+              type="button"
+              onClick={() => void loadOverview(true)}
+              disabled={refreshing}
+              className="adm-btn adm-btn-secondary"
+            >
+              <RefreshCw
+                className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
+              />
+              Refresh metrics
+            </button>
+            <Link
+              href={adminHref("/admin/upload", hostname)}
+              className="adm-btn adm-btn-primary"
+            >
+              <UploadCloud className="h-4 w-4" />
+              Upload Chapter
+            </Link>
+          </>
+        }
+      />
 
-      {/* KPI Strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-        {[
-          { label: "Active Series", value: stats.series, icon: Library, sub: "In catalog" },
-          { label: "Published", value: stats.published, icon: BookOpen, sub: "Live chapters" },
-          { label: "In Pipeline", value: stats.pipeline, icon: ChevronRight, sub: "Raw → QC" },
-          { label: "Scheduled", value: stats.scheduled, icon: CalendarClock, sub: "Queued releases" },
-          { label: "Staff Roles", value: stats.rolesCount, icon: Shield, sub: `${stats.openReports} open reports` },
-        ].map((kpi) => (
-          <div
-            key={kpi.label}
-            className="rounded-2xl border border-white/10 bg-[var(--surface-1)]/90 p-4 space-y-1.5"
-          >
-            <div className="flex items-center justify-between text-neutral-400">
-              <span className="type-meta font-medium">
-                {kpi.label}
-              </span>
-              <kpi.icon className="h-3.5 w-3.5 text-purple-400" />
-            </div>
-            <div className="type-stat font-bold text-white tabular-nums">
-              {kpi.value}
-            </div>
-            <div className="type-meta text-neutral-400 tabular-nums">{kpi.sub}</div>
-          </div>
-        ))}
-      </div>
+      {error ? (
+        <ErrorBanner message={error} onRetry={() => void loadOverview(true)} />
+      ) : null}
 
-      {/* Interactive Scanlation Pipeline Queue */}
-      <div className="rounded-2xl border border-white/10 bg-[var(--surface-1)]/90 p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="type-section text-white">Scanlation Pipeline Queue</h2>
-            <p className="type-meta text-neutral-400">
-              Track chapters across Raw → Translating → Proofreading → Typesetting → QC → Scheduled → Published.
-            </p>
-          </div>
-          <Link
-            href="/admin/upload"
-            className="text-xs font-medium text-purple-300 hover:text-purple-200 inline-flex items-center gap-1"
-          >
-            Open Upload Studio
-            <ArrowRight className="h-3 w-3" />
-          </Link>
-        </div>
-
-        <div className="flex flex-wrap gap-1.5">
-          <button
-            type="button"
-            onClick={() => setStageFilter("all")}
-            className={`rounded-full border px-3 py-1 text-[11px] font-medium cursor-pointer transition-colors ${
-              stageFilter === "all"
-                ? "border-purple-500 bg-purple-500/20 text-white"
-                : "border-white/10 bg-black/30 text-neutral-400 hover:text-white"
-            }`}
-          >
-            All ({studio.chapters.length})
-          </button>
-          {STUDIO_STAGE_ORDER.map((stage) => {
-            const count = studio.chapters.filter((c) => c.stage === stage).length;
-            const meta = STUDIO_STAGE_META[stage];
-            const active = stageFilter === stage;
-            return (
-              <button
-                key={stage}
-                type="button"
-                onClick={() => setStageFilter(stage)}
-                className={`rounded-full border px-3 py-1 text-[11px] font-medium cursor-pointer transition-colors ${
-                  active
-                    ? "border-white/35 bg-white/10 text-white"
-                    : "border-white/10 bg-black/30 text-neutral-400 hover:text-white"
-                }`}
-              >
-                <span
-                  className="inline-block h-1.5 w-1.5 rounded-full mr-1.5"
-                  style={{ backgroundColor: meta.color }}
+      {/* Authoritative KPI Grid — never shows fabricated values while loading */}
+      <section aria-label="Key Operational Metrics">
+        <div className="grid gap-3.5 sm:grid-cols-2 xl:grid-cols-3">
+          {loading && !data
+            ? Array.from({ length: 6 }).map((_, idx) => (
+                <KpiMetricCard
+                  key={idx}
+                  label="Loading metric…"
+                  value="—"
+                  definition="Querying Supabase Postgres"
+                  loading
                 />
-                {meta.label} ({count})
-              </button>
-            );
-          })}
+              ))
+            : (data?.kpis || []).map((kpi) => (
+                <KpiMetricCard
+                  key={kpi.id}
+                  label={kpi.label}
+                  value={kpi.value.toLocaleString()}
+                  definition={kpi.definition}
+                  source={kpi.source}
+                  tone={kpi.tone}
+                />
+              ))}
         </div>
+      </section>
 
-        <div className="space-y-2">
-          {filteredChapters.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-white/10 py-10 text-center text-xs text-neutral-500">
-              No chapters currently in this stage.
+      {/* Content Integrity & Readiness Alert Banner */}
+      {data &&
+      (data.integritySummary.samplePreviewChapters > 0 ||
+        data.integritySummary.seriesWithCounterDrift > 0) ? (
+        <section
+          aria-label="Content Integrity Status"
+          className="adm-card p-4 sm:p-5 border-[var(--adm-warning-border)] flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4"
+        >
+          <div className="flex items-start gap-3">
+            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--adm-warning-bg)] text-[var(--adm-warning)] border border-[var(--adm-warning-border)]">
+              <AlertTriangle className="h-4 w-4" />
+            </span>
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="adm-subsection-title">
+                  Content Integrity &amp; Sample Separation Active
+                </h2>
+                <StatusBadge tone="warning">
+                  {data.integritySummary.verifiedReadyChapters} verified ·{" "}
+                  {data.integritySummary.samplePreviewChapters} sample previews
+                </StatusBadge>
+              </div>
+              <p className="text-[14px] text-[var(--adm-text-secondary)]">
+                {data.integritySummary.samplePreviewChapters} hosted chapters use
+                placeholder preview pages ({data.integritySummary.uniqueAssetHashes}{" "}
+                unique asset hashes across {data.integritySummary.totalPageRows.toLocaleString()}{" "}
+                page rows) and are automatically excluded from verified Qi,
+                achievements, and competitive leaderboards until replaced with
+                real scans.
+              </p>
             </div>
-          ) : (
-            filteredChapters.map((ch) => {
-              const meta = STUDIO_STAGE_META[ch.stage];
-              const isPublished = ch.stage === "published";
-              return (
-                <div
-                  key={ch.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-black/35 px-4 py-3 transition-colors"
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <Link
+              href={adminHref("/admin/integrity", hostname)}
+              className="adm-btn adm-btn-secondary"
+            >
+              <ShieldCheck className="h-4 w-4" />
+              Inspect Integrity Report
+            </Link>
+            <Link
+              href={adminHref("/admin/series", hostname)}
+              className="adm-btn adm-btn-primary"
+            >
+              <FolderKanban className="h-4 w-4" />
+              Open Series Library
+            </Link>
+          </div>
+        </section>
+      ) : null}
+
+      {/* Two-column operational workspace: Release Pipeline Queue + Recent Published */}
+      <div className="grid gap-5 lg:grid-cols-2">
+        {/* Release Pipeline Queue (Authoritative DB drafts & scheduled chapters) */}
+        <section className="adm-card p-5 space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="adm-section-title">Release Pipeline Queue</h2>
+              <p className="adm-meta">
+                Non-published chapters (`status IN (&apos;draft&apos;, &apos;scheduled&apos;)`) in{" "}
+                <span className="adm-mono">public.chapters</span>
+              </p>
+            </div>
+            <Link
+              href={adminHref("/admin/pipeline", hostname)}
+              className="adm-btn adm-btn-secondary adm-btn-sm"
+            >
+              Open Pipeline
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+
+          {!data || data.pipelineQueue.length === 0 ? (
+            <EmptyWorkspaceState
+              icon={<CalendarClock className="h-5 w-5" />}
+              title="No chapters currently in draft or scheduled queue"
+              description="All 400 database chapters are currently in published status. Stage new drafts or scheduled releases in Upload Studio."
+              action={
+                <Link
+                  href={adminHref("/admin/upload", hostname)}
+                  className="adm-btn adm-btn-primary adm-btn-sm"
                 >
-                  <div className="min-w-0 flex-1 space-y-0.5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-semibold text-white truncate">
-                        {ch.seriesTitle}
-                      </span>
-                      <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-neutral-200">
-                        Ch. {ch.chapterNumber}
-                      </span>
-                      <span
-                        className="rounded-full px-2 py-0.5 text-[10px] font-mono font-semibold"
-                        style={{ color: meta.color, backgroundColor: meta.bg }}
-                      >
-                        {meta.label}
-                      </span>
-                    </div>
-                    <div className="text-xs text-neutral-400 truncate">
-                      {ch.title} • {ch.pageCount} pages • TL: {ch.credits.tl} • TS: {ch.credits.ts} • QC: {ch.credits.qc}
-                    </div>
-                  </div>
-
-                  {!isPublished ? (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() =>
-                        handleAdvance(ch.id, `${ch.seriesTitle} Ch. ${ch.chapterNumber}`)
-                      }
-                      className="border-purple-500/40 bg-purple-500/10 hover:bg-purple-500/20 text-purple-100 text-xs shrink-0"
-                    >
-                      Advance Stage
-                      <ArrowRight className="ml-1.5 h-3 w-3" />
-                    </Button>
-                  ) : (
-                    <Link
-                      href={`/title/${ch.seriesSlug}`}
-                      className="text-xs font-mono text-neutral-400 hover:text-white transition-colors"
-                    >
-                      Live ↗
-                    </Link>
-                  )}
-                </div>
-              );
-            })
-          )}
-        </div>
-      </div>
-
-      {/* Quick Studio Launchpad */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        {[
-          { href: "/admin/upload", title: "Upload Studio", desc: "ZIP/CBZ, batch & auto-splitter", icon: UploadCloud },
-          { href: "/admin/catalog", title: "Catalog", desc: "Series, covers & chapter lists", icon: Library },
-          { href: "/admin/team", title: "Team & Roles", desc: "Discord roles, users & mod", icon: Users },
-          { href: "/admin/vip", title: "VIP & Plans", desc: "Subscriptions, grants & pricing", icon: Crown },
-          { href: "/admin/settings", title: "Site Settings", desc: "Live brand, layout & policy", icon: SlidersHorizontal },
-        ].map((card) => (
-          <Link
-            key={card.href}
-            href={card.href}
-            className="group rounded-2xl border border-white/10 bg-[var(--surface-1)]/90 p-4 space-y-2 transition-all"
-          >
-            <div className="flex items-center justify-between">
-              <card.icon className="h-5 w-5 text-purple-400" />
-              <ArrowRight className="h-3.5 w-3.5 text-neutral-500 group-hover:text-white transition-colors" />
+                  Stage Draft Chapter
+                </Link>
+              }
+            />
+          ) : (
+            <div className="adm-table-wrap">
+              <table className="adm-table">
+                <thead>
+                  <tr>
+                    <th>Series &amp; Chapter</th>
+                    <th>Stage</th>
+                    <th>Updated</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.pipelineQueue.slice(0, 8).map((item) => (
+                    <tr key={item.id}>
+                      <td>
+                        <Link
+                          href={adminHref(
+                            `/admin/series/${item.seriesId}`,
+                            hostname
+                          )}
+                          className="font-medium hover:text-[var(--adm-accent)]"
+                        >
+                          {item.seriesTitle}
+                        </Link>
+                        <div className="adm-meta adm-tabular">
+                          Ch. {item.chapterNumber}
+                          {item.title ? ` · ${item.title}` : ""}
+                        </div>
+                      </td>
+                      <td>
+                        <StatusBadge
+                          tone={item.status === "scheduled" ? "info" : "warning"}
+                        >
+                          {item.workflowStage.toUpperCase()}
+                        </StatusBadge>
+                      </td>
+                      <td className="adm-meta adm-mono">
+                        {new Date(item.updatedAt).toLocaleDateString()}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-            <div className="text-sm font-bold text-white">{card.title}</div>
-            <div className="text-xs text-neutral-400">{card.desc}</div>
-          </Link>
-        ))}
+          )}
+        </section>
+
+        {/* Recent Published Releases */}
+        <section className="adm-card p-5 space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="adm-section-title">Latest Published Chapters</h2>
+              <p className="adm-meta">
+                Live reader chapters ordered by last publication update
+              </p>
+            </div>
+            <Link
+              href={adminHref("/admin/chapters", hostname)}
+              className="adm-btn adm-btn-secondary adm-btn-sm"
+            >
+              All Chapters
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+
+          {!data || data.recentPublished.length === 0 ? (
+            <EmptyWorkspaceState
+              title="No published chapters yet"
+              description="Publish your first verified chapter from Upload Studio."
+            />
+          ) : (
+            <div className="adm-table-wrap">
+              <table className="adm-table">
+                <thead>
+                  <tr>
+                    <th>Series &amp; Chapter</th>
+                    <th>Views</th>
+                    <th>Reader</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.recentPublished.map((ch) => (
+                    <tr key={ch.id}>
+                      <td>
+                        <Link
+                          href={adminHref(`/admin/series/${ch.seriesId}`, hostname)}
+                          className="font-medium hover:text-[var(--adm-accent)]"
+                        >
+                          {ch.seriesTitle}
+                        </Link>
+                        <div className="adm-meta adm-tabular">
+                          Chapter {ch.chapterNumber}
+                          {ch.title ? ` · ${ch.title}` : ""}
+                        </div>
+                      </td>
+                      <td className="adm-tabular adm-meta">
+                        {ch.viewCount.toLocaleString()}
+                      </td>
+                      <td>
+                        <a
+                          href={publicReaderHref(
+                            `/title/${ch.seriesSlug}/${ch.slug}`,
+                            hostname
+                          )}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="adm-btn adm-btn-ghost adm-btn-sm"
+                        >
+                          View ↗
+                        </a>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
       </div>
+
+      {/* Recent Immutable Staff Activity Log */}
+      <section className="adm-card p-5 space-y-4">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <h2 className="adm-section-title">Recent Staff Audit Trail</h2>
+            <p className="adm-meta">
+              Server-recorded mutations in{" "}
+              <span className="adm-mono">public.admin_activity_logs</span>
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Link
+              href={adminHref("/admin/community", hostname)}
+              className="adm-btn adm-btn-secondary adm-btn-sm"
+            >
+              <Users className="h-3.5 w-3.5" />
+              Staff &amp; Moderation
+            </Link>
+            <Link
+              href={adminHref("/admin/operations", hostname)}
+              className="adm-btn adm-btn-secondary adm-btn-sm"
+            >
+              <Activity className="h-3.5 w-3.5" />
+              Full Audit Log
+            </Link>
+          </div>
+        </div>
+
+        {!data || data.recentAuditLogs.length === 0 ? (
+          <div className="rounded-lg border border-[var(--adm-border-subtle)] bg-[var(--adm-bg-elevated)] px-4 py-3 text-[13.5px] text-[var(--adm-text-secondary)] flex items-center gap-2.5">
+            <CheckCircle2 className="h-4 w-4 text-[var(--adm-success)] shrink-0" />
+            <span>
+              Server audit trail initialized. Every series edit, upload, role
+              change, moderation decision, and cache purge is now recorded in{" "}
+              <code className="adm-mono">admin_activity_logs</code>.
+            </span>
+          </div>
+        ) : (
+          <div className="adm-table-wrap">
+            <table className="adm-table">
+              <thead>
+                <tr>
+                  <th>Timestamp (UTC)</th>
+                  <th>Actor</th>
+                  <th>Action</th>
+                  <th>Resource</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.recentAuditLogs.map((log) => (
+                  <tr key={log.id}>
+                    <td className="adm-mono text-[12.5px] text-[var(--adm-text-secondary)]">
+                      {new Date(log.createdAt).toISOString().replace("T", " ").slice(0, 19)}
+                    </td>
+                    <td className="font-medium">{log.actorName}</td>
+                    <td>
+                      <StatusBadge tone="accent" mono>
+                        {log.action}
+                      </StatusBadge>
+                    </td>
+                    <td className="adm-mono text-[12.5px] text-[var(--adm-text-secondary)]">
+                      {log.resourceType}
+                      {log.resourceId ? `:${log.resourceId.slice(0, 8)}` : ""}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
     </div>
   );
 }

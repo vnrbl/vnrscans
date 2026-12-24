@@ -9,6 +9,11 @@ import {
 } from "@/config/template";
 import { NO_STORE_HEADERS, isSafeObjectKey, verifySupabaseStaffRequest } from "@/lib/security";
 import { isSafeUrl } from "@/lib/safe-url";
+import {
+  hasOptimisticLockConflict,
+  revalidatePublicReaderCache,
+  writeAdminAuditLog,
+} from "@/lib/admin/server-service";
 
 export const dynamic = "force-dynamic";
 
@@ -61,6 +66,7 @@ const SiteSettingsUpdateSchema = z.object({
   footerVariant: z.enum(["selemen", "markopolo"]).optional(),
   branding: z.record(z.string().max(64), SafeBrandingValue).optional(),
   features: z.record(z.string().max(64), SafeBrandingValue).optional(),
+  expectedUpdatedAt: z.string().max(80).nullish(),
 });
 
 const URL_BRANDING_KEYS = new Set([
@@ -248,6 +254,20 @@ export async function PUT(request: NextRequest) {
     .eq("id", "global")
     .maybeSingle();
 
+  if (
+    existing?.updated_at &&
+    hasOptimisticLockConflict(existing.updated_at, body.expectedUpdatedAt)
+  ) {
+    return NextResponse.json(
+      {
+        error:
+          "Conflict detected: site settings were updated in another session. Reload to merge.",
+        currentUpdatedAt: existing.updated_at,
+      },
+      { status: 409, headers: NO_STORE_HEADERS }
+    );
+  }
+
   const payload = {
     id: "global",
     default_color_theme:
@@ -288,6 +308,28 @@ export async function PUT(request: NextRequest) {
       { status: 500, headers: NO_STORE_HEADERS }
     );
   }
+
+  await writeAdminAuditLog({
+    req: request,
+    auth,
+    action: "presentation.site_settings_updated",
+    resourceType: "site_settings",
+    resourceId: "global",
+    previous: existing
+      ? {
+          default_color_theme: existing.default_color_theme,
+          navbar_variant: existing.navbar_variant,
+          footer_variant: existing.footer_variant,
+        }
+      : null,
+    next: {
+      default_color_theme: saved.default_color_theme,
+      navbar_variant: saved.navbar_variant,
+      footer_variant: saved.footer_variant,
+    },
+  });
+
+  revalidatePublicReaderCache();
 
   return NextResponse.json(
     {

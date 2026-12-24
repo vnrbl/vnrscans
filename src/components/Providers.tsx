@@ -22,17 +22,33 @@ const Footer = dynamic(
 import { Toaster } from "@/components/ui/sonner";
 import { supabase, isSupabaseConfigured } from "@/integrations/supabase/client";
 import { SmoothScrollProvider } from "@/components/motion/SmoothScrollProvider";
-import { ChristmasThemeOverlay } from "@/components/ChristmasThemeOverlay";
 import { WebVitalsReporter } from "@/components/perf/WebVitalsReporter";
-import { isReaderLayoutPath } from "@/lib/layout";
+import { isAdminLayoutPath, isReaderLayoutPath } from "@/lib/layout";
+import { isAdminHostname } from "@/lib/admin-routing";
 import { ThemeProvider } from "@/contexts/ThemeContext";
-import { PathWelcome } from "./cosmetics/PathWelcome";
-import { ReadingRewards } from "./cosmetics/RewardDialog";
 import { ReaderSettingsProvider } from "@/contexts/ReaderSettingsContext";
 import { AuthProvider } from "@/hooks/useAuth";
 import { NavigationProgress } from "@/components/NavigationProgress";
 
 import { ProcessingTaskProvider } from "@/contexts/ProcessingTaskContext";
+
+const ChristmasThemeOverlay = dynamic(
+  () =>
+    import("@/components/ChristmasThemeOverlay").then(
+      (m) => m.ChristmasThemeOverlay
+    ),
+  { ssr: false }
+);
+
+const PathWelcome = dynamic(
+  () => import("./cosmetics/PathWelcome").then((m) => m.PathWelcome),
+  { ssr: false }
+);
+
+const ReadingRewards = dynamic(
+  () => import("./cosmetics/RewardDialog").then((m) => m.ReadingRewards),
+  { ssr: false }
+);
 
 const GlobalDiceRollModal = dynamic(
   () => import("@/components/DiceRollOverlay").then((m) => m.GlobalDiceRollModal),
@@ -71,8 +87,6 @@ export function Providers({ children }: { children: ReactNode }) {
         <ThemeProvider>
           <ReaderSettingsProvider>
             <ProcessingTaskProvider>
-              <PathWelcome />
-              <ReadingRewards />
               <AppShell>{children}</AppShell>
             </ProcessingTaskProvider>
           </ReaderSettingsProvider>
@@ -86,6 +100,9 @@ function AppShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const liveSettings = useLiveSiteSettings();
+  const isAdminSurface =
+    isAdminLayoutPath(pathname) ||
+    (typeof window !== "undefined" && isAdminHostname(window.location.hostname));
   const bare = isReaderLayoutPath(pathname) || pathname.startsWith("/auth");
   const lastAuthUserId = useRef<string | null | undefined>(undefined);
   const [navbarVariant, setNavbarVariant] = useState<SiteNavbarVariant>(
@@ -146,9 +163,25 @@ function AppShell({ children }: { children: ReactNode }) {
     return () => subscription.unsubscribe();
   }, [router]);
 
+  // Isolated Enterprise Admin Studio shell: zero reader nav, zero seasonal overlays,
+  // zero Lenis scroll interception, zero reader popups or promotional modals.
+  if (isAdminSurface) {
+    return (
+      <>
+        <NavigationProgress />
+        <main id="main-content" tabIndex={-1} className="outline-none min-h-screen">
+          {children}
+        </main>
+        <Toaster />
+      </>
+    );
+  }
+
   if (bare) {
     return (
       <SmoothScrollProvider>
+        <PathWelcome />
+        <ReadingRewards />
         <ChristmasThemeOverlay snowfall={!isReaderLayoutPath(pathname)} />
         <NavigationProgress />
         <WebVitalsReporter />
@@ -199,6 +232,8 @@ function AppShell({ children }: { children: ReactNode }) {
   if (navbarVariant === "sidenav") {
     return (
       <SmoothScrollProvider>
+        <PathWelcome />
+        <ReadingRewards />
         <div
           className="relative flex min-h-screen flex-col lg:flex-row bg-background"
           suppressHydrationWarning
@@ -228,6 +263,8 @@ function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <SmoothScrollProvider>
+      <PathWelcome />
+      <ReadingRewards />
       <div className="relative flex min-h-screen flex-col bg-background" suppressHydrationWarning>
         {ambientBackdrop}
         <div className="relative z-10 flex min-h-screen flex-col">

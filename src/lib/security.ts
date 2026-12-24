@@ -11,6 +11,7 @@ const DEFAULT_PRODUCTION_SITE_URL = "https://vnrscans.com";
 const DEFAULT_ALLOWED_ORIGINS = [
   "https://vnrscans.com",
   "https://www.vnrscans.com",
+  "https://admin.vnrscans.com",
 ];
 
 /**
@@ -179,7 +180,9 @@ export function getAllowedSiteOrigin(req: Request): string {
         const parsed = new URL(headerOrigin);
         if (
           parsed.protocol === "http:" &&
-          (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1")
+          (parsed.hostname === "localhost" ||
+            parsed.hostname === "127.0.0.1" ||
+            parsed.hostname === "admin.localhost")
         ) {
           return parsed.origin;
         }

@@ -1,293 +1,682 @@
 "use client";
 
-import { MemberPortrait } from "@/components/cosmetics/Identity"
-import { useEffect, useState } from "react";
+import "@/styles/admin-studio.css";
+import React, { useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import {
+  Activity,
+  BookOpen,
+  CalendarClock,
+  CheckSquare,
+  ChevronRight,
   Crown,
   ExternalLink,
+  FolderKanban,
+  Image as ImageIcon,
   LayoutDashboard,
-  Library,
-  SlidersHorizontal,
+  LogOut,
+  Menu,
+  Monitor,
+  Moon,
+  Palette,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Search,
+  ShieldCheck,
+  Sparkles,
+  Sun,
+  Tags,
   UploadCloud,
   Users,
+  X,
 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase, isSupabaseConfigured } from "@/integrations/supabase/client";
 import { isDemoAdminSession } from "@/lib/demo-auth";
 import { useLiveSiteSettings } from "@/lib/site-settings-store";
-import { saveAdminProfile, useAdminProfile } from "@/lib/admin-profile-store";
-import { PROFILE_SYNC_EVENT, loadLocalProfilePrefs } from "@/lib/roles-store";
 import { BrandLogo } from "@/components/BrandLogo";
+import { adminHref, publicReaderHref } from "@/lib/admin-routing";
+import { AdminApiError, adminApiFetch } from "@/lib/admin/api-client";
+import {
+  AdminThemeProvider,
+  useAdminTheme,
+  type AdminThemePreference,
+} from "@/components/admin/enterprise/AdminThemeContext";
+import { AdminCommandPalette } from "@/components/admin/enterprise/AdminCommandPalette";
 
-type NavEntry = {
-  to: string;
+type NavItem = {
+  path: string;
   label: string;
   icon: React.ComponentType<{ className?: string }>;
   exact?: boolean;
   roles: string[];
 };
 
-const NAV_GROUPS: Array<{ title: string; items: NavEntry[] }> = [
+type NavGroup = {
+  id: string;
+  title: string;
+  items: NavItem[];
+};
+
+const WORK_GROUPS: NavGroup[] = [
   {
-    title: "Studio",
+    id: "overview",
+    title: "Overview",
     items: [
-      { to: "/admin", label: "Dashboard", icon: LayoutDashboard, exact: true, roles: ["admin", "moderator", "uploader"] },
-      { to: "/admin/upload", label: "Upload Studio", icon: UploadCloud, roles: ["admin", "moderator", "uploader"] },
+      {
+        path: "/admin",
+        label: "Operational Dashboard",
+        icon: LayoutDashboard,
+        exact: true,
+        roles: ["admin", "moderator", "uploader"],
+      },
     ],
   },
   {
-    title: "Library",
+    id: "content",
+    title: "Content Studio",
     items: [
-      { to: "/admin/catalog", label: "Catalog & Chapters", icon: Library, roles: ["admin", "moderator", "uploader"] },
+      {
+        path: "/admin/series",
+        label: "Series Library",
+        icon: FolderKanban,
+        roles: ["admin", "moderator", "uploader"],
+      },
+      {
+        path: "/admin/chapters",
+        label: "Chapters & Volumes",
+        icon: CheckSquare,
+        roles: ["admin", "moderator", "uploader"],
+      },
+      {
+        path: "/admin/upload",
+        label: "Upload Studio",
+        icon: UploadCloud,
+        roles: ["admin", "moderator", "uploader"],
+      },
+      {
+        path: "/admin/pipeline",
+        label: "Release Pipeline",
+        icon: CalendarClock,
+        roles: ["admin", "moderator", "uploader"],
+      },
+      {
+        path: "/admin/novels",
+        label: "Novels",
+        icon: BookOpen,
+        roles: ["admin", "moderator", "uploader"],
+      },
+      {
+        path: "/admin/media",
+        label: "Media Library",
+        icon: ImageIcon,
+        roles: ["admin", "moderator", "uploader"],
+      },
+      {
+        path: "/admin/taxonomy",
+        label: "Genres & Tags",
+        icon: Tags,
+        roles: ["admin", "moderator", "uploader"],
+      },
+      {
+        path: "/admin/integrity",
+        label: "Content Integrity",
+        icon: ShieldCheck,
+        roles: ["admin", "moderator", "uploader"],
+      },
     ],
   },
   {
+    id: "presentation",
+    title: "Presentation / CMS",
+    items: [
+      {
+        path: "/admin/presentation",
+        label: "Branding, Hero & Themes",
+        icon: Palette,
+        roles: ["admin"],
+      },
+    ],
+  },
+  {
+    id: "community",
     title: "Community",
     items: [
-      { to: "/admin/team", label: "Team, Roles & Mod", icon: Users, roles: ["admin", "moderator"] },
+      {
+        path: "/admin/community",
+        label: "Users, Roles & Moderation",
+        icon: Users,
+        roles: ["admin", "moderator"],
+      },
     ],
   },
   {
-    title: "Administration",
+    id: "progression",
+    title: "Progression & Cosmetics",
     items: [
-      { to: "/admin/vip", label: "VIP & Plans", icon: Crown, roles: ["admin"] },
-      { to: "/admin/settings", label: "Site Settings", icon: SlidersHorizontal, roles: ["admin"] },
+      {
+        path: "/admin/progression",
+        label: "Realms, Seasons & Cosmetics",
+        icon: Sparkles,
+        roles: ["admin"],
+      },
+    ],
+  },
+  {
+    id: "commerce",
+    title: "Commerce",
+    items: [
+      {
+        path: "/admin/commerce",
+        label: "VIP Tiers & Subscriptions",
+        icon: Crown,
+        roles: ["admin"],
+      },
+    ],
+  },
+  {
+    id: "operations",
+    title: "Operations",
+    items: [
+      {
+        path: "/admin/operations",
+        label: "Health, Cache & Audit Logs",
+        icon: Activity,
+        roles: ["admin"],
+      },
     ],
   },
 ];
 
-export default function AdminLayout({ children }: { children: React.ReactNode }) {
+function normalizeInternalAdminPath(pathname: string): string {
+  if (pathname === "/" || pathname === "/admin") return "/admin";
+  if (pathname.startsWith("/admin/")) return pathname;
+  return `/admin${pathname.startsWith("/") ? "" : "/"}${pathname}`;
+}
+
+function AdminStudioShell({ children }: { children: React.ReactNode }) {
   const { user, loading: authLoading } = useAuth();
   const router = useRouter();
-  const pathname = usePathname();
+  const rawPathname = usePathname() || "/admin";
+  const pathname = normalizeInternalAdminPath(rawPathname);
   const liveSettings = useLiveSiteSettings();
-  const adminProfile = useAdminProfile();
+  const { preference, setPreference } = useAdminTheme();
+
+  const [hostname, setHostname] = useState<string | null>(null);
   const [userRoles, setUserRoles] = useState<string[]>([]);
   const [rolesLoading, setRolesLoading] = useState(true);
-
-  useEffect(() => {
-    const syncLocal = () => {
-      const lp = loadLocalProfilePrefs(user?.id);
-      if (lp.displayName || lp.avatarUrl) {
-        saveAdminProfile({
-          ...(lp.displayName ? { staffAlias: lp.displayName } : {}),
-          ...(lp.avatarUrl !== undefined ? { avatarUrl: lp.avatarUrl || "" } : {}),
-          ...(lp.accentHex ? { accentColor: lp.accentHex } : {}),
-        });
-      }
-    };
-    window.addEventListener(PROFILE_SYNC_EVENT, syncLocal);
-    if (isSupabaseConfigured() && user?.id) {
-      void supabase
-        .from("profiles")
-        .select("display_name, username, avatar_url, accent_color, staff_profile")
-        .eq("user_id", user.id)
-        .maybeSingle()
-        .then(({ data }) => {
-          if (!data) return;
-          const sp = (data.staff_profile && typeof data.staff_profile === "object"
-            ? data.staff_profile
-            : {}) as Record<string, any>;
-          saveAdminProfile({
-            staffAlias: data.display_name || sp.staffAlias || data.username || "Reader",
-            avatarUrl: data.avatar_url || "",
-            accentColor: data.accent_color || sp.accentColor || "#a855f7",
-            ...(sp.staffTitle ? { staffTitle: sp.staffTitle } : {}),
-          });
-        });
-    }
-    return () => window.removeEventListener(PROFILE_SYNC_EVENT, syncLocal);
-  }, [user?.id]);
+  const [staffIdentity, setStaffIdentity] = useState<{
+    name: string;
+    roleLabel: string;
+  }>({ name: "Staff", roleLabel: "Studio Operator" });
+  const [collapsed, setCollapsed] = useState(false);
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
 
   const isDemoMode = !isSupabaseConfigured();
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      setHostname(window.location.hostname);
+      try {
+        setCollapsed(
+          localStorage.getItem("mommyscans_admin_sidebar_collapsed_v1") === "1"
+        );
+      } catch {
+        // ignore storage
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    setMobileDrawerOpen(false);
+  }, [rawPathname]);
 
   useEffect(() => {
     if (authLoading) return;
     if (isDemoMode) {
       if (isDemoAdminSession()) {
         setUserRoles(["admin", "moderator", "uploader"]);
+        setStaffIdentity({ name: "Demo Admin", roleLabel: "Administrator" });
         setRolesLoading(false);
       } else {
         router.push("/auth");
       }
       return;
     }
+
     if (!user) {
       router.push("/auth");
       return;
     }
 
-    supabase
-      .from("user_roles")
-      .select("role")
-      .eq("user_id", user.id)
-      .then(({ data, error }) => {
-        if (error) {
-          console.error("Error fetching admin roles:", error);
-          router.push("/");
-          return;
-        }
-        const roles = (data ?? []).map((r) => r.role);
-        setUserRoles(roles);
-        setRolesLoading(false);
-
-        const ok = roles.some((role) => role === "admin" || role === "moderator" || role === "uploader");
-        if (!ok) {
-          router.push("/");
+    let cancelled = false;
+    adminApiFetch<{
+      userId: string;
+      email: string | null;
+      roles: string[];
+      displayName: string;
+      username: string;
+    }>("/api/admin/me")
+      .then((me) => {
+        if (cancelled) return;
+        const roles = me.roles || [];
+        const allowed = roles.some(
+          (r) => r === "admin" || r === "moderator" || r === "uploader"
+        );
+        if (!allowed) {
+          router.push(publicReaderHref("/home", hostname));
           return;
         }
 
         const isAdmin = roles.includes("admin");
         const isModerator = roles.includes("moderator");
-        if (pathname.startsWith("/admin/settings") && !isAdmin) {
-          router.push("/admin");
+
+        const adminOnlyPrefixes = [
+          "/admin/presentation",
+          "/admin/settings",
+          "/admin/progression",
+          "/admin/cosmetics",
+          "/admin/commerce",
+          "/admin/vip",
+          "/admin/operations",
+        ];
+        if (!isAdmin && adminOnlyPrefixes.some((p) => pathname.startsWith(p))) {
+          router.push(adminHref("/admin", hostname));
+          return;
         }
-        if (pathname.startsWith("/admin/team") && !isAdmin && !isModerator) {
-          router.push("/admin");
+        if (
+          !isAdmin &&
+          !isModerator &&
+          (pathname.startsWith("/admin/community") ||
+            pathname.startsWith("/admin/team"))
+        ) {
+          router.push(adminHref("/admin", hostname));
+          return;
+        }
+
+        const roleLabel = isAdmin
+          ? "Administrator"
+          : isModerator
+            ? "Moderator"
+            : "Uploader";
+
+        setStaffIdentity({ name: me.displayName || "Staff", roleLabel });
+        setUserRoles(roles);
+        setRolesLoading(false);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        if (err instanceof AdminApiError && err.status === 401) {
+          router.push("/auth");
+        } else {
+          router.push(publicReaderHref("/home", hostname));
         }
       });
-  }, [user, authLoading, pathname, router, isDemoMode]);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user, authLoading, isDemoMode, pathname, router, hostname]);
+
+  const visibleGroups = useMemo(() => {
+    return WORK_GROUPS.map((group) => ({
+      ...group,
+      items: group.items.filter((item) =>
+        item.roles.some((r) => userRoles.includes(r))
+      ),
+    })).filter((g) => g.items.length > 0);
+  }, [userRoles]);
+
+  const breadcrumbs = useMemo(() => {
+    const flat = WORK_GROUPS.flatMap((g) =>
+      g.items.map((it) => ({ ...it, groupTitle: g.title }))
+    );
+    const matched =
+      flat.find((it) =>
+        it.exact
+          ? pathname === it.path
+          : pathname === it.path || pathname.startsWith(`${it.path}/`)
+      ) || flat[0];
+
+    const crumbs: Array<{ label: string; href?: string }> = [
+      { label: matched.groupTitle },
+      { label: matched.label, href: adminHref(matched.path, hostname) },
+    ];
+    if (pathname.startsWith("/admin/series/") && pathname !== "/admin/series") {
+      crumbs.push({ label: "Series Workspace" });
+    }
+    return crumbs;
+  }, [pathname, hostname]);
+
+  const toggleCollapsed = () => {
+    setCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(
+          "mommyscans_admin_sidebar_collapsed_v1",
+          next ? "1" : "0"
+        );
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
 
   if (authLoading || rolesLoading || userRoles.length === 0) {
     return (
-      <div className="flex h-[50vh] items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+      <div className="adm-shell min-h-screen flex items-center justify-center">
+        <div className="flex items-center gap-3 text-[14px] text-[var(--adm-text-secondary)]">
+          <span className="h-5 w-5 animate-spin rounded-full border-2 border-[var(--adm-accent)] border-t-transparent" />
+          <span>Verifying Studio permissions…</span>
+        </div>
       </div>
     );
   }
 
-  const allFlat = NAV_GROUPS.flatMap((g) => g.items);
-  const currentEntry =
-    allFlat.find((it) => (it.exact ? pathname === it.to : pathname.startsWith(it.to))) ||
-    allFlat[0];
+  const isItemActive = (item: NavItem) => {
+    if (item.exact) return pathname === item.path;
+    return pathname === item.path || pathname.startsWith(`${item.path}/`);
+  };
 
-  const isActive = (entry: NavEntry) =>
-    entry.exact ? pathname === entry.to : pathname.startsWith(entry.to);
+  const cycleTheme = () => {
+    const order: AdminThemePreference[] = ["dark", "light", "system"];
+    const next = order[(order.indexOf(preference) + 1) % order.length];
+    setPreference(next);
+  };
 
-  return (
-    <div className="min-h-screen bg-[var(--background)]/85">
-      <div className="container mx-auto grid gap-5 px-3 sm:px-6 md:grid-cols-[244px_1fr] md:gap-6 md:px-8 py-4 sm:py-6 lg:px-10 pb-24 sm:pb-12">
-        {/* Clean 6-Page MommyScans Studio Sidebar */}
-        <aside
-          data-lenis-prevent
-          className="min-w-0 md:sticky md:top-20 md:max-h-[calc(100vh-6rem)] md:self-start md:overflow-y-auto rounded-2xl border border-white/10 bg-[var(--sidebar)]/95 backdrop-blur-md p-3 space-y-4 flex flex-col"
-        >
-          <div className="px-2.5 pt-1 pb-2.5 border-b border-white/[0.08] flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <BrandLogo size="sm" />
-              <div className="min-w-0">
-                <div className="text-[10px] font-mono uppercase tracking-[0.16em] text-purple-300/80 truncate">
-                  {liveSettings.siteName}
-                </div>
-                <div className="text-sm font-bold text-white tracking-tight">
-                  Studio Admin
-                </div>
-              </div>
-            </div>
-            <span
-              className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-mono font-semibold ${
-                isDemoMode
-                  ? "border-amber-500/35 bg-amber-950/30 text-amber-300"
-                  : "border-emerald-500/35 bg-emerald-950/30 text-emerald-300"
-              }`}
-            >
-              <span
-                className={`h-1.5 w-1.5 rounded-full ${
-                  isDemoMode ? "bg-amber-400" : "bg-emerald-400"
-                }`}
-              />
-              {isDemoMode ? "Demo" : "Live"}
-            </span>
-          </div>
-
-          <nav className="flex md:flex-col gap-3 overflow-x-auto no-scrollbar md:overflow-visible">
-            {NAV_GROUPS.map((group) => {
-              const visible = group.items.filter((item) =>
-                item.roles.some((r) => userRoles.includes(r))
-              );
-              if (visible.length === 0) return null;
-              return (
-                <div key={group.title} className="space-y-1 shrink-0 md:shrink">
-                  <div className="px-2.5 pb-1 text-[10px] font-mono font-bold uppercase tracking-[0.14em] text-neutral-500">
-                    {group.title}
-                  </div>
-                  <div className="flex md:flex-col gap-1">
-                    {visible.map((it) => {
-                      const active = isActive(it);
-                      return (
-                        <Link
-                          key={it.to}
-                          href={it.to}
-                          className={`flex shrink-0 items-center gap-2.5 rounded-xl px-3 py-2 text-xs sm:text-[13px] font-medium transition-all ${
-                            active
-                              ? "bg-purple-500/15 text-white border border-purple-500/40 shadow-sm"
-                              : "text-neutral-400 hover:bg-white/[0.04] hover:text-white border border-transparent"
-                          }`}
-                        >
-                          <it.icon className={`h-4 w-4 shrink-0 ${active ? "text-purple-300" : ""}`} />
-                          <span>{it.label}</span>
-                        </Link>
-                      );
-                    })}
-                  </div>
-                </div>
-              );
-            })}
-          </nav>
-
-          {/* Compact Synced Identity Card (links to unified /profile) */}
+  const renderSidebarContent = (isMobile = false) => {
+    const compact = !isMobile && collapsed;
+    return (
+      <div className="flex h-full flex-col">
+        {/* Studio Brand Header */}
+        <div className="h-[56px] px-3.5 border-b border-[var(--adm-border-subtle)] flex items-center justify-between gap-2 shrink-0">
           <Link
-            href="/profile"
-            className="hidden md:flex mt-auto items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.03] p-2.5 transition-colors"
+            href={adminHref("/admin", hostname)}
+            className="flex items-center gap-2.5 min-w-0"
+            title={`${liveSettings.siteName} Admin Studio`}
           >
-            <MemberPortrait personal id={user?.id} displayName={adminProfile.staffAlias} avatarUrl={adminProfile.avatarUrl} size={34}/>
-            <div className="min-w-0 flex-1">
-              <div className="truncate text-xs font-semibold text-white">
-                {adminProfile.staffAlias}
+            <BrandLogo size="sm" />
+            {!compact ? (
+              <div className="min-w-0">
+                <div className="text-[14px] font-semibold text-[var(--adm-text-primary)] truncate leading-tight">
+                  {liveSettings.siteName} Studio
+                </div>
+                <div className="text-[12px] text-[var(--adm-text-muted)] adm-mono truncate leading-tight">
+                  admin.vnrscans.com
+                </div>
               </div>
-              <div className="truncate text-[11px] text-neutral-400">
-                {adminProfile.staffTitle}
-              </div>
-            </div>
+            ) : null}
           </Link>
-        </aside>
+          {isMobile ? (
+            <button
+              type="button"
+              aria-label="Close navigation drawer"
+              onClick={() => setMobileDrawerOpen(false)}
+              className="adm-btn adm-btn-ghost adm-btn-sm"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              aria-label={compact ? "Expand sidebar" : "Collapse sidebar"}
+              title={compact ? "Expand sidebar" : "Collapse sidebar"}
+              onClick={toggleCollapsed}
+              className="adm-btn adm-btn-ghost adm-btn-sm px-1.5"
+            >
+              {compact ? (
+                <PanelLeftOpen className="h-4 w-4" />
+              ) : (
+                <PanelLeftClose className="h-4 w-4" />
+              )}
+            </button>
+          )}
+        </div>
 
-        {/* Main Studio Workspace */}
-        <div className="min-w-0 space-y-5">
-          <header className="rounded-2xl border border-white/10 bg-[var(--surface-1)]/90 backdrop-blur-md px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <currentEntry.icon className="h-4 w-4 text-purple-400 shrink-0" />
-              <span className="text-sm font-semibold text-white truncate">
-                {currentEntry.label}
-              </span>
-              <span className="hidden sm:inline text-neutral-600">/</span>
-              <span className="hidden sm:inline text-xs font-mono text-neutral-400">
-                {isDemoMode ? "Studio Local Mode" : "Connected to Supabase"}
-              </span>
+        {/* Grouped Navigation */}
+        <nav
+          aria-label="Admin Studio navigation"
+          className="flex-1 overflow-y-auto px-2.5 py-3 space-y-4"
+        >
+          {visibleGroups.map((group) => (
+            <div key={group.id} className="space-y-1">
+              {!compact ? (
+                <div className="px-2.5 pb-0.5 text-[12px] font-semibold text-[var(--adm-text-muted)]">
+                  {group.title}
+                </div>
+              ) : null}
+              <div className="space-y-0.5">
+                {group.items.map((item) => {
+                  const Icon = item.icon;
+                  const active = isItemActive(item);
+                  return (
+                    <Link
+                      key={item.path}
+                      href={adminHref(item.path, hostname)}
+                      title={item.label}
+                      aria-current={active ? "page" : undefined}
+                      className={`flex items-center ${
+                        compact ? "justify-center px-2" : "gap-2.5 px-2.5"
+                      } py-2 rounded-lg text-[14px] font-medium transition-colors ${
+                        active
+                          ? "bg-[var(--adm-bg-selected)] text-[var(--adm-accent)] border border-[var(--adm-accent-border)]"
+                          : "text-[var(--adm-text-secondary)] hover:bg-[var(--adm-bg-hover)] hover:text-[var(--adm-text-primary)] border border-transparent"
+                      }`}
+                    >
+                      <Icon className="h-4 w-4 shrink-0" />
+                      {!compact ? (
+                        <span className="truncate">{item.label}</span>
+                      ) : null}
+                    </Link>
+                  );
+                })}
+              </div>
             </div>
-            <div className="flex items-center gap-2">
-              <Link
-                href="/admin/upload"
-                className="inline-flex items-center gap-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 px-3 py-1.5 text-xs font-semibold text-white shadow transition-colors"
-              >
-                <UploadCloud className="h-3.5 w-3.5" />
-                Upload Chapter
-              </Link>
-              <Link
-                href="/home"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-black/40 px-3 py-1.5 text-xs font-medium text-neutral-300 hover:text-white transition-colors"
-              >
-                Live Site
-                <ExternalLink className="h-3 w-3" />
-              </Link>
-            </div>
-          </header>
+          ))}
+        </nav>
 
-          <div className="min-w-0">{children}</div>
+        {/* Staff Account Footer */}
+        <div className="border-t border-[var(--adm-border-subtle)] p-2.5 shrink-0">
+          <div
+            className={`flex items-center ${
+              compact ? "justify-center" : "justify-between gap-2"
+            } rounded-lg bg-[var(--adm-bg-elevated)] border border-[var(--adm-border-subtle)] px-2.5 py-2`}
+          >
+            {!compact ? (
+              <div className="min-w-0">
+                <div className="text-[13.5px] font-medium text-[var(--adm-text-primary)] truncate">
+                  {staffIdentity.name}
+                </div>
+                <div className="text-[12px] text-[var(--adm-text-muted)] truncate">
+                  {staffIdentity.roleLabel}
+                </div>
+              </div>
+            ) : null}
+            <button
+              type="button"
+              aria-label="Sign out of Admin Studio"
+              title="Sign out"
+              onClick={async () => {
+                await supabase.auth.signOut();
+                router.push("/auth");
+              }}
+              className="adm-btn adm-btn-ghost adm-btn-sm px-2"
+            >
+              <LogOut className="h-4 w-4" />
+            </button>
+          </div>
         </div>
       </div>
+    );
+  };
+
+  return (
+    <div className="adm-shell min-h-screen flex bg-[var(--adm-bg-canvas)] text-[var(--adm-text-primary)]">
+      {/* Desktop Collapsible Sidebar */}
+      <aside
+        style={{ width: collapsed ? "64px" : "248px" }}
+        className="hidden lg:flex shrink-0 flex-col sticky top-0 h-screen border-r border-[var(--adm-border-subtle)] bg-[var(--adm-bg-sidebar)] transition-[width] duration-150"
+      >
+        {renderSidebarContent(false)}
+      </aside>
+
+      {/* Mobile Slide-Over Sidebar Drawer */}
+      {mobileDrawerOpen ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Admin navigation menu"
+          className="fixed inset-0 z-50 lg:hidden flex bg-black/60"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setMobileDrawerOpen(false);
+          }}
+        >
+          <div className="w-[268px] max-w-[85vw] h-full bg-[var(--adm-bg-sidebar)] border-r border-[var(--adm-border-default)]">
+            {renderSidebarContent(true)}
+          </div>
+        </div>
+      ) : null}
+
+      {/* Main Studio Area */}
+      <div className="flex-1 min-w-0 flex flex-col">
+        {/* Top Operational Bar */}
+        <header className="sticky top-0 z-30 h-[56px] border-b border-[var(--adm-border-subtle)] bg-[var(--adm-bg-surface)] px-3 sm:px-6 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2 min-w-0">
+            <button
+              type="button"
+              aria-label="Open navigation menu"
+              onClick={() => setMobileDrawerOpen(true)}
+              className="lg:hidden adm-btn adm-btn-secondary adm-btn-sm px-2"
+            >
+              <Menu className="h-4 w-4" />
+            </button>
+
+            <nav
+              aria-label="Breadcrumb"
+              className="flex items-center gap-1.5 text-[13.5px] min-w-0 overflow-hidden"
+            >
+              {breadcrumbs.map((crumb, idx) => {
+                const isLast = idx === breadcrumbs.length - 1;
+                return (
+                  <React.Fragment key={`${crumb.label}-${idx}`}>
+                    {idx > 0 ? (
+                      <ChevronRight className="h-3.5 w-3.5 text-[var(--adm-text-muted)] shrink-0" />
+                    ) : null}
+                    {crumb.href && !isLast ? (
+                      <Link
+                        href={crumb.href}
+                        className="text-[var(--adm-text-secondary)] hover:text-[var(--adm-text-primary)] truncate"
+                      >
+                        {crumb.label}
+                      </Link>
+                    ) : (
+                      <span
+                        className={
+                          isLast
+                            ? "font-semibold text-[var(--adm-text-primary)] truncate"
+                            : "text-[var(--adm-text-muted)] hidden sm:inline truncate"
+                        }
+                      >
+                        {crumb.label}
+                      </span>
+                    )}
+                  </React.Fragment>
+                );
+              })}
+            </nav>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setPaletteOpen(true)}
+              aria-label="Open command palette (Ctrl+K)"
+              className="adm-btn adm-btn-secondary adm-btn-sm"
+            >
+              <Search className="h-3.5 w-3.5 text-[var(--adm-text-muted)]" />
+              <span className="hidden md:inline text-[var(--adm-text-secondary)]">
+                Jump or search…
+              </span>
+              <kbd className="hidden sm:inline adm-mono text-[12px] text-[var(--adm-text-muted)] px-1 rounded border border-[var(--adm-border-subtle)]">
+                Ctrl+K
+              </kbd>
+            </button>
+
+            <span
+              title={
+                isDemoMode
+                  ? "Local demo environment"
+                  : "Connected to authoritative Supabase database"
+              }
+              className={`hidden sm:inline-flex adm-badge adm-mono ${
+                isDemoMode ? "adm-badge-warning" : "adm-badge-success"
+              }`}
+            >
+              <span className="h-1.5 w-1.5 rounded-full bg-current" />
+              {isDemoMode ? "DEMO" : "LIVE DB"}
+            </span>
+
+            <button
+              type="button"
+              onClick={cycleTheme}
+              aria-label={`Admin color mode: ${preference}. Click to switch`}
+              title={`Admin color mode: ${preference.toUpperCase()} (independent of reader theme)`}
+              className="adm-btn adm-btn-secondary adm-btn-sm"
+            >
+              {preference === "light" ? (
+                <Sun className="h-3.5 w-3.5" />
+              ) : preference === "dark" ? (
+                <Moon className="h-3.5 w-3.5" />
+              ) : (
+                <Monitor className="h-3.5 w-3.5" />
+              )}
+              <span className="hidden xl:inline capitalize">{preference}</span>
+            </button>
+
+            <Link
+              href={adminHref("/admin/upload", hostname)}
+              className="adm-btn adm-btn-primary adm-btn-sm"
+            >
+              <UploadCloud className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Upload</span>
+            </Link>
+
+            <a
+              href={publicReaderHref("/home", hostname)}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Open public reader site in a new tab"
+              className="adm-btn adm-btn-secondary adm-btn-sm"
+            >
+              <span className="hidden md:inline">Reader</span>
+              <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+          </div>
+        </header>
+
+        {/* Workspace Page Body */}
+        <main className="flex-1 min-w-0 px-3 sm:px-6 lg:px-8 py-5 sm:py-6 max-w-[1600px] w-full mx-auto">
+          {children}
+        </main>
+      </div>
+
+      <AdminCommandPalette
+        open={paletteOpen}
+        onOpenChange={setPaletteOpen}
+        userRoles={userRoles}
+        hostname={hostname}
+      />
     </div>
+  );
+}
+
+export default function AdminLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <AdminThemeProvider>
+      <AdminStudioShell>{children}</AdminStudioShell>
+    </AdminThemeProvider>
   );
 }

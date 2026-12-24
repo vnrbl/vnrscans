@@ -1,23 +1,34 @@
 "use client";
 
 import { useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/hooks/useAuth";
+import { isSupabaseConfigured } from "@/integrations/supabase/client";
+import { isDemoAdminSession } from "@/lib/demo-auth";
 
 export function AuthGuardClient({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
   const router = useRouter();
+  const pathname = usePathname();
+  const demoAllowed = !isSupabaseConfigured() && isDemoAdminSession();
 
   useEffect(() => {
-    if (!loading && !user) {
-      router.push("/auth");
+    if (!loading && !user && !demoAllowed) {
+      const target =
+        typeof window !== "undefined"
+          ? `${window.location.pathname}${window.location.search}`
+          : pathname || "/";
+      router.push(`/auth?redirect=${encodeURIComponent(target)}`);
     }
-  }, [user, loading, router]);
+  }, [user, loading, demoAllowed, pathname, router]);
 
-  if (loading || !user) {
+  if (loading || (!user && !demoAllowed)) {
     return (
       <div className="flex h-[50vh] items-center justify-center" suppressHydrationWarning>
-        <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" suppressHydrationWarning />
+        <div
+          className="h-7 w-7 animate-spin rounded-full border-2 border-primary border-t-transparent"
+          suppressHydrationWarning
+        />
       </div>
     );
   }

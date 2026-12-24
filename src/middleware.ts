@@ -1,0 +1,164 @@
+import { NextRequest, NextResponse } from "next/server";
+import {
+  ADMIN_PRODUCTION_HOST,
+  isAdminHostname,
+  normalizeAdminSubpath,
+} from "@/lib/admin-routing";
+
+const PASSTHROUGH_PREFIXES = [
+  "/_next/",
+  "/api/",
+  "/fonts/",
+  "/brand/",
+  "/media/",
+  "/hero-scenes/",
+  "/demo-catalog/",
+];
+
+const PASSTHROUGH_EXACT = new Set([
+  "/favicon.ico",
+  "/favicon.png",
+  "/favicon.svg",
+  "/apple-touch-icon.png",
+  "/manifest.webmanifest",
+]);
+
+function applyAdminSecurityHeaders(res: NextResponse): NextResponse {
+  res.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive, nosnippet");
+  res.headers.set("Cache-Control", "private, no-store, no-cache, must-revalidate");
+  res.headers.set("Pragma", "no-cache");
+  res.headers.set("X-Frame-Options", "DENY");
+  res.headers.set("Vary", "Host, Cookie, Authorization");
+  return res;
+}
+
+function isSafePathname(pathname: string): boolean {
+  if (!pathname.startsWith("/") || pathname.startsWith("//")) return false;
+  for (let i = 0; i < pathname.length; i++) {
+    const c = pathname.charCodeAt(i);
+    if (c <= 0x1f || c === 0x7f || c === 0x5c) return false;
+  }
+  return true;
+}
+
+export function middleware(req: NextRequest) {
+  const { pathname, search } = req.nextUrl;
+  const rawHost = (
+    req.headers.get("x-forwarded-host") ||
+    req.headers.get("host") ||
+    req.nextUrl.host ||
+    ""
+  )
+    .split(",")[0]
+    .trim();
+  const forwardedProto = (req.headers.get("x-forwarded-proto") || "")
+    .split(",")[0]
+    .trim()
+    .toLowerCase();
+  const adminHost = isAdminHostname(rawHost);
+
+  const buildSameHostUrl = (targetPathWithQuery: string) => {
+    const [pOnly, qOnly = ""] = targetPathWithQuery.split("?");
+    const u = req.nextUrl.clone();
+    if (rawHost) {
+      u.host = rawHost;
+    }
+    if (forwardedProto === "https" || forwardedProto === "http") {
+      u.protocol = `${forwardedProto}:`;
+    }
+    u.pathname = pOnly || "/";
+    u.search = qOnly ? `?${qOnly}` : "";
+    return u;
+  };
+
+  // 1. Block all search-engine crawlers on admin.vnrscans.com
+  if (adminHost && pathname === "/robots.txt") {
+    const res = new NextResponse("User-agent: *\nDisallow: /\n", {
+      status: 200,
+      headers: {
+        "Content-Type": "text/plain; charset=utf-8",
+      },
+    });
+    return applyAdminSecurityHeaders(res);
+  }
+
+  // 2. Pass through static assets & API endpoints untouched
+  if (
+    PASSTHROUGH_EXACT.has(pathname) ||
+    PASSTHROUGH_PREFIXES.some((prefix) => pathname.startsWith(prefix))
+  ) {
+    return NextResponse.next();
+  }
+
+  // 3. Dedicated Subdomain Routing: admin.vnrscans.com / admin.localhost
+  if (adminHost) {
+    // Prevent re-entry loop if Next.js re-runs middleware after an internal rewrite
+    if (req.headers.get("x-admin-workspace") === "1") {
+      return applyAdminSecurityHeaders(NextResponse.next());
+    }
+
+    // Allow /auth directly on admin.vnrscans.com/auth for host-only staff sign-in
+    if (pathname === "/auth" || pathname.startsWith("/auth/")) {
+      return applyAdminSecurityHeaders(NextResponse.next());
+    }
+
+    // Canonicalize redundant /admin prefix on the subdomain -> clean root paths
+    if (pathname === "/admin" || pathname.startsWith("/admin/")) {
+      const cleanTarget = normalizeAdminSubpath(`${pathname}${search}`);
+      return applyAdminSecurityHeaders(
+        NextResponse.redirect(buildSameHostUrl(cleanTarget), 308)
+      );
+    }
+
+    // Canonicalize legacy top-level shortcuts (/catalog -> /series, /team -> /community)
+    const normalized = normalizeAdminSubpath(pathname);
+    if (normalized !== pathname && isSafePathname(normalized)) {
+      return applyAdminSecurityHeaders(
+        NextResponse.redirect(buildSameHostUrl(`${normalized}${search}`), 308)
+      );
+    }
+
+    const internalPath = pathname === "/" ? "/admin" : `/admin${pathname}`;
+    const rewriteUrl = req.nextUrl.clone();
+    rewriteUrl.pathname = internalPath;
+
+    const requestHeaders = new Headers(req.headers);
+    requestHeaders.set("x-admin-workspace", "1");
+
+    const res = NextResponse.rewrite(rewriteUrl, {
+      request: { headers: requestHeaders },
+    });
+    return applyAdminSecurityHeaders(res);
+  }
+
+  // 4. Public Host (/admin/** compatibility, security headers & optional subdomain redirect)
+  if (pathname === "/admin" || pathname.startsWith("/admin/")) {
+    // Optional production deep-link redirect when ADMIN_SUBDOMAIN_REDIRECT=true
+    const shouldRedirectToSubdomain =
+      process.env.ADMIN_SUBDOMAIN_REDIRECT === "true" &&
+      !req.nextUrl.searchParams.has("rollback") &&
+      /(^|\.)vnrscans\.com$/i.test(rawHost.split(":")[0]);
+
+    if (shouldRedirectToSubdomain && isSafePathname(pathname)) {
+      const cleanSubpath = normalizeAdminSubpath(`${pathname}${search}`);
+      const target = new URL(cleanSubpath, `https://${ADMIN_PRODUCTION_HOST}`);
+      return applyAdminSecurityHeaders(NextResponse.redirect(target, 307));
+    }
+
+    const requestHeaders = new Headers(req.headers);
+    requestHeaders.set("x-admin-workspace", "1");
+
+    const res = NextResponse.next({
+      request: { headers: requestHeaders },
+    });
+    return applyAdminSecurityHeaders(res);
+  }
+
+  return NextResponse.next();
+}
+
+export const config = {
+  matcher: [
+    "/((?!_next/static|_next/image|favicon.ico|brand/|fonts/|hero-scenes/).*)",
+  ],
+};

@@ -1,3 +1,9 @@
+/** Routes belonging to the isolated Admin Studio workspace. */
+export function isAdminLayoutPath(pathname: string): boolean {
+  if (!pathname) return false;
+  return pathname === "/admin" || pathname.startsWith("/admin/");
+}
+
 /** Routes that use a bare shell (no site navbar/footer). */
 export function isReaderLayoutPath(pathname: string): boolean {
   if (!pathname) return false;

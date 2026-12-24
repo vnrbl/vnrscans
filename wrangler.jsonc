@@ -26,7 +26,8 @@
   ],
   "routes": [
     { "pattern": "vnrscans.com", "custom_domain": true },
-    { "pattern": "www.vnrscans.com", "custom_domain": true }
+    { "pattern": "www.vnrscans.com", "custom_domain": true },
+    { "pattern": "admin.vnrscans.com", "custom_domain": true }
   ],
   "vars": {
     "NEXT_PUBLIC_SITE_URL": "https://vnrscans.com",
