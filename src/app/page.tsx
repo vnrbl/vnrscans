@@ -233,8 +233,7 @@ export default async function RootLandingPage() {
       />
 
       {/* ─── 1. Awwwards 3-Zone Spatial Front-Door Hero + Interactive 3D Astrolabe Stage ─── */}
-      <section className="relative overflow-hidden border-b border-[var(--border)] pt-7 pb-10 sm:pt-12 sm:pb-14">
-        <div aria-hidden="true" className="winter-bough" />
+      <section className="relative overflow-hidden border-b border-[var(--border)] pt-9 pb-10 sm:pt-12 sm:pb-14">
         <LandingMotionBackdrop />
 
         <div className="relative z-10 mx-auto w-full max-w-[1440px] px-4 sm:px-6 lg:px-12 space-y-8 lg:space-y-10">

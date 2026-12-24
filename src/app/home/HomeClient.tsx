@@ -597,7 +597,6 @@ function HomeContent({ initialData }: { initialData?: HomeInitialData }) {
 
         return (
           <>
-            <div aria-hidden className="winter-bough" />
             <HiveEditorialHero slides={heroSlides} />
             <ChristmasLibraryBanner />
           </>
