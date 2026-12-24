@@ -1,8 +1,12 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
-import { Loader2, Plus, Trash2 } from "lucide-react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { Loader2, Plus, Search, Trash2 } from "lucide-react";
 import { adminApiFetch } from "@/lib/admin/api-client";
+import {
+  ATSU_TAG_CATEGORIES,
+  parseCategoryFromTagDescription,
+} from "@/lib/atsu-explore-taxonomy";
 import {
   AdminPageHeader,
   ConfirmDangerDialog,
@@ -31,6 +35,9 @@ export default function AdminTaxonomyPage() {
 
   const [newGenre, setNewGenre] = useState("");
   const [newTag, setNewTag] = useState("");
+  const [tagSearch, setTagSearch] = useState("");
+  const [tagCategoryFilter, setTagCategoryFilter] = useState<string>("all");
+  const [tagLimit, setTagLimit] = useState(80);
   const [saving, setSaving] = useState(false);
 
   const [deleteTarget, setDeleteTarget] = useState<{
@@ -96,6 +103,21 @@ export default function AdminTaxonomyPage() {
       setSaving(false);
     }
   };
+
+  const filteredTags = useMemo(() => {
+    if (!data?.tags) return [];
+    const q = tagSearch.trim().toLowerCase();
+    return data.tags
+      .filter((t) => {
+        const cat = parseCategoryFromTagDescription(t.description);
+        if (tagCategoryFilter !== "all" && cat !== tagCategoryFilter) return false;
+        if (q && !t.name.toLowerCase().includes(q) && !t.slug.toLowerCase().includes(q)) {
+          return false;
+        }
+        return true;
+      })
+      .sort((a, b) => b.seriesCount - a.seriesCount || a.name.localeCompare(b.name));
+  }, [data?.tags, tagSearch, tagCategoryFilter]);
 
   return (
     <div className="space-y-5">
@@ -188,7 +210,42 @@ export default function AdminTaxonomyPage() {
 
           {/* Tags Column */}
           <section className="adm-card p-4 space-y-3.5">
-            <h2 className="adm-section-title">Themes &amp; Tags</h2>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="adm-section-title">Categorized Tags (20 Groups)</h2>
+              <span className="adm-meta adm-mono">{filteredTags.length.toLocaleString()} shown</span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div className="relative">
+                <Search className="h-3.5 w-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--adm-text-muted)]" />
+                <input
+                  type="search"
+                  value={tagSearch}
+                  onChange={(e) => {
+                    setTagSearch(e.target.value);
+                    setTagLimit(80);
+                  }}
+                  placeholder="Filter 6,200+ tags…"
+                  aria-label="Filter tags"
+                  className="adm-input pl-8"
+                />
+              </div>
+              <select
+                value={tagCategoryFilter}
+                onChange={(e) => {
+                  setTagCategoryFilter(e.target.value);
+                  setTagLimit(80);
+                }}
+                aria-label="Filter by tag category"
+                className="adm-input"
+              >
+                <option value="all">All 20 Categories</option>
+                {ATSU_TAG_CATEGORIES.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
+                ))}
+              </select>
+            </div>
             <div className="flex items-center gap-2">
               <input
                 type="text"
@@ -209,37 +266,54 @@ export default function AdminTaxonomyPage() {
               </button>
             </div>
             <div className="divide-y divide-[var(--adm-border-subtle)] max-h-[480px] overflow-y-auto">
-              {data.tags.map((t) => (
-                <div
-                  key={t.id}
-                  className="py-2 flex items-center justify-between gap-2 text-[14px]"
-                >
-                  <div className="min-w-0">
-                    <span className="font-medium">{t.name}</span>
-                    <span className="adm-meta adm-mono ml-2">/{t.slug}</span>
+              {filteredTags.slice(0, tagLimit).map((t) => {
+                const cat = parseCategoryFromTagDescription(t.description);
+                return (
+                  <div
+                    key={t.id}
+                    className="py-2 flex items-center justify-between gap-2 text-[14px]"
+                  >
+                    <div className="min-w-0">
+                      <div className="truncate">
+                        <span className="font-medium">{t.name}</span>
+                        <span className="adm-meta adm-mono ml-2">/{t.slug}</span>
+                      </div>
+                      <div className="adm-meta text-[11px]">{cat}</div>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <StatusBadge tone={t.seriesCount > 0 ? "info" : "neutral"} mono>
+                        {t.seriesCount}
+                      </StatusBadge>
+                      <button
+                        type="button"
+                        aria-label={`Delete tag ${t.name}`}
+                        onClick={() =>
+                          setDeleteTarget({
+                            entity: "tag",
+                            id: t.id,
+                            name: t.name,
+                            count: t.seriesCount,
+                          })
+                        }
+                        className="adm-btn adm-btn-ghost adm-btn-sm px-1.5 text-[var(--adm-danger)]"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <StatusBadge tone="neutral" mono>
-                      {t.seriesCount}
-                    </StatusBadge>
-                    <button
-                      type="button"
-                      aria-label={`Delete tag ${t.name}`}
-                      onClick={() =>
-                        setDeleteTarget({
-                          entity: "tag",
-                          id: t.id,
-                          name: t.name,
-                          count: t.seriesCount,
-                        })
-                      }
-                      className="adm-btn adm-btn-ghost adm-btn-sm px-1.5 text-[var(--adm-danger)]"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
+                );
+              })}
+              {filteredTags.length > tagLimit && (
+                <div className="pt-2.5 pb-1 text-center">
+                  <button
+                    type="button"
+                    onClick={() => setTagLimit((prev) => prev + 120)}
+                    className="adm-btn adm-btn-secondary adm-btn-sm"
+                  >
+                    Show more ({(filteredTags.length - tagLimit).toLocaleString()} remaining)
+                  </button>
                 </div>
-              ))}
+              )}
             </div>
           </section>
 

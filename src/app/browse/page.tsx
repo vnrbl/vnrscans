@@ -45,7 +45,7 @@ async function fetchInitialData(): Promise<BrowseInitialData> {
       .order("name"),
     supabase
       .from("tags")
-      .select("id,name,slug,color,icon,series_tags!inner(series_id)")
+      .select("id,name,slug,description,color,icon,series_tags!inner(series_id)")
       .order("name"),
     supabase
       .from("series")
@@ -53,7 +53,7 @@ async function fetchInitialData(): Promise<BrowseInitialData> {
         "id,slug,title,alternative_titles,description,cover_url,type,rating_average,status,author,artist,release_year,created_at,updated_at,view_count,content_rating,chapter_count,series_genres(genre:genres(id,name,slug)),series_tags(tag:tags(id,name,slug))"
       )
       .eq("is_hidden", false)
-      .order("updated_at", { ascending: false }),
+      .order("view_count", { ascending: false }),
   ]);
 
   if (genresRes.error) throw genresRes.error;
@@ -90,7 +90,14 @@ const CORE_GENRES_SET = new Set([
   const uniqueTagsMap = new Map<string, any>();
   (tagsRes.data ?? []).forEach((t: any) => {
     if (!uniqueTagsMap.has(t.id)) {
-      uniqueTagsMap.set(t.id, { id: t.id, name: t.name, slug: t.slug, color: t.color, icon: t.icon });
+      uniqueTagsMap.set(t.id, {
+        id: t.id,
+        name: t.name,
+        slug: t.slug,
+        description: t.description ?? null,
+        color: t.color,
+        icon: t.icon,
+      });
     }
   });
 

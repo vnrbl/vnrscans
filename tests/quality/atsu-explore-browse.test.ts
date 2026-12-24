@@ -1,0 +1,173 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import test from "node:test";
+
+import {
+  ATSU_CANONICAL_GENRES,
+  ATSU_SORT_OPTIONS,
+  ATSU_TAG_CATEGORIES,
+  EXPLORE_MAX_YEAR,
+  EXPLORE_MIN_YEAR,
+  filterAndSortExploreSeries,
+  type AtsuTaxonomyDataset,
+  type ExploreFilterState,
+} from "../../src/lib/atsu-explore-taxonomy";
+
+const ROOT = process.cwd();
+
+function baseState(overrides: Partial<ExploreFilterState> = {}): ExploreFilterState {
+  return {
+    search: "",
+    includeGenres: [],
+    excludeGenres: [],
+    includeTags: [],
+    excludeTags: [],
+    types: [],
+    mediums: [],
+    statuses: [],
+    minYear: EXPLORE_MIN_YEAR,
+    maxYear: EXPLORE_MAX_YEAR,
+    minChapters: null,
+    maxChapters: null,
+    showAdult: false,
+    hideBookmarked: false,
+    usePreferences: false,
+    sortBy: "popularity",
+    timeframe: "all",
+    randomSeed: 424242,
+    groupFilter: "",
+    ...overrides,
+  };
+}
+
+test("Compiled atsu.moe Explore dataset contains all 21 Genres and 6,249 Tags across 20 Categories", () => {
+  const filePath = path.join(ROOT, "public", "data", "atsu-explore-taxonomy.json");
+  assert.ok(fs.existsSync(filePath), "Missing public/data/atsu-explore-taxonomy.json");
+
+  const data = JSON.parse(fs.readFileSync(filePath, "utf8")) as AtsuTaxonomyDataset;
+  assert.equal(ATSU_CANONICAL_GENRES.length, 21);
+  assert.equal(data.totalGenres, 21);
+  assert.equal(data.totalCategories, 20);
+  assert.equal(data.totalTags, 6249);
+  assert.equal(ATSU_SORT_OPTIONS.length, 17);
+
+  assert.deepEqual(
+    data.categories.map((c) => c.group),
+    [...ATSU_TAG_CATEGORIES]
+  );
+
+  let sumTotal = 0;
+  let sumSafe = 0;
+  for (const cat of data.categories) {
+    sumTotal += cat.tags.length;
+    sumSafe += cat.tags.filter((t) => t[4] > 0).length;
+  }
+  assert.equal(sumTotal, 6249);
+  assert.equal(sumSafe, 5990, "Expected 5,990 safe-visible tags and 259 adult-only tags");
+});
+
+test("filterAndSortExploreSeries enforces tri-state include/exclude intersection, year/chapter ranges, adult gating, bookmarks, and seeded random sort", () => {
+  const sample = [
+    {
+      id: "s1",
+      slug: "solo-leveling",
+      title: "Solo Leveling",
+      type: "manhwa",
+      status: "completed",
+      release_year: 2018,
+      chapter_count: 200,
+      view_count: 50000,
+      rating_average: 9.1,
+      content_rating: "safe",
+      series_genres: [{ genre: { slug: "action" } }, { genre: { slug: "fantasy" } }],
+      series_tags: [{ tag: { slug: "dungeons" } }, { tag: { slug: "necromancer" } }],
+    },
+    {
+      id: "s2",
+      slug: "kagurabachi",
+      title: "Kagurabachi",
+      type: "manga",
+      status: "ongoing",
+      release_year: 2023,
+      chapter_count: 65,
+      view_count: 18000,
+      rating_average: 8.7,
+      content_rating: "safe",
+      series_genres: [{ genre: { slug: "action" } }, { genre: { slug: "drama" } }],
+      series_tags: [{ tag: { slug: "swordsmanship" } }, { tag: { slug: "revenge" } }],
+    },
+    {
+      id: "s3",
+      slug: "adult-sample",
+      title: "Velvet Nocturne",
+      type: "manhwa",
+      status: "ongoing",
+      release_year: 2024,
+      chapter_count: 40,
+      view_count: 9000,
+      rating_average: 7.5,
+      content_rating: "nsfw",
+      series_genres: [{ genre: { slug: "romance" } }, { genre: { slug: "smut" } }],
+      series_tags: [],
+    },
+  ];
+
+  // Adult content gated off by default
+  const safeDefault = filterAndSortExploreSeries(sample, baseState());
+  assert.deepEqual(
+    safeDefault.map((s) => s.id),
+    ["s1", "s2"]
+  );
+
+  // Adult content unlocked when showAdult=true
+  const withAdult = filterAndSortExploreSeries(sample, baseState({ showAdult: true }));
+  assert.equal(withAdult.length, 3);
+
+  // Tri-state: include `action` AND exclude `fantasy` -> only Kagurabachi
+  const triGenre = filterAndSortExploreSeries(
+    sample,
+    baseState({ includeGenres: ["action"], excludeGenres: ["fantasy"] })
+  );
+  assert.deepEqual(
+    triGenre.map((s) => s.id),
+    ["s2"]
+  );
+
+  // Synonym mapping: atsu.moe `swordplay` matches MommyScans `swordsmanship`, `necromancy` matches `necromancer`
+  const swordMatch = filterAndSortExploreSeries(
+    sample,
+    baseState({ includeTags: ["swordplay"] })
+  );
+  assert.deepEqual(
+    swordMatch.map((s) => s.id),
+    ["s2"]
+  );
+
+  // Year & Chapter bounds
+  const yearAndCh = filterAndSortExploreSeries(
+    sample,
+    baseState({ minYear: 2017, maxYear: 2020, minChapters: 100 })
+  );
+  assert.deepEqual(
+    yearAndCh.map((s) => s.id),
+    ["s1"]
+  );
+
+  // Hide Bookmarked
+  const hideBm = filterAndSortExploreSeries(sample, baseState({ hideBookmarked: true }), {
+    bookmarkedSeriesIds: new Set(["s1"]),
+  });
+  assert.deepEqual(
+    hideBm.map((s) => s.id),
+    ["s2"]
+  );
+
+  // Deterministic seeded Random sort
+  const r1 = filterAndSortExploreSeries(sample, baseState({ showAdult: true, sortBy: "random", randomSeed: 991122 }));
+  const r2 = filterAndSortExploreSeries(sample, baseState({ showAdult: true, sortBy: "random", randomSeed: 991122 }));
+  assert.deepEqual(
+    r1.map((s) => s.id),
+    r2.map((s) => s.id)
+  );
+});

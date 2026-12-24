@@ -17,19 +17,38 @@ function slugify(raw: string): string {
     .slice(0, 64);
 }
 
+async function fetchAllTagsAdmin() {
+  const all: Array<{
+    id: string;
+    name: string;
+    slug: string;
+    description: string | null;
+    color: string | null;
+  }> = [];
+  const pageSize = 1000;
+  for (let offset = 0; offset < 10000; offset += pageSize) {
+    const { data, error } = await supabaseAdmin
+      .from("tags")
+      .select("id, name, slug, description, color")
+      .order("name")
+      .range(offset, offset + pageSize - 1);
+    if (error || !data || data.length === 0) break;
+    all.push(...data);
+    if (data.length < pageSize) break;
+  }
+  return all;
+}
+
 export async function GET(req: Request) {
   const guard = await requireAdminApiAuth(req, ["admin", "moderator", "uploader"]);
   if (!guard.ok) return guard.response;
 
-  const [genresRes, tagsRes, seriesGenresRes, seriesTagsRes, seriesRes] =
+  const [genresRes, allTags, seriesGenresRes, seriesTagsRes, seriesRes] =
     await Promise.all([
       supabaseAdmin.from("genres").select("id, name, slug").order("name"),
-      supabaseAdmin
-        .from("tags")
-        .select("id, name, slug, description, color")
-        .order("name"),
-      supabaseAdmin.from("series_genres").select("genre_id"),
-      supabaseAdmin.from("series_tags").select("tag_id"),
+      fetchAllTagsAdmin(),
+      supabaseAdmin.from("series_genres").select("genre_id").limit(10000),
+      supabaseAdmin.from("series_tags").select("tag_id").limit(10000),
       supabaseAdmin.from("series").select("id, author, artist"),
     ]);
 
@@ -64,7 +83,7 @@ export async function GET(req: Request) {
       ...g,
       seriesCount: genreUsage.get(g.id) || 0,
     })),
-    tags: (tagsRes.data || []).map((t) => ({
+    tags: allTags.map((t) => ({
       ...t,
       seriesCount: tagUsage.get(t.id) || 0,
     })),
