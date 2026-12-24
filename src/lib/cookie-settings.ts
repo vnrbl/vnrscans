@@ -36,6 +36,7 @@ export interface SitePrefsCookiePayload {
   theme?: string;
   themeMode?: "system" | "custom";
   nav?: "spotlight" | "sidenav";
+  snc?: boolean;
   readingMode?: "page" | "webtoon";
   snowfall?: boolean;
   customCursor?: boolean;
@@ -288,10 +289,12 @@ function syncCurrentPrefsToCookie(customCursor: boolean) {
     const rawSettings = localStorage.getItem("readerSettings");
     const parsed = rawSettings ? JSON.parse(rawSettings) : {};
     const rawNav = localStorage.getItem("template_admin_site_navbar_v1");
+    const rawSnc = localStorage.getItem("template_sidenav_collapsed_v1");
     const payload: SitePrefsCookiePayload = {
       theme: typeof parsed.colorTheme === "string" ? parsed.colorTheme : "obsidian",
       themeMode: parsed.themeMode === "system" ? "system" : "custom",
       nav: rawNav === "spotlight" || rawNav === "sidenav" ? rawNav : undefined,
+      snc: rawSnc === "1",
       readingMode: parsed.readingMode === "page" ? "page" : "webtoon",
       snowfall: parsed.snowfallEnabled !== false,
       customCursor,

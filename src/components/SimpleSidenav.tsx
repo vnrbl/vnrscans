@@ -1,7 +1,7 @@
 "use client";
 
 import {MemberName,MemberPortrait} from "@/components/cosmetics/Identity"
-import React, { lazy, Suspense, useEffect, useRef, useState } from "react";
+import React, { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -64,9 +64,12 @@ import {
 } from "@/components/icons/ThemeIcons";
 import {
   COOKIE_CONSENT_EVENT,
+  cookiesAllowed,
   isCustomCursorActive,
   openCookieSettingsModal,
+  readSitePrefsCookie,
   setCustomCursorCookiePreference,
+  writeSitePrefsCookie,
 } from "@/lib/cookie-settings";
 import { cn } from "@/lib/utils";
 
@@ -75,6 +78,33 @@ const NavbarSearch = lazy(() =>
 );
 
 const COLLAPSED_STORAGE_KEY = "template_sidenav_collapsed_v1";
+
+// Tracks whether initial SSR hydration has already completed in this browser tab.
+// Once true, subsequent client remounts (e.g. exiting a bare chapter reader back to /home or /title)
+// initialize `collapsed` synchronously on the very first render with zero flash.
+let hasHydratedSidenavOnce = false;
+
+function readStoredSidenavCollapsed(): boolean {
+  if (typeof document !== "undefined") {
+    const attr = document.documentElement.getAttribute("data-sidenav-collapsed");
+    if (attr === "1") return true;
+    if (attr === "0") return false;
+  }
+  if (typeof window !== "undefined") {
+    try {
+      const stored = window.localStorage.getItem(COLLAPSED_STORAGE_KEY);
+      if (stored === "1") return true;
+      if (stored === "0") return false;
+      const cookiePrefs = readSitePrefsCookie();
+      if (typeof cookiePrefs?.snc === "boolean") return cookiePrefs.snc;
+    } catch {
+      // Storage unavailable
+    }
+  }
+  return false;
+}
+
+const useIsoLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
 /**
  * Untitled UI Simple Sidenav — adapted from dribbble.com/shots/24366431
@@ -95,7 +125,12 @@ export function SimpleSidenav() {
   const liveSettings = useLiveSiteSettings();
   const showAdmin = isAdmin || isMod || isUploader;
 
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState<boolean>(() =>
+    hasHydratedSidenavOnce ? readStoredSidenavCollapsed() : false
+  );
+  const [hydrated, setHydrated] = useState<boolean>(() => hasHydratedSidenavOnce);
+  const [animatingToggle, setAnimatingToggle] = useState(false);
+  const toggleAnimTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [catalogExpanded, setCatalogExpanded] = useState(true);
@@ -117,18 +152,26 @@ export function SimpleSidenav() {
   const notifState = useSidenavNotifications();
   const { unreadCount } = notifState;
 
+  // Synchronously align collapsed state before browser paint on initial hydration & remounts
+  useIsoLayoutEffect(() => {
+    const initialCollapsed = readStoredSidenavCollapsed();
+    hasHydratedSidenavOnce = true;
+    setCollapsed(initialCollapsed);
+    setHydrated(true);
+    document.documentElement.setAttribute(
+      "data-sidenav-collapsed",
+      initialCollapsed ? "1" : "0"
+    );
+  }, []);
+
   useEffect(() => {
-    try {
-      if (window.localStorage.getItem(COLLAPSED_STORAGE_KEY) === "1") {
-        setCollapsed(true);
-      }
-    } catch {
-      // Storage unavailable
-    }
     const syncCursor = () => setCustomCursorOn(isCustomCursorActive());
     syncCursor();
     window.addEventListener(COOKIE_CONSENT_EVENT, syncCursor);
-    return () => window.removeEventListener(COOKIE_CONSENT_EVENT, syncCursor);
+    return () => {
+      window.removeEventListener(COOKIE_CONSENT_EVENT, syncCursor);
+      if (toggleAnimTimerRef.current) clearTimeout(toggleAnimTimerRef.current);
+    };
   }, []);
 
   useEffect(() => {
@@ -236,12 +279,27 @@ export function SimpleSidenav() {
   }, [communityMenuOpen]);
 
   const toggleCollapsed = () => {
+    setAnimatingToggle(true);
+    if (toggleAnimTimerRef.current) clearTimeout(toggleAnimTimerRef.current);
+    toggleAnimTimerRef.current = setTimeout(() => {
+      setAnimatingToggle(false);
+    }, 240);
+
     setCollapsed((prev) => {
       const next = !prev;
       try {
         window.localStorage.setItem(COLLAPSED_STORAGE_KEY, next ? "1" : "0");
       } catch {
         // Storage unavailable
+      }
+      if (typeof document !== "undefined") {
+        document.documentElement.setAttribute(
+          "data-sidenav-collapsed",
+          next ? "1" : "0"
+        );
+      }
+      if (cookiesAllowed()) {
+        writeSitePrefsCookie({ snc: next });
       }
       setQuickMenuOpen(false);
       setCommunityMenuOpen(false);
@@ -1129,15 +1187,29 @@ export function SimpleSidenav() {
 
   return (
     <>
-      {/* Desktop Sticky Sidenav (Expanded or Slim Icon Rail) */}
+      {/* Desktop Sticky Sidenav (Expanded or Slim Icon Rail — Zero-Flash Pre-Paint Locked) */}
       <aside
         data-lenis-prevent
+        data-sidenav-aside=""
+        data-sidenav-ready={hydrated ? "1" : "0"}
         className={cn(
-          "hidden lg:flex relative sticky top-0 h-screen shrink-0 flex-col overflow-visible border-r border-[var(--border)] bg-[var(--sidebar)] transition-[width] duration-200 z-40",
+          "hidden lg:flex relative sticky top-0 h-screen shrink-0 flex-col overflow-visible border-r border-[var(--border)] bg-[var(--sidebar)] z-40",
+          animatingToggle && "transition-[width] duration-200",
           collapsed ? "w-[68px]" : "w-[256px]"
         )}
       >
-        {renderSidenavBody(collapsed)}
+        {hydrated ? (
+          renderSidenavBody(collapsed)
+        ) : (
+          <>
+            <div data-sidenav-pre-slim="" className="hidden h-full flex-col">
+              {renderSidenavBody(true)}
+            </div>
+            <div data-sidenav-pre-full="" className="flex h-full flex-col">
+              {renderSidenavBody(false)}
+            </div>
+          </>
+        )}
       </aside>
 
       {/* Mobile Compact Header + Slide-Out Sidenav Drawer */}

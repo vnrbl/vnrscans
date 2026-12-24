@@ -1502,12 +1502,25 @@ html[data-color-theme="christmas-noir"] .glass-card:hover {
   }
 }
 
-/* Pre-hydration navbar variant guard (prevents wrong-nav flash on refresh) */
+/* Pre-hydration navbar variant & collapsed sidenav guard (prevents 1s expand-then-shrink flash) */
 html[data-nav-variant="spotlight"] [data-nav-chrome="sidenav"] {
   display: none !important;
 }
 html[data-nav-variant="sidenav"] [data-nav-chrome="spotlight"] {
   display: none !important;
+}
+@media (min-width: 1024px) {
+  html[data-sidenav-collapsed="1"] [data-sidenav-aside][data-sidenav-ready="0"] {
+    width: 68px !important;
+    max-width: 68px !important;
+    transition: none !important;
+  }
+  html[data-sidenav-collapsed="1"] [data-sidenav-aside][data-sidenav-ready="0"] [data-sidenav-pre-slim] {
+    display: flex !important;
+  }
+  html[data-sidenav-collapsed="1"] [data-sidenav-aside][data-sidenav-ready="0"] [data-sidenav-pre-full] {
+    display: none !important;
+  }
 }
 
 /* 3D Dice Cube tumble animation (KaynScans-inspired Random Roll) */
