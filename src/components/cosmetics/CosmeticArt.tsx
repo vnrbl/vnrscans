@@ -49,7 +49,7 @@ export function getMaterialFinish(item?: CosmeticItem | null): MaterialFinish | 
   if (/crimson|empress|regent|ruby|eternal[\s-]god|ember|sabre/.test(hay)) {
     return "crimson";
   }
-  if (/jade|supporter|emerald|ascendant[\s-]god|reed|cedar|pearl|sunken|iron[\s-]oath|doomsday|throne[\s-]of[\s-]doom/.test(hay)) {
+  if (/jade|supporter|emerald|ascendant[\s-]god|reed|cedar|pearl|sunken|iron[\s-]oath|doom|doomsday|throne[\s-]of[\s-]doom/.test(hay)) {
     return "jade";
   }
   if (

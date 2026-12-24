@@ -154,9 +154,9 @@ const designs: Partial<Record<CosmeticRarity, Design[]>> = {
   ],
   creator: [["MommyScans Creator", "Monogram", "bd9c5e", "e6e9f5", "engrave", "creator"]],
   limited: [
-    ["Dr. Doomsday", "Doomsday", "108548", "b8c4d0", "strike", { eventChapters: 75, eventDays: 10 }],
-    ["Doomsday Mantle", "Mantle", "0d753e", "e5bc72", "drape", "purchase"],
-    ["Throne of Doomsday", "Bastion", "18a85c", "cfd9e2", "summon", "purchase"],
+    ["Dr. Doom", "Doom", "108548", "b8c4d0", "strike", { eventChapters: 75, eventDays: 10 }],
+    ["Doom's Mantle", "Mantle", "0d753e", "e5bc72", "drape", "purchase"],
+    ["Throne of Doom", "Bastion", "18a85c", "cfd9e2", "summon", "purchase"],
     ["Winter Wish", "Snow", "95dbff", "dfebff", "split", { eventChapters: 50, eventDays: 7 }],
     ["Holly & Gold", "Holly", "a52639", "d9b674", "sway", { eventChapters: 40, eventDays: 8 }],
     ["Midnight Noel", "Candle", "6689c4", "ffe0a6", "kindle", { eventChapters: 65, eventDays: 12 }],
@@ -189,9 +189,9 @@ const slots: Record<CosmeticSlot, string> = {
   profile_effect: "Reveal",
 };
 const PERSISTED_EDITION_IDS: Record<string, string> = {
-  "Dr. Doomsday": "iron-oath",
-  "Doomsday Mantle": "emerald-dominion",
-  "Throne of Doomsday": "throne-of-doom",
+  "Dr. Doom": "iron-oath",
+  "Doom's Mantle": "emerald-dominion",
+  "Throne of Doom": "throne-of-doom",
 };
 const originals = Object.entries(designs).flatMap(([tier, rows]) =>
   rows.map(([name, mark, dye, metal, motion, policy], index) => {

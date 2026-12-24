@@ -332,9 +332,9 @@ async function main() {
       await page.screenshot({ path: path.join(OUT_DIR, "qa-leaderboard-cultivation.png") });
 
       await gotoSettled(page, `${BASE}/collections`, 700);
-      await page.locator("text=Dr. Doomsday >> visible=true").first().waitFor({ timeout: 15000 });
+      await page.locator("text=Dr. Doom >> visible=true").first().waitFor({ timeout: 15000 });
       const colText = await page.locator("body").innerText();
-      assert.ok(colText.includes("Dr. Doomsday"), "/collections must display Dr. Doomsday");
+      assert.ok(colText.includes("Dr. Doom"), "/collections must display Dr. Doom");
       results.routes.push(await inspectDomInvariants(page, "/collections"));
 
       // 10. Multi-Viewport Responsive Overflow Matrix (360x800, 390x844, 768x1024, 1366x768, 1920x1080)

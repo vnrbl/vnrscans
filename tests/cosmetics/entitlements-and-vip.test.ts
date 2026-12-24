@@ -123,7 +123,7 @@ test("Admins unlock 100% of active cosmetics and can gift any paid/prestige item
   }
 
   const paidFrame = COSMETIC_MAP.get("p-emerald-dominion-profile_frame")!;
-  assert.ok(paidFrame, "Paid Doomsday Mantle frame must exist");
+  assert.ok(paidFrame, "Paid Doom's Mantle frame must exist");
   assert.equal(evaluateCosmeticEligibility(paidFrame, adminCtx).eligible, true);
   assert.equal(evaluateCosmeticEligibility(paidFrame, nonAdminCtx).eligible, false);
 

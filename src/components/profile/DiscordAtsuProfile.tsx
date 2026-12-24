@@ -1147,7 +1147,7 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
 
                 <div className="pb-1 space-y-1 min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h1 className="max-w-full type-series-title text-foreground">
+                    <h1 className="max-w-full text-lg sm:text-[21px] font-bold leading-snug text-foreground tracking-tight">
                       <IdentityName name={displayName} outfit={outfit}/>
                     </h1>
                     <CosmeticTagChip labels={outfit?.rankLabels} tagId={outfit?.tagId}/>
@@ -1301,7 +1301,7 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
             <div className="editorial-card rounded-2xl border border-[var(--border-theme)] bg-[var(--surface-1)]/90 p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h2 className="type-section text-foreground">
+                  <h2 className="type-subheading text-foreground">
                     Top Favorite Series
                   </h2>
                   <p className="type-meta text-muted-foreground mt-0.5">
@@ -1384,7 +1384,7 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
 
             <div className="editorial-card rounded-2xl border border-[var(--border-theme)] bg-[var(--surface-1)]/90 p-5 space-y-3 min-w-0">
               <div className="flex items-center justify-between">
-                <h2 className="type-section text-foreground">
+                <h2 className="type-subheading text-foreground">
                   Featured User Lists
                 </h2>
                 <button

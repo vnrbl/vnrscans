@@ -130,7 +130,7 @@ export default function Collections() {
       <h1>Collector’s gallery</h1>
       <nav aria-label="Collection">
         {[
-          ["sovereign", "Dr. Doomsday"],
+          ["sovereign", "Dr. Doom"],
           ["winter", "Christmas"],
           ["new_year", "New Year 2027"],
           [null, "Paid VIP"],

@@ -593,7 +593,7 @@ export default function UserProfileContent({ username }: { username: string }) {
 
               <div className="min-w-0 pb-1 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="max-w-full type-series-title truncate">
+                  <h1 className="max-w-full text-lg sm:text-[21px] font-bold leading-snug tracking-tight truncate">
                     <IdentityName name={displayName} outfit={cosmeticsQ.data?.equipped??undefined}/>
                   </h1>
                   {cosmeticsQ.data?.roles?.map((r) => (

@@ -170,7 +170,7 @@ export default function AdminCosmeticsPage() {
             Cosmetics &amp; Achievements Studio
           </h1>
           <p className="text-xs text-[var(--muted-foreground)] mt-1">
-            Gift or revoke any single item, full 8-piece set (including paid Dr. Doomsday, VIP, seasonal, and event sets), or the entire catalog to any user for free.
+            Gift or revoke any single item, full 8-piece set (including paid Dr. Doom, VIP, seasonal, and event sets), or the entire catalog to any user for free.
           </p>
         </div>
         <button

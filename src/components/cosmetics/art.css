@@ -237,6 +237,7 @@
   min-width: min(90%, 240px);
 }
 .folio-plate {
+  font-size: min(1em, 21px);
   border: solid transparent;
   border-width: 0 2.35em;
   padding: 0.18em 0.3em;
@@ -247,6 +248,7 @@
   color: #fff6da;
 }
 .folio-narrow {
+  font-size: min(1em, 15px);
   border-width: 0 1.91em;
   min-height: 1.85em;
 }
