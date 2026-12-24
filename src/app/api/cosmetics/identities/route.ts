@@ -3,7 +3,7 @@ import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { NO_STORE_HEADERS } from "@/lib/security";
 import {
-  normalizeVipTier,
+  normalizeVipTier,displayedLabels,
   sanitizeEquippedForEligibility,
   type EquippedCosmeticsState,
 } from "@/lib/cosmetics/catalog";
@@ -86,7 +86,7 @@ export async function GET(req: NextRequest) {
             ? []
             : row.featured_badge_ids.filter(
                 (k: string) =>
-                  active.has(k) || adminIds.has(id) || unlockedAchievementSlugs.has(k),
+                  active.has(k) || unlockedAchievementSlugs.has(k),
               ),
         hideOptionalBadges: false,
       },
@@ -96,14 +96,14 @@ export async function GET(req: NextRequest) {
         revokedEntitlementIds,
         isAdmin: adminIds.has(id),
         prestigeIds: new Set<string>(accessData[id]?.ids ?? []),
-        rankLabels: p.show_statistics && p.show_achievements ? accessData[id]?.labels : undefined,
+        rankLabels: accessData[id]?.labels,
         activeVipTier:
           p.is_vip && (!p.vip_expires_at || Date.parse(p.vip_expires_at) > Date.now())
             ? normalizeVipTier(p.vip_tier)
             : null,
       },
     );
-    result[id] = sanitized;
+    result[id] = {...sanitized,rankLabels:displayedLabels(sanitized)};
   }
   return NextResponse.json(result, { headers: NO_STORE_HEADERS });
 }

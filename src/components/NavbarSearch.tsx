@@ -129,7 +129,7 @@ export function NavbarSearch({ open, onOpenChange }: NavbarSearchProps) {
             }
             const { data: usersData, error } = await supabase
               .from("profiles")
-              .select("user_id,username,display_name,avatar_url,user_level,reading_streak,reader_title")
+              .select("user_id,username,display_name,avatar_url,user_level,reading_streak,reader_title").eq("profile_visibility","public").eq("is_banned",false).eq("show_statistics",true)
               .or(`username.ilike.%${safeUserTerm}%,display_name.ilike.%${safeUserTerm}%`)
               .not("username", "is", null)
               .abortSignal(controller.signal)
@@ -186,7 +186,7 @@ export function NavbarSearch({ open, onOpenChange }: NavbarSearchProps) {
             const usersPromise = shouldFetchUsers
               ? supabase
                   .from("profiles")
-                  .select("user_id,username,display_name,avatar_url,user_level,reading_streak,reader_title")
+                  .select("user_id,username,display_name,avatar_url,user_level,reading_streak,reader_title").eq("profile_visibility","public").eq("is_banned",false).eq("show_statistics",true)
                   .or(`username.ilike.%${safeUserTerm}%,display_name.ilike.%${safeUserTerm}%`)
                   .not("username", "is", null)
                   .abortSignal(controller.signal)

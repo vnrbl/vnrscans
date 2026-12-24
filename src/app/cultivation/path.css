@@ -291,3 +291,9 @@
     gap: 6px;
   }
 }
+
+.dao-sizes summary {cursor:pointer;color:#eed096;padding:6px}
+.dao-sizes>div {display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px 25px;padding:12px 6px}
+.dao-sizes figure {margin:8px 2px;display:grid;justify-items:center}
+.dao-sizes figcaption{margin-top:23%;font:12px/1.5 system-ui;color:#bdd6ca}
+.dao-sizes figure:nth-child(-n+2) figcaption{margin-top:18px}

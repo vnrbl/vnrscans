@@ -7,6 +7,7 @@ import { Gift, LockKeyhole, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useRefreshIdentities } from "./Identity";
 import { collectionOutfit } from "./CosmeticArt";
+import { SeasonInsignia } from "./SeasonInsignia";
 import { editions } from "@/lib/cosmetics/prestige";
 import "./reward.css";
 
@@ -61,10 +62,12 @@ export function RewardDialog({ title, locked, children, onClose, action, image }
 }
 
 export function SetReward({
+  earnedSeason,
   slugs,
   onClose,
   children,
 }: {
+  earnedSeason?: number;
   slugs: string[];
   onClose: () => void;
   children?: ReactNode;
@@ -111,6 +114,16 @@ export function SetReward({
             ))
       }
     >
+      {earnedSeason && (
+        <span className="dao-crest mx-auto">
+          <img
+            width="196"
+            alt=""
+            src={"/cosmetics/svg/p-" + sets[0].id + "-profile_frame-crest.svg"}
+          />
+          <SeasonInsignia edition={sets[0].id} label={"S" + earnedSeason} />
+        </span>
+      )}
       {children}
       <p role="status">
         {message || "Equipping all eight pieces replaces your current look and featured badges."}

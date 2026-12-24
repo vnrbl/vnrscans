@@ -33,6 +33,7 @@ import { toast } from "sonner";
 import { supabase, isSupabaseConfigured } from "@/integrations/supabase/client";
 import { isDemoSeriesId } from "@/data/demo-catalog";
 import { useAuth, useIsAdmin } from "@/hooks/useAuth";
+import {getLastReadChapter} from "@/lib/reading-position";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
@@ -359,24 +360,11 @@ export default function TitleDetailPageContent({
   const [localLastRead, setLocalLastRead] = React.useState<{ slug: string; chapter_number: number } | null>(null);
 
   React.useEffect(() => {
-    try {
-      const modern = localStorage.getItem(`vnr-last-read-${slug}`);
-      if (modern) {
-        const parsed = JSON.parse(modern);
-        if (parsed?.slug) {
-          setLocalLastRead(parsed);
-          return;
-        }
-      }
-      const legacy = localStorage.getItem(`last-read-${slug}`);
-      if (legacy) {
-        const parsed = JSON.parse(legacy);
-        if (parsed?.slug) {
-          setLocalLastRead(parsed);
-        }
-      }
-    } catch {}
-  }, [slug]);
+    const read=()=>setLocalLastRead(getLastReadChapter(slug,user?.id));
+    read();
+    window.addEventListener("mommyscans-read-sync",read);
+    return ()=>window.removeEventListener("mommyscans-read-sync",read);
+  }, [slug,user?.id]);
 
   // Compute read button props
   const [communityTab, setCommunityTab] = useState<"comments" | "moments" | "characters" | "related">("comments");

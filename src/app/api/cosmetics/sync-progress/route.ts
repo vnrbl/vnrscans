@@ -47,7 +47,7 @@ export async function POST(req: NextRequest) {
         ...Object.entries(state.quests)
           .filter(([id, q]) => q.earned && !current.quests[id]?.earned)
           .map(([slug]) => ({ slug, name: slug })),
-        ...newlyUnlocked.map((a) => ({
+        ...newlyUnlocked.filter(a=>state.achievements.some(b=>b.definition.slug===a.definition.slug && b.unlocked && !b.newlyUnlocked)).map((a) => ({
           slug: a.definition.slug,
           name: a.definition.name,
           rarity: a.definition.rarity,

@@ -70,17 +70,17 @@ export const SeriesActions = React.memo(function SeriesActions({
   React.useEffect(() => {
     try {
       const bm = localStorage.getItem(`mommyscans_bookmark_${slug}`);
-      if (bm) setLocalBookmarkStatus(bm);
-      const last = localStorage.getItem(`vnr-last-read-${slug}`);
-      const readList = localStorage.getItem(`mommyscans_read_chapters_${seriesId}`);
+      setLocalBookmarkStatus(user?"none":bm||"none");
+      const last = localStorage.getItem(`vnr-last-read-${user?.id??"guest"}:${slug}`);
+      const readList = user ? null : localStorage.getItem(`mommyscans_read_chapters_${seriesId}`);
       setHasLocalHistory(Boolean(last || (readList && readList !== "[]")));
     } catch {}
-  }, [slug, seriesId]);
+  }, [slug, seriesId,user?.id]);
 
   const handleClearHistory = () => {
     try {
-      localStorage.removeItem(`vnr-last-read-${slug}`);
-      localStorage.removeItem(`mommyscans_read_chapters_${seriesId}`);
+      localStorage.removeItem(`vnr-last-read-${user?.id??"guest"}:${slug}`);
+      if(!user)localStorage.removeItem(`mommyscans_read_chapters_${seriesId}`);
       window.dispatchEvent(new Event("mommyscans-read-sync"));
       setHasLocalHistory(false);
       toast.success("Reading history cleared for this series");

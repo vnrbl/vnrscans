@@ -76,7 +76,7 @@
   padding: clamp(22px, 4vw, 52px);
 }
 .collection-scene[data-season="sovereign"] {
-  background: linear-gradient(128deg, #112e29 5%, var(--surface-1) 60%);
+  background: linear-gradient(128deg, #071f14 6%, #0d2b1c 38%, var(--surface-1) 70%);
 }
 .collection-scene > div > nav {
   justify-content: center;
@@ -187,7 +187,7 @@ html body .cabinet :is(h1, h2) {
     min-width: 0;
   }
   .collection-scene[data-season="sovereign"] {
-    background: linear-gradient(180deg, #112e29, var(--surface-1) 49%);
+    background: linear-gradient(180deg, #071f14, var(--surface-1) 52%);
   }
 }
 

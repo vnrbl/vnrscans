@@ -108,7 +108,7 @@ test("Revoked entitlements override achievement or VIP eligibility", () => {
   assert.equal(res.eligible, false);
 });
 
-test("Server-verified admins have 100% of active cosmetics unlocked including paid & prestige sets", () => {
+test("Staff cosmetics require a verified grant and do not confer rank or purchases", () => {
   const adminCtx = {
     unlockedAchievementSlugs: new Set<string>(),
     explicitEntitlementIds: new Set<string>(),
@@ -119,12 +119,14 @@ test("Server-verified admins have 100% of active cosmetics unlocked including pa
 
   for (const item of COSMETIC_CATALOG.filter((c) => c.isActive)) {
     const adminRes = evaluateCosmeticEligibility(item, adminCtx);
-    assert.equal(adminRes.eligible, true, `Expected admin access for ${item.id}`);
+    assert.equal(adminRes.eligible, item.eligibilityType==="default", `Unexpected admin access for ${item.id}`);
   }
 
+  const staff=COSMETIC_MAP.get("p-primordial-dao-ancestor-profile_frame")!;
+  assert.ok(evaluateCosmeticEligibility(staff,{...adminCtx,prestigeIds:new Set([staff.id])}).eligible);
   const paidFrame = COSMETIC_MAP.get("p-emerald-dominion-profile_frame")!;
   assert.ok(paidFrame, "Paid prestige frame must exist");
-  assert.equal(evaluateCosmeticEligibility(paidFrame, adminCtx).eligible, true);
+  assert.equal(evaluateCosmeticEligibility(paidFrame, adminCtx).eligible, false);
   assert.equal(evaluateCosmeticEligibility(paidFrame, nonAdminCtx).eligible, false);
 
   const founderFrame = COSMETIC_MAP.get("frame-vip-sovereign-archive")!;
@@ -135,7 +137,7 @@ test("Server-verified admins have 100% of active cosmetics unlocked including pa
     profileFrameId: "p-emerald-dominion-profile_frame",
     featuredBadgeIds: ["eternal-reader"],
   };
-  assert.equal(sanitizeEquippedForEligibility(equipped, adminCtx).strippedIds.length, 0);
+  assert.equal(sanitizeEquippedForEligibility(equipped, adminCtx).strippedIds.length, 1);
   assert.equal(sanitizeEquippedForEligibility(equipped, nonAdminCtx).strippedIds.length, 1);
   assert.deepEqual(sanitizeEquippedForEligibility(equipped, nonAdminCtx).sanitized.featuredBadgeIds, []);
 });

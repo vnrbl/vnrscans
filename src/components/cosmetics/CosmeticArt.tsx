@@ -8,7 +8,7 @@ import {
   type CosmeticItem,
   type CosmeticRarity,
 } from "@/lib/cosmetics/catalog";
-import { currentSeason } from "@/lib/cosmetics/seasons";
+import { SeasonInsignia,inscription } from "./SeasonInsignia";
 import { cn } from "@/lib/utils";
 
 export function StaffRoleChip({ role, className }: { role: string; className?: string }) {
@@ -49,7 +49,7 @@ export function getMaterialFinish(item?: CosmeticItem | null): MaterialFinish | 
   if (/crimson|empress|regent|ruby|eternal[\s-]god|ember|sabre/.test(hay)) {
     return "crimson";
   }
-  if (/jade|supporter|emerald|ascendant[\s-]god|reed|cedar|pearl|sunken|iron[\s-]oath/.test(hay)) {
+  if (/jade|supporter|emerald|ascendant[\s-]god|reed|cedar|pearl|sunken|iron[\s-]oath|doomsday|throne[\s-]of[\s-]doom/.test(hay)) {
     return "jade";
   }
   if (
@@ -176,12 +176,14 @@ function asset(item?: CosmeticItem | null, compact = false, part = "") {
   return item?.assetSvg?.replace(".svg", (compact ? "-compact" : "") + part + ".svg");
 }
 export function AvatarWithDecoration({
+  labels,
   decorationId,
   size = 48,
   children,
   className,
   staticOnly = false,
 }: {
+  labels?:Outfit["rankLabels"];
   decorationId?: string | null;
   size?: number;
   children: React.ReactNode;
@@ -216,23 +218,23 @@ export function AvatarWithDecoration({
           className={cn("folio-halo-art", item?.animated && !staticOnly && size > 48 && "folio-enter")}
         />
       )}
-      {item?.rank && size >= 40 && <small className="season-stamp">S{currentSeason()}</small>}
+      <SeasonInsignia label={inscription(item,labels)} edition={item?.edition} avatar={size} still={staticOnly}/>
       {isLive && <span aria-hidden="true" className="folio-halo-sheen" />}
     </span>
   );
 }
 export function Portrait({
-  size,
+  labels,size,
   decorationId,
   avatarUrl,
   avatarShape,
   displayName,
   framing,
   staticOnly,
-}: Identity & { size: number; decorationId?: string | null; staticOnly?: boolean }) {
+}: Identity & { labels?:Outfit["rankLabels"]; size: number; decorationId?: string | null; staticOnly?: boolean }) {
   const fallback = <img alt="" src="/cosmetics/fox.svg" />;
   return (
-    <AvatarWithDecoration
+    <AvatarWithDecoration labels={labels}
       size={size}
       decorationId={decorationId}
       staticOnly={staticOnly}
@@ -254,7 +256,7 @@ export function Portrait({
 }
 export function ProfileFrameShell({
   frameId,
-  season = currentSeason(),
+  season, labels,
   effectId,
   children,
   className,
@@ -263,7 +265,7 @@ export function ProfileFrameShell({
   proof,
 }: {
   proof?: Outfit;
-  season?: number;
+  season?: number;labels?:Outfit["rankLabels"];
   frameId?: string | null;
   effectId?: string | null;
   children: React.ReactNode;
@@ -273,7 +275,8 @@ export function ProfileFrameShell({
 }) {
   const frame = itemFor(frameId, "profile_frame"),
     fx = itemFor(effectId, "profile_effect");
-  const tierLabel = proof?.rankLabels?.[frame?.edition ?? ""] || proof?.rankLabels?.[fx?.edition ?? ""];
+  const stamps=proof?.rankLabels??labels;
+  const engraved=inscription(frame,stamps,season)?frame:fx;
   const featured =
     proof &&
     [
@@ -308,8 +311,7 @@ export function ProfileFrameShell({
       data-live={isLive ? "true" : undefined}
     >
       {children}
-      {tierLabel ? <small className="season-stamp">{tierLabel}</small> :
-        (frame?.rank || fx?.rank) && <small className="season-stamp">S{season} · #{frame?.rank || fx?.rank}</small>}
+      <SeasonInsignia edition={engraved?.edition} label={inscription(engraved,stamps,season)} still={staticOnly||compact}/>
       <span
         aria-hidden
         className="folio-fittings"
@@ -382,7 +384,7 @@ export function NameplateBanner({
       data-tone={src ? "dark" : mode}
       style={src ? { borderImageSource: "url(" + src + ")" } : undefined}
     >
-      {plateItem?.rank && <small>S{currentSeason()} · </small>}{children}
+      {children}
     </span>
   );
 }
@@ -412,7 +414,6 @@ export function StyledDisplayName({
       style={{ "--night": style?.colorDark, "--day": style?.colorLight } as React.CSSProperties}
     >
       {item?.assetSvg && <img alt="" src={asset(item, compact)} />}
-      {item?.rank && <small>S{currentSeason()}</small>}
       <bdi title={name}>{name}</bdi>
     </span>
   );
@@ -448,7 +449,7 @@ export function CosmeticTagChip({
   return i ? (
     <span className={cn("folio-tag", className)} data-finish={finish} data-live="true">
       <img alt="" src={asset(i, true)} />
-      {i.rank ? (labels?.[i.rank] ?? "S" + currentSeason() + " · #" + i.rank) : i.displayLabel}
+      {inscription(i,labels) ? inscription(i,labels)+" · "+i.displayLabel : i.displayLabel}
     </span>
   ) : null;
 }
@@ -466,7 +467,7 @@ export function CosmeticTitleLine({
   return i ? (
     <span className={cn("folio-title", className)} data-finish={finish} data-live="true">
       <img alt="" src={asset(i)} />
-      {i.rank ? (labels?.[i.rank] ?? "S" + currentSeason() + " · #" + i.rank) : i.displayLabel}
+      {inscription(i,labels) ? inscription(i,labels)+" · "+i.displayLabel : i.displayLabel}
       <img alt="" src={asset(i)} />
     </span>
   ) : null;
@@ -479,8 +480,7 @@ export function BadgeRow({ outfit, size = 36 }: { outfit?: Outfit; size?: number
         const catItem = COSMETIC_MAP.get(id);
         const i =
           itemFor(id, "achievement_badge") || ACHIEVEMENT_CATALOG.find((a) => a.slug === id);
-        const place = catItem?.rank;
-        const rankLabel = place && (outfit.rankLabels?.[place] ?? "S"+currentSeason()+" · #"+place);
+        const rankLabel=inscription(catItem,outfit.rankLabels);
         return i ? (
           <span key={id} className="folio-insignia">
             <AchievementBadgeMedallion
@@ -543,7 +543,7 @@ export function ProfileCover({
     >
       <div className="folio-cover" data-tone={mode}>
         <CoverScene {...me} />
-        <Portrait
+        <Portrait labels={outfit.rankLabels}
           {...me}
           size={108}
           decorationId={outfit.avatarDecorationId}
@@ -565,7 +565,7 @@ export function ProfileCover({
   );
 }
 export function CosmeticThumbnailPreview({
-  item,
+  labels,item,
   mode = "dark",
   displayName = "MommyScans",
   avatarUrl,
@@ -574,11 +574,11 @@ export function CosmeticThumbnailPreview({
   bannerStyle,
   avatarShape,
   framing,
-}: { item: CosmeticItem } & Partial<Identity>) {
+}: { labels?:Outfit["rankLabels"]; item: CosmeticItem } & Partial<Identity>) {
   const me = { displayName, avatarUrl, avatarShape, framing, staticOnly: true };
   switch (item.slot) {
     case "avatar_decoration":
-      return <Portrait {...me} size={86} decorationId={item.id} />;
+      return <Portrait {...me} labels={labels} size={86} decorationId={item.id} />;
     case "profile_effect":
     case "profile_frame":
       if (item.slot === "profile_effect" && item.assetSvg)
@@ -590,7 +590,7 @@ export function CosmeticThumbnailPreview({
           </div>
         );
       return (
-        <ProfileFrameShell frameId={item.id} effectId={item.id} compact staticOnly>
+        <ProfileFrameShell labels={labels} frameId={item.id} effectId={item.id} compact staticOnly>
           <div className="folio-sample" data-tone={mode}>
             <CoverScene bannerUrl={bannerUrl} bannerVideo={bannerVideo} bannerStyle={bannerStyle} />
             <Portrait {...me} size={38} />
@@ -609,12 +609,12 @@ export function CosmeticThumbnailPreview({
         <StyledDisplayName mode={mode} name={displayName} styleId={item.id} className="text-xl" />
       );
     case "title":
-      return <CosmeticTitleLine titleId={item.id} />;
+      return <CosmeticTitleLine labels={labels} titleId={item.id} />;
     case "tag":
       return (
         <span className="folio-token">
           <img src={item.assetSvg} alt="" />
-          {item.rank ? "S"+currentSeason()+" · #"+item.rank : item.displayLabel}
+          {inscription(item,labels) || item.displayLabel}
         </span>
       );
     case "achievement_badge":

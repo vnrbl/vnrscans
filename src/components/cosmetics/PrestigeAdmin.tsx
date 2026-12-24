@@ -41,7 +41,7 @@ export default function PrestigeAdmin() {
     [target, set] = useState("sovereign"),
     [message, say] = useState("");
   const options: Record<string, string[]> = {
-    event: ["sovereign", "winter"],
+    event: ["sovereign", "winter", "new_year"],
     product: ["emerald-dominion", "throne-of-doom"],
     edition: editions.map((e) => e.id),
     review: [],
@@ -60,6 +60,7 @@ export default function PrestigeAdmin() {
   return (
     <details className="editorial-card p-4">
       <summary>Prestige · events, unlocks and rankings</summary>
+      <Review />
       <p className="my-3">
         Dates use your local time. Paid products are sandbox only. Supporter and Popular activation
         requires separate policy approval.
@@ -236,29 +237,34 @@ export default function PrestigeAdmin() {
       </button>
       <details>
         <summary>Quest grants by collection</summary>
-        <div className="overflow-auto max-h-96">
-          <table className="w-full text-left text-sm">
-            <thead>
+        <div
+          tabIndex={0}
+          role="region"
+          aria-label="Quest grants by collection"
+          className="overflow-auto max-h-96"
+        >
+          <table className="w-full text-left text-sm border-separate border-spacing-0">
+            <thead className="sticky top-0 z-[1] bg-[var(--surface-1)]">
               <tr>
-                <th>Collection</th>
-                <th>Version</th>
-                <th>Availability</th>
-                <th>Earned</th>
+                <th className="py-1.5 pr-3">Collection</th>
+                <th className="py-1.5 pr-3">Version</th>
+                <th className="py-1.5 pr-3">Availability</th>
+                <th className="py-1.5">Earned</th>
               </tr>
             </thead>
             <tbody>
               {data.quests.map((q) => (
                 <tr key={q.slug}>
-                  <td>{editions.find((e) => "quest-" + e.id === q.slug)?.name || q.slug}</td>
-                  <td>{q.rule_version}</td>
-                  <td>
+                  <td className="py-1 pr-3">{editions.find((e) => "quest-" + e.id === q.slug)?.name || q.slug}</td>
+                  <td className="py-1 pr-3">{q.rule_version}</td>
+                  <td className="py-1 pr-3">
                     {!q.is_active
                       ? "Inactive"
                       : q.eligibility_rules.event
                         ? "Event window"
                         : "Active"}
                   </td>
-                  <td>{q.user_achievements[0]?.count ?? "Unavailable"}</td>
+                  <td className="py-1">{q.user_achievements[0]?.count ?? "Unavailable"}</td>
                 </tr>
               ))}
             </tbody>
@@ -272,5 +278,133 @@ export default function PrestigeAdmin() {
         </details>
       ))}
     </details>
+  );
+}
+
+type ReviewData = {
+  readers: {
+    user_id: string;
+    username: string;
+    stored_qi: number;
+    expected_qi: number;
+    stored_level: number;
+    expected_level: number;
+    invalid_ranks: number;
+    duplicates: number;
+    legacy: number;
+    orphaned: number;
+    missing_grants: number;
+    stale_equipment: string[] | null;
+  }[];
+  snapshots: { board: string; stale: boolean }[];
+  audit: unknown[];
+  seasonAt: string | null;
+};
+function Review() {
+  const [page, show] = useState<ReviewData>(),
+    [busy, wait] = useState(false),
+    [error, say] = useState(false);
+  async function preview(after?: string) {
+    wait(true);
+    say(false);
+    show(undefined);
+    try {
+      const { data } = await supabase.auth.getSession();
+      const r = await fetch("/api/admin/progression" + (after ? "?after=" + after : ""), {
+        cache: "no-store",
+        headers: { Authorization: "Bearer " + data.session?.access_token },
+      });
+      if (!r.ok) throw Error();
+      show(await r.json());
+    } catch {
+      say(true);
+    } finally {
+      wait(false);
+    }
+  }
+  return (
+    <section className="my-4 space-y-3">
+      <h3>Progression integrity</h3>
+      <button disabled={busy} type="button" onClick={() => preview()}>
+        {busy ? "Comparing ledgers…" : "Preview repairs"}
+      </button>
+      {error && <p role="alert">Audit unavailable.</p>}
+      {page && (
+        <>
+          <p>Read only · Stored → verified. No records will change.</p>
+          <p>
+            Stale boards ·{" "}
+            {page.snapshots
+              .filter((s) => s.stale)
+              .map((s) => s.board)
+              .join(", ") || "None"}{" "}
+            · Season calculated {page.seasonAt || "Pending"}
+          </p>
+          <div
+            tabIndex={0}
+            role="region"
+            aria-label="Reader progression discrepancy overview"
+            className="overflow-auto max-h-80 rounded-lg border border-current/15"
+          >
+            <table className="w-full text-left text-xs border-separate border-spacing-0">
+              <thead className="sticky top-0 z-[1] bg-[var(--surface-1)]">
+                <tr>
+                  <th className="p-2 sticky left-0 bg-[var(--surface-1)]">Reader</th>
+                  <th className="p-2">Qi (Stored → Verified)</th>
+                  <th className="p-2">Level</th>
+                  <th className="p-2">Legacy</th>
+                  <th className="p-2">Duplicates</th>
+                  <th className="p-2">Rank Diffs</th>
+                  <th className="p-2">Orphans</th>
+                  <th className="p-2">Missing Grants</th>
+                  <th className="p-2">Stale Gear</th>
+                </tr>
+              </thead>
+              <tbody>
+                {page.readers.map((r) => (
+                  <tr key={r.user_id} className="border-t border-current/10">
+                    <th className="p-2 font-semibold sticky left-0 bg-[var(--surface-1)]">
+                      {r.username || r.user_id.slice(0, 8)}
+                    </th>
+                    <td className="p-2 tabular-nums">
+                      {r.stored_qi} → {r.expected_qi}
+                    </td>
+                    <td className="p-2 tabular-nums">
+                      {r.stored_level} → {r.expected_level}
+                    </td>
+                    <td className="p-2 tabular-nums">{r.legacy}</td>
+                    <td className="p-2 tabular-nums">{r.duplicates}</td>
+                    <td className="p-2 tabular-nums">{r.invalid_ranks}</td>
+                    <td className="p-2 tabular-nums">{r.orphaned}</td>
+                    <td className="p-2 tabular-nums">{r.missing_grants}</td>
+                    <td className="p-2 tabular-nums">{r.stale_equipment?.length || 0}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {page.readers.map((r) => (
+            <details key={r.user_id}>
+              <summary>
+                {r.username} · Qi {r.stored_qi} → {r.expected_qi} · Level {r.stored_level} →{" "}
+                {r.expected_level} · Legacy {r.legacy} · Duplicates {r.duplicates} · Rank mismatches{" "}
+                {r.invalid_ranks} · Orphans {r.orphaned} · Missing grants {r.missing_grants} · Stale
+                pieces {r.stale_equipment?.length || 0}
+              </summary>
+              <pre className="overflow-auto">{JSON.stringify(r, null, 2)}</pre>
+            </details>
+          ))}
+          {page.readers.length === 50 && (
+            <button type="button" onClick={() => preview(page.readers[49].user_id)}>
+              Next 50
+            </button>
+          )}
+          <details>
+            <summary>Latest audit entries</summary>
+            <pre className="overflow-auto">{JSON.stringify(page.audit, null, 2)}</pre>
+          </details>
+        </>
+      )}
+    </section>
   );
 }

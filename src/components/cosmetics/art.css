@@ -786,22 +786,14 @@ html[data-theme-mode="light"] .folio-letter[data-finish="divine"][data-live="tru
 
 .folio-medal-wrap .medal-rim { position:absolute; inset:0; width:100%; height:100%; z-index:1; pointer-events:none; }
 .folio-medal-wrap[data-grade]:has(.medal-rim) img { scale:.87; }
-.folio-shell > .season-stamp, .folio-face > .season-stamp {
-  position: absolute;
-  z-index: 6;
-  inset: auto 12% 0 auto;
-  transform: translateY(42%);
-  padding: 2px 6px;
-  border: 1px solid #f8d988;
-  border-radius: 4px 10px;
-  background: #111b26;
-  color: #ffe8b2;
-  font: 700 11px/1.1 Georgia, serif;
-  white-space: nowrap;
-  pointer-events: none;
+.season-jewel { position:absolute; z-index:7; pointer-events:none; width:64px; height:auto; inset:auto auto 0 50%; transform:translate(-50%,45%); overflow:visible; filter:drop-shadow(0 2px 2px #000b); }
+.season-jewel[data-wide=true]{width:114px}
+.folio-mini .season-jewel {width:46px}
+.folio-mini .season-jewel[data-wide=true]{width:85px}
+.folio-face > .season-jewel{transform:translate(-50%,54%)}
+.dao-crest{width:fit-content;position:relative;display:block;max-width:100%;margin-bottom:14px}
+.dao-crest .season-jewel{width:clamp(46px,42%,72px);bottom:40%}
+@media(prefers-reduced-motion:no-preference){
+ .season-jewel[data-star=true] .star-glint {transform-origin:50px 8px;animation:crystal-glint 4s ease-in-out infinite}
+ @keyframes crystal-glint{0%,100%{transform:scale(.7);opacity:.65}50%{transform:scale(1.4) rotate(90deg);opacity:1}}
 }
-.folio-face > .season-stamp { right: -12%; }
-/* Show one season mark for a coordinated plate and lettering. */
-.folio-plate:has(>small) .folio-letter small,
-.folio-shell:has(> .season-stamp) .folio-cover .season-stamp,
-.folio-shell:has(> .season-stamp) .folio-cover :is(.folio-letter,.folio-plate) small { display:none; }

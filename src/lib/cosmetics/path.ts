@@ -1,8 +1,5 @@
 import type { CosmeticRarity } from "./catalog";
 
-export const qiForLevel = (level: number) => 4 * (level - 1) ** 2;
-export const levelForQi = (qi: number) =>
-  Math.min(100, Math.floor(Math.sqrt(Math.max(0, qi)) / 2) + 1);
 export const qiSources = [
   ["Finish a new verified chapter", 50],
   ["Follow a series", 15],
@@ -19,18 +16,19 @@ export type PathStep = {
   rarity: CosmeticRarity;
   track: "tier" | "realm" | "ancestor";
   step: number;
+  series?: number;
   chapters: number;
   days: number;
   level: number;
 };
 type Die = [string, string, string, string, CosmeticRarity];
-const tierDies: [...Die, number, number][] = [
-  ["Bronze Sparrow", "Quill", "d2774d", "ffbf8d", "uncommon", 3, 1],
-  ["Silver Crane", "Heron", "678eb6", "e6fbff", "rare", 12, 3],
-  ["Golden Tiger", "Sabre", "c37d32", "ffe59a", "epic", 30, 6],
-  ["Jade Viper", "Serpent", "25ab87", "bafbd9", "legendary", 65, 12],
-  ["Star Phoenix", "Phoenix", "a059cf", "f6ccff", "mythic", 140, 21],
-  ["Empyrean Dragon", "Dragon", "d65a43", "ffda70", "god_emperor", 300, 35],
+const tierDies: Die[] = [
+  ["Bronze Sparrow", "Quill", "d2774d", "ffbf8d", "uncommon"],
+  ["Silver Crane", "Heron", "678eb6", "e6fbff", "rare"],
+  ["Golden Tiger", "Sabre", "c37d32", "ffe59a", "epic"],
+  ["Jade Viper", "Serpent", "25ab87", "bafbd9", "legendary"],
+  ["Star Phoenix", "Phoenix", "a059cf", "f6ccff", "mythic"],
+  ["Empyrean Dragon", "Dragon", "d65a43", "ffda70", "god_emperor"],
 ];
 const realmDies: Die[] = [
   ["Qi Gathering", "Reed", "67bd99", "b1ffe4", "uncommon"],
@@ -66,31 +64,68 @@ function step(
     level: track === "realm" ? 1 + index * 10 : 0,
   };
 }
-export const tiers = tierDies.map(([name, mark, dye, metal, rarity, chapters, days], i) =>
-  step([name, mark, dye, metal, rarity], i, "tier", chapters, days),
-);
+export const tiers = tierDies.map((die, i) => step(die, i, "tier"));
 export const realms = realmDies.slice(0, -1).map((die, i) => step(die, i, "realm"));
 export const ancestor = step(realmDies[realmDies.length - 1], 10, "ancestor");
 export const pathSteps = [...tiers, ...realms, ancestor];
 export const realmAt = (level: number) =>
   realms[Math.floor((Math.min(100, Math.max(1, level)) - 1) / 10)];
-export const pathHint = (p: PathStep) =>
-  p.track === "ancestor"
-    ? "Administrator role required"
-    : p.track === "tier"
-      ? "Read " +
-        p.chapters +
-        " new verified chapters on " +
-        p.days +
-        (p.days === 1
-          ? " UTC day this season."
-          : " different UTC days this season. Claim each earlier rank first.")
-      : "Reach level " +
-        p.level +
-        " (" +
-        qiForLevel(p.level).toLocaleString("en-US") +
-        " Qi) and claim this realm in Cultivation.";
+export type Gate = {
+  level: number;
+  qi: number;
+  chapters: number;
+  series: number;
+  awards: number;
+  tenure: number;
+  finales: number;
+};
+export type Rules = {
+  season: number;
+  starterSet: number;
+  levels: Gate[];
+  tiers: Record<string, { chapters: number; days: number; series: number }>;
+  socialDaily: number;
+  socialMax: number;
+};
+export const pathHint = (p: PathStep, rules?: Rules) => {
+  if (p.track === "ancestor") return "Administrator role required";
+  if (!rules) return "Open Cultivation for the verified requirements and claim this set there.";
+  if (p.track === "tier") {
+    const t = rules.tiers[p.id];
+    return (
+      "Read " +
+      t.chapters +
+      " unique new chapters on " +
+      t.days +
+      (t.days === 1 ? " UTC day" : " UTC days") +
+      (t.series ? " across " + t.series + " series" : "") +
+      (p.step > 1 ? ". Claim earlier ranks first." : ".")
+    );
+  }
+  const g = rules.levels[p.level - 1];
+  return p.level === 1
+    ? "Start free. Earn this set after " + rules.starterSet + " verified chapters."
+    : "Level " +
+        g.level +
+        " · " +
+        g.chapters.toLocaleString() +
+        " chapters · " +
+        g.qi.toLocaleString() +
+        " Qi · " +
+        g.series +
+        " series · " +
+        g.finales +
+        " long series finished · " +
+        g.awards +
+        " achievements · account age " +
+        g.tenure +
+        " days.";
+};
 export type Progress = {
+  rules: Rules;
+  total: { chapters: number; diversity: number; awards: number; tenure: number; finales: number };
+  series: number;
+  available: number;
   season: number;
   admin: boolean;
   qi: number;

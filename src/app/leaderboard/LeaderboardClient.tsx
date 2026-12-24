@@ -5,13 +5,17 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { MemberName, MemberPortrait } from "@/components/cosmetics/Identity";
+import { SeasonInsignia } from "@/components/cosmetics/SeasonInsignia";
 import { ProfileFrameShell } from "@/components/cosmetics/CosmeticArt";
 import { RewardDialog } from "@/components/cosmetics/RewardDialog";
 import { editions } from "@/lib/cosmetics/prestige";
+import { realmAt } from "@/lib/cosmetics/path";
 import { currentSeason, seasonDates } from "@/lib/cosmetics/seasons";
 import "../collections/cabinet.css";
 
 const names = {
+  cultivation: "Cultivation Realms",
+  winter: "Winter Rankings",
   readers: "Top Readers",
   completionists: "Top Completionists",
   achievements: "Achievement Leaders",
@@ -19,14 +23,19 @@ const names = {
   popular: "Top Popular",
 };
 const units = {
+  cultivation: "Qi",
+  winter: "winter chapters",
   readers: "unique chapters",
   completionists: "complete series",
-  achievements: "achievements",
+  achievements: "achievement points",
   supporter: "settled membership days",
   popular: "reviewed readers",
 };
 type Board = keyof typeof names;
 type Row = {
+  qualified: boolean;
+  movement: number | null;
+  level?: number;
   place: number;
   score: number;
   user_id: string;
@@ -34,10 +43,26 @@ type Row = {
   username: string;
   avatar_url: string | null;
 };
-type Page = { categories: Board[]; rows: Row[]; updated: string; mine: number | null };
+type Page = {
+  distance: number | null;
+  podium: Record<string, number>;
+  categories: Board[];
+  rows: Row[];
+  updated: string;
+  mine: number | null;
+};
 export function LeaderboardClient() {
   const { user } = useAuth();
   const cache = useQueryClient();
+  const [input, search] = useState(""),
+    [term, filter] = useState("");
+  useEffect(() => {
+    const t = setTimeout(() => {
+      filter(input.trim());
+      set(0);
+    }, 320);
+    return () => clearTimeout(t);
+  }, [input]);
   const [piece, inspect] = useState<(typeof editions)[number]>();
   const [latest, setLatest] = useState(currentSeason);
   const [period, setPeriod] = useState<number | null>(null);
@@ -49,9 +74,9 @@ export function LeaderboardClient() {
   const [category, choose] = useState<Board>("readers"),
     [page, set] = useState(0);
   const { data, error, refetch, isFetching } = useQuery<Page>({
-    queryKey: ["prestige-boards", season, category, page, user?.id],
+    queryKey: ["prestige-boards", season, category, page, term, user?.id],
     staleTime: 60000,
-    refetchInterval: 300000,
+    refetchInterval: 60000,
     retry: 1,
     queryFn: async ({ signal }) => {
       const {
@@ -63,7 +88,9 @@ export function LeaderboardClient() {
           "&season=" +
           (season || "all") +
           "&page=" +
-          page,
+          page +
+          "&q=" +
+          encodeURIComponent(term),
         {
           signal,
           headers:
@@ -89,10 +116,24 @@ export function LeaderboardClient() {
     const name = r.display_name || r.username || "Reader";
     return (
       <Link href={"/user/" + encodeURIComponent(r.username || r.user_id)} className="standing">
-        <strong>#{r.place}</strong>
+        <strong>
+          #{r.place}
+          {!!r.movement && (
+            <small>
+              {" "}
+              {r.movement > 0 ? "↑" : "↓"}
+              {Math.abs(r.movement)}
+            </small>
+          )}
+        </strong>
         <MemberPortrait id={r.user_id} avatarUrl={r.avatar_url} displayName={name} size={size} />
         <MemberName id={r.user_id} name={name} rank />
         <b>
+          {r.level && (
+            <small>
+              {realmAt(r.level).name} · Lv. {r.level} ·{" "}
+            </small>
+          )}
           {r.score.toLocaleString()} <small>{units[category]}</small>
         </b>
       </Link>
@@ -100,6 +141,15 @@ export function LeaderboardClient() {
   }
   const rows = data?.rows.slice(0, 25) ?? [],
     imperial = category === "popular" || category === "supporter";
+  const thresholds = data?.podium;
+  const qualifying = thresholds
+    ? thresholds.chapters +
+      " chapters · " +
+      thresholds.days +
+      " UTC days · " +
+      thresholds.series +
+      " series"
+    : "Checking podium requirements…";
   return (
     <section className="cabinet">
       {piece && (
@@ -119,28 +169,34 @@ export function LeaderboardClient() {
               ? "This season has ended."
               : "Hold rank #" +
                 piece.rank +
-                " on any current season board to wear these eight pieces. Your profile and the relevant statistics must be public."}
+                " on a current seasonal board and qualify with " +
+                qualifying +
+                ". Keep the relevant statistics public."}
           </p>
-          <img
-            className="mx-auto"
-            width="200"
-            height="55"
-            src={"/cosmetics/svg/p-" + piece.id + "-profile_frame-crest.svg"}
-            alt="Frame crest"
-          />
+          <span className="dao-crest mx-auto">
+            <img
+              width="208"
+              height="55"
+              src={"/cosmetics/svg/p-" + piece.id + "-profile_frame-crest.svg"}
+              alt="Frame crest"
+            />
+            <SeasonInsignia edition={piece.id} label={"S" + season + " · #" + piece.rank} />
+          </span>
         </RewardDialog>
       )}
-      <Link href="/cultivation">Rank quests &amp; rewards →</Link> · <Link href="/collections">Seasonal collections →</Link>
+      <Link href="/cultivation">Rank quests &amp; rewards →</Link> ·{" "}
+      <Link href="/collections">Seasonal collections →</Link>
       <h1>Leaderboards</h1>
       <div className="season-shelf">
         <label>
-          Ranking period
+          Seasonal rankings
           <select
             value={season}
             onChange={(event) => {
               const n = Number(event.target.value);
               setPeriod(n === latest ? null : n);
-              if (n && imperial) choose("readers");
+              if (n && (imperial || category === "winter" || category === "cultivation"))
+                choose("readers");
               set(0);
             }}
           >
@@ -150,7 +206,13 @@ export function LeaderboardClient() {
                 {i === 0 ? " · Current" : ""}
               </option>
             ))}
-            <option value={0}>All time</option>
+            <option value={0}>
+              {category === "winter"
+                ? "Winter event"
+                : category === "supporter"
+                  ? "Active members"
+                  : "All time"}
+            </option>
           </select>
         </label>
         {season > 0 && (
@@ -160,7 +222,9 @@ export function LeaderboardClient() {
             </strong>
             <p>
               {season === latest
-                ? "Hold a top three spot to wear the matching eight-piece set. Access follows your current rank."
+                ? "Podium eligibility · " +
+                  qualifying +
+                  ". The matching set lasts while you qualify in the top three."
                 : "Season closed. These standings no longer grant equipment."}
             </p>
           </div>
@@ -190,29 +254,62 @@ export function LeaderboardClient() {
       )}
       <p>
         {season
-          ? "Only new verified reads and achievements earned during this season count. Finish every published chapter within the season for a series completion."
+          ? "Only new verified reads and achievements earned during this season count. Finish every eligible episode of a completed series within the season. The episode list freezes at first completion."
           : category === "supporter"
-            ? "Current paid members · Days since the latest qualifying settlement, including the payment day."
+            ? "Current paid members · Days since the earliest active verified settlement. Podium minimum " +
+              (thresholds?.supporter ?? "…") +
+              " days."
             : category === "popular"
-              ? "All time · One independently reviewed Moment like per distinct eligible reader. Readers need 90 days of membership and 15 verified reading days."
-              : "All time · Verified reads begin with the new tracking system."}{" "}
+              ? "All time · One independently reviewed Moment like per distinct eligible reader. Readers need 90 days of membership and 15 verified reading days. Podium minimum " +
+                (thresholds?.popular ?? "…") +
+                " readers."
+              : category === "winter"
+                ? "Winter event only · Verified chapters during the event window."
+                : category === "cultivation"
+                  ? "Lifetime · Earned level first, then eligible Qi."
+                  : "All time · Only verified activity counts."}{" "}
+        {category === "achievements" &&
+          "Points by rarity · Common 1, Uncommon 3, Rare 5, Epic 8, Legendary 12, Mythic 20, Limited 12, Divine 30. "}
         Public profiles only. Ties favor earlier account creation, then account ID.
         {imperial && " God Emperor pieces remain available only while you hold that rank."}
       </p>
       <nav aria-label="Ranking category">
-        {(data?.categories ?? [category]).map((k) => (
-          <button
-            key={k}
-            aria-pressed={k === category}
-            onClick={() => {
-              choose(k);
-              set(0);
-            }}
-          >
-            {names[k]}
-          </button>
-        ))}
+        {(Object.keys(names) as Board[])
+          .filter(
+            (k) =>
+              !data ||
+              data.categories.includes(k) ||
+              (season > 0 && ["cultivation", "popular", "supporter", "winter"].includes(k)),
+          )
+          .map((k) => (
+            <button
+              key={k}
+              aria-pressed={k === category}
+              title={
+                ["readers", "completionists", "achievements"].includes(k)
+                  ? undefined
+                  : "Opens its own ranking period"
+              }
+              onClick={() => {
+                if (!["readers", "completionists", "achievements"].includes(k)) setPeriod(0);
+                choose(k);
+                set(0);
+              }}
+            >
+              {names[k]}
+            </button>
+          ))}
       </nav>
+      <label className="flex items-center gap-3 my-3">
+        Find a reader
+        <input
+          className="min-w-0 rounded-lg border border-current/20 bg-transparent p-2"
+          type="search"
+          maxLength={64}
+          value={input}
+          onChange={(e) => search(e.target.value)}
+        />
+      </label>
       {error ? (
         <p role="alert">
           Standings unavailable. <button onClick={() => refetch()}>Retry</button>
@@ -222,49 +319,53 @@ export function LeaderboardClient() {
       ) : (
         <>
           <p aria-live="polite">
-            Updated {new Date(data.updated).toLocaleString()}{" "}
-            {data.mine && " · Your rank #" + data.mine}{" "}
+            {(!season || season === latest) && Date.now() - Date.parse(data.updated) > 330000
+              ? "Stale · last calculated "
+              : "Last calculated "}
+            {new Date(data.updated).toLocaleString()} {data.mine && " · Your rank #" + data.mine}{" "}
+            {data.distance !== null &&
+              " · " + data.distance + " " + units[category] + " to pass the next score "}
             <button disabled={isFetching} onClick={() => refetch()}>
               Refresh
             </button>
           </p>
-          {!rows.length && <p>No qualifying records yet.</p>}
-          {!page && (
+          {!rows.length && <p>{term ? "No matching readers." : "No qualifying records yet."}</p>}
+          {!page && !term && (imperial || season > 0) && (
             <div className="podium" key={category}>
-              {rows
-                .filter((r) => r.place <= 3)
-                .map((r) => {
-                  const edition =
-                    imperial || season
-                      ? editions.find((e) => e.rank === r.place)
-                      : editions[[16, 6, 2][r.place - 1]];
-                  if (!edition) return null;
+              {[1, 2, 3].map((place) => {
+                const r = rows.find((item) => item.place === place && item.qualified),
+                  edition = editions.find((e) => e.rank === place);
+                if (!r || !edition)
                   return (
-                    <ProfileFrameShell
-                      key={r.user_id}
-                      frameId={"p-" + edition.id + "-profile_frame"}
-                      season={season || undefined}
-                      staticOnly
+                    <div
+                      key={place}
+                      className="rounded-xl border border-current/15 py-5 text-center"
                     >
-                      {season > 0 && (
-                        <small>
-                          S{season} · {edition.name}
-                        </small>
-                      )}
-                      {imperial && (
-                        <small>
-                          Top {category === "popular" ? "Popular" : "Supporter"} #{r.place}
-                        </small>
-                      )}
-                      {member(r, 68)}
-                    </ProfileFrameShell>
+                      <b>#{place} · Open</b>
+                      <p>No eligible holder</p>
+                    </div>
                   );
-                })}
+                const source =
+                  (season ? "S" + season + " " + names[category] : names[category]) + " #" + place;
+                return (
+                  <ProfileFrameShell
+                    key={place}
+                    frameId={"p-" + edition.id + "-profile_frame"}
+                    labels={{ [place]: source }}
+                    staticOnly
+                  >
+                    <small>
+                      {source} · {edition.name}
+                    </small>
+                    {member(r, 68)}
+                  </ProfileFrameShell>
+                );
+              })}
             </div>
           )}
           <ol aria-label={names[category]}>
             {rows
-              .filter((r) => r.place > 3)
+              .filter((r) => term || !r.qualified)
               .map((r) => (
                 <li key={r.user_id}>{member(r, 34)}</li>
               ))}

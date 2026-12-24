@@ -54,6 +54,8 @@ interface EnrichedCosmetic extends CosmeticItem {
 }
 
 interface StudioApiPayload {
+  previewSeason?:number;
+  editions?:Record<string,number[]>;
  quests:FullUserCosmeticsPayload["quests"];
   userId: string;
   migrationActive: boolean;
@@ -93,7 +95,7 @@ function tryItem(o: EquippedCosmeticsState, i: CosmeticItem, remove = false) {
   const rest = o.featuredBadgeIds.filter((id) => id !== i.id);
   return { ...o, featuredBadgeIds: remove ? rest : [...rest, i.id] };
 }
-function achievementItem(a: EvaluatedAchievement, isAdmin = false): EnrichedCosmetic {
+function achievementItem(a: EvaluatedAchievement): EnrichedCosmetic {
   const d = a.definition;
   return {
     id: d.slug,
@@ -112,15 +114,13 @@ function achievementItem(a: EvaluatedAchievement, isAdmin = false): EnrichedCosm
     unlockHint: d.isLegacy ? "Historical awards only" : d.description,
     isActive: true,
     version: d.ruleVersion,
-    eligible: a.unlocked || isAdmin,
-    reason: isAdmin && !a.unlocked
-      ? "owned_grant"
-      : d.isLegacy
+    eligible: a.unlocked && !a.newlyUnlocked,
+    reason: d.isLegacy
         ? "legacy"
         : d.catalogStatus === "future_catalog"
           ? "retired"
           : "achievement",
-    source: isAdmin && !a.unlocked ? "admin_grant" : "achievement",
+    source: "achievement",
   };
 }
 export function ProfileStudio({
@@ -318,8 +318,8 @@ export function ProfileStudio({
         )}
       </div>
     );
-  const isAdmin = data.roles.includes("admin");
-  const inventory = [...data.catalog, ...data.achievements.map((a) => achievementItem(a, isAdmin))];
+
+  const inventory = [...data.catalog, ...data.achievements.map((a) => achievementItem(a))];
   const dirty = JSON.stringify(draft) !== JSON.stringify(savedSnapshot);
   const blocked =
     inventory.some((i) => wearing(draft, i) && !i.eligible) ||
@@ -397,11 +397,25 @@ export function ProfileStudio({
       : [];
   const allOwned = setMode ? pieces.every((i) => i.eligible) : selected?.eligible;
   const pinned = selected && wearing(draft, selected);
+  const previewLabels={...Object.fromEntries(pathSteps.filter(p=>p.track==="tier"&&data.previewSeason).map(p=>[p.id,"S"+data.previewSeason])),...data.equipped.rankLabels};
   const preview = {...(selected
     ? setMode
       ? collectionOutfit(selected.collection, pieces)
       : tryItem(draft, selected)
-    : draft),rankLabels:data.equipped.rankLabels};
+    : draft),rankLabels:previewLabels};
+  const versions=selected?.edition ? data.editions?.[selected.edition]??[]:[];
+  async function chooseVersion(edition:string,season:number){
+    setSaving(true);
+    try{
+     const {data:{session}}=await supabase.auth.getSession();
+     if(!session||session.user.id!==user?.id)throw Error();
+     const r=await fetch("/api/cosmetics/path",{method:"PUT",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token},body:JSON.stringify({edition,season})});
+     if(!r.ok)throw Error();
+     const fresh=await fetch("/api/cosmetics/me",{cache:"no-store",headers:{Authorization:"Bearer "+session.access_token}});
+     if(!fresh.ok)throw Error();
+     setData(await fresh.json());refresh();
+    }catch{toast.error("Could not select this season.")}finally{setSaving(false)}
+  }
   const full = preview.featuredBadgeIds.length > 6;
   const achievement = data.achievements.find(
     (a) => a.definition.slug === selected?.requiredAchievementSlug,
@@ -475,7 +489,7 @@ export function ProfileStudio({
                 ) : (
                   <MessageSquare size={16} aria-label="Comment" />
                 )}
-                <Portrait
+                <Portrait labels={data.equipped.rankLabels}
                   {...me}
                   decorationId={draft.avatarDecorationId}
                   size={rank ? 32 : 40}
@@ -621,10 +635,10 @@ export function ProfileStudio({
                   data-tone={mode}
                   style={{ "--dye": i.accentColor } as React.CSSProperties}
                 >
-                  <CosmeticThumbnailPreview item={i} {...me} />
+                  <CosmeticThumbnailPreview labels={previewLabels} item={i} {...me} />
                 </span>
                 <span className="exhibit-copy">
-                  <strong>{i.rank && "S"+currentSeason()+" · #"+i.rank+" · "}{i.name}</strong>
+                  <strong>{i.rank && (data.equipped.rankLabels?.[i.rank] || "Podium #"+i.rank)+" · "}{i.name}</strong>
                   <span>
                     <i style={{ background: RARITY_META[i.rarity].color }} />
                     {RARITY_META[i.rarity].label} · {status(i)}
@@ -692,7 +706,7 @@ export function ProfileStudio({
                 <button type="button" className="replay" disabled={settings.reducedMotion} onClick={()=>play(n=>n+1)}>Replay reveal</button>
                 {selected.slot === "achievement_badge" && !setMode && (
                   <div className="studio-medal">
-                    <CosmeticThumbnailPreview item={selected} {...me} />
+                    <CosmeticThumbnailPreview labels={previewLabels} item={selected} {...me} />
                   </div>
                 )}
               </div>
@@ -707,6 +721,9 @@ export function ProfileStudio({
                         ? "Standard"
                         : "Achievement"}
                 </small>
+                {selected.edition && versions.length>1 && <label>Inscription for all eight pieces
+                <select disabled={saving} value={Number(data.equipped.rankLabels?.[selected.edition]?.split(" ")[0].slice(1))} onChange={e=>void chooseVersion(selected.edition!,Number(e.target.value))}>
+                {versions.map(n=><option key={n} value={n}>S{n}</option>)}</select></label>}
                 <h3 id="item-heading">
                   {setMode ? selected.collection.split(" — ").at(-1) : selected.name}
                 </h3>

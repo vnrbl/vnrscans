@@ -15,7 +15,10 @@ export interface ReadingPosition {
 const POSITION_PREFIX = "vnr-reading-pos-";
 const LAST_READ_PREFIX = "vnr-last-read-";
 
-export function saveChapterReadingPosition(pos: Omit<ReadingPosition, "timestamp">) {
+export function saveChapterReadingPosition(
+  pos: Omit<ReadingPosition, "timestamp">,
+  reader = "guest",
+) {
   if (typeof window === "undefined") return;
   try {
     const cleanSlug = getCleanChapterSlug(pos.chapterSlug) || pos.chapterSlug;
@@ -26,34 +29,34 @@ export function saveChapterReadingPosition(pos: Omit<ReadingPosition, "timestamp
     };
 
     // Save per chapter position
-    localStorage.setItem(`${POSITION_PREFIX}${pos.chapterId}`, JSON.stringify(payload));
+    localStorage.setItem(`${POSITION_PREFIX}${reader}:${pos.chapterId}`, JSON.stringify(payload));
 
     // Save per series last read chapter
     if (pos.seriesSlug) {
-      localStorage.setItem(`${LAST_READ_PREFIX}${pos.seriesSlug}`, JSON.stringify({
-        slug: cleanSlug,
-        chapter_number: pos.chapterNumber,
-        chapter_id: pos.chapterId,
-        page_index: pos.pageIndex,
-        scroll_ratio: pos.scrollRatio,
-        timestamp: Date.now(),
-      }));
-      // Legacy compatibility keys
-      localStorage.setItem(`last-read-${pos.seriesSlug}`, JSON.stringify({
-        slug: cleanSlug,
-        chapter_number: pos.chapterNumber,
-        chapter_id: pos.chapterId,
-      }));
+      localStorage.setItem(
+        `${LAST_READ_PREFIX}${reader}:${pos.seriesSlug}`,
+        JSON.stringify({
+          slug: cleanSlug,
+          chapter_number: pos.chapterNumber,
+          chapter_id: pos.chapterId,
+          page_index: pos.pageIndex,
+          scroll_ratio: pos.scrollRatio,
+          timestamp: Date.now(),
+        }),
+      );
     }
   } catch (err) {
     console.warn("Failed to save reading position to localStorage:", err);
   }
 }
 
-export function getChapterReadingPosition(chapterId: string): ReadingPosition | null {
+export function getChapterReadingPosition(
+  chapterId: string,
+  reader = "guest",
+): ReadingPosition | null {
   if (typeof window === "undefined" || !chapterId) return null;
   try {
-    const raw = localStorage.getItem(`${POSITION_PREFIX}${chapterId}`);
+    const raw = localStorage.getItem(`${POSITION_PREFIX}${reader}:${chapterId}`);
     if (!raw) return null;
     return JSON.parse(raw) as ReadingPosition;
   } catch {
@@ -61,7 +64,10 @@ export function getChapterReadingPosition(chapterId: string): ReadingPosition | 
   }
 }
 
-export function getLastReadChapter(seriesSlug: string): {
+export function getLastReadChapter(
+  seriesSlug: string,
+  reader = "guest",
+): {
   slug: string;
   chapter_number: number;
   chapter_id?: string;
@@ -70,10 +76,9 @@ export function getLastReadChapter(seriesSlug: string): {
 } | null {
   if (typeof window === "undefined" || !seriesSlug) return null;
   try {
-    const modern = localStorage.getItem(`${LAST_READ_PREFIX}${seriesSlug}`);
+    const modern = localStorage.getItem(`${LAST_READ_PREFIX}${reader}:${seriesSlug}`);
     if (modern) return JSON.parse(modern);
-    const legacy = localStorage.getItem(`last-read-${seriesSlug}`);
-    if (legacy) return JSON.parse(legacy);
+
     return null;
   } catch {
     return null;

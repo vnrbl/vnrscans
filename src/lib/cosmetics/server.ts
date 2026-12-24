@@ -67,6 +67,8 @@ export async function authenticateBearerUser(
 }
 
 export interface FullUserCosmeticsPayload {
+  previewSeason?:number;
+  editions?:Record<string,number[]>;
   userId: string;
   migrationActive: boolean;
   vip: {
@@ -184,12 +186,10 @@ export async function loadUserCosmeticsState(userId: string): Promise<FullUserCo
   const achievements = evaluateAchievementsForStats(
     stats,
     existingUnlocks,
-    ACHIEVEMENT_CATALOG.map((d) =>
-      d.category === "community" ? { ...d, isLegacy: true, catalogStatus: "legacy" as const } : d,
-    ),
+    ACHIEVEMENT_CATALOG,
   );
   const unlockedAchievementSlugs = new Set<string>(
-    achievements.filter((a) => a.unlocked).map((a) => a.definition.slug),
+    achievements.filter((a) => a.unlocked && !a.newlyUnlocked).map((a) => a.definition.slug),
   );
 
   // A failed grant query must never bypass revocation checks.
@@ -301,7 +301,7 @@ export async function loadUserCosmeticsState(userId: string): Promise<FullUserCo
 
   return {
     userId,
-    migrationActive,
+    migrationActive,editions:rights?.editions,previewSeason:rights?.previewSeason,
     vip: {
       isVip: Boolean(activeVipTier),
       tier: activeVipTier,
@@ -341,7 +341,7 @@ export async function saveEquippedCosmetics(
   { ok: true; equipped: EquippedCosmeticsState } | { ok: false; status: number; error: string }
 > {
   const current = await loadUserCosmeticsState(userId);
-  const isAdmin = current.roles.includes("admin");
+
   for (const [slot, key] of Object.entries(SLOT_FIELD)) {
     const id = next[key];
     if (!id) continue;
@@ -357,8 +357,7 @@ export async function saveEquippedCosmetics(
     );
     if (
       !badge &&
-      !isAdmin &&
-      !current.achievements.some((a) => a.definition.slug === id && a.unlocked)
+      !current.achievements.some((a) => a.definition.slug === id && a.unlocked && !a.newlyUnlocked)
     )
       return { ok: false, status: 403, error: "Badge not earned." };
   }

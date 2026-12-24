@@ -36,7 +36,7 @@ export function useOutfit(id?: string, personal = false) {
     useQuery<Outfit | null>({
       queryKey: ["outfit", id, personal],
       enabled: Boolean(id),
-      staleTime: 30000,
+      staleTime: 15000, refetchInterval: 60000,
       queryFn: async () => {
         if (!id) return null;
         if (!personal) return batch(id);
@@ -67,7 +67,7 @@ export function MemberPortrait({
   personal?: boolean;
 }) {
   const outfit = useOutfit(id, personal);
-  return <Portrait {...props} staticOnly decorationId={outfit?.avatarDecorationId} />;
+  return <Portrait {...props} labels={outfit?.rankLabels} staticOnly decorationId={outfit?.avatarDecorationId} />;
 }
 export function MemberName({
   id,

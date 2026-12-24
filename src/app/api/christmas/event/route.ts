@@ -38,7 +38,12 @@ async function computeVerifiedWinterProgress(userId: string): Promise<VerifiedWi
   return data;
 }
 
-function buildMissionsList(progress: VerifiedWinterProgress | null, claims: Map<string, string>) {
+function buildMissionsList(
+  progress: VerifiedWinterProgress | null,
+  claims: Map<string, string>,
+  config: { targets: number[]; crownDays: number },
+) {
+  const [first, genres, ritual, archive, crown, bell] = config.targets;
   const chapters = progress?.winterChapters ?? 0;
   const days = progress?.winterDays ?? 0;
   const gifts = MISSION_SLUGS.slice(0, 5).filter((slug) => claims.has(slug)).length;
@@ -46,42 +51,44 @@ function buildMissionsList(progress: VerifiedWinterProgress | null, claims: Map<
     [
       "Gift I",
       "Candlelit Reading",
-      "Complete 6 new verified chapters.",
+      `Complete ${first} new verified chapters.`,
       "Cranberry Velvet Bauble",
       chapters,
-      6,
+      first,
     ],
     [
       "Gift II",
       "Five-Genre Fireside",
-      "Explore 5 genres in verified winter chapters.",
+      `Explore ${genres} genres in verified winter chapters.`,
       "Evergreen Holly Medallion",
       progress?.distinctGenres ?? 0,
-      5,
+      genres,
     ],
     [
       "Gift III",
       "Winter Ritual",
-      "Read on 4 different UTC days.",
+      `Read on ${ritual} different UTC days.`,
       "Champagne Brass Lantern",
       days,
-      4,
+      ritual,
     ],
     [
       "Gift IV",
       "Solstice Archive",
-      "Complete 30 new verified chapters.",
+      `Complete ${archive} new verified chapters.`,
       "Silver Frost Snowflake",
       chapters,
-      30,
+      archive,
     ],
     [
       "Gift V",
       "Yule Crown",
-      "Read 60 new verified chapters over at least 8 UTC days. You have " + days + " active days.",
+      `Read ${crown} new verified chapters over at least ${config.crownDays} UTC days. You have ` +
+        days +
+        " active days.",
       "Sovereign Yule Crown",
       chapters,
-      60,
+      crown,
     ],
     [
       "Secret",
@@ -89,7 +96,7 @@ function buildMissionsList(progress: VerifiedWinterProgress | null, claims: Map<
       "Unwrap all five gifts, then ring the golden bell.",
       "North Star Tree Topper",
       gifts,
-      5,
+      bell,
     ],
   ] as const;
   return missions.map(([dayLabel, title, description, ornamentName, value, target], index) => {
@@ -103,7 +110,9 @@ function buildMissionsList(progress: VerifiedWinterProgress | null, claims: Map<
       target,
       current: Math.min(value, target),
       eligible: Boolean(
-        progress && value >= target && (slug !== "advent-series-complete" || days >= 8),
+        progress &&
+        value >= target &&
+        (slug !== "advent-series-complete" || days >= config.crownDays),
       ),
       claimedAt: claims.get(slug) ?? null,
     };
@@ -122,7 +131,8 @@ export async function GET(req: NextRequest) {
     const db = supabaseAdmin as any;
     const auth = await authenticateBearerUser(req);
 
-    const [eventsRes, questsRes, catalogRes] = await Promise.all([
+    const [contract, eventsRes, questsRes, catalogRes] = await Promise.all([
+      db.rpc("winter_contract"),
       db
         .from("prestige_events")
         .select("id, enabled, starts, ends")
@@ -151,7 +161,7 @@ export async function GET(req: NextRequest) {
         ]),
     ]);
 
-    if (eventsRes.error || questsRes.error || catalogRes.error) {
+    if (!contract.data || eventsRes.error || questsRes.error || catalogRes.error) {
       return NextResponse.json(
         { error: "Seasonal event configuration unavailable" },
         { status: 503, headers: NO_STORE_HEADERS },
@@ -167,9 +177,9 @@ export async function GET(req: NextRequest) {
     };
     const newYearEvent = eventsList.find((e) => e.id === "new_year") ?? {
       id: "new_year",
-      enabled: true,
-      starts: "2027-01-01T00:00:00Z",
-      ends: "2027-01-21T23:59:59Z",
+      enabled: false,
+      starts: null,
+      ends: null,
     };
 
     const { data: leaderboard, error: boardError } = await db.rpc("winter_leaders");
@@ -207,7 +217,7 @@ export async function GET(req: NextRequest) {
       for (const id of rights.data?.[auth.userId]?.ids ?? []) ownedCosmeticIds.add(id);
     }
 
-    const missions = buildMissionsList(progress, userClaims);
+    const missions = buildMissionsList(progress, userClaims, contract.data);
 
     const questsBySlug = new Map<string, any>();
     for (const q of questsRes.data ?? []) {
@@ -266,7 +276,6 @@ export async function GET(req: NextRequest) {
         rules: q?.eligibility_rules ?? null,
         pieceCount: items.length || 8,
         owned: items.length === 8 && ownedCount === items.length,
-        isAdminUnlocked: Boolean(auth?.isAdmin),
       };
     });
 
@@ -276,7 +285,7 @@ export async function GET(req: NextRequest) {
         event: winterEvent,
         newYearEvent,
         authenticated: Boolean(auth),
-        isAdmin: Boolean(auth?.isAdmin),
+
         viewerDisplayName,
         progress,
         missions,
@@ -330,123 +339,19 @@ export async function POST(req: NextRequest) {
     }
 
     const db = supabaseAdmin as any;
-    const { data: winterEvent, error: evErr } = await db
-      .from("prestige_events")
-      .select("id, enabled, starts, ends")
-      .eq("id", "winter")
-      .maybeSingle();
-
-    if (evErr || !winterEvent) {
+    if (!auth.verified)
       return NextResponse.json(
-        { error: "Event unavailable" },
-        { status: 503, headers: NO_STORE_HEADERS },
-      );
-    }
-
-    const now = Date.now();
-    const startsMs = winterEvent.starts ? Date.parse(winterEvent.starts) : 0;
-    const endsMs = winterEvent.ends ? Date.parse(winterEvent.ends) : Number.MAX_SAFE_INTEGER;
-    const isOpen = Boolean(
-      winterEvent.enabled &&
-      winterEvent.starts &&
-      winterEvent.ends &&
-      now >= startsMs &&
-      now < endsMs,
-    );
-
-    if (!isOpen) {
-      return NextResponse.json(
-        { error: "The Winter Solstice event window is not currently open for claims." },
-        { status: 409, headers: NO_STORE_HEADERS },
-      );
-    }
-
-    const { data: profileRow } = await db
-      .from("profiles")
-      .select("is_banned")
-      .eq("user_id", auth.userId)
-      .maybeSingle();
-
-    if (!auth.verified || !profileRow || profileRow.is_banned) {
-      return NextResponse.json(
-        { error: "Account ineligible" },
+        { error: "Verify your account first." },
         { status: 403, headers: NO_STORE_HEADERS },
       );
-    }
-
-    const missionSlug = parsed.data.missionSlug;
-
-    const { data: existingClaim } = await db
-      .from("christmas_event_claims")
-      .select("claimed_at")
-      .eq("user_id", auth.userId)
-      .eq("event_id", "winter")
-      .eq("mission_slug", missionSlug)
-      .maybeSingle();
-
-    if (existingClaim?.claimed_at) {
-      return NextResponse.json(
-        { ok: true, alreadyClaimed: true, claimedAt: existingClaim.claimed_at },
-        { headers: NO_STORE_HEADERS },
-      );
-    }
-
-    // Admin access lights the tree without inserting artificial claims.
-    const [progress, claims, account] = await Promise.all([
-      computeVerifiedWinterProgress(auth.userId),
-      db
-        .from("christmas_event_claims")
-        .select("mission_slug,claimed_at")
-        .eq("user_id", auth.userId)
-        .eq("event_id", "winter"),
-      db
-        .from("prestige_accounts")
-        .select("confirmed,excluded")
-        .eq("user_id", auth.userId)
-        .maybeSingle(),
-    ]);
-    const claimed = new Map<string, string>(
-      (claims.data ?? []).map((r: any) => [r.mission_slug, r.claimed_at]),
-    );
-    const evaluated = buildMissionsList(progress, claimed).find((m) => m.slug === missionSlug);
-    if (!account.data?.confirmed || account.data.excluded || !evaluated?.eligible) {
-      return NextResponse.json(
-        { error: evaluated?.description || "Complete the mission first." },
-        { status: 403, headers: NO_STORE_HEADERS },
-      );
-    }
-
-    const claimedIso = new Date().toISOString();
-    const { data: inserted, error: insErr } = await db
-      .from("christmas_event_claims")
-      .upsert(
-        {
-          user_id: auth.userId,
-          event_id: "winter",
-          mission_slug: missionSlug,
-          claimed_at: claimedIso,
-        },
-        { onConflict: "user_id,event_id,mission_slug", ignoreDuplicates: true },
-      )
-      .select("claimed_at");
-
-    if (insErr) {
-      console.error("[POST /api/christmas/event] upsert error:", insErr.message);
-      return NextResponse.json(
-        { error: "Could not save reward claim. Please try again." },
-        { status: 500, headers: NO_STORE_HEADERS },
-      );
-    }
-
-    const { data: earned } = await db.rpc("prestige_award", { uid: auth.userId });
+    const { data, error } = await db.rpc("claim_ornament", {
+      uid: auth.userId,
+      mission: parsed.data.missionSlug,
+    });
+    if (error) throw Error("Claim unavailable");
     return NextResponse.json(
-      {
-        ok: true,
-        alreadyClaimed: !inserted?.length,
-        earned: earned ?? [],
-        claimedAt: inserted?.[0]?.claimed_at,
-      },
-      { headers: NO_STORE_HEADERS },
+      data ?? { error: "Check the event window and mission requirements." },
+      { status: data ? 200 : 403, headers: NO_STORE_HEADERS },
     );
   } catch (err) {
     console.error("[POST /api/christmas/event] unexpected error:", err);

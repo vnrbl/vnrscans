@@ -52,15 +52,33 @@ export function useChapterProof(
           body: JSON.stringify({ chapter, step: stage, page_key: currentPage.current ?? null }),
         });
         if (!res.ok) return;
-        const { state, earned, qi } = (await res.json()) as { state: string; earned?: string[]; qi?: number };
+        const { state, earned, qi } = (await res.json()) as {
+          state: string;
+          earned?: string[];
+          qi?: number;
+        };
         if (abort.signal.aborted) return;
         if (qi) toast.success("Chapter verified · +" + qi + " Qi");
         if (state === "recorded") {
-          for (const key of ["cultivation", "profile", "user-stats", "xp-history", "christmas-event-hub", "collection-preview"]) {
-            void cache.invalidateQueries({queryKey:[key]});
+          for (const key of [
+            "cultivation",
+            "profile",
+            "profile-statistics",
+            "public-profile-stats-v2",
+            "user-stats",
+            "xp-history",
+            "christmas-event-hub",
+            "collection-preview",
+            "prestige-boards",
+            "outfit",
+            "public-cosmetics",
+            "cosmetics",
+          ]) {
+            void cache.invalidateQueries({ queryKey: [key] });
           }
         }
-        if (earned?.length) window.dispatchEvent(new CustomEvent("cosmetics-earned", { detail: earned }));
+        if (earned?.length)
+          window.dispatchEvent(new CustomEvent("cosmetics-earned", { detail: earned }));
         if (state === "recorded" || state === "ineligible" || state === "unavailable")
           stage = "recorded";
         else if (state === "open") stage = "middle";
@@ -72,7 +90,7 @@ export function useChapterProof(
         busy = false;
       }
     }
-    for (const key of ["wheel", "touchmove", "pointerup", "keydown"])
+    for (const key of ["wheel", "touchmove", "pointerup", "keydown", "keyup", "touchend"])
       window.addEventListener(key, checkpoint, { passive: true, signal: abort.signal });
     return () => abort.abort();
   }, [user, chapter, cache]);

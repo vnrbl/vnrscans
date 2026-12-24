@@ -49,7 +49,7 @@ interface WinterCollectionSummary {
   rules: { eventChapters?: number; eventDays?: number } | null;
   pieceCount: number;
   owned: boolean;
-  isAdminUnlocked: boolean;
+
 }
 
 interface WinterLeaderRow {
@@ -77,7 +77,7 @@ interface WinterEventResponse {
     ends: string | null;
   };
   authenticated: boolean;
-  isAdmin?: boolean;
+
   viewerDisplayName: string | null;
   progress: {
     winterChapters: number;
@@ -342,7 +342,7 @@ export function WinterEventClient() {
       return {
         state: "paused" as const,
         remainingMs: 0,
-        localEndLabel: fmt.format(new Date(endsMs)),
+        localEndLabel: fmt.format(new Date(endsMs))+" · "+new Date(endsMs).toUTCString(),
       };
     }
     if (syncedNow < startsMs) {
@@ -356,25 +356,22 @@ export function WinterEventClient() {
       return {
         state: "ended" as const,
         remainingMs: 0,
-        localEndLabel: fmt.format(new Date(endsMs)),
+        localEndLabel: fmt.format(new Date(endsMs))+" · "+new Date(endsMs).toUTCString(),
       };
     }
     return {
       state: "active" as const,
       remainingMs: endsMs - syncedNow,
-      localEndLabel: fmt.format(new Date(endsMs)),
+      localEndLabel: fmt.format(new Date(endsMs))+" · "+new Date(endsMs).toUTCString(),
     };
   }, [data?.event, syncedNow]);
 
   const countdown = formatRemaining(eventTiming.remainingMs);
 
   const newYearTiming = useMemo(() => {
-    // Midnight Jan 1, 2027 in reader's local timezone (plus DB new_year window end)
-    const localNewYearMidnight = new Date(2027, 0, 1, 0, 0, 0, 0).getTime();
-    const dbEndMs = data?.newYearEvent?.ends
-      ? Date.parse(data.newYearEvent.ends)
-      : Date.parse("2027-01-21T23:59:59Z");
-
+    const ev=data?.newYearEvent;
+    if(!ev?.enabled||!ev.starts||!ev.ends)return {phase:"closed",remainingMs:0,label:"Unscheduled"};
+    const starts=Date.parse(ev.starts),dbEndMs=Date.parse(ev.ends);
     const fmt = new Intl.DateTimeFormat(undefined, {
       month: "short",
       day: "numeric",
@@ -384,17 +381,17 @@ export function WinterEventClient() {
       timeZoneName: "short",
     });
 
-    if (syncedNow < localNewYearMidnight) {
+    if (syncedNow < starts) {
       return {
         phase: "countdown" as const,
-        remainingMs: localNewYearMidnight - syncedNow,
-        label: fmt.format(new Date(localNewYearMidnight)),
+        remainingMs: starts - syncedNow,
+        label: fmt.format(new Date(starts))+" · "+new Date(starts).toUTCString(),
       };
     }
     return {
-      phase: "live" as const,
+      phase: syncedNow<dbEndMs?"live":"closed",
       remainingMs: Math.max(0, dbEndMs - syncedNow),
-      label: fmt.format(new Date(dbEndMs)),
+      label: fmt.format(new Date(dbEndMs))+" · "+new Date(dbEndMs).toUTCString(),
     };
   }, [data?.newYearEvent, syncedNow]);
 
@@ -404,10 +401,10 @@ export function WinterEventClient() {
   const claimedSlugs = useMemo(() => {
     const s = new Set<string>();
     for (const m of data?.missions ?? []) {
-      if (data?.isAdmin || m.claimedAt) s.add(m.slug);
+      if (m.claimedAt) s.add(m.slug);
     }
     return s;
-  }, [data?.missions, data?.isAdmin]);
+  }, [data?.missions]);
 
   const activeCollection =
     data?.collections.find((c) => c.edition === selectedEdition) ??
@@ -419,7 +416,7 @@ export function WinterEventClient() {
       rules: { eventChapters: 50, eventDays: 7 },
       pieceCount: 8,
       owned: false,
-      isAdminUnlocked: false,
+
     };
 
   const claimMission = async (slug: WinterMissionSlug, triggerEl: HTMLElement) => {
@@ -428,10 +425,6 @@ export function WinterEventClient() {
       return;
     }
     const mission = data?.missions.find(m => m.slug === slug);
-    if (data?.isAdmin && mission) {
-      setPopup({title: mission.ornamentName, text: "Administrator access · All six ornaments are lit."});
-      return;
-    }
     if (!mission?.eligible && !mission?.claimedAt) {
       setPopup({title: mission?.ornamentName ?? "Winter gift", locked: true, text: mission?.description ?? "Complete the required reading first."});
       return;
@@ -553,14 +546,14 @@ export function WinterEventClient() {
 
   function inspectPiece(slot: string, label: string, c = activeCollection) {
     const progress = data?.progress;
-    const available = c.questActive && eventTiming.state === "active";
+    const available = c.questActive && (c.season==="new_year"?newYearTiming.phase==="live":eventTiming.state==="active");
     setPopup({
       title: c.name+" "+label, locked: !c.owned, edition: c.edition,
       image: "/cosmetics/svg/p-"+c.edition+"-"+slot+".svg",
       text: c.owned ? "You own this piece. Choose it in Profile Studio." :
         !available ? "Preview only. This quest is currently closed." :
         "Complete "+c.rules?.eventChapters+" new verified chapters across "+c.rules?.eventDays+
-        " UTC days during the event. "+(progress ? "Your progress is "+progress.winterChapters+" chapters and "+progress.winterDays+" days." : "Sign in to track progress."),
+        " UTC days during the event. "+(c.season==="new_year"?"Check your New Year progress in Collections.":progress ? "Your progress is "+progress.winterChapters+" chapters and "+progress.winterDays+" days." : "Sign in to track progress."),
     });
   }
 
@@ -793,7 +786,7 @@ export function WinterEventClient() {
               <span>
                 {newYearTiming.phase === "countdown"
                   ? "Upcoming Drop · New Year 2027 Preview"
-                  : "New Year 2027 Celebration Live"}
+                  : newYearTiming.phase==="live"?"New Year 2027 Celebration Live":"New Year · Closed"}
               </span>
             </div>
 
@@ -807,7 +800,7 @@ export function WinterEventClient() {
             <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed max-w-xl">
               Preview the upcoming 8-piece{" "}
               <strong className="text-foreground font-semibold">First Dawn 2027</strong>{" "}
-              astronomical clockwork &amp; champagne-gold fireworks set arriving at midnight on January 1, 2027.
+              astronomical clockwork &amp; champagne-gold fireworks set.
             </p>
 
             <div className="flex flex-wrap items-center gap-2.5 pt-1">
@@ -839,8 +832,8 @@ export function WinterEventClient() {
 
             <p className="text-xs text-[var(--muted-foreground)]">
               {newYearTiming.phase === "countdown"
-                ? "Midnight drop: "
-                : "New Year window closes: "}
+                ? "Opens · "
+                : "Window end · "}
               <span className="font-medium text-foreground">{newYearTiming.label}</span>
               {firstDawnCollection?.rules
                 ? ` · Goal: ${firstDawnCollection.rules.eventChapters ?? 50} chapters across ${firstDawnCollection.rules.eventDays ?? 7} days`
@@ -957,7 +950,7 @@ export function WinterEventClient() {
                     <div className="flex items-center justify-between text-[11px] font-mono text-[var(--muted-foreground)] mb-1">
                       <span>Progress</span>
                       <span className="tabular-nums text-foreground">
-                        {data?.isAdmin ? "Administrator access" : m.current+" / "+m.target}
+                        {m.current+" / "+m.target}
                       </span>
                     </div>
                     <div
@@ -1121,7 +1114,7 @@ export function WinterEventClient() {
                 {activeCollection.owned ? (
                   <>
                     <Sparkles className="h-3.5 w-3.5" />
-                    {activeCollection.isAdminUnlocked ? "Admin Unlocked" : "Owned"}
+                    {"Owned"}
                   </>
                 ) : (
                   <>

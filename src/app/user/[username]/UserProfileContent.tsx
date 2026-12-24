@@ -182,7 +182,7 @@ export default function UserProfileContent({ username }: { username: string }) {
   }, [username]);
 
   const profileQ = useQuery({
-    queryKey: ["public-profile-v2", decodedLookup.toLowerCase()],
+    queryKey: ["public-profile-v2", decodedLookup.toLowerCase(),user?.id],
     queryFn: async (): Promise<PublicProfileRow | null> => {
       if (!isSupabaseConfigured() || !decodedLookup) return null;
       const cols =
@@ -191,7 +191,7 @@ export default function UserProfileContent({ username }: { username: string }) {
       const byUsername = await supabase
         .from("profiles")
         .select(cols)
-        .ilike("username", decodedLookup)
+        .ilike("username", decodedLookup.replace(/[\\%_]/g,c=>"\\"+c))
         .maybeSingle();
 
       if (byUsername.data) return byUsername.data as unknown as PublicProfileRow;
@@ -199,7 +199,7 @@ export default function UserProfileContent({ username }: { username: string }) {
       const byDisplay = await supabase
         .from("profiles")
         .select(cols)
-        .ilike("display_name", decodedLookup)
+        .ilike("display_name", decodedLookup.replace(/[\\%_]/g,c=>"\\"+c))
         .maybeSingle();
 
       return (byDisplay.data as unknown as PublicProfileRow) ?? null;
@@ -265,7 +265,7 @@ export default function UserProfileContent({ username }: { username: string }) {
   });
 
   const cosmeticsQ = useQuery({
-    queryKey: ["public-cosmetics", profile?.user_id],
+    queryKey: ["public-cosmetics", profile?.user_id,user?.id],
     queryFn: async (): Promise<{
       equipped: EquippedCosmeticsState | null; vipTier?:string|null;
       roles: string[];
@@ -274,23 +274,34 @@ export default function UserProfileContent({ username }: { username: string }) {
       earned?: number;
     }> => {
       if (!profile?.user_id) return { equipped: null, roles: [] };
-      const res = await fetch(`/api/cosmetics/public/${profile.user_id}`);
+      if(isOwnProfile){
+        const {data:{session}}=await supabase.auth.getSession();
+        if(session?.user.id===profile.user_id){
+          const init={headers:{Authorization:"Bearer "+session.access_token},cache:"no-store" as const};
+          const [mine,path]=await Promise.all([fetch("/api/cosmetics/me",init),fetch("/api/cosmetics/path",init)]);
+          if(mine.ok){
+            const state=await mine.json() as import("@/lib/cosmetics/server").FullUserCosmeticsPayload;
+            return {path:path.ok?await path.json() as RankSummary:undefined,stats:state.stats,earned:state.stats.eligibleAwards,vipTier:state.vip.tier,equipped:state.equipped,roles:state.roles};
+          }
+        }
+      }
+      const res = await fetch(`/api/cosmetics/public/${profile.user_id}`,{cache:"no-store"});
       if (!res.ok) return { equipped: null, roles: [] };
       const json = (await res.json()) as {
         equipped?: EquippedCosmeticsState;vipTier?:string|null;
         roles?: string[];
         path?: RankSummary;
         stats?: { uniqueChapters: number; distinctActiveDays: number };
-        achievements?: unknown[];
+        eligibleAwards?:number;
       };
-      return { path:json.path, stats: json.stats, earned: json.achievements?.length, vipTier:json.vipTier,equipped: json.equipped ?? null, roles: json.roles ?? [] };
+      return { path:json.path, stats: json.stats, earned: json.eligibleAwards, vipTier:json.vipTier,equipped: json.equipped ?? null, roles: json.roles ?? [] };
     },
     enabled: Boolean(profile?.user_id && !isPrivate),
-    staleTime: 60_000,
+    staleTime: 15000,refetchInterval:60000,
   });
 
   const statsQ = useQuery({
-    queryKey: ["public-profile-stats-v2", profile?.user_id],
+    queryKey: ["public-profile-stats-v2",profile?.user_id,user?.id],
     queryFn: async () => {
       if (!profile?.user_id) return null;
       const { data } = await supabase.rpc("get_public_profile_stats", {
@@ -308,7 +319,7 @@ export default function UserProfileContent({ username }: { username: string }) {
   });
 
   const libraryQ = useQuery({
-    queryKey: ["public-profile-library-v2", profile?.user_id],
+    queryKey: ["public-profile-library-v2", profile?.user_id,user?.id],
     queryFn: async (): Promise<PublicLibraryEntry[]> => {
       if (!profile?.user_id) return [];
       const rpcRes = await supabase.rpc("get_public_library_items", {
@@ -559,7 +570,7 @@ export default function UserProfileContent({ username }: { username: string }) {
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div className="flex flex-col sm:flex-row sm:items-end gap-7 min-w-0 max-w-full">
               <div className="relative w-fit shrink-0">
-                <AvatarWithDecoration
+                <AvatarWithDecoration labels={cosmeticsQ.data?.equipped?.rankLabels}
                   decorationId={cosmeticsQ.data?.equipped?.avatarDecorationId}
                   size={104}
                 >
@@ -613,7 +624,7 @@ export default function UserProfileContent({ username }: { username: string }) {
                   {canSeeStats && cosmeticsQ.data?.path && <RankBadge status={cosmeticsQ.data.path}/>}
                   <span>@{handle}</span>
                   {profile.pronouns && <span>• {profile.pronouns}</span>}
-                  {canSeeStats && !cosmeticsQ.data?.path && <span>• Lv. {profile.user_level ?? 1}</span>}
+
                   <span className="inline-flex items-center gap-1">
                     • <Calendar className="h-3 w-3" />
                     Joined {formatAppDate(profile.created_at)}
@@ -743,8 +754,8 @@ export default function UserProfileContent({ username }: { username: string }) {
                       color: "var(--accent-primary)",
                     },
                     {
-                      label: "Series Tracked",
-                      value: statsQ.data?.series_followed ?? "—",
+                      label: "Library series",
+                      value: canSeeLibrary ? statsQ.data?.series_followed ?? "—":"Hidden",
                       icon: Heart,
                       color: "var(--accent-secondary)",
                     },
@@ -755,7 +766,7 @@ export default function UserProfileContent({ username }: { username: string }) {
                       color: "var(--accent-highlight)",
                     },
                     {
-                      label: "Achievements",
+                      label: "Verified achievements",
                       value: canSeeBadges ? (cosmeticsQ.data?.earned ?? "—") : "Hidden",
                       icon: Trophy,
                       color: "var(--accent-primary)",
@@ -779,7 +790,7 @@ export default function UserProfileContent({ username }: { username: string }) {
                 </div>
               )}
 
-              {canSeeStats && <p className="text-xs text-muted-foreground">Verified chapters and days include only activity since tracking began.</p>}
+              {canSeeStats && <p className="text-xs text-muted-foreground">Only verified checkpoints count. Legacy reading history is unverified. Library series are titles you follow.</p>}
 
               {/* Top 5 Favorite Series Showcase */}
               {(favoritesQ.data?.length ?? 0) > 0 && (

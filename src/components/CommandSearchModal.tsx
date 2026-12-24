@@ -120,7 +120,7 @@ export function CommandSearchModal() {
         const usersReq = userQ
           ? supabase
               .from("profiles")
-              .select("user_id, username, display_name, avatar_url, user_level")
+              .select("user_id, username, display_name, avatar_url, user_level").eq("profile_visibility","public").eq("is_banned",false).eq("show_statistics",true)
               .or(`username.ilike.%${userQ}%,display_name.ilike.%${userQ}%`)
               .not("username", "is", null)
               .abortSignal(controller.signal)

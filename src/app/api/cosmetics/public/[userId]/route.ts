@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import {
-  COSMETIC_CATALOG,
+  COSMETIC_CATALOG,displayedLabels,
   DEFAULT_EQUIPPED_COSMETICS,
   normalizeVipTier,
 } from "@/lib/cosmetics/catalog";
@@ -41,7 +41,7 @@ export async function GET(_req: NextRequest, context: { params: Promise<{ userId
     );
   }
 
-  const visible = prof.show_statistics === true && prof.show_achievements === true;
+  const visible = prof.show_statistics === true;
   const [state,{data:path}] = await Promise.all([loadUserCosmeticsState(parsed.data),
     visible ? (supabaseAdmin.rpc as any)("cultivation_progress",{uid:userId}) : {data:null}]);
   const {
@@ -59,10 +59,10 @@ export async function GET(_req: NextRequest, context: { params: Promise<{ userId
   return NextResponse.json(
     {
       public: true,
-      path: path ? {season:path.season,admin:path.admin,tier:path.tier,level:path.level}:null,
+      path: path ? {season:path.season,admin:path.admin,tier:path.tier,level:path.level,qi:path.qi,seasonChapters:path.chapters,seasonDays:path.days}:null,
       equipped: {
         ...state.equipped,
-        rankLabels: visible ? state.equipped.rankLabels : undefined,
+        rankLabels: displayedLabels({...state.equipped,featuredBadgeIds:prof.show_achievements&&!state.equipped.hideOptionalBadges?state.equipped.featuredBadgeIds:[]}),
         featuredBadgeIds:
           prof.show_achievements !== true || state.equipped.hideOptionalBadges
             ? []
@@ -87,6 +87,8 @@ export async function GET(_req: NextRequest, context: { params: Promise<{ userId
               snapshotAt,
               dataAvailable,
             },
+      eligibleAwards:prof.show_achievements?state.stats.eligibleAwards:undefined,
+      achievementScore:prof.show_achievements?state.stats.achievementScore:undefined,
       achievements:
         prof.show_achievements !== true
           ? []

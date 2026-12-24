@@ -59,11 +59,12 @@ const cuts: Record<string, string> = {
   Tablet:
     "M0-42L29-25L19-8L40 2L17 25L0 43L-17 25L-40 2L-19-8L-29-25ZM0-28L-12-19L0-6L12-19ZM0 5L-7 17L0 26L7 17Z",
   Monogram: "M-44 34L-34-36L-21-29L0 5L21-29L34-36L44 34H23L19-4L0 26L-19-4L-23 34ZM-9-31L0-44L9-31L0-18Z",
-  Oath: "M0-43L24-28L38-1L26 2L21 21L0 42L-21 21L-26 2L-38-1L-24-28ZM-21-13L-7 15L0 25L7 15L21-13L0-2Z",
+  Doomsday:
+    "M0-45Q30-37 38-8L42 26Q24 37 16 41H-16Q-24 37-42 26L-38-8Q-30-37 0-45ZM0-31L-18-24L-23-7L-19 15L-11 30L0 34L11 30L19 15L23-7L18-24Z",
   Mantle:
-    "M0-44Q29-32 27-3L44 22L19 14L28 38L0 22L-28 38L-19 14L-44 22L-27-3Q-29-32 0-44ZM0-27Q-22-6 0 10Q22-6 0-27Z",
+    "M0-45Q31-35 36-5L45 30L23 39L0 32L-23 39L-45 30L-36-5Q-31-35 0-45ZM0-33Q-20-26-22-4L-16 14L0 20L16 14L22-4Q20-26 0-33Z",
   Bastion:
-    "M-40-38L-16-12L0-44L16-12L40-38L32 8L16 18L11 36L0 44L-11 36L-16 18L-32 8ZM-21-5L0 28L21-5L0 7Z",
+    "M0-46L10-24L24-38L22-12L42-24L35 14L20 38L0 45L-20 38L-35 14L-42-24L-22-12L-24-38L-10-24ZM0-27L-15-20L-18-4L-14 15L0 26L14 15L18-4L15-20Z",
   Snow: "M0-46L9-33L4-23V-11L16-17L21-30L38-24L35-9L21-9L9 0L21 9H35L38 24L21 30L16 17L4 11V23L9 33L0 46L-9 33L-4 23V11L-16 17L-21 30L-38 24L-35 9H-21L-9 0L-21-9H-35L-38-24L-21-30L-16-17L-4-11V-23L-9-33Z",
   Holly:
     "M0 36Q-4 14-25 24Q-18 5-42-4Q-19-8-32-35Q-9-16 0-44Q9-16 32-35Q19-8 42-4Q18 5 25 24Q4 14 0 36Z",
@@ -164,16 +165,45 @@ for (const [n, e] of editions.entries()) {
     const id = (slot: string) => "p-" + e.id + "-" + slot + (small ? "-compact" : "");
     const die = cuts[e.mark];
     if (!die) throw Error(e.name);
+    const doomArt =
+      e.mark === "Doomsday"
+        ? path("M0-45Q30-37 38-8L42 26Q24 37 16 41H-16Q-24 37-42 26L-38-8Q-30-37 0-45Z", "#093d24", "#d4af37", 1.8) +
+          path("M0-37Q24-30 28-5L26 27L0 37L-26 27L-28-5Q-24-30 0-37Z", "#050d09", "#158049", 1) +
+          path("M0-31L18-24L23-7L19 15L11 30L0 34L-11 30L-19 15L-23-7L-18-24Z", metal, ink, 1.8) +
+          fine(path("M-18-14L-4-7L0-9L4-7L18-14L15-22L0-28L-15-22ZM0-13V9M-18 4L-9 12M18 4L9 12", "none", ink, 1.2)) +
+          path("M-18-10L-4-5L-6 2L-19-2ZM18-10L4-5L6 2L19-2Z", "#06100b", ink, 0.9) +
+          path("M-16-8L-6-5L-7 0L-17-3ZM16-8L6-5L7 0L17-3Z", "#2ef284", "#d9ffe9", 0.5) +
+          path("M-9 14H9L7 26H-7Z", "#081017", e.metal, 0.9) +
+          fine(path("M-5 15V25M-2 15V25M1 15V25M4 15V25", "none", e.metal, 0.9)) +
+          '<circle cx="-23" cy="31" r="4.8" fill="#e5bc72" stroke="#101722" stroke-width="1"/><circle cx="23" cy="31" r="4.8" fill="#e5bc72" stroke="#101722" stroke-width="1"/>' +
+          path("M-18 32Q0 40 18 32", "none", "#e5bc72", 1.5)
+        : e.mark === "Mantle"
+          ? path("M0-45Q31-35 36-5L45 30L23 39L0 32L-23 39L-45 30L-36-5Q-31-35 0-45Z", "#0a4f2c", "#e5bc72", 1.8) +
+            path("M0-35Q20-27 22-4L16 14L0 20L-16 14L-22-4Q-20-27 0-35Z", "#050d09", "#18a85c", 1) +
+            path("M0-28L15-21L17-5L9 9L0 13L-9 9L-17-5L-15-21Z", metal, ink, 1.5) +
+            path("M-14-10L-4-6L-6-1L-15-4ZM14-10L4-6L6-1L15-4Z", "#2ef284", "#d9ffe9", 0.45) +
+            '<circle cx="-19" cy="21" r="7.5" fill="#e5bc72" stroke="#101722" stroke-width="1.2"/><circle cx="19" cy="21" r="7.5" fill="#e5bc72" stroke="#101722" stroke-width="1.2"/>' +
+            fine('<circle cx="-19" cy="21" r="4" fill="none" stroke="#fff5cc" stroke-width="0.9"/><circle cx="19" cy="21" r="4" fill="none" stroke="#fff5cc" stroke-width="0.9"/>') +
+            path("M-11 21Q0 30 11 21M-11 25Q0 35 11 25", "none", "#ffe59a", 1.4)
+          : e.mark === "Bastion"
+            ? path("M0-46L10-24L24-38L22-12L42-24L35 14L20 38L0 45L-20 38L-35 14L-42-24L-22-12L-24-38L-10-24Z", metal, ink, 2) +
+              path("M0-36L17-23L27 4L15 30L0 37L-15 30L-27 4L-17-23Z", "#083d23", "#2ef284", 1.3) +
+              path("M0-25L14-19L17-4L13 14L0 24L-13 14L-17-4L-14-19Z", metal, ink, 1.5) +
+              path("M-13-8L-4-4L-5 0L-14-3ZM13-8L4-4L5 0L14-3Z", "#38ff8e", "#e4ffef", 0.45) +
+              path("M-7 11H7L5 20H-5Z", "#081017", e.metal, 0.8) +
+              fine(path("M-3 12V19M0 12V19M3 12V19", "none", e.metal, 0.8))
+            : null;
     const face =
-      path(die, e.mark === "Holly" ? "#14694c" : metal, ink, 3) +
-      fine(at(0, 0, 0.79, path(die, e.mark === "Holly" ? "#126146" : jewel, e.metal, 1.5))) +
-      (e.mark === "Holly"
-        ? '<circle cx="-9" cy="11" r="10" fill="#d53647"/><circle cx="7" cy="19" r="9" fill="#a82036"/>'
-        : e.mark === "YuleCrown"
-          ? '<circle cx="0" cy="-6" r="6.5" fill="#a52639" stroke="#f7f0e2" stroke-width="0.9"/>'
-          : e.mark === "Monogram"
-            ? ""
-            : at(0, 0, 1.15, pin));
+      doomArt ??
+      (path(die, e.mark === "Holly" ? "#14694c" : metal, ink, 3) +
+        fine(at(0, 0, 0.79, path(die, e.mark === "Holly" ? "#126146" : jewel, e.metal, 1.5))) +
+        (e.mark === "Holly"
+          ? '<circle cx="-9" cy="11" r="10" fill="#d53647"/><circle cx="7" cy="19" r="9" fill="#a82036"/>'
+          : e.mark === "YuleCrown"
+            ? '<circle cx="0" cy="-6" r="6.5" fill="#a52639" stroke="#f7f0e2" stroke-width="0.9"/>'
+            : e.mark === "Monogram"
+              ? ""
+              : at(0, 0, 1.15, pin)));
     const feathers =
       path(wings[n % 8]) +
       fine(at(-3, 0, 0.79, path(wings[n % 8], jewel, e.metal, 0.6))) +
@@ -191,7 +221,7 @@ for (const [n, e] of editions.entries()) {
       Regalia: "M-5 4L-40-27L-47-29L-43-20L-9 9ZM-24-1L-34 10L-21 6L-14-11L-20-14Z",
       Tablet: "M-5 2L-22-15L-43-1L-28 12L-17 6L-29-4L-35-1L-28 4L-30 0L-23 4L-29 8L-38-1L-22-9Z",
       Monogram: "M-9 9L-31-19L-51-18L-29-9L-44-10L-23 1L-34 0ZM-8 3L-17-19L-24-16Z",
-      Oath: "M-4 5L-21-19L-39-23L-45-5L-29 7L-17 3L-29 0L-34-12L-25-8Z",
+      Doomsday: "M-5 4L-18-16L-36-22L-48-11L-39 5L-22 9L-14 3L-31-3L-37-13L-23-9Z",
       Mantle: "M-9 2Q-33-33-50-5L-37-6Q-41 7-54 13Q-28 14-25-6Q-22 3-9 2Z",
       Bastion: "M-5 9L-10-13L-21-2L-31-27L-35-11L-49-19L-40 4L-28 10L-32-14L-25 4Z",
       Snow: "M-9 2L-27-6L-29-20L-33-13L-32-8L-44-15L-48-13L-37-6L-47-4L-44 0L-31-3L-16 6Z",

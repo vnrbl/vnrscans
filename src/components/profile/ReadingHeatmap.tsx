@@ -3,7 +3,8 @@ import { supabase, isSupabaseConfigured } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
 import { Flame, BookOpen, Calendar as CalendarIcon } from "lucide-react";
 import { useState, useMemo } from "react";
-import { formatAppDate, parseUtcDate } from "@/lib/date";
+import {useAuth} from "@/hooks/useAuth";
+import { formatAppDate } from "@/lib/date";
 
 type DayData = {
   date: string;
@@ -11,19 +12,20 @@ type DayData = {
 };
 
 export function ReadingHeatmap() {
+  const {user}=useAuth();
   const [hoveredDay, setHoveredDay] = useState<DayData | null>(null);
   const [mousePosition, setMousePosition] = useState({ x: 0, y: 0 });
 
-  const toLocalYYYYMMDD = (d: Date) => {
-    const year = d.getFullYear();
-    const month = String(d.getMonth() + 1).padStart(2, "0");
-    const day = String(d.getDate()).padStart(2, "0");
+  const toUTCDate = (d: Date) => {
+    const year = d.getUTCFullYear();
+    const month = String(d.getUTCMonth() + 1).padStart(2, "0");
+    const day = String(d.getUTCDate()).padStart(2, "0");
     return `${year}-${month}-${day}`;
   };
 
   // Fetch reading history for last 365 days
   const heatmapData = useQuery({
-    queryKey: ["profile", "reading-heatmap"],
+    enabled:!!user,queryKey: ["profile", "reading-heatmap",user?.id],
     queryFn: async () => {
       if (!isSupabaseConfigured()) {
         // Deterministic demo reading history so the heatmap & streak cards look alive in Demo Mode
@@ -31,8 +33,8 @@ export function ReadingHeatmap() {
         const today = new Date();
         for (let i = 0; i < 365; i++) {
           const d = new Date(today);
-          d.setDate(d.getDate() - i);
-          const key = toLocalYYYYMMDD(d);
+          d.setUTCDate(d.getUTCDate() - i);
+          const key = toUTCDate(d);
           if (i < 7) {
             demoCounts[key] = [3, 5, 2, 7, 4, 6, 3][i];
           } else if ((i * 17 + 13) % 11 === 0) {
@@ -44,33 +46,11 @@ export function ReadingHeatmap() {
         return demoCounts;
       }
 
-      const { data: u } = await supabase.auth.getUser();
-      if (!u.user) return {};
-
-      // Fetch ALL reading history (paginated) so stats match the top cards accurately
-      let allItems: { updated_at: string }[] = [];
-      let from = 0;
-      const PAGE_SIZE = 1000;
-      while (true) {
-        const { data, error } = await supabase
-          .from("reading_history")
-          .select("updated_at")
-          .eq("user_id", u.user.id)
-          .range(from, from + PAGE_SIZE - 1);
-        if (error || !data || data.length === 0) break;
-        allItems.push(...data);
-        if (data.length < PAGE_SIZE) break;
-        from += PAGE_SIZE;
-      }
-
-      // Group by date
-      const dateCounts: Record<string, number> = {};
-      allItems.forEach((item) => {
-        const dateStr = toLocalYYYYMMDD(parseUtcDate(item.updated_at));
-        dateCounts[dateStr] = (dateCounts[dateStr] || 0) + 1;
-      });
-
-      return dateCounts;
+      const {data:auth}=await supabase.auth.getSession();
+      if(!user||auth.session?.user.id!==user.id)throw Error("Account changed");
+      const {data,error}=await (supabase.rpc as any)("my_verified_days");
+      if(error)throw Error("Reading calendar unavailable");
+      return data as Record<string,number>;
     },
   });
 
@@ -81,23 +61,23 @@ export function ReadingHeatmap() {
     
     // 365 days ago
     const startDate = new Date(today);
-    startDate.setDate(startDate.getDate() - 365);
+    startDate.setUTCDate(startDate.getUTCDate() - 364);
     
     // Shift startDate back to the previous Sunday (0 = Sunday)
-    const startDayOfWeek = startDate.getDay();
-    startDate.setDate(startDate.getDate() - startDayOfWeek);
+    const startDayOfWeek = startDate.getUTCDay();
+    startDate.setUTCDate(startDate.getUTCDate() - startDayOfWeek);
     
     // Align end date to the next Saturday to complete the last week (6 = Saturday)
     const endDate = new Date(today);
-    const endDayOfWeek = endDate.getDay();
-    endDate.setDate(endDate.getDate() + (6 - endDayOfWeek));
+    const endDayOfWeek = endDate.getUTCDay();
+    endDate.setUTCDate(endDate.getUTCDate() + (6 - endDayOfWeek));
     
     const curr = new Date(startDate);
     while (curr <= endDate) {
-      const dateStr = toLocalYYYYMMDD(curr);
+      const dateStr = toUTCDate(curr);
       const count = heatmapData.data?.[dateStr] || 0;
       days.push({ date: dateStr, count });
-      curr.setDate(curr.getDate() + 1);
+      curr.setUTCDate(curr.getUTCDate() + 1);
     }
     
     return days;
@@ -105,14 +85,14 @@ export function ReadingHeatmap() {
 
   const days = generateDays();
 
-  // Calculate stats — use all-time data from heatmapData for totals,
+  // Calculate stats — use UTC days from heatmapData for totals,
   // but the heatmap grid (days array) only covers the displayed calendar range
-  const allTimeTotalChapters = useMemo(() => {
+  const yearChapters = useMemo(() => {
     if (!heatmapData.data) return 0;
     return Object.values(heatmapData.data).reduce((sum, count) => sum + count, 0);
   }, [heatmapData.data]);
   const totalDays = days.filter((d) => d.count > 0).length;
-  const totalChapters = allTimeTotalChapters;
+  const totalChapters = yearChapters;
   const maxStreak = calculateMaxStreak(days);
   const currentStreak = calculateCurrentStreak(days);
 
@@ -134,7 +114,7 @@ export function ReadingHeatmap() {
 
   function calculateCurrentStreak(days: DayData[]): number {
     // Find today's index — don't count future padding days
-    const todayStr = toLocalYYYYMMDD(new Date());
+    const todayStr = toUTCDate(new Date());
     let startIdx = days.length - 1;
     for (let i = days.length - 1; i >= 0; i--) {
       if (days[i].date <= todayStr) {
@@ -169,7 +149,7 @@ export function ReadingHeatmap() {
   }
 
   const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-  const todayStr = toLocalYYYYMMDD(new Date());
+  const todayStr = toUTCDate(new Date());
 
   // For each week, determine if a month label should be displayed
   const renderedMonthLabels = useMemo(() => {
@@ -189,6 +169,8 @@ export function ReadingHeatmap() {
     return list;
   }, [weeks]);
 
+  if(heatmapData.isError)return <p>Verified calendar unavailable.</p>;
+  if(!heatmapData.data)return <p>Loading verified activity…</p>;
   return (
     <div className="w-full min-w-0 space-y-4">
       {/* Header */}
@@ -196,7 +178,7 @@ export function ReadingHeatmap() {
         <div>
           <h2 className="text-lg sm:text-xl font-bold text-white">Reading Activity</h2>
           <p className="text-xs sm:text-sm text-muted-foreground">
-            Your reading activity over the last year
+            Verified activity over the last 365 UTC days
           </p>
         </div>
       </div>

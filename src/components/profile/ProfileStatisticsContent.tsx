@@ -259,8 +259,8 @@ async function fetchProfileStatistics(userId: string): Promise<StatisticsPayload
     demo: false,
     library,
     kpis: [
-      { label: "Series Read", value: num(statsRow.series_read) },
-      { label: "Chapters Read", value: num(statsRow.chapters_read) },
+      { label: "Verified series", value: num(statsRow.series_read) },
+      { label: "Verified chapters", value: num(statsRow.chapters_read) },
       { label: "Library", value: num(statsRow.library_total) },
       { label: "Ratings Given", value: num(statsRow.ratings_given, ratings.length) },
       {
@@ -270,7 +270,7 @@ async function fetchProfileStatistics(userId: string): Promise<StatisticsPayload
       { label: "Comments Posted", value: num(statsRow.comments_posted) },
       { label: "Replies Received", value: num(statsRow.replies_received) },
       { label: "Moments Captured", value: num(statsRow.moments_captured) },
-      { label: "Days Active", value: num(statsRow.days_active) },
+      { label: "Verified UTC days", value: num(statsRow.days_active) },
     ],
   };
 }
@@ -325,7 +325,7 @@ export function ProfileStatisticsContent() {
       if (!user?.id) throw new Error("Unable to load your statistics");
       return fetchProfileStatistics(user.id);
     },
-    enabled: true,
+    enabled: !!user?.id,
     staleTime: 30_000,
     retry: false,
   });

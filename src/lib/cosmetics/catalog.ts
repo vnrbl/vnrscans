@@ -1248,16 +1248,10 @@ export function evaluateCosmeticEligibility(
   if (item.eligibilityType === "default") {
     return { eligible: true, reason: "default", source: "default" };
   }
-  if (ctx.isAdmin) {
-    return { eligible: true, reason: "owned_grant", source: "admin_grant" };
-  }
   if (ctx.revokedEntitlementIds?.has(item.id)) {
     return { eligible: false, reason: "locked", source: null };
   }
   if (item.edition) {
-    if (ctx.explicitEntitlementIds.has(item.id)) {
-      return { eligible: true, reason: "owned_grant", source: "admin_grant" };
-    }
     const allowed = !!ctx.prestigeIds?.has(item.id);
     return allowed
       ? {
@@ -1353,7 +1347,7 @@ export function sanitizeEquippedForEligibility(
 
   const featuredBadgeIds = (Array.isArray(equipped.featuredBadgeIds)?equipped.featuredBadgeIds:[]).slice(0, 6).filter((id) => {
     const item = COSMETIC_MAP.get(id);
-    if (!item) return Boolean(ctx.isAdmin) || ctx.unlockedAchievementSlugs.has(id);
+    if (!item) return ctx.unlockedAchievementSlugs.has(id);
     if (item.slot !== "achievement_badge") return false;
     const ok = evaluateCosmeticEligibility(item, ctx).eligible;
     if (!ok) strippedIds.push(id);
@@ -1381,3 +1375,10 @@ export const SLOT_FIELD = {
  avatar_decoration:"avatarDecorationId",profile_frame:"profileFrameId",nameplate:"nameplateId",
  name_style:"nameStyleId",tag:"tagId",title:"titleId",profile_effect:"profileEffectId"
 } as const
+
+/** Restrict provenance sent to other readers to pieces the wearer displays. */
+export function displayedLabels(outfit:EquippedCosmeticsState){
+ const ids=[outfit.avatarDecorationId,outfit.profileFrameId,outfit.nameplateId,outfit.nameStyleId,outfit.tagId,outfit.titleId,outfit.profileEffectId,...outfit.featuredBadgeIds];
+ const keys=new Set(ids.map(id=>id?COSMETIC_MAP.get(id):undefined).map(i=>String(i?.rank||i?.edition||"")));
+ return Object.fromEntries(Object.entries(outfit.rankLabels??{}).filter(([k])=>keys.has(k)));
+}

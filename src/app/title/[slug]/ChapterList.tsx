@@ -161,14 +161,14 @@ export const ChapterList = React.memo(function ChapterList({
   React.useEffect(() => {
     const syncLocalRead = () => {
       try {
-        const stored = localStorage.getItem(`mommyscans_read_chapters_${seriesId}`);
+        const stored = user ? null : localStorage.getItem(`mommyscans_read_chapters_${seriesId}`);
         if (stored) {
           const parsed = JSON.parse(stored);
           if (Array.isArray(parsed)) setLocalReadIds(new Set(parsed.map(String)));
         } else {
           setLocalReadIds(new Set());
         }
-        const lastRaw = localStorage.getItem(`vnr-last-read-${slug}`);
+        const lastRaw = localStorage.getItem(`vnr-last-read-${user?.id??"guest"}:${slug}`);
         if (lastRaw) {
           const last = JSON.parse(lastRaw);
           if (last?.chapter_number != null) setLocalLastReadNum(Number(last.chapter_number));
@@ -180,7 +180,7 @@ export const ChapterList = React.memo(function ChapterList({
     syncLocalRead();
     window.addEventListener("mommyscans-read-sync", syncLocalRead);
     return () => window.removeEventListener("mommyscans-read-sync", syncLocalRead);
-  }, [seriesId, slug]);
+  }, [seriesId, slug,user?.id]);
 
   const handleDeleteChapter = async (chapterId: string, chapterNumber: number) => {
     if (!window.confirm(`Are you sure you want to delete Chapter ${chapterNumber}? This action cannot be undone.`)) {

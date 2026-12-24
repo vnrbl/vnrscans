@@ -39,7 +39,7 @@ export function usePathStatus() {
   });
 }
 export function RankBadge({ status }: { status: RankSummary }) {
-  const realm = status.admin ? ancestor : realmAt(status.level);
+  const realm = realmAt(status.level);
   const rank = tiers[status.tier - 1];
   return (
     <Link
@@ -61,7 +61,7 @@ export function RankBadge({ status }: { status: RankSummary }) {
           S{status.season} · {rank ? rank.name + " · Tier " + status.tier : "Unranked"}
         </strong>
         <span className="text-xs">
-          {realm.name} · Lv. {status.admin ? "∞" : status.level}
+          {realm.name} · Lv. {status.level}{status.admin && " · Staff · "+ancestor.name}
         </span>
       </span>
     </Link>

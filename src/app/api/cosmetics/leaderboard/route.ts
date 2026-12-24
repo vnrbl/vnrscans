@@ -16,23 +16,29 @@ export async function GET(req: NextRequest) {
     season < 0 ||
     season > currentSeason() ||
     (season === 0 && params.get("season") !== "all") ||
-    (season > 0 && ["popular", "supporter"].includes(category)) ||
+    (season > 0 && ["popular", "supporter", "winter", "cultivation"].includes(category)) ||
     !Number.isSafeInteger(page) ||
     page < 0 ||
     page > 10000 ||
-    !["readers", "achievements", "completionists", "popular", "supporter"].includes(category)
+    ![
+      "readers",
+      "achievements",
+      "completionists",
+      "popular",
+      "supporter",
+      "winter",
+      "cultivation",
+    ].includes(category)
   )
     return new NextResponse(null, { status: 400 });
   const user = await authenticateBearerUser(req);
-  const { data, error } = await (supabaseAdmin.rpc as any)(
-    season ? "season_board" : "prestige_board",
-    {
-      ...(season ? { num: season } : {}),
-      category,
-      offset_rows: page * 25,
-      viewer: user?.userId ?? null,
-    },
-  );
+  const { data, error } = await (supabaseAdmin.rpc as any)("progression_board", {
+    num: season,
+    term: (params.get("q") || "").trim().slice(0, 64),
+    category,
+    offset_rows: page * 25,
+    viewer: user?.userId ?? null,
+  });
   return NextResponse.json(data, {
     status: error ? 503 : data ? 200 : 404,
     headers: NO_STORE_HEADERS,

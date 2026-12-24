@@ -1,3 +1,4 @@
+import {useAuth} from "@/hooks/useAuth";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, useEffect } from "react";
 import { toast } from "sonner";
@@ -16,6 +17,7 @@ import {
 import { Shield, Eye, EyeOff, Lock, Globe, Users } from "lucide-react";
 
 export function PrivacySettings() {
+  const {user}=useAuth();
   const qc = useQueryClient();
   
   const [profileVisibility, setProfileVisibility] = useState("public");
@@ -25,10 +27,10 @@ export function PrivacySettings() {
 
   // Fetch privacy settings
   const privacySettings = useQuery({
-    queryKey: ["privacy-settings"],
+    enabled:!!user,queryKey: ["privacy-settings",user?.id],
     queryFn: async () => {
       const { data: u } = await supabase.auth.getUser();
-      if (!u.user) throw new Error("Not authenticated");
+      if (!u.user || u.user.id!==user?.id) throw new Error("Not authenticated");
 
       const { data, error } = await supabase
         .from("profiles")
@@ -55,7 +57,7 @@ export function PrivacySettings() {
   const saveSettings = useMutation({
     mutationFn: async () => {
       const { data: u } = await supabase.auth.getUser();
-      if (!u.user) throw new Error("Not authenticated");
+      if (!u.user || u.user.id!==user?.id) throw new Error("Not authenticated");
 
       const nextSettings = {
         profile_visibility: profileVisibility,
@@ -79,7 +81,8 @@ export function PrivacySettings() {
       return data;
     },
     onSuccess: (data) => {
-      qc.setQueryData(["privacy-settings"], data);
+      qc.setQueryData(["privacy-settings",user?.id], data);
+      for(const key of ["public-profile-v2","public-profile-stats-v2","public-profile-library-v2","public-cosmetics","outfit","prestige-boards"]) void qc.invalidateQueries({queryKey:[key]});
       qc.invalidateQueries({ queryKey: ["privacy-settings"] });
       qc.invalidateQueries({ queryKey: ["profile"] });
       qc.invalidateQueries({ queryKey: ["public-profile"] });

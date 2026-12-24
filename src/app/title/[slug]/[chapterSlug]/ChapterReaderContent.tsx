@@ -556,10 +556,10 @@ export default function Reader({
     if (!chapterQ.data?.id) return;
     const chId = chapterQ.data.id;
 
-    if (activeChapterIdRef.current !== chId) {
-      activeChapterIdRef.current = chId;
+    if (activeChapterIdRef.current !== user?.id+":"+chId) {
+      activeChapterIdRef.current = user?.id+":"+chId;
 
-      const savedPos = getChapterReadingPosition(chId);
+      const savedPos = getChapterReadingPosition(chId,user?.id);
       const hasProgress =
         savedPos &&
         ((savedPos.pageIndex != null && savedPos.pageIndex > 0) ||
@@ -575,7 +575,7 @@ export default function Reader({
         }
       }
     }
-  }, [chapterQ.data?.id, chapterSlug]);
+  }, [chapterQ.data?.id, chapterSlug,user?.id]);
 
   useChapterProof(
     user?.id, chapterQ.data?.id, activePageIndex, pagesQ.data?.length ?? 0,
@@ -596,20 +596,20 @@ export default function Reader({
 
       if (progress >= 0) {
         const lastLocalProgress = parseInt(
-          localStorage.getItem(`chapter-progress-${ch.id}`) || "0",
+          localStorage.getItem(`chapter-progress-${user?.id??"guest"}:${ch.id}`) || "0",
           10
         );
         if (Math.abs(progress - lastLocalProgress) >= 3 || lastLocalProgress === 0) {
-          localStorage.setItem(`chapter-progress-${ch.id}`, progress.toString());
+          localStorage.setItem(`chapter-progress-${user?.id??"guest"}:${ch.id}`, progress.toString());
         }
       }
 
       // To be added under reading history, the chapter must be read at least 50%
       if (user && progress >= 50) {
-        const lastDbProgressStr = localStorage.getItem(`chapter-db-progress-${ch.id}`);
+        const lastDbProgressStr = localStorage.getItem(`chapter-db-progress-${user.id}:${ch.id}`);
         const lastDbProgress = lastDbProgressStr !== null ? parseInt(lastDbProgressStr, 10) : -1;
-        if (lastDbProgress === -1 || Math.abs(progress - lastDbProgress) >= 5 || (progress >= 95 && lastDbProgress < 95)) {
-          localStorage.setItem(`chapter-db-progress-${ch.id}`, progress.toString());
+        if (lastDbProgress === -1 || progress-lastDbProgress >= 5 || (progress >= 95 && lastDbProgress < 95)) {
+          localStorage.setItem(`chapter-db-progress-${user.id}:${ch.id}`, progress.toString());
           supabase
             .from("reading_history")
             .upsert(
@@ -622,7 +622,7 @@ export default function Reader({
               },
               { onConflict: "user_id,chapter_id" } as any,
             )
-            .then(() => {});
+            .then(({error}) => {if(error)localStorage.removeItem(`chapter-db-progress-${user.id}:${ch.id}`)});
         }
       }
     };
@@ -2945,7 +2945,7 @@ function ImageView({
         pageIndex: visibleIdx,
         scrollRatio,
         scrollTop,
-      });
+      },user?.id);
     };
 
     const onScroll = () => {
@@ -2969,14 +2969,14 @@ function ImageView({
         handleScroll();
       }
     };
-  }, [chapterId, seriesSlug, chapterNumber, currentChapterSlug, loading, pages?.length]);
+  }, [user?.id,chapterId, seriesSlug, chapterNumber, currentChapterSlug, loading, pages?.length]);
 
   // Restore exact left-off place for visited chapters OR start from top for new chapters
   useEffect(() => {
     if (!chapterId || loading || !pages?.length) return;
 
-    if (restoredChapterRef.current !== chapterId) {
-      restoredChapterRef.current = chapterId;
+    if (restoredChapterRef.current !== user?.id+":"+chapterId) {
+      restoredChapterRef.current = user?.id+":"+chapterId;
       isRestoringRef.current = true;
       restoreLockUntilRef.current = Date.now() + 1500;
 
@@ -2985,9 +2985,9 @@ function ImageView({
         window.history.scrollRestoration = "manual";
       }
 
-      const savedPos = getChapterReadingPosition(chapterId);
+      const savedPos = getChapterReadingPosition(chapterId,user?.id);
       const savedLocalProgress = parseInt(
-        localStorage.getItem(`chapter-progress-${chapterId}`) || "0",
+        localStorage.getItem(`chapter-progress-${user?.id??"guest"}:${chapterId}`) || "0",
         10
       );
 
@@ -3054,7 +3054,7 @@ function ImageView({
         clearTimeout(redirectTimer);
       };
     }
-  }, [chapterId, loading, pages, performScrollToTarget]);
+  }, [user?.id,chapterId, loading, pages, performScrollToTarget]);
 
   // Clean up old scroll positions (keep only last 10 chapters per user)
   useEffect(() => {
@@ -3673,7 +3673,7 @@ function NovelView({
         pageIndex: 0,
         scrollRatio,
         scrollTop,
-      });
+      },user?.id);
     };
 
     let scrollTimeout: NodeJS.Timeout;
@@ -3691,7 +3691,7 @@ function NovelView({
         handleScroll();
       }
     };
-  }, [chapterId, content, seriesSlug, chapterNumber, currentChapterSlug]);
+  }, [user?.id,chapterId, content, seriesSlug, chapterNumber, currentChapterSlug]);
 
   // Restore exact scroll position on visited chapters OR start from top on new chapters
   useEffect(() => {
@@ -3706,9 +3706,9 @@ function NovelView({
         window.history.scrollRestoration = "manual";
       }
 
-      const savedPos = getChapterReadingPosition(chapterId);
+      const savedPos = getChapterReadingPosition(chapterId,user?.id);
       const savedLocalProgress = parseInt(
-        localStorage.getItem(`chapter-progress-${chapterId}`) || "0",
+        localStorage.getItem(`chapter-progress-${user?.id??"guest"}:${chapterId}`) || "0",
         10
       );
 
@@ -3745,7 +3745,7 @@ function NovelView({
 
       return () => clearTimeout(redirectTimer);
     }
-  }, [chapterId, content, performNovelScrollToTarget]);
+  }, [user?.id,chapterId, content, performNovelScrollToTarget]);
 
   // Auto Scroll Engine
   useEffect(() => {

@@ -107,7 +107,7 @@ export default function Collections() {
               : (open ? "Ends in " : "Starts in ") +
                 Math.ceil(((open ? ends : starts) - now) / 60000).toLocaleString() +
                 " min · " +
-                new Date(open ? ends : starts).toLocaleString();
+                new Date(open ? ends : starts).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"long"})+" · "+new Date(open?ends:starts).toUTCString();
   async function checkout() {
     setBusy(true);
     try {
@@ -130,7 +130,7 @@ export default function Collections() {
       <h1>Collector’s gallery</h1>
       <nav aria-label="Collection">
         {[
-          ["sovereign", "Dark Sovereign"],
+          ["sovereign", "Dr. Doomsday"],
           ["winter", "Christmas"],
           ["new_year", "New Year 2027"],
           [null, "Paid VIP"],
@@ -209,7 +209,10 @@ export default function Collections() {
               alt=""
             />
           </button>
-          <small>{status}</small>
+          <small>
+            {e.event === "sovereign" ? "Avengers: Doomsday · " : ""}
+            {status}
+          </small>
           <h2>{e.name}</h2>
           <p>Eight matching pieces · {e.rarity.replace("_", " ")}</p>
           {(!state || !e.rule) && (

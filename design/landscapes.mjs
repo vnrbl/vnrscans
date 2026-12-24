@@ -3,10 +3,15 @@ const repeat = (n, fn) => Array.from({ length: n }, (_, i) => fn(i)).join("");
 for (const winter of [false, true]) {
   const background =
     '<defs><linearGradient id="air" x2="0" y2="1"><stop stop-color="' +
-    (winter ? "#11263f" : "#051419") +
+    (winter ? "#11263f" : "#040b08") +
+    '"/><stop offset="0.55" stop-color="' +
+    (winter ? "#1f3e5a" : "#092819") +
     '"/><stop offset="1" stop-color="' +
-    (winter ? "#efaf83" : "#42977c") +
-    '"/></linearGradient></defs><rect width="900" height="340" fill="url(#air)"/>';
+    (winter ? "#efaf83" : "#156e3f") +
+    '"/></linearGradient></defs><rect width="900" height="340" fill="url(#air)"/>' +
+    (winter
+      ? ""
+      : '<path d="M190 0L168 62L196 74L154 152L186 84L158 70ZM710 0L682 58L712 69L668 146L701 77L673 66Z" fill="#2ef284" opacity="0.45"/>');
   const stars = repeat(
     63,
     (i) =>

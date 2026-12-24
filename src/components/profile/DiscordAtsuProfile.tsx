@@ -89,6 +89,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { saveAdminProfile } from "@/lib/admin-profile-store";
 import { ProfileMomentsContent } from "@/components/moments/ProfileMomentsContent";
+import { useQueryClient } from "@tanstack/react-query";
 import { MyRank, usePathStatus } from "@/components/cosmetics/PathStatus";
 import { ProfileStudio } from "@/components/profile/ProfileStudio";
 
@@ -285,7 +286,11 @@ function SeriesTypeDonut() {
 
 export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: ProfileTab } = {}) {
   const { user, loading: authLoading } = useAuth();
-  const maxed = usePathStatus().data?.admin;
+  const profileCache=useQueryClient();
+  const refreshProfile=()=>{
+    for(const key of ["public-profile-v2","public-profile-stats-v2","public-cosmetics","public-profile-favs-v2","outfit","prestige-boards","user-stats","collection-preview"])void profileCache.invalidateQueries({queryKey:[key]});
+  };
+  const earnedPath = usePathStatus().data;
   const { isVip } = useVipAccess();
   const { settings, updateSettings } = useReaderSettings();
 
@@ -514,7 +519,7 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
         saveLocalProfilePrefs(next, user?.id);
       }
       // Mirror live Reader Profile into Admin Staff Profile cache
-      saveAdminProfile({
+      if(earnedPath?.admin)saveAdminProfile({
         staffAlias: data.display_name || data.username || "Reader",
         avatarUrl: data.avatar_url || "",
         staffBio: data.bio || "",
@@ -535,6 +540,7 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
         .update(patch as any)
         .eq("user_id", user.id);
       if (error) console.warn("[DiscordAtsuProfile] sync skipped:", error.message);
+      else refreshProfile();
     } catch { /* ignore */ }
   };
 
@@ -685,7 +691,7 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
       const next = { ...prefs, avatarUrl: url };
       setPrefs(next);
       saveLocalProfilePrefs(next, user?.id);
-      saveAdminProfile({ avatarUrl: url });
+      if(earnedPath?.admin)saveAdminProfile({ avatarUrl: url });
       void persistProfilePatch({ avatar_url: url });
       toast.success("Profile picture updated!");
     } catch (err: any) {
@@ -700,7 +706,7 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
     const next = { ...prefs, avatarUrl: "" };
     setPrefs(next);
     saveLocalProfilePrefs(next, user?.id);
-    saveAdminProfile({ avatarUrl: "" });
+    if(earnedPath?.admin)saveAdminProfile({ avatarUrl: "" });
     void persistProfilePatch({ avatar_url: null });
     toast.success("Profile picture removed");
   };
@@ -891,14 +897,15 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
         } as any)
         .eq("user_id", user.id);
       if (error) throw error;
-      saveAdminProfile({
+      refreshProfile();
+      if(earnedPath?.admin)saveAdminProfile({
         staffAlias: prefs.displayName.trim() || username,
         avatarUrl: prefs.avatarUrl || "",
         staffBio: prefs.bio.trim(),
         discordHandle: prefs.discordHandle.trim(),
         accentColor: prefs.accentHex || "#a855f7",
       });
-      toast.success("Profile saved and synced to your account & admin profile!");
+      toast.success("Profile saved.");
     } catch (err: any) {
       toast.error(err?.message || "Could not save profile changes");
     } finally {
@@ -1069,7 +1076,7 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
               <div className="flex flex-col sm:flex-row sm:items-end gap-5 sm:gap-8 min-w-0 max-w-full">
                 {/* Overlapping Avatar with Upload + Adjust Controls */}
                 <div className="relative group w-fit">
-                  <AvatarWithDecoration decorationId={outfit?.avatarDecorationId} size={104} className="account-face">
+                  <AvatarWithDecoration labels={outfit?.rankLabels} decorationId={outfit?.avatarDecorationId} size={104} className="account-face">
                   <div
                     className={`grid h-full w-full place-items-center overflow-hidden border-4 border-[var(--surface-1)] text-2xl sm:text-3xl font-black text-white ${
                       avatarShape === "circle" ? "rounded-full" : "rounded-2xl"
@@ -1187,7 +1194,7 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
         </ProfileFrameShell>
         <MyRank/>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          {([["Level",maxed?"∞":Math.min(reading?.level??1,100)],["Qi",maxed?"∞":reading?.xp],["Reading streak",reading?.streak],["Bookmarks",liveBookmarkCount]] as const).map(([label,value])=>
+          {([["Level",earnedPath?.level ?? "—"],["Qi",earnedPath?.qi ?? "—"],["Reading streak",reading?.streak],["Bookmarks",liveBookmarkCount]] as const).map(([label,value])=>
           <div key={label} className="rounded-xl bg-[var(--surface-1)] p-4 text-center">
           <strong className="block text-xl tabular-nums">{value??"—"}</strong><span className="text-xs text-muted-foreground">{label}</span></div>)}
         </div>

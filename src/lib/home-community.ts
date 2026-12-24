@@ -25,6 +25,7 @@ export async function fetchHomeCommunityData(): Promise<HomeCommunityData> {
       supabase
         .from("profiles")
         .select("user_id, username, display_name, avatar_url, user_level")
+        .eq("profile_visibility","public").eq("show_statistics",true).eq("is_banned",false)
         .order("user_level", { ascending: false, nullsFirst: false })
         .order("reading_streak", { ascending: false, nullsFirst: false })
         .order("created_at", { ascending: true })
@@ -54,7 +55,7 @@ export async function fetchHomeCommunityData(): Promise<HomeCommunityData> {
       const { data: authorRows } = await supabase
         .from("profiles")
         .select("user_id, username, display_name, avatar_url")
-        .in("user_id", uniqueUserIds);
+        .eq("profile_visibility","public").eq("is_banned",false).in("user_id", uniqueUserIds);
       for (const p of authorRows ?? []) {
         authorMap.set(p.user_id, {
           username: p.username ?? null,

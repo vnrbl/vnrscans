@@ -3,16 +3,18 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Check, LockKeyhole, ArrowRight } from "lucide-react";
-import { useQueryClient } from "@tanstack/react-query";
+import { Portrait } from "@/components/cosmetics/CosmeticArt";
+import { SeasonInsignia } from "@/components/cosmetics/SeasonInsignia";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
 import { usePathStatus, pathRequest } from "@/components/cosmetics/PathStatus";
 import { RewardDialog, SetReward } from "@/components/cosmetics/RewardDialog";
 import {
   ancestor,
-  tiers,
+  tiers as designs,
   realms,
   realmAt,
-  qiForLevel,
+  type Rules,
   qiSources,
   pathHint,
   type PathStep,
@@ -32,18 +34,40 @@ export default function Cultivation() {
     if (location.hash === "#guide") choose("guide");
   }, []);
   const [selected, select] = useState<PathStep>();
-  const [earned, setEarned] = useState<PathStep>();
+  const [earned, setEarned] = useState<PathStep & { earnedSeason: number }>();
   const [busy, setBusy] = useState(false);
   const [error, fail] = useState("");
   const tier = p?.tier ?? 0;
-  const active = admin ? ancestor : realmAt(p?.level ?? 1);
+  const guide = useQuery<Rules>({
+    queryKey: ["rules", season],
+    enabled: !p,
+    queryFn: async () => {
+      const r = await fetch("/api/cosmetics/rules");
+      if (!r.ok) throw Error();
+      return r.json();
+    },
+  });
+  const rules = p?.rules ?? guide.data;
+  if (!rules)
+    return (
+      <div className="dao" role="status">
+        {guide.isError ? "Requirements unavailable. Please retry." : "Loading requirements…"}
+      </div>
+    );
+  const tiers = designs.map((d) => ({ ...d, ...rules.tiers[d.id] }));
+  const active = realmAt(p?.level ?? 1);
   const next = tiers[tier];
-  const seen = (s: PathStep) => !!admin || !!p?.claimed.includes(s.id);
+  const seen = (s: PathStep) => (s.track === "ancestor" && !!admin) || !!p?.claimed.includes(s.id);
   function ready(s: PathStep) {
     if (!p || seen(s)) return false;
     if (s.track === "tier")
-      return s.step === tier + 1 && p.chapters >= s.chapters && p.days >= s.days;
-    return s.track === "realm" && p.level >= s.level;
+      return (
+        s.step === tier + 1 &&
+        p.chapters >= s.chapters &&
+        p.days >= s.days &&
+        p.series >= (s.series || 0)
+      );
+    return s.track === "realm" && p.level >= s.level && p.total.chapters >= p.rules.starterSet;
   }
   async function claim(s: PathStep) {
     if (!user || busy) return;
@@ -54,7 +78,7 @@ export default function Cultivation() {
       client.setQueryData(["cultivation", user.id, season], state);
       void client.invalidateQueries({ queryKey: ["public-cosmetics", user.id] });
       select(undefined);
-      setEarned(s);
+      setEarned({ ...s, earnedSeason: state.season });
     } catch (e) {
       fail(e instanceof Error ? e.message : "Please retry.");
       void query.refetch();
@@ -68,6 +92,7 @@ export default function Cultivation() {
     s.track === "tier" ? (
       <span>
         {Math.min(p?.chapters ?? 0, s.chapters)} / {s.chapters} chapters ·{" "}
+        {s.series ? (p?.series ?? 0) + " / " + s.series + " series · " : ""}
         {Math.min(p?.days ?? 0, s.days)} / {s.days} {s.days === 1 ? "day" : "days"}
       </span>
     ) : (
@@ -79,8 +104,12 @@ export default function Cultivation() {
             "–" +
             (s.level + 9) +
             " · " +
-            qiForLevel(s.level).toLocaleString("en-US") +
-            " Qi"}
+            rules.levels[s.level - 1].qi.toLocaleString("en-US") +
+            " Qi · " +
+            (s.level === 1 ? rules.starterSet : rules.levels[s.level - 1].chapters).toLocaleString(
+              "en-US",
+            ) +
+            " chapters for set"}
       </span>
     );
   return (
@@ -113,14 +142,12 @@ export default function Cultivation() {
             />
             <div>
               <small>
-                Season {season} ·{" "}
-                {admin ? "Maximum tier" : tier ? "Tier " + tier + " of 6" : "Unranked"}
+                Season {season} · {tier ? "Tier " + tier + " of 6" : "Unranked"}
               </small>
               <h2>{admin ? ancestor.name : (tiers[tier - 1]?.name ?? "New disciple")}</h2>
               {p ? (
                 <span>
-                  {admin ? "Tier 6 · Empyrean Dragon" : active.name} · Lv. {admin ? "∞" : p.level} ·{" "}
-                  {admin ? "∞" : p.qi.toLocaleString("en-US")} Qi
+                  {active.name} · Lv. {p.level} · {p.qi.toLocaleString("en-US")} Qi
                 </span>
               ) : (
                 <Link href="/auth">Sign in to track your progress →</Link>
@@ -158,14 +185,14 @@ export default function Cultivation() {
               Reopening a recorded chapter adds no new credit.
             </p>
             <p>
-              Three verified chapters earn Bronze Sparrow. Open Rank quests and press Claim to
-              advance. Equip all eight pieces or choose individual pieces in Profile Studio. Each
-              rank uses cumulative totals, including earlier quests.
+              {pathHint(tiers[0], rules)} Open Rank quests and press Claim to advance. Equip all
+              eight pieces or choose individual pieces in Profile Studio. Each rank uses cumulative
+              totals, including earlier quests.
             </p>
             <p>
               Season {season} runs {seasonDates(season)}. Ranks reset every 60 days. Days change at
               midnight UTC. Earned sets stay in your inventory. Top-three podium sets last only
-              while you hold the position.
+              while you hold the position and meet the podium minimums.
             </p>
             <Link href="/browse">Find a series →</Link>
           </div>
@@ -177,12 +204,31 @@ export default function Cultivation() {
               </p>
             ))}
             <p>
-              Each action pays once per chapter or series. Another translation of the same chapter gives no extra Qi. Only verified reading advances seasonal ranks.
+              Each action pays once per chapter or series. Another translation of the same chapter
+              gives no extra Qi. Only verified reading advances seasonal ranks.
             </p>
             <p>
-              Each realm spans 10 levels. Level N takes 4 × (N − 1)² total Qi. Level 2 takes 4 Qi,
-              level 11 takes 400 and level 100 takes 39,204.
+              Ratings and comments require verified reading in the series. Comments need at least 40
+              characters and original text. Removing the activity removes its Qi. Social Qi is
+              capped at {rules.socialDaily} per UTC day and {rules.socialMax} overall. It cannot
+              replace reading.
             </p>
+            <p>
+              Each realm spans ten levels. A long series has 20 or more episodes. Your starter
+              appearance is free. The first full set takes {rules.starterSet} verified chapters.
+              Higher milestones depend on future releases.
+            </p>
+            <details>
+              <summary>All 100 level requirements</summary>
+              {rules.levels.map((g) => (
+                <p key={g.level}>
+                  Lv. {g.level} · {g.chapters.toLocaleString()} chapters · {g.qi.toLocaleString()}{" "}
+                  Qi · {g.series} series · {g.finales} long finishes · {g.awards} awards ·{" "}
+                  {g.tenure} days
+                </p>
+              ))}
+            </details>
+            <p></p>
             <button onClick={() => choose("realms")}>View realm rewards →</button>
           </div>
         </section>
@@ -194,19 +240,23 @@ export default function Cultivation() {
               <p>
                 {tab === "tiers"
                   ? seasonDates(season) + " · Claim in order every 60 days"
-                  : admin
-                    ? "Boundless Qi · All realms unlocked"
-                    : p && p.level < 100
-                      ? qiForLevel(p.level + 1) -
-                        p.qi +
-                        " Qi to level " +
-                        (p.level + 1) +
-                        " · Ten levels per realm"
-                      : "Ten levels per realm · Permanent progression"}
+                  : p && p.level < 100
+                    ? "Next level · " +
+                      Math.max(0, rules.levels[p.level].chapters - p.total.chapters) +
+                      " more verified chapters · Check the Qi guide for all gates"
+                    : "Ten levels per realm · Permanent progression"}
               </p>
             </div>
             <Link href="/leaderboard">Leaderboard →</Link>
           </div>
+          {p && (
+            <p className="mb-4 text-sm">
+              {p.available} new chapters available · {p.total.chapters} verified lifetime ·{" "}
+              {p.total.diversity} series · {p.total.finales} long finishes · {p.total.awards}{" "}
+              achievements · {p.total.tenure} account days. Goals beyond the available catalog
+              require future releases.
+            </p>
+          )}
           {error && <p role="alert">{error}</p>}
           <div className="dao-grid">
             {(tab === "tiers" ? tiers : [...realms, ancestor]).map((s) => {
@@ -223,7 +273,10 @@ export default function Cultivation() {
                     aria-label={"Inspect " + s.name}
                     onClick={() => select(s)}
                   >
-                    <img alt="" src={art(s, "profile_frame-crest")} width="164" height="46" />
+                    <span className="dao-crest">
+                      <img alt="" src={art(s, "profile_frame-crest")} width="164" height="46" />
+                      {s.track === "tier" && <SeasonInsignia edition={s.id} label={"S" + season} />}
+                    </span>
                     <img alt="" src={art(s)} width="82" height="82" />
                   </button>
                   <small>
@@ -235,7 +288,7 @@ export default function Cultivation() {
                     · 8 pieces
                   </small>
                   <h3>{s.name}</h3>
-                  {admin ? <span>Maximum access</span> : progress(s)}
+                  {progress(s)}
                   {taken ? (
                     <Link href={"/profile?edition=" + s.id}>
                       <Check size={15} /> Equip in Studio
@@ -275,26 +328,49 @@ export default function Cultivation() {
             )
           }
         >
-          <img
-            className="mx-auto"
-            width="208"
-            src={art(selected, "profile_frame-crest")}
-            alt="Profile crest"
-          />
+          <span className="dao-crest mx-auto">
+            <img width="208" src={art(selected, "profile_frame-crest")} alt="Profile crest" />
+            {selected.track === "tier" && (
+              <SeasonInsignia edition={selected.id} label={"S" + season} />
+            )}
+          </span>
           <p>
             {seen(selected)
               ? "All eight pieces are available in your collection."
-              : pathHint(selected)}
+              : pathHint(selected, rules)}
           </p>
           {!seen(selected) && p && selected.track === "tier" && <p>{progress(selected)}</p>}
+          {selected.track === "tier" && (
+            <details className="dao-sizes">
+              <summary>Preview avatar sizes</summary>
+              <div>
+                {[32, 48, 96, 160].map((size) => (
+                  <figure key={size}>
+                    <Portrait
+                      labels={{ [selected.id]: "S" + season }}
+                      size={size}
+                      decorationId={"p-" + selected.id + "-avatar_decoration"}
+                      displayName={selected.name}
+                      staticOnly
+                    />
+                    <figcaption>{size} px</figcaption>
+                  </figure>
+                ))}
+              </div>
+            </details>
+          )}
           {error && <p role="alert">{error}</p>}
         </RewardDialog>
       )}
       {earned && (
-        <SetReward slugs={["quest-" + earned.id]} onClose={() => setEarned(undefined)}>
+        <SetReward
+          earnedSeason={earned.track === "tier" ? earned.earnedSeason : undefined}
+          slugs={["quest-" + earned.id]}
+          onClose={() => setEarned(undefined)}
+        >
           <p>
             {earned.track === "tier"
-              ? "Season " + season + " · Tier " + earned.step + " reached"
+              ? "Season " + earned.earnedSeason + " · Tier " + earned.step + " reached"
               : "Realm reward claimed"}
           </p>
         </SetReward>
