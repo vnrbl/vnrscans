@@ -869,8 +869,8 @@ function BrowsePageContent({ initialData }: { initialData?: BrowseInitialData })
         <div className="mb-6 sm:mb-8 pb-5 border-b border-white/[0.08] flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
           <div>
             <span className="editorial-eyebrow mb-2">01 / Catalog Directory</span>
-            <h1 className="text-2xl sm:text-3xl font-bold uppercase tracking-[0.04em] text-white">Browse Catalog</h1>
-            <p className="mt-1.5 text-xs text-neutral-400 font-light">Explore indexed series by genre, tags, status, and community ratings</p>
+            <h1 className="type-page-title text-foreground">Browse Catalog</h1>
+            <p className="type-body mt-1.5 text-[var(--text-secondary)]">Explore indexed series by genre, tags, status, and community ratings.</p>
           </div>
         </div>
 

@@ -63,13 +63,13 @@ export const SeriesCard = memo(function SeriesCard({ s, rank }: { s: Series; ran
         )}
 
         {rank !== undefined && (
-          <div className="theme-preserve-white absolute left-2 top-2 flex h-6 min-w-6 items-center justify-center rounded-md bg-black/80 px-1.5 text-[11px] font-mono font-semibold text-white tabular-nums">
+          <div className="theme-preserve-white absolute left-2 top-2 flex h-6 min-w-6 items-center justify-center rounded-md bg-black/80 px-1.5 text-xs font-mono font-semibold text-white tabular-nums">
             #{rank}
           </div>
         )}
 
         <div className={rank !== undefined ? "absolute right-2 top-2" : "absolute left-2 top-2"}>
-          <span className="xmas-card-badge theme-preserve-white inline-flex items-center gap-1 rounded bg-black/75 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white leading-none">
+          <span className="xmas-card-badge theme-preserve-white inline-flex items-center gap-1 rounded bg-black/78 px-2 py-0.5 text-xs font-semibold capitalize text-white leading-tight">
             <span aria-hidden="true" className="xmas-card-star hidden text-[#D9B674]">
               ✦
             </span>
@@ -78,22 +78,21 @@ export const SeriesCard = memo(function SeriesCard({ s, rank }: { s: Series; ran
         </div>
 
         {rating > 0 && (
-          <div className="theme-preserve-white absolute right-2 bottom-2 flex items-center gap-1 rounded bg-black/80 px-1.5 py-0.5 text-[11px] font-mono font-semibold text-white tabular-nums">
+          <div className="theme-preserve-white absolute right-2 bottom-2 flex items-center gap-1 rounded bg-black/82 px-1.5 py-0.5 text-xs font-mono font-semibold text-white tabular-nums">
             <Star className="h-3 w-3 fill-amber-400 text-amber-400" aria-hidden="true" />
             {rating.toFixed(1)}
           </div>
         )}
       </div>
 
-      <div className="p-2.5">
+      <div className="p-2.5 sm:p-3">
         <h3
           title={s.title}
-          className="line-clamp-2 text-[13px] font-semibold leading-snug text-foreground group-hover:text-[var(--accent-text)] transition-colors duration-150 min-h-[2.25rem]"
-          style={{ fontFamily: "var(--font-inter), Inter, sans-serif" }}
+          className="type-card-title line-clamp-2 text-foreground group-hover:text-[var(--accent-text)] transition-colors duration-150 min-h-[2.6rem]"
         >
           {s.title}
         </h3>
-        <div className="mt-1 flex items-center gap-1.5 text-[11px] text-[var(--muted-foreground)] tabular-nums">
+        <div className="type-meta mt-1 flex items-center gap-1.5 text-[var(--muted-foreground)] tabular-nums">
           {s.chapter_count !== undefined && s.chapter_count !== null && s.chapter_count > 0 ? (
             <span>
               {s.chapter_count} {s.chapter_count === 1 ? "Ch" : "Chs"}

@@ -134,29 +134,29 @@ function RankingsContent() {
               <Trophy className="h-6 w-6" />
             </div>
             <div>
-              <h1 className="text-3xl font-extrabold tracking-tight">Manga, Manhwa &amp; Manhua Rankings</h1>
-              <p className="mt-1 text-sm text-muted-foreground leading-relaxed">
-                Top rated manga, trending manhwa series, and the most popular manhwa on MommyScans — updated continuously
+              <h1 className="type-page-title">Manga, Manhwa &amp; Manhua Rankings</h1>
+              <p className="mt-1.5 type-body text-muted-foreground max-w-2xl">
+                Top rated manga, trending manhwa series, and the most popular manhwa on MommyScans — updated continuously.
               </p>
             </div>
           </div>
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-          <TabsList className="grid w-full grid-cols-2 lg:grid-cols-4 p-1 bg-secondary/30 border border-border/30 backdrop-blur-md rounded-xl">
-            <TabsTrigger value="top-rated" className="rounded-lg data-[state=active]:bg-primary/25 data-[state=active]:text-primary data-[state=active]:shadow-sm">
+          <TabsList className="grid w-full grid-cols-2 lg:grid-cols-4 p-1 bg-secondary/30 border border-border/30 backdrop-blur-md rounded-xl h-auto">
+            <TabsTrigger value="top-rated" className="rounded-lg py-2 type-control font-medium data-[state=active]:bg-primary/25 data-[state=active]:text-primary data-[state=active]:shadow-sm">
               <Star className="mr-2 h-4 w-4" />
               Top Rated
             </TabsTrigger>
-            <TabsTrigger value="trending" className="rounded-lg data-[state=active]:bg-primary/25 data-[state=active]:text-primary data-[state=active]:shadow-sm">
+            <TabsTrigger value="trending" className="rounded-lg py-2 type-control font-medium data-[state=active]:bg-primary/25 data-[state=active]:text-primary data-[state=active]:shadow-sm">
               <TrendingUp className="mr-2 h-4 w-4" />
               Trending
             </TabsTrigger>
-            <TabsTrigger value="most-viewed" className="rounded-lg data-[state=active]:bg-primary/25 data-[state=active]:text-primary data-[state=active]:shadow-sm">
+            <TabsTrigger value="most-viewed" className="rounded-lg py-2 type-control font-medium data-[state=active]:bg-primary/25 data-[state=active]:text-primary data-[state=active]:shadow-sm">
               <Eye className="mr-2 h-4 w-4" />
               Most Viewed
             </TabsTrigger>
-            <TabsTrigger value="most-followed" className="rounded-lg data-[state=active]:bg-primary/25 data-[state=active]:text-primary data-[state=active]:shadow-sm">
+            <TabsTrigger value="most-followed" className="rounded-lg py-2 type-control font-medium data-[state=active]:bg-primary/25 data-[state=active]:text-primary data-[state=active]:shadow-sm">
               <Heart className="mr-2 h-4 w-4" />
               Most Followed
             </TabsTrigger>
@@ -234,7 +234,7 @@ function RankingList({
           className="group flex items-center gap-4 rounded-xl border border-border/30 bg-card/35 p-4 transition-all duration-300 hover:bg-card/65 hover:shadow-lg hover:shadow-primary/5 hover:translate-x-1"
         >
           {/* Rank */}
-          <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-extrabold ${index < 3 ? rankBadges[index] : 'bg-secondary/40 text-muted-foreground border border-border/40'}`}>
+          <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full type-meta font-bold tabular-nums ${index < 3 ? rankBadges[index] : 'bg-secondary/40 text-muted-foreground border border-border/40'}`}>
             {index < 3 ? (
               <Trophy className="h-4.5 w-4.5" />
             ) : (
@@ -261,15 +261,15 @@ function RankingList({
 
           {/* Info */}
           <div className="min-w-0 flex-1">
-            <h3 className="truncate text-base font-bold group-hover:text-primary transition-colors">
+            <h3 className="truncate type-card-title font-semibold group-hover:text-primary transition-colors">
               {series.title}
             </h3>
-            <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-              <Badge variant="outline" className="text-3xs uppercase tracking-wider font-semibold border-border/50">
+            <div className="mt-1.5 flex flex-wrap items-center gap-2 text-muted-foreground">
+              <Badge variant="outline" className="type-meta capitalize font-semibold border-border/50">
                 {series.type}
               </Badge>
               {series.status && (
-                <Badge variant="secondary" className="text-3xs capitalize font-medium">
+                <Badge variant="secondary" className="type-meta capitalize font-medium">
                   {series.status}
                 </Badge>
               )}
@@ -277,33 +277,33 @@ function RankingList({
           </div>
 
           {/* Stats */}
-          <div className="hidden shrink-0 text-right sm:block pr-2">
+          <div className="hidden shrink-0 text-right sm:block pr-2 tabular-nums">
             {type === "rating" && series.rating_average && (
-              <div className="flex items-center gap-1 text-lg font-black text-primary">
+              <div className="flex items-center gap-1.5 type-stat font-bold text-primary tabular-nums">
                 <Star className="h-5 w-5 fill-primary text-primary" />
                 {Number(series.rating_average).toFixed(2)}
               </div>
             )}
             {type === "views" && (
-              <div className="flex items-center gap-1 text-sm font-semibold text-foreground">
+              <div className="flex items-center gap-1.5 type-subheading font-bold text-foreground tabular-nums">
                 <Eye className="h-4 w-4 text-accent" />
                 {Number(series.view_count || 0).toLocaleString()}
               </div>
             )}
             {type === "followers" && series.follower_count && (
-              <div className="flex items-center gap-1 text-sm font-semibold text-foreground">
+              <div className="flex items-center gap-1.5 type-subheading font-bold text-foreground tabular-nums">
                 <Heart className="h-4 w-4 text-rose-500 fill-rose-500/20" />
                 {Number(series.follower_count).toLocaleString()}
               </div>
             )}
             {type === "trending" && series.recentChapters && (
-              <div className="flex items-center gap-1 text-sm font-semibold text-primary">
+              <div className="flex items-center gap-1.5 type-subheading font-bold text-primary tabular-nums">
                 <TrendingUp className="h-4 w-4" />
                 {series.recentChapters} new
               </div>
             )}
             {series.rating_average && type !== "rating" && (
-              <div className="mt-1 flex items-center gap-1 justify-end text-xs text-muted-foreground font-medium">
+              <div className="mt-1 flex items-center gap-1 justify-end type-meta text-muted-foreground font-medium tabular-nums">
                 <Star className="h-3 w-3 fill-primary text-primary" />
                 {Number(series.rating_average).toFixed(1)}
               </div>

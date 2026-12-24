@@ -49,9 +49,9 @@ export function ChristmasSnowMountains({
       {/* Restrained festive greeting tucked quietly above the snow-draped rooftops */}
       <div className="relative z-10 flex justify-center pt-1 sm:pt-2 px-4">
         <span
-          className="inline-flex items-center gap-2 rounded-full px-3.5 py-1 text-[11px] tracking-wide"
+          className="inline-flex items-center gap-2 rounded-full px-3.5 py-1 type-meta font-semibold tracking-wide"
           style={{
-            fontFamily: "var(--font-novel-lora), Georgia, serif",
+            fontFamily: "var(--font-theme-display), Georgia, serif",
             color: isIvory ? "#103C2F" : "#F7F0E2",
             backgroundColor: isIvory
               ? "rgba(252, 248, 239, 0.86)"

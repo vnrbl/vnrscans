@@ -386,11 +386,11 @@ export default async function RootLandingPage() {
                 </span>
                 <span>Manhwa, Manga, Manhua &amp; Novels</span>
               </div>
-              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground leading-tight">
+              <h2 className="type-section text-foreground">
                 High-resolution chapters, curated themes &amp; a living reader archive
               </h2>
-              <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
-                Instant vertical &amp; paginated reading, cloud-synced bookmarks and progress, 18 WCAG-verified themes, and collectible profile decorations.
+              <p className="type-body text-[var(--text-secondary)]">
+                Instant vertical &amp; paginated reading, cloud-synced bookmarks and progress, 19 WCAG-verified themes, and collectible profile decorations.
               </p>
             </div>
 
@@ -398,7 +398,7 @@ export default async function RootLandingPage() {
               <Link
                 href="/home"
                 data-christmas-cta="true"
-                className="christmas-special-btn inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl bg-primary px-5 py-2 text-xs sm:text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-95"
+                className="christmas-special-btn type-control inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-primary px-5 py-2 font-semibold text-primary-foreground transition-opacity hover:opacity-95"
               >
                 <BookOpen className="h-4 w-4" />
                 <span>Open Reader Home</span>
@@ -406,20 +406,20 @@ export default async function RootLandingPage() {
               </Link>
               <Link
                 href="/browse"
-                className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-4 py-2 text-xs sm:text-sm font-semibold text-foreground hover:bg-[var(--surface-2)] transition-colors"
+                className="type-control inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-4 py-2 font-semibold text-foreground hover:bg-[var(--surface-2)] transition-colors"
               >
                 <span>Browse Catalog</span>
               </Link>
               <Link
                 href="/articles"
-                className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-4 py-2 text-xs sm:text-sm font-medium text-[var(--text-secondary)] hover:text-foreground hover:bg-[var(--surface-2)] transition-colors"
+                className="type-control inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-4 py-2 font-medium text-[var(--text-secondary)] hover:text-foreground hover:bg-[var(--surface-2)] transition-colors"
               >
                 <span>Editorial Guides</span>
               </Link>
             </div>
           </div>
 
-          {/* Real Database Counts (Zero Fabricated Numbers) */}
+          {/* Real Database Counts (Zero Fabricated Numbers, Aligned Tabular Numerals) */}
           <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             {[
               {
@@ -446,12 +446,12 @@ export default async function RootLandingPage() {
               <Link
                 key={metric.label}
                 href={metric.href}
-                className="rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-3.5 py-3 hover:bg-[var(--surface-2)] transition-colors"
+                className="rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-4 py-3.5 hover:bg-[var(--surface-2)] transition-colors"
               >
-                <dd className="font-mono text-xl sm:text-2xl font-bold tabular-nums text-foreground">
+                <dd className="type-stat text-foreground">
                   {metric.value}
                 </dd>
-                <dt className="text-[11px] text-[var(--muted-foreground)] mt-0.5">
+                <dt className="type-meta text-[var(--muted-foreground)] mt-1">
                   {metric.label}
                 </dt>
               </Link>
@@ -472,16 +472,16 @@ export default async function RootLandingPage() {
           <div className="container mx-auto max-w-6xl px-4 sm:px-6 lg:px-10 space-y-6">
             <div className="flex items-end justify-between gap-4">
               <div>
-                <h2 className="text-xl sm:text-2xl font-bold text-foreground">
+                <h2 className="type-section text-foreground">
                   Latest Chapter Releases
                 </h2>
-                <p className="text-xs sm:text-sm text-[var(--muted-foreground)] mt-0.5">
+                <p className="type-body text-[var(--muted-foreground)] mt-1">
                   Jump directly into the newest published chapters in the archive.
                 </p>
               </div>
               <Link
                 href="/home"
-                className="inline-flex items-center gap-1 text-xs sm:text-sm font-semibold text-[var(--accent-text)] hover:underline shrink-0"
+                className="type-control inline-flex items-center gap-1 font-semibold text-[var(--accent-text)] hover:underline shrink-0"
               >
                 <span>All Updates</span>
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -496,7 +496,7 @@ export default async function RootLandingPage() {
                   <Link
                     key={ch.id}
                     href={`/title/${s.slug}/${cleanSlug}`}
-                    className="series-christmas-card group flex items-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] p-2.5 hover:bg-[var(--surface-2)] transition-colors"
+                    className="series-christmas-card group flex items-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] p-3 hover:bg-[var(--surface-2)] transition-colors"
                   >
                     <div className="h-16 w-12 shrink-0 overflow-hidden rounded-lg bg-[var(--surface-2)]">
                       {s.cover_url ? (
@@ -513,13 +513,13 @@ export default async function RootLandingPage() {
                       ) : null}
                     </div>
                     <div className="min-w-0 flex-1 space-y-1">
-                      <p className="truncate text-xs font-semibold text-foreground group-hover:text-[var(--accent-text)] transition-colors">
+                      <p className="type-card-title truncate text-foreground group-hover:text-[var(--accent-text)] transition-colors">
                         {s.title}
                       </p>
-                      <div className="flex items-center gap-1.5 text-xs font-mono font-semibold text-[var(--text-secondary)]">
+                      <div className="type-chapter flex items-center gap-1.5 font-mono font-semibold text-[var(--text-secondary)] tabular-nums">
                         <span>Chapter {ch.chapter_number}</span>
                       </div>
-                      <div className="flex items-center gap-1 text-[11px] text-[var(--muted-foreground)]">
+                      <div className="type-meta flex items-center gap-1 text-[var(--muted-foreground)] tabular-nums">
                         <Clock className="h-3 w-3 shrink-0" />
                         <span className="truncate">{formatTimeAgo(ch.created_at)}</span>
                       </div>
@@ -544,23 +544,23 @@ export default async function RootLandingPage() {
           <div className="container mx-auto max-w-6xl px-4 sm:px-6 lg:px-10 space-y-6">
             <div className="flex items-end justify-between gap-4">
               <div>
-                <h2 className="text-xl sm:text-2xl font-bold text-foreground">
+                <h2 className="type-section text-foreground">
                   Popular in the Archive
                 </h2>
-                <p className="text-xs sm:text-sm text-[var(--muted-foreground)] mt-0.5">
+                <p className="type-body text-[var(--muted-foreground)] mt-1">
                   Most-read manhwa, manhua, and manga series synced live from our catalog.
                 </p>
               </div>
               <Link
                 href="/rankings"
-                className="inline-flex items-center gap-1 text-xs sm:text-sm font-semibold text-[var(--accent-text)] hover:underline shrink-0"
+                className="type-control inline-flex items-center gap-1 font-semibold text-[var(--accent-text)] hover:underline shrink-0"
               >
                 <span>View Rankings</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3.5">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
               {series.map((item) => {
                 const rating = item.rating_average ? Number(item.rating_average) : 0;
                 return (
@@ -582,21 +582,21 @@ export default async function RootLandingPage() {
                           className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
                         />
                       ) : null}
-                      <span className="absolute left-1.5 top-1.5 rounded bg-black/75 px-1.5 py-0.5 text-[9px] font-semibold uppercase text-white">
+                      <span className="absolute left-2 top-2 rounded bg-black/78 px-2 py-0.5 text-xs font-semibold capitalize text-white">
                         {item.type}
                       </span>
                       {rating > 0 && (
-                        <span className="absolute right-1.5 bottom-1.5 inline-flex items-center gap-0.5 rounded bg-black/80 px-1.5 py-0.5 text-[10px] font-mono font-semibold text-white">
-                          <Star className="h-2.5 w-2.5 fill-amber-400 text-amber-400" />
+                        <span className="absolute right-2 bottom-2 inline-flex items-center gap-1 rounded bg-black/82 px-2 py-0.5 text-xs font-mono font-semibold text-white tabular-nums">
+                          <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
                           {rating.toFixed(1)}
                         </span>
                       )}
                     </div>
-                    <div className="p-2.5">
-                      <h3 className="line-clamp-2 text-xs font-semibold leading-snug text-foreground group-hover:text-[var(--accent-text)] transition-colors min-h-[2rem]">
+                    <div className="p-3">
+                      <h3 className="type-card-title line-clamp-2 text-foreground group-hover:text-[var(--accent-text)] transition-colors min-h-[2.6rem]">
                         {item.title}
                       </h3>
-                      <p className="mt-1 text-[11px] font-mono text-[var(--muted-foreground)]">
+                      <p className="type-meta mt-1 font-mono text-[var(--muted-foreground)] tabular-nums">
                         {item.chapter_count ? `${item.chapter_count} Chs` : item.status}
                       </p>
                     </div>
@@ -615,10 +615,10 @@ export default async function RootLandingPage() {
       >
         <div className="container mx-auto max-w-6xl px-4 sm:px-6 lg:px-10 space-y-6">
           <div>
-            <h2 className="text-xl sm:text-2xl font-bold text-foreground">
+            <h2 className="type-section text-foreground">
               Built for Everyday Readers
             </h2>
-            <p className="text-xs sm:text-sm text-[var(--muted-foreground)] mt-0.5">
+            <p className="type-body text-[var(--muted-foreground)] mt-1">
               Every tool on {TEMPLATE_CONFIG.siteName} is synced to your account across desktop and mobile.
             </p>
           </div>
@@ -665,14 +665,14 @@ export default async function RootLandingPage() {
                     <div className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--surface-2)] text-[var(--accent-text)]">
                       <Icon className="h-4.5 w-4.5" />
                     </div>
-                    <h3 className="text-sm font-bold text-foreground">{feat.title}</h3>
-                    <p className="text-xs text-[var(--muted-foreground)] leading-relaxed">
+                    <h3 className="type-subheading text-foreground">{feat.title}</h3>
+                    <p className="text-sm text-[var(--muted-foreground)] leading-relaxed">
                       {feat.desc}
                     </p>
                   </div>
-                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--accent-text)] group-hover:underline">
+                  <span className="type-control inline-flex items-center gap-1 font-semibold text-[var(--accent-text)] group-hover:underline">
                     <span>{feat.cta}</span>
-                    <ArrowRight className="h-3 w-3" />
+                    <ArrowRight className="h-3.5 w-3.5" />
                   </span>
                 </Link>
               );
@@ -688,10 +688,10 @@ export default async function RootLandingPage() {
       >
         <div className="container mx-auto max-w-4xl px-4 sm:px-6">
           <div className="mb-10 text-center">
-            <h2 className="text-xl sm:text-2xl font-bold text-foreground">
+            <h2 className="type-section text-foreground">
               Frequently Asked Questions
             </h2>
-            <p className="mt-1.5 text-xs sm:text-sm text-[var(--muted-foreground)]">
+            <p className="type-body mt-1.5 text-[var(--muted-foreground)]">
               Common questions about reading, accounts, and creator policies on{" "}
               {TEMPLATE_CONFIG.siteName}.
             </p>

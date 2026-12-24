@@ -1147,17 +1147,17 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
 
                 <div className="pb-1 space-y-1 min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h1 className="max-w-full text-xl sm:text-2xl font-black text-foreground tracking-tight">
+                    <h1 className="max-w-full type-series-title text-foreground">
                       <IdentityName name={displayName} outfit={outfit}/>
                     </h1>
                     <CosmeticTagChip labels={outfit?.rankLabels} tagId={outfit?.tagId}/>
                     <CosmeticTitleLine labels={outfit?.rankLabels} titleId={outfit?.titleId}/>
                     {!outfit?.titleId&&<PresetTitle label={prefs.readerTitle}/>}
                   </div>
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground font-mono">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 type-meta text-muted-foreground font-mono">
                     <span>@{username}</span>
                     {prefs.pronouns && (
-                      <span className="rounded bg-[var(--surface-2)] px-1.5 py-0.5 text-[10px] text-foreground">
+                      <span className="rounded bg-[var(--surface-2)] px-1.5 py-0.5 type-meta text-foreground">
                         {prefs.pronouns}
                       </span>
                     )}
@@ -1184,7 +1184,7 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
             </div>
 
             {prefs.bio && (
-              <p className="text-sm text-neutral-300 max-w-2xl leading-relaxed">
+              <p className="type-body text-neutral-300 max-w-2xl">
                 {prefs.bio}
               </p>
             )}
@@ -1195,8 +1195,8 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
         <MyRank/>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {([["Level",earnedPath?.admin ? "∞" : (earnedPath?.level ?? "—")],["Qi",earnedPath?.admin ? "∞" : (earnedPath?.qi ?? "—")],["Reading streak",reading?.streak],["Bookmarks",liveBookmarkCount]] as const).map(([label,value])=>
-          <div key={label} className="rounded-xl bg-[var(--surface-1)] p-4 text-center">
-          <strong className="block text-xl tabular-nums">{value??"—"}</strong><span className="text-xs text-muted-foreground">{label}</span></div>)}
+          <div key={label} className="rounded-xl bg-[var(--surface-1)] p-4 text-center space-y-1">
+          <strong className="block type-stat font-bold tabular-nums">{value??"—"}</strong><span className="type-meta text-muted-foreground">{label}</span></div>)}
         </div>
         {/* Profile feature quick links: moments, statistics, my comments, integrations */}
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
@@ -1301,10 +1301,10 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
             <div className="editorial-card rounded-2xl border border-[var(--border-theme)] bg-[var(--surface-1)]/90 p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h2 className="text-sm font-bold text-foreground uppercase tracking-wider font-mono">
+                  <h2 className="type-section text-foreground">
                     Top Favorite Series
                   </h2>
-                  <p className="text-xs text-muted-foreground mt-0.5">
+                  <p className="type-meta text-muted-foreground mt-0.5">
                     Pinned up to 5 showcase titles on your public profile.
                   </p>
                 </div>
@@ -1312,7 +1312,7 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
                   <button
                     type="button"
                     onClick={() => setEditingFavorites((v) => !v)}
-                    className="rounded-full border border-[var(--border-theme)] bg-[var(--surface-2)] px-3 py-1 text-xs font-semibold text-foreground hover:text-primary transition-colors cursor-pointer"
+                    className="rounded-full border border-[var(--border-theme)] bg-[var(--surface-2)] px-3.5 py-1.5 type-control font-semibold text-foreground hover:text-primary transition-colors cursor-pointer"
                   >
                     {editingFavorites ? "Done Editing" : "Edit Favorites"}
                   </button>
@@ -1374,7 +1374,7 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
                         </span>
                       </div>
                     </div>
-                    <div className="truncate text-xs font-semibold text-foreground group-hover:text-primary transition-colors">
+                    <div className="truncate type-card-title font-semibold text-foreground group-hover:text-primary transition-colors">
                       {s.title}
                     </div>
                   </Link>
@@ -1384,13 +1384,13 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
 
             <div className="editorial-card rounded-2xl border border-[var(--border-theme)] bg-[var(--surface-1)]/90 p-5 space-y-3 min-w-0">
               <div className="flex items-center justify-between">
-                <h2 className="text-sm font-bold text-foreground uppercase tracking-wider font-mono">
+                <h2 className="type-section text-foreground">
                   Featured User Lists
                 </h2>
                 <button
                   type="button"
                   onClick={() => setActiveTab("lists")}
-                  className="text-xs font-medium text-primary hover:opacity-80 cursor-pointer"
+                  className="type-control font-medium text-primary hover:opacity-80 cursor-pointer"
                 >
                   View all →
                 </button>

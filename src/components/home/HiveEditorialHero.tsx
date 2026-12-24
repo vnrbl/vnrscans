@@ -283,7 +283,7 @@ export function HiveEditorialHero({
         <div className="px-4 sm:px-6 pt-5 pb-3 space-y-3">
           <h1
             style={DISPLAY_FONT}
-            className={`hero-display-headline text-[clamp(2.35rem,10.8vw,3.6rem)] font-black uppercase leading-[0.95] tracking-[-0.02em] ${
+            className={`hero-display-headline type-hero uppercase ${
               isLight ? "text-foreground" : "text-white"
             }`}
           >
@@ -293,7 +293,7 @@ export function HiveEditorialHero({
 
           <div
             aria-label={fullTagline}
-            className="hero-typing-tagline text-[clamp(1.02rem,4.2vw,1.32rem)] font-semibold uppercase tracking-[0.04em] min-h-[1.35em] flex items-center"
+            className="hero-typing-tagline type-subheading font-semibold uppercase tracking-[0.04em] min-h-[1.35em] flex items-center"
             style={{ ...DISPLAY_FONT, color: secondaryAccent }}
           >
             <span aria-hidden="true">{typedTagline}</span>
@@ -309,7 +309,7 @@ export function HiveEditorialHero({
           <div className="flex items-center gap-2.5 pt-1.5">
             <Link
               href={readHref}
-              className="inline-flex h-[44px] items-center gap-2 rounded-lg px-5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 active:scale-[0.98]"
+              className="inline-flex h-[44px] items-center gap-2 rounded-lg px-5 type-control font-semibold tabular-nums text-primary-foreground transition-opacity hover:opacity-90 active:scale-[0.98]"
               style={{ backgroundColor: primaryAccent }}
             >
               <span>{readLabel}</span>
@@ -317,7 +317,7 @@ export function HiveEditorialHero({
             </Link>
             <Link
               href={`/title/${activeSlide.slug}`}
-              className={`inline-flex h-[42px] items-center rounded-full border px-5 text-xs font-semibold transition-colors ${
+              className={`inline-flex h-[44px] items-center rounded-full border px-5 type-control font-semibold transition-colors ${
                 isLight
                   ? "border-black/15 bg-transparent hover:bg-black/[0.06] text-foreground"
                   : "border-white/15 bg-transparent hover:bg-white/[0.06] text-white"
@@ -406,14 +406,14 @@ export function HiveEditorialHero({
             }}
           >
             <div
-              className={`text-[9px] font-mono font-semibold uppercase tracking-[0.14em] ${
+              className={`type-meta font-mono font-semibold uppercase tracking-[0.08em] ${
                 isLight ? "text-foreground/70" : "text-white/75"
               }`}
             >
               Featured Series
             </div>
             <div
-              className={`mt-1.5 text-[17px] font-extrabold leading-[1.2] line-clamp-3 ${
+              className={`mt-1.5 type-subheading font-bold line-clamp-3 ${
                 isLight ? "text-foreground" : "text-white"
               }`}
             >
@@ -423,7 +423,7 @@ export function HiveEditorialHero({
               {activeSlide.genres.slice(0, 3).map((g) => (
                 <span
                   key={g}
-                  className={`rounded-md px-2 py-0.5 text-[10px] font-medium ${
+                  className={`rounded-md px-2 py-0.5 type-meta font-medium ${
                     isLight ? "bg-black/[0.08] text-foreground" : "bg-white/12 text-white/90"
                   }`}
                 >
@@ -432,7 +432,7 @@ export function HiveEditorialHero({
               ))}
             </div>
             <div
-              className={`mt-3 text-[11px] font-medium ${
+              className={`mt-3 type-meta font-medium tabular-nums ${
                 isLight ? "text-foreground/75" : "text-white/80"
               }`}
             >
@@ -533,11 +533,11 @@ export function HiveEditorialHero({
 
         {/* Inner aligned content wrapper */}
         <div className="relative z-10 w-full max-w-[1680px] mx-auto px-6 lg:px-10 py-14 flex items-end justify-between gap-10">
-          {/* Clean Left Copy Column (Editorial Barlow Condensed hierarchy) */}
+          {/* Clean Left Copy Column (Theme-adaptive editorial display hierarchy) */}
           <div className="w-full max-w-[58%] space-y-4 self-center">
             <h1
               style={DISPLAY_FONT}
-              className={`hero-display-headline text-[clamp(3.2rem,5.2vw,5rem)] font-bold uppercase leading-[0.95] tracking-[0.01em] ${
+              className={`hero-display-headline type-hero uppercase ${
                 isLight ? "text-foreground" : "text-white"
               }`}
             >
@@ -547,7 +547,7 @@ export function HiveEditorialHero({
 
             <div
               aria-label={fullTagline}
-              className="hero-typing-tagline text-[clamp(1.2rem,1.95vw,1.7rem)] font-semibold uppercase tracking-[0.04em] min-h-[1.35em] flex items-center"
+              className="hero-typing-tagline type-subheading font-semibold uppercase tracking-[0.04em] min-h-[1.35em] flex items-center"
               style={{ ...DISPLAY_FONT, color: secondaryAccent }}
             >
               <span aria-hidden="true">{typedTagline}</span>
@@ -565,7 +565,7 @@ export function HiveEditorialHero({
                 {activeSlide.genres.slice(0, 4).map((g) => (
                   <span
                     key={g}
-                    className={`rounded-md border px-2 py-0.5 text-[11px] font-medium ${
+                    className={`rounded-md border px-2.5 py-0.5 type-meta font-medium ${
                       isLight
                         ? "border-[var(--border)] bg-[var(--surface-1)] text-[var(--text-secondary)]"
                         : "border-white/15 bg-black/35 text-white/85"
@@ -576,7 +576,7 @@ export function HiveEditorialHero({
                 ))}
                 {activeSlide.chapterCount > 0 && (
                   <span
-                    className={`text-xs tabular-nums ${
+                    className={`type-meta tabular-nums ${
                       isLight ? "text-[var(--muted-foreground)]" : "text-white/75"
                     }`}
                   >
@@ -589,7 +589,7 @@ export function HiveEditorialHero({
             <div className="flex items-center gap-3 pt-2">
               <Link
                 href={readHref}
-                className="inline-flex h-[46px] items-center gap-2.5 rounded-lg px-6 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 active:scale-[0.98]"
+                className="inline-flex h-[46px] items-center gap-2.5 rounded-lg px-6 type-control font-semibold tabular-nums text-primary-foreground transition-opacity hover:opacity-90 active:scale-[0.98]"
                 style={{ backgroundColor: primaryAccent }}
               >
                 <span>{readLabel}</span>
@@ -597,7 +597,7 @@ export function HiveEditorialHero({
               </Link>
               <Link
                 href={`/title/${activeSlide.slug}`}
-                className={`inline-flex h-[46px] items-center rounded-lg border px-6 text-sm font-medium transition-colors ${
+                className={`inline-flex h-[46px] items-center rounded-lg border px-6 type-control font-medium transition-colors ${
                   isLight
                     ? "border-[var(--border)] bg-[var(--surface-1)] hover:bg-[var(--surface-2)] text-foreground"
                     : "border-white/20 bg-black/25 hover:bg-white/10 text-white"
@@ -611,7 +611,7 @@ export function HiveEditorialHero({
           {/* Right Bottom-Aligned Floating FEATURED SERIES Glass Card (No thumbnail) */}
           <Link
             href={`/title/${activeSlide.slug}`}
-            className="w-[258px] xl:w-[274px] shrink-0 rounded-2xl border-0 p-5 backdrop-blur-xl transition-transform duration-300 hover:-translate-y-1 group"
+            className="w-[264px] xl:w-[280px] shrink-0 rounded-2xl border-0 p-5 backdrop-blur-xl transition-transform duration-300 hover:-translate-y-1 group"
             style={{
               background: featuredGlassBg,
               boxShadow: isLight
@@ -621,7 +621,7 @@ export function HiveEditorialHero({
           >
             <div className="flex items-center justify-between gap-2">
               <span
-                className={`text-[10px] font-mono font-semibold uppercase tracking-[0.14em] ${
+                className={`type-meta font-mono font-semibold uppercase tracking-[0.08em] ${
                   isLight ? "text-foreground/70" : "text-white/75"
                 }`}
               >
@@ -635,7 +635,7 @@ export function HiveEditorialHero({
             </div>
 
             <div
-              className={`mt-2 text-lg font-extrabold leading-[1.2] line-clamp-3 ${
+              className={`mt-2 type-subheading font-bold line-clamp-3 ${
                 isLight ? "text-foreground" : "text-white"
               }`}
             >
@@ -646,7 +646,7 @@ export function HiveEditorialHero({
               {activeSlide.genres.slice(0, 3).map((g) => (
                 <span
                   key={g}
-                  className={`rounded-md px-2 py-0.5 text-[10px] font-medium ${
+                  className={`rounded-md px-2 py-0.5 type-meta font-medium ${
                     isLight ? "bg-black/[0.08] text-foreground" : "bg-white/10 text-white/90"
                   }`}
                 >
@@ -656,7 +656,7 @@ export function HiveEditorialHero({
             </div>
 
             <div
-              className={`mt-3.5 text-[11px] font-medium ${
+              className={`mt-3.5 type-meta font-medium tabular-nums ${
                 isLight ? "text-foreground/75" : "text-white/80"
               }`}
             >
@@ -675,8 +675,8 @@ export function HiveEditorialHero({
           }`}
         >
           <div className="flex items-center gap-5">
-            <div className="w-[110px] shrink-0 flex items-center gap-3">
-              <span className="text-[10px] font-mono font-semibold uppercase tracking-[0.14em] text-muted-foreground leading-snug">
+            <div className="w-[122px] shrink-0 flex items-center gap-3">
+              <span className="type-meta font-semibold text-muted-foreground leading-snug">
                 Find Your
                 <br />
                 Next Story
@@ -722,13 +722,13 @@ export function HiveEditorialHero({
                     />
                     <div className="flex-1 min-w-0 py-2.5 pr-3 flex flex-col justify-between">
                       <div
-                        className={`text-xs font-bold leading-snug line-clamp-2 ${
+                        className={`type-card-title font-semibold line-clamp-2 ${
                           isLight ? "text-foreground" : "text-white"
                         }`}
                       >
                         {slide.title}
                       </div>
-                      <div className="flex items-center justify-between gap-2 text-[10px] text-muted-foreground">
+                      <div className="flex items-center justify-between gap-2 type-meta text-muted-foreground">
                         <span className="truncate">Read on {liveSettings.siteName}</span>
                         <ArrowRight className="h-3 w-3 shrink-0 transition-transform group-hover:translate-x-0.5" />
                       </div>
@@ -741,7 +741,7 @@ export function HiveEditorialHero({
 
           {count > 1 && (
             <div className="flex items-center justify-center gap-3">
-              <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
+              <span className="font-mono type-meta text-muted-foreground tabular-nums">
                 <strong className={isLight ? "text-foreground" : "text-white"}>{formattedIdx}</strong> / {formattedTotal}
               </span>
               <div className={`h-[2px] w-24 rounded-full overflow-hidden ${isLight ? "bg-black/12" : "bg-white/12"}`}>
@@ -782,7 +782,7 @@ export function HiveEditorialHero({
         {/* ─── MOBILE DECK (Single-line portrait cover cards — Screenshot 2) ─── */}
         <div className="lg:hidden space-y-2.5 pt-1">
           <div className="flex items-center gap-3">
-            <span className="text-[10px] font-mono font-bold uppercase tracking-[0.14em] text-muted-foreground shrink-0">
+            <span className="type-meta font-semibold text-muted-foreground shrink-0">
               Find Your Next Story
             </span>
             <span className={`h-px w-10 ${isLight ? "bg-black/15" : "bg-white/15"}`} />
@@ -1020,13 +1020,13 @@ export function HiveEditorialHero({
           <div className="relative flex items-center gap-3.5 min-w-0">
             <IsometricDiceIcon className="h-12 w-12 sm:h-14 sm:w-14 shrink-0" />
             <div className="min-w-0">
-              <div className="text-[10px] font-mono font-bold uppercase tracking-[0.16em] text-[var(--accent-secondary)]">
+              <div className="type-meta font-semibold text-[var(--accent-secondary)]">
                 Instant 3D Fate Roller
               </div>
-              <h2 className="text-lg sm:text-xl font-black text-white tracking-tight leading-snug">
+              <h2 className="type-section text-white">
                 Roll Your Fate
               </h2>
-              <p className="text-xs text-muted-foreground">
+              <p className="type-meta text-muted-foreground">
                 Roll 1–6 on the 3D die — get that exact number of curated recommendations with instant Read Now.
               </p>
             </div>
@@ -1034,7 +1034,7 @@ export function HiveEditorialHero({
           <button
             type="button"
             onClick={() => window.dispatchEvent(new Event("open-dice-roll"))}
-            className="theme-preserve-white relative inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl px-6 text-sm font-bold text-[var(--accent-secondary-foreground)] shadow-lg cursor-pointer transition-all hover:scale-[1.02] active:scale-[0.98]"
+            className="theme-preserve-white relative inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl px-6 type-control font-semibold text-[var(--accent-secondary-foreground)] shadow-lg cursor-pointer transition-all hover:scale-[1.02] active:scale-[0.98]"
             style={{
               background: "linear-gradient(90deg, var(--accent-secondary), color-mix(in srgb, var(--accent-secondary) 78%, var(--accent-primary)))",
               boxShadow: "0 10px 26px var(--accent-secondary-glow)",

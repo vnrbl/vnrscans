@@ -26,21 +26,24 @@
   outline-offset: 2px;
 }
 
-/* Novel Font Classes */
+/* Novel Font Classes (Self-hosted SIL-OFL / Apache-2.0 WOFF2 binaries in /fonts/*) */
 .font-novel-default {
-  font-family: var(--font-sans), 'Inter', system-ui, -apple-system, sans-serif !important;
+  font-family: 'Inter', 'Inter Fallback', system-ui, -apple-system, sans-serif !important;
 }
 .font-novel-dyslexic {
-  font-family: 'OpenDyslexic', 'Open-Dyslexic', 'Comic Sans MS', sans-serif !important;
+  font-family: 'OpenDyslexic', 'Open-Dyslexic', 'Comic Sans MS', 'Inter', sans-serif !important;
 }
 .font-novel-roboto {
-  font-family: var(--font-roboto), 'Roboto', 'Inter', sans-serif !important;
+  font-family: 'Roboto', 'Roboto Fallback', 'Inter', sans-serif !important;
 }
 .font-novel-lora {
-  font-family: var(--font-lora), 'Lora', Georgia, 'Times New Roman', serif !important;
+  font-family: 'Lora', 'Lora Fallback', Georgia, 'Times New Roman', serif !important;
+}
+.font-novel-source-serif {
+  font-family: 'Source Serif 4', 'Source Serif Fallback', Georgia, serif !important;
 }
 .font-novel-mono {
-  font-family: var(--font-jetbrains-mono), 'JetBrains Mono', monospace !important;
+  font-family: 'JetBrains Mono', 'JetBrains Mono Fallback', ui-monospace, monospace !important;
 }
 
 /*
@@ -127,12 +130,39 @@
 
 /* ─── BASE TOKENS ──────────────────────────────────────────────────────────── */
 :root {
-  --font-novel-lora: var(--font-lora), 'Lora', Georgia, 'Times New Roman', serif;
-  --font-theme-display: var(--font-barlow-condensed), 'Barlow Condensed', 'Arial Narrow', Arial, sans-serif;
-  --font-theme-body: var(--font-inter), 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-theme-mono: var(--font-jetbrains-mono), 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
-  --theme-heading-tracking: 0.008em;
-  --theme-body-tracking: -0.011em;
+  --font-novel-lora: 'Lora', 'Lora Fallback', Georgia, 'Times New Roman', serif;
+  --font-theme-display: 'Barlow Condensed', 'Barlow Condensed Fallback', 'Arial Narrow', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans KR', 'Noto Sans JP', sans-serif;
+  --font-theme-body: 'Inter', 'Inter Fallback', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Hiragino Sans', 'Noto Sans KR', 'Noto Sans JP', 'Noto Sans SC', sans-serif;
+  --font-theme-prose: var(--font-theme-body);
+  --font-theme-mono: 'JetBrains Mono', 'JetBrains Mono Fallback', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --theme-display-scale: 1.04;
+  --theme-hero-weight: 700;
+  --theme-heading-weight: 600;
+  --theme-subheading-weight: 600;
+  --theme-heading-tracking: 0.012em;
+  --theme-body-tracking: -0.006em;
+
+  /* ── 12 REUSABLE SEMANTIC FLUID TYPOGRAPHY TOKENS (rem + clamp(), WCAG 1.4.4 <= 2.5x) ── */
+  --type-hero: clamp(2.25rem, 1.55rem + 2.65vw, 4.375rem);
+  --type-page-title: clamp(1.8125rem, 1.48rem + 1.25vw, 2.75rem);
+  --type-series-title: clamp(1.75rem, 1.38rem + 1.45vw, 2.875rem);
+  --type-section: clamp(1.375rem, 1.18rem + 0.78vw, 2rem);
+  --type-subheading: clamp(1.125rem, 1.03rem + 0.38vw, 1.4375rem);
+  --type-card-title: clamp(0.9375rem, 0.89rem + 0.18vw, 1.0625rem);
+  --type-body: clamp(1rem, 0.98rem + 0.08vw, 1.0625rem);
+  --type-control: clamp(0.875rem, 0.855rem + 0.08vw, 0.9375rem);
+  --type-chapter: clamp(0.84375rem, 0.82rem + 0.09vw, 0.9375rem);
+  --type-meta: clamp(0.75rem, 0.735rem + 0.08vw, 0.84375rem);
+  --type-novel: clamp(1.0625rem, 1rem + 0.28vw, 1.25rem);
+  --type-stat: clamp(1.375rem, 1.15rem + 0.9vw, 2.125rem);
+
+  --leading-display: 1.08;
+  --leading-heading: 1.16;
+  --leading-subheading: 1.3;
+  --leading-ui: 1.42;
+  --leading-body: 1.6;
+  --leading-novel: 1.78;
 
   --font-sans: var(--font-theme-body);
   --font-heading: var(--font-theme-display);
@@ -344,9 +374,11 @@
      *   Leading is TIGHT on display (0.95), normal on body (1.5–1.7)
      */
     font-family: var(--font-theme-body);
+    font-size: var(--type-body);
     font-weight: 400;
-    letter-spacing: var(--theme-body-tracking, -0.011em);
-    line-height: 1.6;
+    letter-spacing: var(--theme-body-tracking, -0.006em);
+    line-height: var(--leading-body, 1.6);
+    overflow-wrap: break-word;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -359,21 +391,44 @@
   p {
     font-family: var(--font-theme-body);
     font-weight: 400;
+    line-height: var(--leading-body, 1.6);
   }
 
-  h1, h2, h3, h4, h5, h6, .font-heading, .font-display, .font-outfit, .font-title {
-    font-family: var(--font-theme-display) !important;
-    font-weight: 700 !important;
-    line-height: 1.15;
-    letter-spacing: var(--theme-heading-tracking, 0.005em);
+  /* Intentional Heading Hierarchy — NO broad font-weight !important lock.
+     Ceremonial/display faces apply to H1, H2, and explicit .font-display/.font-heading;
+     H3–H6 (card titles, subsections, dialogs) default to clean high-legibility UI type. */
+  h1 {
+    font-family: var(--font-theme-display);
+    font-weight: var(--theme-hero-weight, 700);
+    line-height: var(--leading-display, 1.1);
+    letter-spacing: var(--theme-heading-tracking, 0.008em);
+  }
+
+  h2, .font-heading, .font-display, .font-outfit, .font-title {
+    font-family: var(--font-theme-display);
+    font-weight: var(--theme-heading-weight, 600);
+    line-height: var(--leading-heading, 1.16);
+    letter-spacing: var(--theme-heading-tracking, 0.008em);
+  }
+
+  h3, h4, h5, h6 {
+    font-family: var(--font-theme-body);
+    font-weight: var(--theme-subheading-weight, 600);
+    line-height: var(--leading-subheading, 1.32);
+    letter-spacing: -0.01em;
   }
 
   .font-body, .font-sans {
-    font-family: var(--font-theme-body) !important;
+    font-family: var(--font-theme-body);
+  }
+
+  .font-prose {
+    font-family: var(--font-theme-prose, var(--font-theme-body));
+    line-height: 1.65;
   }
 
   .font-mono, code, pre, kbd {
-    font-family: var(--font-theme-mono) !important;
+    font-family: var(--font-theme-mono);
   }
 
   /* ── Safe-Area Insets Helper Utilities for iOS / Modern Android ───────── */
@@ -800,13 +855,13 @@
   }
 
   .text-2xs {
-    font-size: 0.75rem !important;  /* 12px */
-    line-height: 1rem !important;
+    font-size: var(--type-meta, 0.75rem); /* >= 12px floor */
+    line-height: 1.42;
   }
 
   .text-3xs {
-    font-size: 0.6875rem !important; /* 11px */
-    line-height: 0.875rem !important;
+    font-size: var(--type-meta, 0.75rem); /* >= 12px floor */
+    line-height: 1.42;
   }
 
   /* Shimmer effect for loaders */
@@ -853,58 +908,60 @@
 @keyframes rotationCW { 0% { transform: rotate(0deg); }   100% { transform: rotate(360deg); } }
 @keyframes rotationCCW { 0% { transform: rotate(360deg); } 100% { transform: rotate(0deg); } }
 
-/* Custom Article Typography & Spacing */
+/* Custom Article Typography & Spacing (Theme-Adaptive & WCAG 1.4.12 Friendly) */
 .article-body {
-  font-size: 1.05rem;
-  line-height: 1.85 !important;
-  color: oklch(0.85 0.002 270);
+  font-family: var(--font-theme-prose, var(--font-theme-body));
+  font-size: var(--type-body, 1.03125rem);
+  line-height: 1.72;
+  color: var(--text-secondary, var(--foreground));
+  max-width: 68ch;
 }
 
 .article-body p {
-  margin-top: 1.5rem !important;
-  margin-bottom: 1.75rem !important;
-  line-height: 1.85 !important;
+  margin-top: 1.35rem;
+  margin-bottom: 1.5rem;
+  line-height: 1.72;
 }
 
 .article-body h2 {
-  font-size: 1.75rem !important;
-  font-weight: 800 !important;
-  color: oklch(0.98 0.002 270) !important;
-  margin-top: 2.75rem !important;
-  margin-bottom: 1.25rem !important;
-  padding-bottom: 0.5rem !important;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.12) !important;
-  line-height: 1.3 !important;
-  letter-spacing: normal !important;
-  text-transform: none !important;
+  font-family: var(--font-theme-display);
+  font-size: calc(var(--type-section) * var(--theme-display-scale, 1));
+  font-weight: var(--theme-heading-weight, 600);
+  color: var(--foreground);
+  margin-top: 2.5rem;
+  margin-bottom: 1rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--border);
+  line-height: 1.2;
+  letter-spacing: var(--theme-heading-tracking, -0.015em);
 }
 
 .article-body h3 {
-  font-size: 1.35rem !important;
-  font-weight: 700 !important;
-  color: oklch(0.75 0.18 290) !important;
-  margin-top: 2.25rem !important;
-  margin-bottom: 1rem !important;
-  line-height: 1.4 !important;
-  letter-spacing: normal !important;
-  text-transform: none !important;
+  font-family: var(--font-theme-body);
+  font-size: var(--type-subheading);
+  font-weight: var(--theme-subheading-weight, 600);
+  color: var(--accent-text, var(--primary));
+  margin-top: 2rem;
+  margin-bottom: 0.85rem;
+  line-height: 1.32;
 }
 
-.article-body ul, .article-body ol {
-  margin-top: 1.5rem !important;
-  margin-bottom: 1.75rem !important;
-  padding-left: 1.75rem !important;
+.article-body ul,
+.article-body ol {
+  margin-top: 1.35rem;
+  margin-bottom: 1.5rem;
+  padding-left: 1.65rem;
 }
 
 .article-body li {
-  margin-bottom: 0.85rem !important;
-  line-height: 1.75 !important;
-  color: oklch(0.80 0.002 270);
+  margin-bottom: 0.75rem;
+  line-height: 1.68;
+  color: var(--text-secondary, var(--foreground));
 }
 
 .article-body strong {
-  color: #ffffff !important;
-  font-weight: 700 !important;
+  color: var(--foreground);
+  font-weight: 600;
 }
 
 @keyframes shimmer {
@@ -1302,17 +1359,18 @@ body {
   background-size: 48px 48px;
 }
 
-/* Numbered monospace section index (awwwards.com / lenis.dev) */
+/* Section eyebrow index (minimum 12–13.5px legible metadata scale, theme-aware contrast) */
 .editorial-eyebrow {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  font-family: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11px;
+  font-family: var(--font-theme-mono);
+  font-size: var(--type-meta, 0.78125rem);
   font-weight: 600;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.09em;
+  line-height: 1.4;
   text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.62);
+  color: var(--text-secondary, rgba(255, 255, 255, 0.76));
 }
 
 .editorial-eyebrow::before {
@@ -2151,75 +2209,214 @@ html[data-reduced-motion="true"] *::after {
 }
 
 /* ───────────────────────────────────────────────────────────────────────────
- *  THEME-ADAPTIVE TYPOGRAPHY & CUSTOM VECTOR SVG CURSORS (5 Craft Families)
+ *  19-THEME COORDINATED TYPOGRAPHY PROFILES & SEMANTIC TYPE ROLE UTILITIES
+ *  Each actual ResolvedThemeKey activates ONLY its own self-hosted WOFF2 display
+ *  face while keeping Inter UI/body & JetBrains Mono tabular numerals consistent.
  * ─────────────────────────────────────────────────────────────────────────── */
 
-/* 1. Sovereign (Obsidian, Midnight OLED, Crimson Noir, Obsidian Violet, Mommy's Default, Monochrome Studio) */
-html[data-theme-style="sovereign"] {
-  --font-theme-display: var(--font-barlow-condensed), 'Barlow Condensed', 'Arial Narrow', Arial, sans-serif;
-  --font-theme-body: var(--font-inter), 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+/* Reusable Semantic Type Classes */
+.type-hero {
+  font-family: var(--font-theme-display);
+  font-size: calc(var(--type-hero) * var(--theme-display-scale, 1));
+  font-weight: var(--theme-hero-weight, 700);
+  line-height: var(--leading-display, 1.06);
+  letter-spacing: var(--theme-heading-tracking, -0.01em);
+}
+.type-page-title {
+  font-family: var(--font-theme-display);
+  font-size: calc(var(--type-page-title) * var(--theme-display-scale, 1));
+  font-weight: var(--theme-hero-weight, 700);
+  line-height: 1.12;
+  letter-spacing: var(--theme-heading-tracking, -0.01em);
+}
+.type-series-title {
+  font-family: var(--font-theme-display);
+  font-size: calc(var(--type-series-title) * var(--theme-display-scale, 1));
+  font-weight: var(--theme-hero-weight, 700);
+  line-height: 1.12;
+  letter-spacing: var(--theme-heading-tracking, -0.01em);
+}
+.type-section {
+  font-family: var(--font-theme-display);
+  font-size: calc(var(--type-section) * var(--theme-display-scale, 1));
+  font-weight: var(--theme-heading-weight, 600);
+  line-height: var(--leading-heading, 1.18);
+  letter-spacing: var(--theme-heading-tracking, -0.005em);
+}
+.type-subheading {
+  font-family: var(--font-theme-body);
+  font-size: var(--type-subheading);
+  font-weight: var(--theme-subheading-weight, 600);
+  line-height: var(--leading-subheading, 1.28);
+  letter-spacing: -0.012em;
+}
+.type-card-title {
+  font-family: var(--font-theme-body);
+  font-size: var(--type-card-title);
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.008em;
+}
+.type-body {
+  font-family: var(--font-theme-body);
+  font-size: var(--type-body);
+  font-weight: 400;
+  line-height: var(--leading-body, 1.6);
+}
+.type-control {
+  font-family: var(--font-theme-body);
+  font-size: var(--type-control);
+  font-weight: 500;
+  line-height: var(--leading-ui, 1.4);
+}
+.type-chapter {
+  font-family: var(--font-theme-body);
+  font-size: var(--type-chapter);
+  font-weight: 500;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+.type-meta {
+  font-family: var(--font-theme-body);
+  font-size: var(--type-meta);
+  font-weight: 500;
+  line-height: 1.42;
+}
+.type-stat {
+  font-family: var(--font-theme-mono);
+  font-size: var(--type-stat);
+  font-weight: 700;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 1. Default Editorial Condensed: obsidian & atsu-default (Barlow Condensed + Inter) */
+html[data-color-theme="obsidian"],
+html[data-color-theme="atsu-default"] {
+  --font-theme-display: 'Barlow Condensed', 'Barlow Condensed Fallback', 'Arial Narrow', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans KR', 'Noto Sans JP', sans-serif;
+  --theme-display-scale: 1.04;
+  --theme-hero-weight: 700;
+  --theme-heading-weight: 600;
   --theme-heading-tracking: 0.012em;
-  --theme-body-tracking: -0.011em;
 }
 
-/* 2. Winter (Christmas Noir, Christmas Ivory) */
-html[data-theme-style="winter"] {
-  --font-theme-display: var(--font-lora), 'Lora', Georgia, 'Times New Roman', serif;
-  --font-theme-body: var(--font-inter), 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-  --theme-heading-tracking: -0.012em;
-  --theme-body-tracking: -0.006em;
+/* 2. AMOLED & Architectural Monochrome: midnight-oled & monochrome-studio (Manrope + Inter) */
+html[data-color-theme="midnight-oled"],
+html[data-color-theme="monochrome-studio"] {
+  --font-theme-display: 'Manrope', 'Manrope Fallback', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans KR', 'Noto Sans JP', sans-serif;
+  --theme-display-scale: 0.96;
+  --theme-hero-weight: 700;
+  --theme-heading-weight: 600;
+  --theme-heading-tracking: -0.022em;
 }
 
-/* 3. Literary (Paper Light, Manga Sepia, Catppuccin Latte) */
-html[data-theme-style="literary"] {
-  --font-theme-display: var(--font-lora), 'Lora', Georgia, 'Times New Roman', serif;
-  --font-theme-body: var(--font-lora), 'Lora', Georgia, 'Times New Roman', serif;
+/* 3. Sovereign / Citadel / Monument: crimson-noir, obsidian-violet, solar-amber (Cinzel + Inter) */
+html[data-color-theme="crimson-noir"],
+html[data-color-theme="obsidian-violet"],
+html[data-color-theme="solar-amber"] {
+  --font-theme-display: 'Cinzel', 'Cinzel Fallback', 'Noto Serif KR', 'Noto Serif JP', 'Noto Serif SC', Georgia, serif;
+  --theme-display-scale: 0.92;
+  --theme-hero-weight: 600;
+  --theme-heading-weight: 600;
+  --theme-heading-tracking: 0.022em;
+}
+
+/* 4. Candlelit Winter & Gothic Library: christmas-noir, christmas-ivory, dracula (Cormorant Garamond + Inter) */
+html[data-color-theme="christmas-noir"],
+html[data-color-theme="christmas-ivory"],
+html[data-color-theme="dracula"] {
+  --font-theme-display: 'Cormorant Garamond', 'Cormorant Fallback', 'Noto Serif KR', 'Noto Serif JP', Georgia, serif;
+  --theme-display-scale: 1.08;
+  --theme-hero-weight: 700;
+  --theme-heading-weight: 600;
+  --theme-heading-tracking: -0.008em;
+}
+
+/* 5. Print Literary Edition: paper-light (Source Serif 4 + Inter) */
+html[data-color-theme="paper-light"] {
+  --font-theme-display: 'Source Serif 4', 'Source Serif Fallback', 'Noto Serif KR', 'Noto Serif JP', Georgia, serif;
+  --font-theme-prose: 'Source Serif 4', 'Source Serif Fallback', 'Noto Serif KR', 'Noto Serif JP', Georgia, serif;
+  --theme-display-scale: 0.98;
+  --theme-hero-weight: 700;
+  --theme-heading-weight: 600;
+  --theme-heading-tracking: -0.016em;
+}
+
+/* 6. Antiquarian Tankobon & Guild Hearth: manga-sepia & gruvbox (Lora + Inter) */
+html[data-color-theme="manga-sepia"],
+html[data-color-theme="gruvbox"] {
+  --font-theme-display: 'Lora', 'Lora Fallback', 'Noto Serif KR', 'Noto Serif JP', Georgia, serif;
+  --font-theme-prose: 'Lora', 'Lora Fallback', 'Noto Serif KR', 'Noto Serif JP', Georgia, serif;
+  --theme-display-scale: 0.98;
+  --theme-hero-weight: 700;
+  --theme-heading-weight: 600;
   --theme-heading-tracking: -0.014em;
-  --theme-body-tracking: 0em;
 }
 
-/* Keep compact interactive controls crisp in Literary serif mode */
-html[data-theme-style="literary"] button,
-html[data-theme-style="literary"] input,
-html[data-theme-style="literary"] select,
-html[data-theme-style="literary"] nav a {
-  font-family: var(--font-roboto), 'Roboto', var(--font-inter), sans-serif;
+/* 7. Murim Scripture Pavilion: murim-jade (Noto Serif + pan-CJK Serif coverage + Inter) */
+html[data-color-theme="murim-jade"] {
+  --font-theme-display: 'Noto Serif', 'Noto Serif Fallback', 'Noto Serif KR', 'Noto Serif JP', 'Noto Serif SC', 'Source Han Serif K', 'Yu Mincho', 'Batang', Georgia, serif;
+  --font-theme-prose: 'Noto Serif', 'Noto Serif Fallback', 'Noto Serif KR', 'Noto Serif JP', 'Noto Serif SC', Georgia, serif;
+  --theme-display-scale: 0.96;
+  --theme-hero-weight: 700;
+  --theme-heading-weight: 600;
+  --theme-heading-tracking: 0.004em;
 }
 
-/* 4. Murim (Murim Jade, Gruvbox, Solar Amber) */
-html[data-theme-style="murim"] {
-  --font-theme-display: var(--font-lora), 'Lora', Georgia, serif;
-  --font-theme-body: var(--font-roboto), 'Roboto', var(--font-inter), sans-serif;
-  --theme-heading-tracking: 0.006em;
-  --theme-body-tracking: 0.002em;
+/* 8. Botanical & Blossom Orangery: catppuccin-latte & catppuccin-mocha (Fraunces + Inter) */
+html[data-color-theme="catppuccin-latte"],
+html[data-color-theme="catppuccin-mocha"] {
+  --font-theme-display: 'Fraunces', 'Fraunces Fallback', 'Noto Serif KR', 'Noto Serif JP', Georgia, serif;
+  --theme-display-scale: 0.97;
+  --theme-hero-weight: 600;
+  --theme-heading-weight: 600;
+  --theme-heading-tracking: -0.018em;
 }
 
-/* 5. Cyber (Tokyo Night, Dracula, Nord Frost, Midnight Cyan, Catppuccin Mocha) */
-html[data-theme-style="cyber"] {
-  --font-theme-display: var(--font-jetbrains-mono), 'JetBrains Mono', ui-monospace, monospace;
-  --font-theme-body: var(--font-roboto), 'Roboto', var(--font-inter), sans-serif;
-  --theme-heading-tracking: -0.024em;
-  --theme-body-tracking: -0.004em;
+/* 9. Cyber & Polar Neo-Grotesque: tokyo-night, midnight-cyan, nord-frost (Space Grotesk + Inter + JetBrains Mono numerals) */
+html[data-color-theme="tokyo-night"],
+html[data-color-theme="midnight-cyan"],
+html[data-color-theme="nord-frost"] {
+  --font-theme-display: 'Space Grotesk', 'Space Grotesk Fallback', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans KR', 'Noto Sans JP', sans-serif;
+  --theme-display-scale: 0.95;
+  --theme-hero-weight: 700;
+  --theme-heading-weight: 600;
+  --theme-heading-tracking: -0.022em;
 }
 
-/* Scale oversized hero poster headlines slightly when wider serif/mono faces are active */
-html[data-theme-style="winter"] .hero-display-headline,
-html[data-theme-style="literary"] .hero-display-headline,
-html[data-theme-style="murim"] .hero-display-headline {
-  font-size: clamp(2.15rem, 4.1vw, 3.85rem);
-  line-height: 1.02;
-  letter-spacing: -0.015em;
-}
-
-html[data-theme-style="cyber"] .hero-display-headline {
-  font-size: clamp(1.9rem, 3.4vw, 3.2rem);
+/* Harmonize /home Big Card Deck display headline across wider serif/geometric faces */
+html[data-display-font="cinzel"] .hero-display-headline,
+html[data-display-font="space-grotesk"] .hero-display-headline,
+html[data-display-font="manrope"] .hero-display-headline,
+html[data-display-font="noto-serif"] .hero-display-headline {
+  font-size: clamp(2.1rem, 3.8vw, 3.65rem);
   line-height: 1.04;
-  letter-spacing: -0.03em;
 }
 
-html[data-theme-style="cyber"] .hero-typing-tagline {
-  font-size: clamp(0.95rem, 1.45vw, 1.3rem);
-  letter-spacing: 0.02em;
+html[data-display-font="cormorant-garamond"] .hero-display-headline,
+html[data-display-font="source-serif-4"] .hero-display-headline,
+html[data-display-font="lora"] .hero-display-headline,
+html[data-display-font="fraunces"] .hero-display-headline {
+  font-size: clamp(2.2rem, 4.1vw, 3.9rem);
+  line-height: 1.04;
+}
+
+/* WCAG 2.2 AA Functional Minimum Text Floor:
+   Upgrades legacy arbitrary 8px–11px functional labels across all components to the
+   readable 12–13.5px (--type-meta) rem scale so OS Dynamic Type & 200% zoom scale cleanly. */
+.text-\[8px\]:not([data-cosmetic-seal]),
+.text-\[9px\]:not([data-cosmetic-seal]),
+.text-\[10px\]:not([data-cosmetic-seal]),
+.text-\[11px\]:not([data-cosmetic-seal]) {
+  font-size: var(--type-meta, 0.75rem);
+  line-height: 1.42;
+}
+
+/* Visually stable fallback x-height normalization where supported (Modern Web Guidance) */
+@supports (font-size-adjust: from-font) {
+  body {
+    font-size-adjust: from-font;
+  }
 }
 
 /* Hardware-accelerated OS custom vector SVG cursors on fine-pointer desktop devices.

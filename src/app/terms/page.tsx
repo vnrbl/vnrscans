@@ -42,37 +42,37 @@ export default function TermsPage() {
       <div className="container mx-auto max-w-4xl px-4 sm:px-6 md:px-8">
         <Link
           href="/"
-          className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors mb-8"
+          className="inline-flex items-center gap-1.5 type-control font-medium text-muted-foreground hover:text-foreground transition-colors mb-8"
         >
-          <ArrowLeft className="h-4.5 w-4.5" /> Back to landing
+          <ArrowLeft className="h-4 w-4" /> Back to landing
         </Link>
 
         <div className="mb-12">
-          <div className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/5 px-4 py-1.5 mb-4 text-xs font-semibold text-primary">
+          <div className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/5 px-4 py-1.5 mb-4 type-meta font-semibold text-primary">
             <FileText className="h-4 w-4" /> User Agreement
           </div>
-          <h1 className="text-4xl font-extrabold tracking-tight sm:text-5xl leading-tight">
+          <h1 className="type-page-title">
             Terms of Service
           </h1>
-          <p className="mt-4 text-sm text-muted-foreground leading-relaxed max-w-2xl">
+          <p className="mt-4 type-body text-muted-foreground max-w-[68ch]">
             Welcome to MommyScans. These Terms of Service (&quot;Terms&quot;)
             govern your access to and use of www.vnrscans.com and its features
             (the &quot;Service&quot;). By accessing or using the Service, you
             agree to be bound by these Terms.
           </p>
-          <p className="mt-2 text-3xs text-muted-foreground/60">
+          <p className="mt-2 type-meta text-muted-foreground/80">
             Last updated: {lastUpdated}
           </p>
         </div>
 
         {/* Important notice */}
-        <div className="flex gap-4 p-5 rounded-2xl border border-amber-500/10 bg-amber-500/5 mb-10">
+        <div className="flex gap-4 p-5 rounded-2xl border border-amber-500/15 bg-amber-500/5 mb-10 max-w-[68ch]">
           <AlertTriangle className="h-5 w-5 text-amber-500 shrink-0 mt-0.5" />
           <div className="space-y-1">
-            <h4 className="text-xs font-bold text-amber-500 uppercase tracking-wide">
+            <h4 className="type-meta font-bold text-amber-500 tracking-wide">
               Please Read Carefully
             </h4>
-            <p className="text-xs text-muted-foreground leading-relaxed">
+            <p className="type-meta text-muted-foreground leading-relaxed">
               If you do not agree with any part of these Terms, you must not use
               the Service. We may revise these Terms at any time, and continued
               use of the Service constitutes acceptance of the updated Terms.
@@ -80,7 +80,7 @@ export default function TermsPage() {
           </div>
         </div>
 
-        <div className="prose dark:prose-invert max-w-none space-y-6 text-sm text-muted-foreground leading-relaxed">
+        <div className="prose dark:prose-invert max-w-[68ch] space-y-6 type-body text-muted-foreground">
           <section>
             <h2 className="text-xl font-bold text-foreground mb-2">
               1. Eligibility

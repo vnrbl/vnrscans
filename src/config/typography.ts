@@ -1,0 +1,495 @@
+/**
+ * Centralized 19-Theme Editorial Typography & Responsive Semantic Scale Engine
+ *
+ * Single source of truth for:
+ *  - Coordinated display, UI/body, prose, and tabular-numeral font pairings across
+ *    all 19 canonical ResolvedThemeKey themes (zero fictional theme IDs).
+ *  - Optical display-size normalization (--theme-display-scale), calibrated heading
+ *    weights (--theme-hero-weight, --theme-heading-weight), and tracking tokens.
+ *  - 12 reusable fluid semantic type scale tokens (rem + clamp(), max <= 2.5x min
+ *    for WCAG 1.4.4 200% text resize & OS Dynamic Type compatibility).
+ *  - Active-theme-only WOFF2 prewarming helper so unused theme fonts never download.
+ */
+
+import {
+  ALL_RESOLVED_THEME_KEYS,
+  migrateThemeKey,
+  type ResolvedThemeKey,
+} from "./themes";
+
+export type DisplayFontKey =
+  | "barlow-condensed"
+  | "cinzel"
+  | "cormorant-garamond"
+  | "source-serif-4"
+  | "lora"
+  | "noto-serif"
+  | "fraunces"
+  | "space-grotesk"
+  | "manrope";
+
+export interface ThemeTypographyProfile {
+  themeId: ResolvedThemeKey;
+  displayKey: DisplayFontKey;
+  displayLabel: string;
+  bodyLabel: string;
+  monoLabel: string;
+  displayStack: string;
+  bodyStack: string;
+  proseStack: string;
+  monoStack: string;
+  /** Optical size multiplier applied to large display headlines so delicate serifs and wide inscriptions balance */
+  displayScale: number;
+  heroWeight: number;
+  headingWeight: number;
+  subheadingWeight: number;
+  headingTracking: string;
+  bodyTracking: string;
+  /** Self-hosted primary Latin WOFF2 asset for zero-flash active-theme prewarming */
+  primaryDisplayWoff2: string;
+  rationale: string;
+}
+
+const CJK_SANS_FALLBACK =
+  "-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Hiragino Sans', 'Noto Sans KR', 'Noto Sans JP', 'Noto Sans SC', sans-serif";
+
+const CJK_SERIF_FALLBACK =
+  "'Noto Serif KR', 'Noto Serif JP', 'Noto Serif SC', 'Source Han Serif K', 'Yu Mincho', 'Batang', Georgia, 'Times New Roman', serif";
+
+export const CORE_BODY_STACK = `'Inter', 'Inter Fallback', ${CJK_SANS_FALLBACK}`;
+export const CORE_MONO_STACK =
+  "'JetBrains Mono', 'JetBrains Mono Fallback', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
+
+const DISPLAY_STACKS: Record<
+  DisplayFontKey,
+  { label: string; stack: string; woff2: string }
+> = {
+  "barlow-condensed": {
+    label: "Barlow Condensed",
+    stack: `'Barlow Condensed', 'Barlow Condensed Fallback', 'Arial Narrow', ${CJK_SANS_FALLBACK}`,
+    woff2: "/fonts/barlow-condensed-600-latin.woff2",
+  },
+  cinzel: {
+    label: "Cinzel",
+    stack: `'Cinzel', 'Cinzel Fallback', ${CJK_SERIF_FALLBACK}`,
+    woff2: "/fonts/cinzel-400-800-latin.woff2",
+  },
+  "cormorant-garamond": {
+    label: "Cormorant Garamond",
+    stack: `'Cormorant Garamond', 'Cormorant Fallback', ${CJK_SERIF_FALLBACK}`,
+    woff2: "/fonts/cormorant-garamond-600-latin.woff2",
+  },
+  "source-serif-4": {
+    label: "Source Serif 4",
+    stack: `'Source Serif 4', 'Source Serif Fallback', ${CJK_SERIF_FALLBACK}`,
+    woff2: "/fonts/source-serif-4-400-700-latin.woff2",
+  },
+  lora: {
+    label: "Lora",
+    stack: `'Lora', 'Lora Fallback', ${CJK_SERIF_FALLBACK}`,
+    woff2: "/fonts/lora-400-700-latin.woff2",
+  },
+  "noto-serif": {
+    label: "Noto Serif",
+    stack: `'Noto Serif', 'Noto Serif Fallback', ${CJK_SERIF_FALLBACK}`,
+    woff2: "/fonts/noto-serif-400-700-latin.woff2",
+  },
+  fraunces: {
+    label: "Fraunces",
+    stack: `'Fraunces', 'Fraunces Fallback', ${CJK_SERIF_FALLBACK}`,
+    woff2: "/fonts/fraunces-400-700-latin.woff2",
+  },
+  "space-grotesk": {
+    label: "Space Grotesk",
+    stack: `'Space Grotesk', 'Space Grotesk Fallback', ${CJK_SANS_FALLBACK}`,
+    woff2: "/fonts/space-grotesk-400-700-latin.woff2",
+  },
+  manrope: {
+    label: "Manrope",
+    stack: `'Manrope', 'Manrope Fallback', ${CJK_SANS_FALLBACK}`,
+    woff2: "/fonts/manrope-400-800-latin.woff2",
+  },
+};
+
+function makeProfile(
+  themeId: ResolvedThemeKey,
+  displayKey: DisplayFontKey,
+  opts: {
+    displayScale: number;
+    heroWeight: number;
+    headingWeight: number;
+    subheadingWeight?: number;
+    headingTracking: string;
+    bodyTracking?: string;
+    useSerifProse?: boolean;
+    rationale: string;
+  }
+): ThemeTypographyProfile {
+  const disp = DISPLAY_STACKS[displayKey];
+  return {
+    themeId,
+    displayKey,
+    displayLabel: disp.label,
+    bodyLabel: "Inter",
+    monoLabel: "JetBrains Mono",
+    displayStack: disp.stack,
+    bodyStack: CORE_BODY_STACK,
+    proseStack: opts.useSerifProse ? disp.stack : CORE_BODY_STACK,
+    monoStack: CORE_MONO_STACK,
+    displayScale: opts.displayScale,
+    heroWeight: opts.heroWeight,
+    headingWeight: opts.headingWeight,
+    subheadingWeight: opts.subheadingWeight ?? 600,
+    headingTracking: opts.headingTracking,
+    bodyTracking: opts.bodyTracking ?? "-0.006em",
+    primaryDisplayWoff2: disp.woff2,
+    rationale: opts.rationale,
+  };
+}
+
+export const THEME_TYPOGRAPHY_PROFILES: Record<
+  ResolvedThemeKey,
+  ThemeTypographyProfile
+> = {
+  obsidian: makeProfile("obsidian", "barlow-condensed", {
+    displayScale: 1.04,
+    heroWeight: 700,
+    headingWeight: 600,
+    headingTracking: "0.012em",
+    rationale:
+      "Default editorial condensed headlines paired with high-legibility Inter UI copy for the Grand Obsidian Archive.",
+  }),
+  "atsu-default": makeProfile("atsu-default", "barlow-condensed", {
+    displayScale: 1.04,
+    heroWeight: 700,
+    headingWeight: 600,
+    headingTracking: "0.01em",
+    rationale:
+      "Classic scanlation condensed display balanced with lighter 600 section hierarchy and Inter controls.",
+  }),
+  "midnight-oled": makeProfile("midnight-oled", "manrope", {
+    displayScale: 0.96,
+    heroWeight: 700,
+    headingWeight: 600,
+    headingTracking: "-0.022em",
+    rationale:
+      "Open-aperture geometric Manrope display avoids pure-black OLED halation while keeping late-night reading crisp.",
+  }),
+  "monochrome-studio": makeProfile("monochrome-studio", "manrope", {
+    displayScale: 0.96,
+    heroWeight: 700,
+    headingWeight: 600,
+    headingTracking: "-0.024em",
+    rationale:
+      "Architectural Swiss-gallery Manrope proportions matched to Silverplate concrete and chiaroscuro lighting.",
+  }),
+  "crimson-noir": makeProfile("crimson-noir", "cinzel", {
+    displayScale: 0.92,
+    heroWeight: 600,
+    headingWeight: 600,
+    headingTracking: "0.024em",
+    rationale:
+      "Engraved classical Cinzel display titles frame the Scarlet Eclipse Temple without sacrificing Inter body clarity.",
+  }),
+  "obsidian-violet": makeProfile("obsidian-violet", "cinzel", {
+    displayScale: 0.92,
+    heroWeight: 600,
+    headingWeight: 600,
+    headingTracking: "0.02em",
+    rationale:
+      "Sovereign carved Cinzel capitals echo the Royal Amethyst Citadel's arcane monuments.",
+  }),
+  "solar-amber": makeProfile("solar-amber", "cinzel", {
+    displayScale: 0.92,
+    heroWeight: 600,
+    headingWeight: 600,
+    headingTracking: "0.018em",
+    rationale:
+      "Sun-dial bronze & sandstone inscriptions rendered in Cinzel 600 with clean Inter metadata.",
+  }),
+  "christmas-noir": makeProfile("christmas-noir", "cormorant-garamond", {
+    displayScale: 1.08,
+    heroWeight: 700,
+    headingWeight: 600,
+    headingTracking: "-0.008em",
+    rationale:
+      "Luxurious candlelit Cormorant Garamond bookplate display tailored to the Midnight Pine Winter Library.",
+  }),
+  "christmas-ivory": makeProfile("christmas-ivory", "cormorant-garamond", {
+    displayScale: 1.08,
+    heroWeight: 700,
+    headingWeight: 600,
+    headingTracking: "-0.008em",
+    rationale:
+      "Warm ivory holiday anthology edition using Cormorant Garamond display over crisp Inter controls.",
+  }),
+  dracula: makeProfile("dracula", "cormorant-garamond", {
+    displayScale: 1.06,
+    heroWeight: 700,
+    headingWeight: 600,
+    headingTracking: "-0.006em",
+    rationale:
+      "Gothic rose-window Cormorant Garamond headings replace monospaced titles in the Nocturne Gothic Athenaeum.",
+  }),
+  "paper-light": makeProfile("paper-light", "source-serif-4", {
+    displayScale: 0.98,
+    heroWeight: 700,
+    headingWeight: 600,
+    headingTracking: "-0.016em",
+    useSerifProse: true,
+    rationale:
+      "Optical-size Source Serif 4 editorial headings & long-form prose paired with Inter UI navigation on warm print paper.",
+  }),
+  "manga-sepia": makeProfile("manga-sepia", "lora", {
+    displayScale: 0.98,
+    heroWeight: 700,
+    headingWeight: 600,
+    headingTracking: "-0.014em",
+    useSerifProse: true,
+    rationale:
+      "Calligraphic brushed Lora serif for Antiquarian Tankobon Atelier headings & synopses, with Inter interactive controls.",
+  }),
+  gruvbox: makeProfile("gruvbox", "lora", {
+    displayScale: 0.98,
+    heroWeight: 700,
+    headingWeight: 600,
+    headingTracking: "-0.012em",
+    rationale:
+      "Warm hearth-lit Lora chronicle headings harmonized with earthy amber-gold surfaces and Inter body legibility.",
+  }),
+  "murim-jade": makeProfile("murim-jade", "noto-serif", {
+    displayScale: 0.96,
+    heroWeight: 700,
+    headingWeight: 600,
+    headingTracking: "0.004em",
+    useSerifProse: true,
+    rationale:
+      "Scholarly Noto Serif with pan-CJK serif fallback coverage for the Cloud-Peak Jade Sect Scripture Pavilion.",
+  }),
+  "catppuccin-latte": makeProfile("catppuccin-latte", "fraunces", {
+    displayScale: 0.97,
+    heroWeight: 600,
+    headingWeight: 600,
+    headingTracking: "-0.018em",
+    rationale:
+      "Soft-serif Fraunces display brings botanical warmth to the Morning Wisteria Orangery while Inter anchors all UI text.",
+  }),
+  "catppuccin-mocha": makeProfile("catppuccin-mocha", "fraunces", {
+    displayScale: 0.97,
+    heroWeight: 600,
+    headingWeight: 600,
+    headingTracking: "-0.018em",
+    rationale:
+      "Expressive twilight Fraunces display paired with calm Inter UI copy in the Velvet Twilight Conservatory.",
+  }),
+  "tokyo-night": makeProfile("tokyo-night", "space-grotesk", {
+    displayScale: 0.95,
+    heroWeight: 700,
+    headingWeight: 600,
+    headingTracking: "-0.024em",
+    rationale:
+      "Engineered Space Grotesk display + Inter body + JetBrains Mono strictly reserved for tabular numerals and technical badges.",
+  }),
+  "midnight-cyan": makeProfile("midnight-cyan", "space-grotesk", {
+    displayScale: 0.95,
+    heroWeight: 700,
+    headingWeight: 600,
+    headingTracking: "-0.022em",
+    rationale:
+      "Crisp Space Grotesk geometric titles over deep-sea navy surfaces with tabular JetBrains Mono counters.",
+  }),
+  "nord-frost": makeProfile("nord-frost", "space-grotesk", {
+    displayScale: 0.95,
+    heroWeight: 600,
+    headingWeight: 600,
+    headingTracking: "-0.02em",
+    rationale:
+      "Clean Nordic Space Grotesk headings paired with Inter reading comfort and icy frost tabular metrics.",
+  }),
+};
+
+export interface SemanticTypeTokenSpec {
+  id:
+    | "hero"
+    | "page-title"
+    | "series-title"
+    | "section"
+    | "subheading"
+    | "card-title"
+    | "body"
+    | "control"
+    | "chapter"
+    | "meta"
+    | "novel"
+    | "stat";
+  cssVar: string;
+  clampCss: string;
+  minRem: number;
+  maxRem: number;
+  lineHeight: number;
+  roleDescription: string;
+}
+
+export const SEMANTIC_TYPE_SCALE: SemanticTypeTokenSpec[] = [
+  {
+    id: "hero",
+    cssVar: "--type-hero",
+    clampCss: "clamp(2.25rem, 1.55rem + 2.65vw, 4.375rem)",
+    minRem: 2.25, // 36px
+    maxRem: 4.375, // 70px (ratio 1.94x <= 2.5x)
+    lineHeight: 1.06,
+    roleDescription: "Hero primary display headline (36–42px mobile / 60–70px desktop)",
+  },
+  {
+    id: "page-title",
+    cssVar: "--type-page-title",
+    clampCss: "clamp(1.8125rem, 1.48rem + 1.25vw, 2.75rem)",
+    minRem: 1.8125, // 29px
+    maxRem: 2.75, // 44px (ratio 1.52x)
+    lineHeight: 1.12,
+    roleDescription: "Main route H1 title (29–33px mobile / 40–44px desktop)",
+  },
+  {
+    id: "series-title",
+    cssVar: "--type-series-title",
+    clampCss: "clamp(1.75rem, 1.38rem + 1.45vw, 2.875rem)",
+    minRem: 1.75, // 28px
+    maxRem: 2.875, // 46px (ratio 1.64x)
+    lineHeight: 1.12,
+    roleDescription: "Series detail H1 title (28–34px mobile / 40–46px desktop)",
+  },
+  {
+    id: "section",
+    cssVar: "--type-section",
+    clampCss: "clamp(1.375rem, 1.18rem + 0.78vw, 2rem)",
+    minRem: 1.375, // 22px
+    maxRem: 2.0, // 32px (ratio 1.45x)
+    lineHeight: 1.18,
+    roleDescription: "Major section H2 heading (22–25px mobile / 28–32px desktop)",
+  },
+  {
+    id: "subheading",
+    cssVar: "--type-subheading",
+    clampCss: "clamp(1.125rem, 1.03rem + 0.38vw, 1.4375rem)",
+    minRem: 1.125, // 18px
+    maxRem: 1.4375, // 23px (ratio 1.28x)
+    lineHeight: 1.28,
+    roleDescription: "Panel & subsection H3 heading (18–20px mobile / 21–23px desktop)",
+  },
+  {
+    id: "card-title",
+    cssVar: "--type-card-title",
+    clampCss: "clamp(0.9375rem, 0.89rem + 0.18vw, 1.0625rem)",
+    minRem: 0.9375, // 15px
+    maxRem: 1.0625, // 17px (ratio 1.13x)
+    lineHeight: 1.35,
+    roleDescription: "Series & collection card title (15px mobile / 16–17px desktop)",
+  },
+  {
+    id: "body",
+    cssVar: "--type-body",
+    clampCss: "clamp(1rem, 0.98rem + 0.08vw, 1.0625rem)",
+    minRem: 1.0, // 16px
+    maxRem: 1.0625, // 17px
+    lineHeight: 1.6,
+    roleDescription: "Standard reading & description body copy (16px mobile / 16.5–17px desktop)",
+  },
+  {
+    id: "control",
+    cssVar: "--type-control",
+    clampCss: "clamp(0.875rem, 0.855rem + 0.08vw, 0.9375rem)",
+    minRem: 0.875, // 14px
+    maxRem: 0.9375, // 15px
+    lineHeight: 1.4,
+    roleDescription: "Navigation links, buttons, tabs, inputs & reader controls (14–15px)",
+  },
+  {
+    id: "chapter",
+    cssVar: "--type-chapter",
+    clampCss: "clamp(0.84375rem, 0.82rem + 0.09vw, 0.9375rem)",
+    minRem: 0.84375, // 13.5px
+    maxRem: 0.9375, // 15px
+    lineHeight: 1.4,
+    roleDescription: "Chapter rows, feed links & release numbers (13.5–15px)",
+  },
+  {
+    id: "meta",
+    cssVar: "--type-meta",
+    clampCss: "clamp(0.75rem, 0.735rem + 0.08vw, 0.84375rem)",
+    minRem: 0.75, // 12px
+    maxRem: 0.84375, // 13.5px
+    lineHeight: 1.42,
+    roleDescription: "Metadata, timestamps, genre chips & status badges (12–13.5px, never <12px)",
+  },
+  {
+    id: "novel",
+    cssVar: "--type-novel",
+    clampCss: "clamp(1.0625rem, 1rem + 0.28vw, 1.25rem)",
+    minRem: 1.0625, // 17px
+    maxRem: 1.25, // 20px default (user slider 14–34px)
+    lineHeight: 1.78,
+    roleDescription: "Serialized novel prose default (17–20px, user adjustable 14–34px)",
+  },
+  {
+    id: "stat",
+    cssVar: "--type-stat",
+    clampCss: "clamp(1.375rem, 1.15rem + 0.9vw, 2.125rem)",
+    minRem: 1.375, // 22px
+    maxRem: 2.125, // 34px (ratio 1.55x)
+    lineHeight: 1.15,
+    roleDescription: "Important statistics, Qi totals, rank counters & VIP prices (22–34px tabular-nums)",
+  },
+];
+
+export function getThemeTypographyProfile(
+  rawThemeKey: string | null | undefined
+): ThemeTypographyProfile {
+  const resolved = migrateThemeKey(rawThemeKey, "obsidian");
+  return THEME_TYPOGRAPHY_PROFILES[resolved] || THEME_TYPOGRAPHY_PROFILES.obsidian;
+}
+
+export function getAllThemeTypographyProfiles(): ThemeTypographyProfile[] {
+  return ALL_RESOLVED_THEME_KEYS.map((k) => THEME_TYPOGRAPHY_PROFILES[k]);
+}
+
+/**
+ * Applies the active theme's typography CSS custom properties to <html> and
+ * optionally prewarms only the active theme's primary display WOFF2 face via
+ * CSS Font Loading API (zero downloads for the other 8 display families).
+ */
+export function applyThemeTypographyToRoot(
+  root: HTMLElement,
+  rawThemeKey: string | null | undefined,
+  options?: { warmActiveDisplayFont?: boolean }
+): ThemeTypographyProfile {
+  const profile = getThemeTypographyProfile(rawThemeKey);
+  root.style.setProperty("--font-theme-display", profile.displayStack);
+  root.style.setProperty("--font-theme-body", profile.bodyStack);
+  root.style.setProperty("--font-theme-prose", profile.proseStack);
+  root.style.setProperty("--font-theme-mono", profile.monoStack);
+  root.style.setProperty("--theme-display-scale", String(profile.displayScale));
+  root.style.setProperty("--theme-hero-weight", String(profile.heroWeight));
+  root.style.setProperty("--theme-heading-weight", String(profile.headingWeight));
+  root.style.setProperty("--theme-subheading-weight", String(profile.subheadingWeight));
+  root.style.setProperty("--theme-heading-tracking", profile.headingTracking);
+  root.style.setProperty("--theme-body-tracking", profile.bodyTracking);
+  root.setAttribute("data-display-font", profile.displayKey);
+
+  if (
+    options?.warmActiveDisplayFont &&
+    typeof document !== "undefined" &&
+    "fonts" in document
+  ) {
+    try {
+      void document.fonts
+        .load(`${profile.headingWeight} 1em "${profile.displayLabel}"`)
+        .catch(() => {
+          // Graceful fallback when self-hosted WOFF2 is offline or blocked
+        });
+    } catch {
+      // Font Loading API blocked or unavailable — CSS @font-face handles swap automatically
+    }
+  }
+
+  return profile;
+}

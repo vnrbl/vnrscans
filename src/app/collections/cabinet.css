@@ -5,16 +5,21 @@
   color: var(--foreground);
   line-height: 1.55;
 }
-.cabinet h1,
-.cabinet h2 {
-  font:
-    500 clamp(30px, 5vw, 58px)/1.1 Georgia,
-    serif;
-  letter-spacing: -0.035em;
-  margin: 16px 0;
+.cabinet h1 {
+  font-family: var(--font-theme-display);
+  font-weight: var(--theme-hero-weight, 700);
+  font-size: calc(var(--type-page-title) * var(--theme-display-scale, 1));
+  line-height: 1.12;
+  letter-spacing: var(--theme-heading-tracking, -0.02em);
+  margin: 1rem 0;
 }
 .cabinet h2 {
-  font-size: clamp(28px, 4vw, 46px);
+  font-family: var(--font-theme-display);
+  font-weight: var(--theme-heading-weight, 600);
+  font-size: calc(var(--type-section) * var(--theme-display-scale, 1));
+  line-height: 1.16;
+  letter-spacing: var(--theme-heading-tracking, -0.015em);
+  margin: 1rem 0;
 }
 .cabinet p,
 .cabinet small {
@@ -84,13 +89,14 @@
 }
 .cabinet .editions button {
   flex: 1;
-  min-width: 165px;
+  min-width: 10.5rem;
   justify-content: center;
   flex-direction: column;
-  font:
-    600 17px Georgia,
-    serif;
-  padding: 18px 8px;
+  font-family: var(--font-theme-display);
+  font-weight: 600;
+  font-size: 1.0625rem;
+  line-height: 1.3;
+  padding: 1.125rem 0.5rem;
 }
 .podium {
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -113,9 +119,10 @@
 }
 .standing strong {
   min-width: 4ch;
-  font:
-    24px Georgia,
-    serif;
+  font-family: var(--font-theme-mono);
+  font-size: 1.375rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
   color: var(--accent-text);
 }
 .standing b {
@@ -149,9 +156,9 @@
   }
 }
 
-html body .cabinet :is(h1, h2) {
-  font-family: Georgia, serif !important;
-  font-weight: 500 !important;
+/* Inherit active theme display face rather than hardcoded Georgia !important */
+.cabinet :is(h1, h2) {
+  font-family: var(--font-theme-display);
 }
 .collection-scene .edition-seal {
   display: block;
@@ -160,12 +167,8 @@ html body .cabinet :is(h1, h2) {
 .collection-scene[data-season="winter"] {
   background: linear-gradient(120deg, var(--accent-secondary-soft), transparent), var(--surface-1);
 }
-.collection-scene[data-season="winter"] .folio-scene:not(:has(> *)) {
-  background-image: url(/cosmetics/noel.svg);
-}
-.collection-scene[data-season="sovereign"] .folio-scene:not(:has(> *)) {
-  background-image: url(/cosmetics/keep.svg?v=doom1);
-}
+
+
 @media (min-width: 801px) {
   .podium .folio-shell:nth-child(1) {
     order: 2;

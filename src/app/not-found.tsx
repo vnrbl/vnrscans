@@ -27,16 +27,13 @@ export default function NotFound() {
           <LostReindeerIllustration className="w-60 h-44" />
         </div>
 
-        <p className="text-xs font-mono uppercase tracking-widest text-[var(--muted-foreground)] mb-2">
+        <p className="type-meta font-mono text-[var(--muted-foreground)] mb-2 tabular-nums">
           404 · Shelf Not Found
         </p>
-        <h1
-          className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl leading-tight"
-          style={{ fontFamily: "var(--font-novel-lora), Georgia, serif" }}
-        >
+        <h1 className="type-page-title text-foreground">
           Even our lantern guide lost the trail
         </h1>
-        <p className="mt-3 text-sm text-[var(--muted-foreground)] leading-relaxed">
+        <p className="mt-3 type-body text-[var(--muted-foreground)]">
           That volume or chapter isn&apos;t on this shelf, or its call number changed. Head back to{" "}
           {TEMPLATE_CONFIG.siteName} or search the catalog below.
         </p>
@@ -44,14 +41,14 @@ export default function NotFound() {
         <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3">
           <Link
             href="/home"
-            className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-1.5 rounded-full bg-primary px-6 text-sm font-bold text-primary-foreground shadow-lg transition-transform hover:scale-[1.02]"
+            className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-1.5 rounded-full bg-primary px-6 type-control font-semibold text-primary-foreground shadow-lg transition-transform hover:scale-[1.02]"
           >
             <Home className="h-4 w-4" />
             Return Home
           </Link>
           <Link
             href="/browse"
-            className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-1.5 rounded-full border border-[var(--border)] bg-card px-6 text-sm font-semibold text-foreground transition-colors hover:bg-[var(--surface-2)]"
+            className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-1.5 rounded-full border border-[var(--border)] bg-card px-6 type-control font-semibold text-foreground transition-colors hover:bg-[var(--surface-2)]"
           >
             <Search className="h-4 w-4" />
             Browse Catalog

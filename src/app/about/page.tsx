@@ -43,23 +43,19 @@ export default function AboutPage() {
 
       <div className="container mx-auto max-w-4xl px-4 sm:px-6 md:px-8">
         {/* Back Link */}
-        <Link href="/" className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors mb-8">
-          <ArrowLeft className="h-4.5 w-4.5" /> Back to landing
+        <Link href="/" className="inline-flex items-center gap-1.5 type-control font-medium text-muted-foreground hover:text-foreground transition-colors mb-8">
+          <ArrowLeft className="h-4 w-4" /> Back to landing
         </Link>
 
         {/* Header */}
         <div className="mb-12">
-          <div className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/5 px-4 py-1.5 mb-4 text-xs font-semibold text-primary">
+          <div className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/5 px-4 py-1.5 mb-4 type-meta font-semibold text-primary">
             <Info className="h-4 w-4" /> About the Platform
           </div>
-          <h1 className="text-4xl font-extrabold tracking-tight sm:text-5xl leading-tight">
-            Crafting the Ultimate
-            <br />
-            <span className="bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">
-              Manga Reading Experience
-            </span>
+          <h1 className="type-page-title">
+            Crafting the Ultimate Manga Reading Experience
           </h1>
-          <p className="mt-4 text-sm text-muted-foreground leading-relaxed max-w-2xl">
+          <p className="mt-4 type-body text-muted-foreground max-w-[68ch]">
             MommyScans is a fast, clean, and modern reader built by manga lovers, for manga lovers. We focus on lightweight rendering, social community features, and strict compliance with creator copyright.
           </p>
         </div>
@@ -70,8 +66,8 @@ export default function AboutPage() {
             <div className="grid h-10 w-10 place-items-center rounded-xl bg-violet-600/10 text-primary">
               <Users className="h-5 w-5" />
             </div>
-            <h3 className="text-lg font-bold">Community Driven</h3>
-            <p className="text-xs text-muted-foreground leading-relaxed">
+            <h3 className="type-subheading font-bold">Community Driven</h3>
+            <p className="type-control text-muted-foreground">
               We offer integrated social profiles, level customizers, Spiritual Qi progression, and interactive discussion systems so readers can discover stories together.
             </p>
           </Card>
@@ -80,16 +76,16 @@ export default function AboutPage() {
             <div className="grid h-10 w-10 place-items-center rounded-xl bg-emerald-500/10 text-emerald-500">
               <ShieldCheck className="h-5 w-5" />
             </div>
-            <h3 className="text-lg font-bold">Safe & Compliant</h3>
-            <p className="text-xs text-muted-foreground leading-relaxed">
+            <h3 className="type-subheading font-bold">Safe &amp; Compliant</h3>
+            <p className="type-control text-muted-foreground">
               We respect creators. MommyScans does not store any files on its servers and only links to media hosted on third-party services.
             </p>
           </Card>
         </div>
 
         {/* Story Section */}
-        <div className="prose dark:prose-invert max-w-none space-y-6 text-sm text-muted-foreground leading-relaxed">
-          <h2 className="text-xl font-bold text-foreground">Our Core Beliefs</h2>
+        <div className="prose dark:prose-invert max-w-[68ch] space-y-6 type-body text-muted-foreground">
+          <h2 className="type-section text-foreground">Our Core Beliefs</h2>
           <p>
             Traditional reading platforms are often cluttered with intrusive redirection links, tracking pixels, and malicious advertisements. We believe reading stories should be an immersive and safe escape. That is why MommyScans features a completely clean reader view with optimized asset preloading.
           </p>

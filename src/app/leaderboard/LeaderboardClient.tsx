@@ -116,8 +116,8 @@ export function LeaderboardClient() {
   function member(r: Row, size: number) {
     const name = r.display_name || r.username || "Reader";
     return (
-      <Link href={"/user/" + encodeURIComponent(r.username || r.user_id)} className="standing">
-        <strong>
+      <Link href={"/user/" + encodeURIComponent(r.username || r.user_id)} className="standing tabular-nums">
+        <strong className="tabular-nums">
           #{r.place}
           {!!r.movement && (
             <small>
@@ -129,11 +129,11 @@ export function LeaderboardClient() {
         </strong>
         <MemberPortrait id={r.user_id} avatarUrl={r.avatar_url} displayName={name} size={size} />
         <MemberName id={r.user_id} name={name} rank fullSigns />
-        <b>
+        <b className="tabular-nums">
           {r.is_admin && (
             <small
               title="Platform Administrator / Creator role entitlement"
-              className="mr-1.5 inline-block rounded border border-amber-400/35 bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-mono font-bold uppercase tracking-wider text-amber-200 align-middle"
+              className="mr-1.5 inline-block rounded border border-amber-400/35 bg-amber-500/15 px-2 py-0.5 type-meta font-mono font-semibold text-amber-200 align-middle"
             >
               Staff
             </small>
@@ -173,7 +173,7 @@ export function LeaderboardClient() {
         <RewardDialog
           locked
           title={"S" + season + " · " + piece.name}
-          image={"/cosmetics/svg/p-" + piece.id + "-achievement_badge.svg"}
+          image={"/cosmetics/regalia/p-" + piece.id + "-achievement_badge.svg"}
           onClose={() => inspect(undefined)}
           action={
             <Link href={user ? "/profile?edition=" + piece.id : "/auth"}>
@@ -194,7 +194,7 @@ export function LeaderboardClient() {
             <img
               width="208"
               height="55"
-              src={"/cosmetics/svg/p-" + piece.id + "-profile_frame-crest.svg"}
+              src={"/cosmetics/regalia/p-" + piece.id + "-profile_frame-crest.svg"}
               alt="Frame crest"
             />
             <SeasonInsignia edition={piece.id} label={"S" + season + " · #" + piece.rank} />
@@ -254,7 +254,7 @@ export function LeaderboardClient() {
             .map((e) => (
               <button key={e.id} onClick={() => inspect(e)}>
                 <img
-                  src={"/cosmetics/svg/p-" + e.id + "-achievement_badge.svg"}
+                  src={"/cosmetics/regalia/p-" + e.id + "-achievement_badge.svg"}
                   alt=""
                   width="58"
                   height="58"

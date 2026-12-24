@@ -1,0 +1,126 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import test from "node:test";
+
+import { ALL_RESOLVED_THEME_KEYS } from "../../src/config/themes";
+import {
+  SEMANTIC_TYPE_SCALE,
+  THEME_TYPOGRAPHY_PROFILES,
+  getAllThemeTypographyProfiles,
+  getThemeTypographyProfile,
+} from "../../src/config/typography";
+
+const ROOT = process.cwd();
+
+test("all 19 canonical ResolvedThemeKey themes have coordinated typography profiles and valid WOFF2 binaries", () => {
+  assert.equal(ALL_RESOLVED_THEME_KEYS.length, 19, "Expected 19 canonical themes");
+  const profiles = getAllThemeTypographyProfiles();
+  assert.equal(profiles.length, 19);
+
+  for (const themeKey of ALL_RESOLVED_THEME_KEYS) {
+    const profile = THEME_TYPOGRAPHY_PROFILES[themeKey];
+    assert.ok(profile, `Missing typography profile for theme ${themeKey}`);
+    assert.equal(profile.themeId, themeKey);
+    assert.ok(profile.displayLabel.length > 0);
+    assert.equal(profile.bodyLabel, "Inter");
+    assert.equal(profile.monoLabel, "JetBrains Mono");
+    assert.ok(
+      profile.displayScale >= 0.85 && profile.displayScale <= 1.15,
+      `Out-of-range displayScale ${profile.displayScale} for ${themeKey}`
+    );
+    assert.ok(
+      profile.heroWeight >= 500 && profile.heroWeight <= 800,
+      `Unexpected heroWeight ${profile.heroWeight} for ${themeKey}`
+    );
+
+    const woffPath = path.join(ROOT, "public", profile.primaryDisplayWoff2.replace(/^\//, ""));
+    assert.ok(fs.existsSync(woffPath), `Missing self-hosted WOFF2 ${woffPath} for ${themeKey}`);
+    const magic = fs.readFileSync(woffPath).subarray(0, 4).toString("ascii");
+    assert.equal(magic, "wOF2", `Invalid WOFF2 magic header in ${woffPath}`);
+  }
+
+  for (const coreFont of [
+    "public/fonts/inter-300-800-latin.woff2",
+    "public/fonts/jetbrains-mono-400-700-latin.woff2",
+  ]) {
+    const full = path.join(ROOT, coreFont);
+    assert.ok(fs.existsSync(full), `Missing core font ${coreFont}`);
+    assert.equal(fs.readFileSync(full).subarray(0, 4).toString("ascii"), "wOF2");
+  }
+});
+
+test("cyber themes reserve JetBrains Mono for numerals/accents and use Space Grotesk for headings", () => {
+  for (const cyberKey of ["tokyo-night", "midnight-cyan", "nord-frost"] as const) {
+    const profile = getThemeTypographyProfile(cyberKey);
+    assert.equal(profile.displayLabel, "Space Grotesk");
+    assert.ok(!profile.displayStack.startsWith("'JetBrains Mono'"));
+    assert.ok(profile.monoStack.includes("JetBrains Mono"));
+  }
+});
+
+test("semantic responsive type scale uses rem + clamp(), satisfies WCAG 1.4.4 (max <= 2.5x min), and matches target px ranges", () => {
+  assert.equal(SEMANTIC_TYPE_SCALE.length, 12);
+
+  const expectedBoundsPx: Record<string, { minLo: number; minHi: number; maxLo: number; maxHi: number }> = {
+    hero: { minLo: 34, minHi: 44, maxLo: 56, maxHi: 76 },
+    "page-title": { minLo: 28, minHi: 34, maxLo: 38, maxHi: 46 },
+    section: { minLo: 22, minHi: 26, maxLo: 28, maxHi: 34 },
+    subheading: { minLo: 18, minHi: 20, maxLo: 20, maxHi: 24 },
+    "series-title": { minLo: 26, minHi: 34, maxLo: 38, maxHi: 48 },
+    "card-title": { minLo: 14, minHi: 16, maxLo: 15, maxHi: 18 },
+    body: { minLo: 16, minHi: 16.5, maxLo: 16, maxHi: 17 },
+    control: { minLo: 14, minHi: 16, maxLo: 14, maxHi: 16 },
+    chapter: { minLo: 13, minHi: 15, maxLo: 13, maxHi: 15 },
+    meta: { minLo: 12, minHi: 14, maxLo: 12, maxHi: 14 },
+    novel: { minLo: 17, minHi: 22, maxLo: 17, maxHi: 22 },
+    stat: { minLo: 22, minHi: 28, maxLo: 28, maxHi: 36 },
+  };
+
+  for (const token of SEMANTIC_TYPE_SCALE) {
+    assert.match(token.clampCss, /^clamp\([0-9.]+rem,\s*[0-9.]+rem\s*\+\s*[0-9.]+vw,\s*[0-9.]+rem\)$/);
+    assert.ok(
+      token.maxRem <= token.minRem * 2.5,
+      `Token ${token.id} exceeds 2.5x fluid ratio (${token.minRem}rem -> ${token.maxRem}rem)`
+    );
+
+    const minPx = token.minRem * 16;
+    const maxPx = token.maxRem * 16;
+    const bounds = expectedBoundsPx[token.id];
+    assert.ok(bounds, `Unexpected token id ${token.id}`);
+    assert.ok(
+      minPx >= bounds.minLo && minPx <= bounds.minHi,
+      `Token ${token.id} minPx=${minPx} outside [${bounds.minLo}, ${bounds.minHi}]`
+    );
+    assert.ok(
+      maxPx >= bounds.maxLo && maxPx <= bounds.maxHi,
+      `Token ${token.id} maxPx=${maxPx} outside [${bounds.maxLo}, ${bounds.maxHi}]`
+    );
+  }
+});
+
+test("engineering invariants: no global h1-h6 font-weight !important, no next/font/google in layout, OS text-scale meta present, metric-matched fallbacks defined", () => {
+  const stylesCss = fs.readFileSync(path.join(ROOT, "src/styles.css"), "utf8");
+  assert.ok(
+    !stylesCss.includes("font-weight: 700 !important"),
+    "Global font-weight: 700 !important lock must remain removed from src/styles.css"
+  );
+
+  const layoutTsx = fs.readFileSync(path.join(ROOT, "src/app/layout.tsx"), "utf8");
+  assert.ok(
+    !layoutTsx.includes("next/font/google"),
+    "Unconditional next/font/google preloads must remain removed from src/app/layout.tsx"
+  );
+  assert.ok(
+    layoutTsx.includes('name="text-scale"') && layoutTsx.includes('content="scale"'),
+    "Expected <meta name=\"text-scale\" content=\"scale\" /> in src/app/layout.tsx"
+  );
+
+  const fontsCss = fs.readFileSync(path.join(ROOT, "src/styles/fonts.css"), "utf8");
+  assert.ok(fontsCss.includes("size-adjust:"));
+  assert.ok(fontsCss.includes("ascent-override:"));
+  assert.ok(fontsCss.includes("descent-override:"));
+
+  const licensesMd = fs.readFileSync(path.join(ROOT, "public/fonts/LICENSES.md"), "utf8");
+  assert.ok(licensesMd.includes("SIL Open Font License") || licensesMd.includes("OFL"));
+});

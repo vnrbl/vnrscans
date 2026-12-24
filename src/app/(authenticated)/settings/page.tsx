@@ -323,11 +323,11 @@ function SettingsConsoleInner() {
             <span className="editorial-eyebrow text-purple-300">
               atsu.moe Reader Engine
             </span>
-            <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight flex items-center gap-2.5">
+            <h1 className="type-page-title text-white flex items-center gap-2.5">
               <SettingsIcon className="h-6 w-6" style={{ color: accentHex }} />
               User Settings
             </h1>
-            <p className="mt-1 text-sm text-neutral-400">
+            <p className="mt-1 type-body text-neutral-400">
               Personal catalog filters, homepage arrangement, reader HUD, image filters, and library backup. Zero admin controls.
             </p>
           </div>
@@ -338,20 +338,20 @@ function SettingsConsoleInner() {
               resetSettings();
               toast.success("Reader preferences reset to defaults");
             }}
-            className="border-white/15 text-xs"
+            className="border-white/15 type-control"
           >
             <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
             Reset Defaults
           </Button>
         </div>
 
-        <div className="grid gap-6 lg:grid-cols-[248px_1fr] items-start">
+        <div className="grid gap-6 lg:grid-cols-[256px_1fr] items-start">
           {/* Left Categorized Navigation */}
           <aside className="lg:sticky lg:top-20 editorial-card rounded-2xl border border-white/10 bg-[var(--surface-1)]/95 p-3 space-y-4 overflow-x-auto no-scrollbar">
             <div className="flex lg:flex-col gap-4 min-w-max lg:min-w-0">
               {SIDEBAR_GROUPS.map((g) => (
                 <div key={g.title} className="space-y-1">
-                  <div className="px-2.5 pb-1 text-[10px] font-mono font-bold uppercase tracking-[0.14em] text-neutral-500">
+                  <div className="px-2.5 pb-1 type-meta font-semibold text-neutral-400">
                     {g.title}
                   </div>
                   <div className="flex lg:flex-col gap-1">
@@ -362,7 +362,7 @@ function SettingsConsoleInner() {
                           key={item.id}
                           type="button"
                           onClick={() => setActiveTab(item.id)}
-                          className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs sm:text-sm font-medium cursor-pointer whitespace-nowrap transition-all ${
+                          className={`flex items-center gap-2.5 rounded-xl px-3 py-2 type-control font-medium cursor-pointer whitespace-nowrap transition-all ${
                             active
                               ? "bg-white/10 text-white border border-white/15"
                               : "text-neutral-400 hover:bg-white/[0.04] hover:text-white border border-transparent"

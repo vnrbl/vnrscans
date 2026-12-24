@@ -116,9 +116,9 @@ function ToggleRow({
       className="flex w-full items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-white/[0.02] hover:bg-white/[0.05] px-3 py-2.5 text-left cursor-pointer transition-colors"
     >
       <div className="min-w-0">
-        <div className="text-xs font-medium text-neutral-100">{label}</div>
+        <div className="type-control font-medium text-neutral-100">{label}</div>
         {description && (
-          <div className="text-[10px] text-neutral-500 mt-0.5 leading-snug">{description}</div>
+          <div className="type-meta text-neutral-400 mt-0.5 leading-snug">{description}</div>
         )}
       </div>
       <span
@@ -427,7 +427,7 @@ export function AtsuReaderHud({
           onClick={() => onOpenChange(true)}
           title={`${sequenceSummary} — Open Reader Settings`}
           aria-label={`Reading progress ${computedPct} percent, ${sequenceSummary}. Open Reader Settings`}
-          className={`fixed z-40 inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-black/80 hover:bg-black/90 px-3 py-1 text-[11px] font-mono text-neutral-200 shadow-lg cursor-pointer transition-all ${cornerMeta.className} ${
+          className={`fixed z-40 inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-black/80 hover:bg-black/90 px-3.5 py-1.5 text-xs font-mono text-neutral-200 shadow-lg cursor-pointer transition-opacity ${cornerMeta.className} ${
             settings.hideControls && !open ? "opacity-35 hover:opacity-100 focus-visible:opacity-100" : "opacity-90 hover:opacity-100"
           }`}
         >
@@ -513,8 +513,8 @@ export function AtsuReaderHud({
             {/* Drawer Header */}
             <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-white/10 bg-[var(--surface-1)] px-4 py-3.5">
               <div className="min-w-0">
-                <h2 className="text-sm font-bold text-white tracking-tight">Reader Settings</h2>
-                <p className="text-[11px] text-neutral-400 truncate">
+                <h2 className="text-base font-semibold text-white tracking-tight">Reader Settings</h2>
+                <p className="type-meta text-neutral-400 truncate tabular-nums">
                   {seriesTitle} • {sequenceSummary}
                 </p>
               </div>
@@ -522,7 +522,7 @@ export function AtsuReaderHud({
                 <button
                   type="button"
                   onClick={() => setAdvancedOpen(true)}
-                  className="rounded-lg border border-purple-500/35 bg-purple-500/15 hover:bg-purple-500/25 px-2.5 py-1 text-[11px] font-semibold text-purple-200 cursor-pointer transition-colors"
+                  className="rounded-lg border border-purple-500/35 bg-purple-500/15 hover:bg-purple-500/25 px-3 py-1.5 text-xs font-semibold text-purple-200 cursor-pointer transition-colors"
                 >
                   Advanced
                 </button>
@@ -555,7 +555,7 @@ export function AtsuReaderHud({
                       key={m.id}
                       type="button"
                       onClick={() => setReadingModePreset(m.id)}
-                      className={`rounded-lg py-2 text-[11px] font-semibold cursor-pointer transition-colors ${
+                      className={`rounded-lg py-2 text-xs sm:text-[13px] font-semibold cursor-pointer transition-colors ${
                         activeModeKey === m.id
                           ? "bg-purple-600 text-white shadow"
                           : "text-neutral-400 hover:text-white"
@@ -669,7 +669,7 @@ export function AtsuReaderHud({
                             onClick={() =>
                               updateSettings({ sizePreset: p.id, sizingMode: "clamp" })
                             }
-                            className={`rounded-md py-1.5 text-[10px] font-semibold cursor-pointer transition-colors ${
+                            className={`rounded-md py-1.5 text-xs font-semibold cursor-pointer transition-colors ${
                               active
                                 ? "bg-purple-600 text-white shadow"
                                 : "text-neutral-400 hover:text-white"

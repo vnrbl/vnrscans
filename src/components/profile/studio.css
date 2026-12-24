@@ -21,10 +21,10 @@ html[data-theme-mode="light"] .atelier {
   align-items: center;
   justify-content: center;
   gap: 7px;
-  font-size: 13px;
+  font-size: var(--type-control, 0.875rem);
   font-weight: 550;
-  padding: 8px 10px;
-  min-height: 40px;
+  padding: 0.5rem 0.65rem;
+  min-height: 2.5rem;
   border-radius: 9px;
 }
 .atelier button:disabled {
@@ -52,13 +52,15 @@ html[data-theme-mode="light"] .atelier {
 }
 .atelier h2,
 .atelier h3 {
-  font:
-    600 32px/1.2 Georgia,
-    serif;
-  letter-spacing: -0.025em;
+  font-family: var(--font-theme-display);
+  font-weight: var(--theme-heading-weight, 600);
+  font-size: calc(var(--type-section) * var(--theme-display-scale, 1));
+  line-height: 1.18;
+  letter-spacing: var(--theme-heading-tracking, -0.015em);
 }
 .atelier h3 {
-  font-size: 26px;
+  font-family: var(--font-theme-body);
+  font-size: var(--type-subheading);
 }
 .atelier header button,
 .atelier-label,
@@ -124,8 +126,8 @@ html[data-theme-mode="light"] .atelier {
   opacity: 0.65;
 }
 .atelier-rows .folio-tag {
-  font-size: 9px;
-  max-width: 76px;
+  font-size: 0.75rem;
+  max-width: 6.25rem;
 }
 .atelier-stage > label {
   display: flex;

@@ -21,7 +21,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useReaderSettings } from "@/contexts/ReaderSettingsContext";
 import { migrateThemeKey } from "@/config/themes";
 import { supabase } from "@/integrations/supabase/client";
-import { ProfileCover, collectionOutfit } from "@/components/cosmetics/CosmeticArt";
+import { ProfileCover, collectionOutfit, Portrait } from "@/components/cosmetics/CosmeticArt";
 import { MemberName, MemberPortrait } from "@/components/cosmetics/Identity";
 import { LostReindeerIllustration } from "@/components/christmas/LostReindeerIllustration";
 import { ChristmasOrnamentLoader } from "@/components/christmas/ChristmasOrnamentLoader";
@@ -549,7 +549,7 @@ export function WinterEventClient() {
     const available = c.questActive && (c.season==="new_year"?newYearTiming.phase==="live":eventTiming.state==="active");
     setPopup({
       title: c.name+" "+label, locked: !c.owned, edition: c.edition,
-      image: "/cosmetics/svg/p-"+c.edition+"-"+slot+".svg",
+      image: "/cosmetics/regalia/p-"+c.edition+"-"+slot+".svg",
       text: c.owned ? "You own this piece. Choose it in Profile Studio." :
         !available ? "Preview only. This quest is currently closed." :
         "Complete "+c.rules?.eventChapters+" new verified chapters across "+c.rules?.eventDays+
@@ -658,10 +658,7 @@ export function WinterEventClient() {
               )}
             </div>
 
-            <h1
-              className="text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight text-foreground leading-tight"
-              style={{ fontFamily: "var(--font-novel-lora), Georgia, serif" }}
-            >
+            <h1 className="type-page-title text-foreground">
               The Winter Solstice Reading Room
             </h1>
 
@@ -790,10 +787,7 @@ export function WinterEventClient() {
               </span>
             </div>
 
-            <h2
-              className="text-xl sm:text-2xl md:text-3xl font-bold text-foreground leading-tight"
-              style={{ fontFamily: "var(--font-novel-lora), Georgia, serif" }}
-            >
+            <h2 className="type-section text-foreground">
               Countdown to New Year 2027 — First Dawn Collection
             </h2>
 
@@ -889,10 +883,7 @@ export function WinterEventClient() {
       <section className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
           <div>
-            <h2
-              className="text-xl sm:text-2xl font-bold text-foreground"
-              style={{ fontFamily: "var(--font-novel-lora), Georgia, serif" }}
-            >
+            <h2 className="type-section text-foreground">
               Advent Reading Missions
             </h2>
             <p className="text-xs text-[var(--muted-foreground)] mt-0.5">
@@ -1012,11 +1003,8 @@ export function WinterEventClient() {
       <section id="seasonal-collections-gallery" className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
           <div>
-            <h2
-              className="text-xl sm:text-2xl font-bold text-foreground"
-              style={{ fontFamily: "var(--font-novel-lora), Georgia, serif" }}
-            >
-              Exclusive Winter &amp; New Year Cosmetic Collections
+            <h2 className="type-section text-foreground">
+              Winter, Christmas &amp; New Year Collections
             </h2>
             <p className="text-xs text-[var(--muted-foreground)] mt-0.5">
               Preview all five 8-piece seasonal sets (including First Dawn 2027) on a live profile card.
@@ -1056,12 +1044,12 @@ export function WinterEventClient() {
                 }}
               >
                 <img
-                  src={`/cosmetics/svg/p-${col.edition}-achievement_badge-compact.svg`}
+                  src={`/cosmetics/regalia/p-${col.edition}-achievement_badge-compact.svg`}
                   alt=""
                   width={20}
                   height={20}
                 />
-                <span>{col.name}</span>
+                <span>{col.edition === "winter-wish" ? "Winter" : col.season === "new_year" ? "New Year" : "Christmas"} · {col.name}</span>
                 {col.owned && <Check className="h-3.5 w-3.5 text-[#D9B674]" />}
               </button>
             );
@@ -1092,12 +1080,9 @@ export function WinterEventClient() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <span className="text-[11px] font-mono uppercase tracking-wider text-[#D9B674]">
-                  Limited Winter Set · {activeCollection.pieceCount} Matching Pieces
+                  {activeCollection.edition === "winter-wish" ? "Winter 2026" : activeCollection.season === "new_year" ? "New Year 2027" : "Christmas 2026"} · {activeCollection.pieceCount} Matching Pieces
                 </span>
-                <h3
-                  className="text-xl font-bold text-foreground mt-0.5"
-                  style={{ fontFamily: "var(--font-novel-lora), Georgia, serif" }}
-                >
+                <h3 className="type-subheading font-display font-bold text-foreground mt-0.5">
                   {activeCollection.name}
                 </h3>
               </div>
@@ -1131,7 +1116,7 @@ export function WinterEventClient() {
 
             {activeCollection.rules && (
               <p className="text-xs font-mono text-[var(--muted-foreground)]">
-                Milestone requirement: {activeCollection.rules.eventChapters ?? 0} verified winter chapters across{" "}
+                Milestone requirement: {activeCollection.rules.eventChapters ?? 0} verified event chapters across{" "}
                 {activeCollection.rules.eventDays ?? 0} active event days
                 {!activeCollection.questActive && !activeCollection.owned
                   ? " · Scheduled for owner activation"
@@ -1150,15 +1135,15 @@ export function WinterEventClient() {
                     border: "1px solid rgba(217, 182, 116, 0.08)",
                   }}
                 >
-                  <img
-                    src={`/cosmetics/svg/p-${activeCollection.edition}-${sp.slot}.svg`}
+                  {sp.slot === "avatar_decoration" ? <Portrait staticOnly size={32} decorationId={"p-"+activeCollection.edition+"-avatar_decoration"} displayName={activeCollection.name}/> : <img
+                    src={`/cosmetics/regalia/p-${activeCollection.edition}-${sp.slot === "profile_frame" ? "profile_frame-crest" : sp.slot}.svg`}
                     alt={`${activeCollection.name} ${sp.label}`}
                     width={42}
                     height={42}
                     loading="lazy"
                     className="h-10 w-10 object-contain"
-                  />
-                  <span className="text-[10px] text-[var(--muted-foreground)]">{sp.label}</span>
+                  />}
+                  <span className="text-xs text-[var(--muted-foreground)]">{sp.label}</span>
                 </button>
               ))}
             </div>
@@ -1192,10 +1177,7 @@ export function WinterEventClient() {
             <span className="text-[11px] font-mono uppercase tracking-wider text-[#D9B674]">
               Shareable Keep-Card
             </span>
-            <h2
-              className="text-xl font-bold text-foreground"
-              style={{ fontFamily: "var(--font-novel-lora), Georgia, serif" }}
-            >
+            <h2 className="type-section text-foreground">
               Winter Reading Milestone Card
             </h2>
             <p className="text-xs text-[var(--muted-foreground)] leading-relaxed">
@@ -1213,10 +1195,7 @@ export function WinterEventClient() {
               <div className="text-[10px] font-mono tracking-wider text-[#D9B674]">
                 WINTER SOLSTICE ARCHIVE · MommyScans
               </div>
-              <div
-                className="text-base font-bold text-[#F7F0E2]"
-                style={{ fontFamily: "var(--font-novel-lora), Georgia, serif" }}
-              >
+              <div className="type-subheading font-display font-bold text-[#F7F0E2]">
                 {data?.viewerDisplayName || "Archive Reader"}’s Winter Record
               </div>
               <div className="grid grid-cols-2 gap-2 text-xs">
@@ -1271,10 +1250,7 @@ export function WinterEventClient() {
         >
           <div className="flex items-center justify-between gap-2">
             <div>
-              <h2
-                className="text-xl font-bold text-foreground flex items-center gap-2"
-                style={{ fontFamily: "var(--font-novel-lora), Georgia, serif" }}
-              >
+              <h2 className="type-section text-foreground flex items-center gap-2">
                 <Trophy className="h-4 w-4 text-[#D9B674]" />
                 <span>Seasonal Winter Leaderboard</span>
               </h2>

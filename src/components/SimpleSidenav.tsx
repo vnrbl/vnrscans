@@ -34,14 +34,13 @@ import { isSupabaseConfigured, supabase } from "@/integrations/supabase/client";
 import { signOutDemoAdmin } from "@/lib/demo-auth";
 import {
   TEMPLATE_CONFIG,
-  THEME_STYLE_FAMILY_LABELS,
   getAllCuratedThemes,
   getAllLegacyThemes,
   getThemeDefinition,
-  getThemeStyleFamily,
   migrateThemeKey,
   type SiteColorThemeKey,
 } from "@/config/template";
+import { getThemeTypographyProfile } from "@/config/typography";
 import { useReaderSettings } from "@/contexts/ReaderSettingsContext";
 import { BrandLogo } from "@/components/BrandLogo";
 import { useLiveSiteSettings } from "@/lib/site-settings-store";
@@ -441,7 +440,7 @@ export function SimpleSidenav() {
               href={item.href}
               className={cn(
                 "group relative flex items-center rounded-lg transition-colors",
-                isSlim ? "mx-auto h-10 w-10 justify-center" : "gap-2.5 px-2.5 py-2 text-[13px] font-medium",
+                isSlim ? "mx-auto h-10 w-10 justify-center" : "gap-2.5 px-2.5 py-2 type-control",
                 active
                   ? "bg-[var(--surface-2)] text-white"
                   : "text-neutral-400 hover:bg-[var(--surface-1)] hover:text-white"
@@ -479,7 +478,7 @@ export function SimpleSidenav() {
               type="button"
               onClick={() => (isSlim ? setQuickMenuOpen((v) => !v) : setCatalogExpanded((v) => !v))}
               className={cn(
-                "flex items-center gap-2.5 flex-1 min-w-0 text-left text-[13px] font-medium cursor-pointer",
+                "flex items-center gap-2.5 flex-1 min-w-0 text-left type-control cursor-pointer",
                 isSlim && "justify-center"
               )}
             >
@@ -573,7 +572,7 @@ export function SimpleSidenav() {
                 <Link
                   key={sub.label}
                   href={sub.href}
-                  className="flex items-center justify-between rounded-md px-2 py-1.5 text-[13px] text-[var(--muted-foreground)] hover:bg-[var(--surface-1)] hover:text-foreground transition-colors"
+                  className="flex items-center justify-between rounded-md px-2 py-1.5 type-control text-[var(--muted-foreground)] hover:bg-[var(--surface-1)] hover:text-foreground transition-colors"
                 >
                   <span className="truncate">{sub.label}</span>
                 </Link>
@@ -691,7 +690,7 @@ export function SimpleSidenav() {
               href={item.href}
               className={cn(
                 "group relative flex items-center rounded-lg transition-colors",
-                isSlim ? "mx-auto h-10 w-10 justify-center" : "gap-2.5 px-2.5 py-2 text-[13px] font-medium",
+                isSlim ? "mx-auto h-10 w-10 justify-center" : "gap-2.5 px-2.5 py-2 type-control",
                 active
                   ? "bg-[var(--surface-2)] text-white"
                   : "text-neutral-400 hover:bg-[var(--surface-1)] hover:text-white"
@@ -906,12 +905,9 @@ export function SimpleSidenav() {
                             </span>
                             <span className="truncate">{t.label}</span>
                           </span>
-                          <span className="flex items-center gap-1 shrink-0">
-                            <span className="rounded bg-[var(--surface-2)] px-1 py-0.5 text-[8px] font-mono uppercase text-[var(--muted-foreground)]">
-                              {THEME_STYLE_FAMILY_LABELS[getThemeStyleFamily(t.key)]}
-                            </span>
-                            <span className="text-[9px] font-mono uppercase text-[var(--muted-foreground)]">
-                              {t.mode === "light" ? "L" : "D"}
+                          <span className="flex items-center gap-1.5 shrink-0">
+                            <span className="rounded bg-[var(--surface-2)] px-1.5 py-0.5 text-xs font-medium text-[var(--muted-foreground)] max-w-[7.5rem] truncate">
+                              {getThemeTypographyProfile(t.key).displayLabel}
                             </span>
                             {active && <Check className="h-3.5 w-3.5 text-[var(--accent-text)]" />}
                           </span>
@@ -1065,7 +1061,7 @@ export function SimpleSidenav() {
               href={item.href}
               className={cn(
                 "group relative flex items-center rounded-lg transition-colors",
-                isSlim ? "mx-auto h-10 w-10 justify-center" : "gap-2.5 px-2.5 py-2 text-[13px] font-medium",
+                isSlim ? "mx-auto h-10 w-10 justify-center" : "gap-2.5 px-2.5 py-2 type-control",
                 active
                   ? "bg-[var(--surface-2)] text-white"
                   : "text-neutral-400 hover:bg-[var(--surface-1)] hover:text-white"

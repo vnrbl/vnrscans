@@ -158,10 +158,10 @@ export function MarkopoloFooter() {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-8 sm:gap-10">
           {LINK_COLUMNS.map((col) => (
             <div key={col.heading} className="space-y-3.5 text-left">
-              <h4 className="font-novel-lora text-xs sm:text-[13px] font-normal text-[var(--muted-foreground)] tracking-wide">
+              <h4 className="font-display text-sm sm:text-base font-semibold text-foreground tracking-wide">
                 {col.heading}
               </h4>
-              <ul className="space-y-2.5 text-xs sm:text-[13px]">
+              <ul className="space-y-2.5 type-control">
                 {col.links.map((item) => (
                   <li key={item.label}>
                     {item.isNextLink ? (

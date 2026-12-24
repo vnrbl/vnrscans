@@ -499,7 +499,7 @@ export function LivingArchiveHero({
                 ? `Pause animated background scene (${activeScene.worldTitle})`
                 : `Play animated background scene (${activeScene.worldTitle})`
             }
-            className={`inline-flex min-h-[32px] items-center gap-2 rounded-full border px-3 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+            className={`inline-flex min-h-[34px] items-center gap-2 rounded-full border px-3.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
               isLightTheme
                 ? "border-[var(--border)] bg-[var(--surface-1)]/90 text-[var(--text-secondary)] hover:text-foreground hover:bg-[var(--surface-2)]"
                 : "border-white/15 bg-[var(--surface-1)]/85 text-[var(--text-secondary)] hover:text-foreground hover:bg-[var(--surface-2)]"
@@ -527,24 +527,23 @@ export function LivingArchiveHero({
           <div className="lg:col-span-6 xl:col-span-7 space-y-4 sm:space-y-5 max-w-2xl">
             <h1
               id="living-archive-heading"
-              style={{ fontFamily: "var(--font-display)" }}
-              className="text-[clamp(2.35rem,5.4vw,4.35rem)] font-bold tracking-[-0.015em] leading-[0.98] text-foreground"
+              className="type-hero text-foreground"
             >
               {headlineText}
             </h1>
 
-            <p className="text-sm sm:text-[15px] leading-relaxed text-[var(--text-secondary)] max-w-[52ch]">
+            <p className="type-body text-[var(--text-secondary)] max-w-[54ch]">
               {subheadlineText}
             </p>
 
             {/* Primary & Secondary Reading CTAs (side-by-side on mobile so Latest Updates stays near fold) */}
-            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 sm:gap-3 pt-0.5">
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 sm:gap-3 pt-0.5">
               <Link
                 href="/browse"
                 data-christmas-cta="true"
-                className="christmas-special-btn inline-flex min-h-[42px] sm:min-h-[44px] items-center justify-center gap-1.5 sm:gap-2 rounded-xl bg-primary px-3.5 sm:px-6 py-2 text-xs sm:text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-92"
+                className="christmas-special-btn type-control inline-flex min-h-[44px] items-center justify-center gap-1.5 sm:gap-2 rounded-xl bg-primary px-4 sm:px-6 py-2.5 font-semibold text-primary-foreground transition-opacity hover:opacity-92"
               >
-                <BookOpen className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
+                <BookOpen className="h-4 w-4 shrink-0" />
                 <span className="truncate">Explore Library</span>
                 <ArrowRight className="hidden sm:inline h-4 w-4 shrink-0" />
               </Link>
@@ -554,7 +553,7 @@ export function LivingArchiveHero({
                   href={continueHref}
                   data-testid="hero-secondary-cta"
                   title={`Continue ${primaryContinueItem.seriesTitle}`}
-                  className="inline-flex min-h-[42px] sm:min-h-[44px] max-w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-1)]/92 hover:bg-[var(--surface-2)] px-3 sm:px-5 py-2 text-xs sm:text-sm font-semibold text-foreground transition-colors"
+                  className="type-control inline-flex min-h-[44px] max-w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-1)]/92 hover:bg-[var(--surface-2)] px-3.5 sm:px-5 py-2.5 font-semibold text-foreground tabular-nums transition-colors"
                 >
                   <span className="truncate">
                     Continue Reading
@@ -567,9 +566,9 @@ export function LivingArchiveHero({
                 <Link
                   href={discoverFallbackHref}
                   data-testid="hero-secondary-cta"
-                  className="inline-flex min-h-[42px] sm:min-h-[44px] items-center justify-center gap-1.5 sm:gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-1)]/92 hover:bg-[var(--surface-2)] px-3.5 sm:px-5 py-2 text-xs sm:text-sm font-semibold text-foreground transition-colors"
+                  className="type-control inline-flex min-h-[44px] items-center justify-center gap-1.5 sm:gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-1)]/92 hover:bg-[var(--surface-2)] px-3.5 sm:px-5 py-2.5 font-semibold text-foreground transition-colors"
                 >
-                  <Compass className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-[var(--accent-text)] shrink-0" />
+                  <Compass className="h-4 w-4 text-[var(--accent-text)] shrink-0" />
                   <span className="truncate">Discover a Story</span>
                 </Link>
               )}
@@ -579,11 +578,11 @@ export function LivingArchiveHero({
                 type="button"
                 onClick={() => window.dispatchEvent(new Event("open-global-search"))}
                 aria-label="Open global library search"
-                className="hidden sm:inline-flex min-h-[44px] items-center gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-1)]/80 hover:bg-[var(--surface-2)] px-4 py-2.5 text-xs sm:text-sm text-[var(--muted-foreground)] hover:text-foreground transition-colors cursor-pointer"
+                className="type-control hidden sm:inline-flex min-h-[44px] items-center gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-1)]/80 hover:bg-[var(--surface-2)] px-4 py-2.5 text-[var(--muted-foreground)] hover:text-foreground transition-colors cursor-pointer"
               >
                 <Search className="h-4 w-4 shrink-0" />
                 <span>Search library</span>
-                <kbd className="hidden md:inline-block rounded border border-[var(--border)] bg-[var(--surface-2)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-secondary)]">
+                <kbd className="hidden md:inline-block rounded border border-[var(--border)] bg-[var(--surface-2)] px-1.5 py-0.5 font-mono text-xs text-[var(--text-secondary)]">
                   Ctrl K
                 </kbd>
               </button>
@@ -627,7 +626,7 @@ export function LivingArchiveHero({
                         </span>
                       </div>
 
-                      <h2 className="text-lg sm:text-xl font-bold leading-snug text-foreground line-clamp-2">
+                      <h2 className="type-subheading font-bold text-foreground line-clamp-2">
                         <Link
                           href={`/title/${activeSeries.slug}`}
                           className="hover:text-[var(--accent-text)] transition-colors"
@@ -642,7 +641,7 @@ export function LivingArchiveHero({
                             <Link
                               key={genre}
                               href={`/browse?genre=${encodeURIComponent(genre)}`}
-                              className="rounded-md bg-[var(--surface-2)] hover:bg-[var(--surface-3)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)] transition-colors"
+                              className="type-meta rounded-md bg-[var(--surface-2)] hover:bg-[var(--surface-3)] px-2 py-0.5 text-[var(--text-secondary)] transition-colors"
                             >
                               {genre}
                             </Link>
@@ -651,7 +650,7 @@ export function LivingArchiveHero({
                       )}
 
                       {activeSeries.synopsis && (
-                        <p className="hidden sm:line-clamp-2 text-xs leading-relaxed text-[var(--muted-foreground)]">
+                        <p className="hidden sm:line-clamp-2 font-prose text-sm leading-relaxed text-[var(--muted-foreground)]">
                           {activeSeries.synopsis}
                         </p>
                       )}
@@ -663,7 +662,7 @@ export function LivingArchiveHero({
                         <Link
                           href={activeSeriesResume.href}
                           data-testid="hero-featured-read-cta"
-                          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-primary px-3.5 py-1.5 text-xs sm:text-[13px] font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+                          className="type-control inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-primary px-4 py-1.5 font-semibold text-primary-foreground tabular-nums transition-opacity hover:opacity-90"
                         >
                           <span>{activeSeriesResume.label}</span>
                           <ArrowRight className="h-3.5 w-3.5 shrink-0" />
@@ -672,7 +671,7 @@ export function LivingArchiveHero({
 
                       <Link
                         href={`/title/${activeSeries.slug}`}
-                        className="inline-flex min-h-[38px] items-center rounded-lg border border-[var(--border)] bg-[var(--surface-2)] hover:bg-[var(--surface-3)] px-3 py-1.5 text-xs sm:text-[13px] font-medium text-foreground transition-colors"
+                        className="type-control inline-flex min-h-[40px] items-center rounded-lg border border-[var(--border)] bg-[var(--surface-2)] hover:bg-[var(--surface-3)] px-3.5 py-1.5 font-medium text-foreground transition-colors"
                       >
                         Series Details
                       </Link>

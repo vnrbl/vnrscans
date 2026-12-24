@@ -34,7 +34,7 @@ export function LandingNewYearStrip() {
     <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
       <div className="flex items-start sm:items-center gap-3.5">
         <img
-          src="/cosmetics/svg/p-first-dawn-2027-achievement_badge.svg"
+          src="/cosmetics/regalia/p-first-dawn-2027-achievement_badge.svg"
           alt="First Dawn 2027 crest"
           width={48}
           height={48}
@@ -45,10 +45,7 @@ export function LandingNewYearStrip() {
             <Sparkles className="h-3.5 w-3.5" />
             <span>Winter Solstice Live · New Year 2027 Drop Preview</span>
           </div>
-          <h2
-            className="text-base sm:text-lg font-bold text-foreground"
-            style={{ fontFamily: "var(--font-novel-lora), Georgia, serif" }}
-          >
+          <h2 className="type-subheading font-display font-semibold text-foreground">
             {arrived
               ? "Happy New Year 2027 — First Dawn Collection Preview"
               : "Countdown to New Year 2027 & First Dawn Cosmetics"}

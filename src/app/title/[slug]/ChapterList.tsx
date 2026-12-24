@@ -630,7 +630,7 @@ export const ChapterList = React.memo(function ChapterList({
                 key={mode}
                 type="button"
                 onClick={() => setViewMode(mode)}
-                className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold capitalize cursor-pointer transition-colors ${
+                className={`rounded-lg px-3.5 py-1.5 type-control font-semibold capitalize cursor-pointer transition-colors ${
                   viewMode === mode
                     ? "bg-white/14 text-white shadow-sm"
                     : "text-neutral-400 hover:text-white"
@@ -654,7 +654,7 @@ export const ChapterList = React.memo(function ChapterList({
                 key={f.id}
                 type="button"
                 onClick={() => setReadFilter(f.id)}
-                className={`shrink-0 rounded-full border px-3 py-1 text-xs font-medium cursor-pointer transition-colors ${
+                className={`shrink-0 rounded-full border px-3.5 py-1.5 type-control font-medium tabular-nums cursor-pointer transition-colors ${
                   readFilter === f.id
                     ? "border-purple-500/55 bg-purple-500/20 text-purple-100"
                     : "border-white/10 bg-[#141419] text-neutral-400 hover:text-white"
@@ -673,7 +673,7 @@ export const ChapterList = React.memo(function ChapterList({
             placeholder="Search chapters by number or title..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-10 h-10 rounded-[4px] bg-surface-1/90 border border-hairline focus:border-purple-500 focus:ring-1 focus:ring-purple-500/30 text-white placeholder:text-neutral-500 text-xs transition-all"
+            className="pl-10 h-10 rounded-[4px] bg-surface-1/90 border border-hairline focus:border-purple-500 focus:ring-1 focus:ring-purple-500/30 text-white placeholder:text-neutral-500 type-control transition-all"
           />
         </div>
       </div>
@@ -785,7 +785,7 @@ export const ChapterList = React.memo(function ChapterList({
                             <TooltipTrigger asChild>
                               <Link
                                 href={`/title/${slug}/${getCleanChapterSlug(c)}`}
-                                className={`text-sm transition-colors flex items-center gap-1.5 py-0.5 ${
+                                className={`type-chapter tabular-nums transition-colors flex items-center gap-1.5 py-0.5 ${
                                   isRead ? "text-neutral-500 font-medium hover:text-neutral-300" : "text-white font-semibold hover:text-purple-400"
                                 }`}
                                 title={c.title ? `Chapter ${c.chapter_number}: ${c.title}` : `Chapter ${c.chapter_number}`}
@@ -905,7 +905,7 @@ export const ChapterList = React.memo(function ChapterList({
                       )}
                     </div>
                   </div>
-                  <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-neutral-400">
+                  <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 type-meta tabular-nums text-neutral-400">
                     <span>{formatAppDate(c.created_at)}</span>
                     <span>{formatChapterAge(c.created_at)}</span>
                   </div>
@@ -917,7 +917,7 @@ export const ChapterList = React.memo(function ChapterList({
           {/* Desktop & Tablet responsive table layout */}
           <div className="hidden overflow-x-auto rounded-lg border border-hairline glass-panel md:block shadow-lg">
             <table className="w-full text-left border-collapse">
-              <thead className="border-b border-border/40 bg-surface-1/90 text-neutral-400 text-xs font-semibold uppercase tracking-wider">
+              <thead className="border-b border-border/40 bg-surface-1/90 text-neutral-400 type-meta font-semibold tracking-wide">
                 <tr>
                   <th className="px-4 py-2.5 text-left w-full">Chapter</th>
                   <th className="px-3 py-2.5 text-right whitespace-nowrap w-px">Upload Date</th>
@@ -949,14 +949,14 @@ export const ChapterList = React.memo(function ChapterList({
                                   title={c.title ? `Chapter ${c.chapter_number}: ${c.title}` : `Chapter ${c.chapter_number}`}
                                 >
                                   <span
-                                    className={`text-sm whitespace-nowrap transition-colors ${
+                                    className={`type-chapter tabular-nums whitespace-nowrap transition-colors ${
                                       isRead ? "text-neutral-500 font-medium group-hover:text-neutral-300" : "text-white font-semibold group-hover:text-purple-400"
                                     }`}
                                   >
                                     Chapter {c.chapter_number}
                                   </span>
                                   {c.title && !/^chapter\s+\d+(?:\.\d+)?$/i.test(c.title.trim()) && (
-                                    <span className="hidden sm:inline truncate text-xs text-muted-foreground max-w-[260px]">
+                                    <span className="hidden sm:inline truncate type-meta text-muted-foreground max-w-[260px]">
                                       — {c.title}
                                     </span>
                                   )}
@@ -1005,7 +1005,7 @@ export const ChapterList = React.memo(function ChapterList({
                         </div>
                       </td>
                       <td className="px-3 py-2.5 whitespace-nowrap text-right">
-                        <div className="text-xs text-muted-foreground" title={new Date(c.created_at).toLocaleString()}>
+                        <div className="type-meta tabular-nums text-muted-foreground" title={new Date(c.created_at).toLocaleString()}>
                           <span className="font-medium text-neutral-300">{formatChapterAge(c.created_at)}</span>
                           <span className="hidden 2xl:inline ml-1.5 text-neutral-500">
                             ({formatAppDate(c.created_at)})
@@ -1100,7 +1100,7 @@ export const ChapterList = React.memo(function ChapterList({
           {/* Pagination */}
           {totalPages > 1 && (
             <div className="mt-3 flex flex-col items-center justify-between gap-4 rounded-lg border border-border/40 bg-card px-4 py-4 sm:flex-row md:mt-0 md:rounded-t-none md:border-t-0">
-              <p className="text-sm text-muted-foreground">
+              <p className="type-control tabular-nums text-muted-foreground">
                 Showing <span className="font-semibold text-foreground">{(currentPage - 1) * ITEMS_PER_PAGE + 1}</span> to{" "}
                 <span className="font-semibold text-foreground">
                   {Math.min(currentPage * ITEMS_PER_PAGE, filteredChapters.length)}

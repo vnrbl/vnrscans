@@ -37,6 +37,7 @@ import {
   CosmeticTagChip,
   CosmeticTitleLine,
   ProfileFrameShell,
+  sceneFor,
   StaffRoleChip,
   IdentityName, AchievementBadgeMedallion,PresetTitle,
 } from "@/components/cosmetics/CosmeticArt";
@@ -545,7 +546,7 @@ export default function UserProfileContent({ username }: { username: string }) {
               />
             )
           ) : (
-            <img src="/cosmetics/horizon.svg" className="h-full w-full object-cover" alt=""/>
+            <img src={sceneFor(cosmeticsQ.data?.equipped)} className="h-full w-full object-cover" alt=""/>
           )}
 
           {/* Adjustable dim + bottom blend into surface-1 */}
@@ -593,7 +594,7 @@ export default function UserProfileContent({ username }: { username: string }) {
 
               <div className="min-w-0 pb-1 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="max-w-full text-xl sm:text-2xl font-black tracking-tight truncate">
+                  <h1 className="max-w-full type-series-title truncate">
                     <IdentityName name={displayName} outfit={cosmeticsQ.data?.equipped??undefined}/>
                   </h1>
                   {cosmeticsQ.data?.roles?.map((r) => (
@@ -684,7 +685,7 @@ export default function UserProfileContent({ username }: { username: string }) {
 
           {/* Bio & Social Links */}
           {!isPrivate && profile.bio && (
-            <p className="text-sm text-foreground/85 max-w-2xl whitespace-pre-line leading-relaxed">
+            <p className="type-body text-foreground/85 max-w-2xl whitespace-pre-line">
               {profile.bio}
             </p>
           )}
@@ -728,7 +729,7 @@ export default function UserProfileContent({ username }: { username: string }) {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`flex items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 text-xs font-semibold cursor-pointer transition-colors ${
+                  className={`flex items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 type-control font-semibold cursor-pointer transition-colors ${
                     active
                       ? "bg-[var(--primary)] text-[var(--primary-foreground)]"
                       : "text-muted-foreground hover:bg-[var(--surface-2)] hover:text-foreground"
@@ -777,12 +778,12 @@ export default function UserProfileContent({ username }: { username: string }) {
                       className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-1)] p-4 space-y-2"
                     >
                       <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground">
+                        <span className="type-meta font-medium text-muted-foreground">
                           {stat.label}
                         </span>
                         <stat.icon className="h-4 w-4" style={{ color: stat.color }} />
                       </div>
-                      <div className="text-2xl font-black text-foreground tabular-nums">
+                      <div className="type-stat font-bold text-foreground tabular-nums">
                         {stat.value}
                       </div>
                     </div>

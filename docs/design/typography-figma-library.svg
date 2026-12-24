@@ -1,0 +1,467 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="2600" height="2020" viewBox="0 0 2600 2020">
+  <rect width="2600" height="2020" fill="#090A0D"/>
+
+  <!-- Top Studio Title Header -->
+  <rect x="40" y="32" width="2520" height="96" rx="16" fill="#12141A" stroke="#262B36"/>
+  <text x="72" y="74" fill="#F2F3F5" font-family="Inter, Segoe UI, sans-serif" font-size="28" font-weight="700">MommyScans (vnrscans.com) — 19-Theme Editorial Typography &amp; Responsive Scale Library</text>
+  <text x="72" y="104" fill="#969DAB" font-family="Inter, Segoe UI, sans-serif" font-size="14">Figma File: figma.com/design/1BKx9s5p9kiWfXGtO4PSap  ·  Self-Hosted Variable WOFF2 (Active-Theme Lazy @font-face)  ·  WCAG 2.2 AA &amp; 200% Zoom Verified  ·  Zero Sub-12px Functional Labels</text>
+
+  <!-- Left Column: 12 Semantic Responsive clamp() Text Styles -->
+  <rect x="40" y="148" width="1120" height="820" rx="18" fill="#111319" stroke="#242934"/>
+  <text x="56" y="168" fill="#969DAB" font-family="JetBrains Mono, Consolas, monospace" font-size="12" font-weight="600">01 · SEMANTIC FLUID TYPE RAMP (rem + clamp(), max &lt;= 2.5x min for WCAG 1.4.4 200% Zoom)</text>
+  
+    <g transform="translate(56, 178)">
+      <line x1="0" y1="52" x2="1080" y2="52" stroke="#232833" stroke-width="1"/>
+      <text x="0" y="18" fill="#F2F3F5" font-family="Inter, Segoe UI, sans-serif" font-size="14" font-weight="600">Hero Headline</text>
+      <text x="0" y="38" fill="#F2705C" font-family="JetBrains Mono, Consolas, monospace" font-size="12">--type-hero · 36–42px -&gt; 60–70px · lh 1.06 · w 700</text>
+      <text x="390" y="30" fill="#F2F3F5" font-family="Georgia, Inter, serif" font-size="32" font-weight="700">Beyond Every Page</text>
+    </g>
+    <g transform="translate(56, 242)">
+      <line x1="0" y1="52" x2="1080" y2="52" stroke="#232833" stroke-width="1"/>
+      <text x="0" y="18" fill="#F2F3F5" font-family="Inter, Segoe UI, sans-serif" font-size="14" font-weight="600">Main Page Title</text>
+      <text x="0" y="38" fill="#F2705C" font-family="JetBrains Mono, Consolas, monospace" font-size="12">--type-page-title · 29–33px -&gt; 40–44px · lh 1.12 · w 650</text>
+      <text x="390" y="30" fill="#F2F3F5" font-family="Georgia, Inter, serif" font-size="32" font-weight="600">Browse the Living Archive</text>
+    </g>
+    <g transform="translate(56, 306)">
+      <line x1="0" y1="52" x2="1080" y2="52" stroke="#232833" stroke-width="1"/>
+      <text x="0" y="18" fill="#F2F3F5" font-family="Inter, Segoe UI, sans-serif" font-size="14" font-weight="600">Series Detail Title</text>
+      <text x="0" y="38" fill="#F2705C" font-family="JetBrains Mono, Consolas, monospace" font-size="12">--type-series-title · 28–34px -&gt; 40–46px · lh 1.12 · w 700</text>
+      <text x="390" y="30" fill="#F2F3F5" font-family="Georgia, Inter, serif" font-size="32" font-weight="700">Omniscient Reader's Viewpoint</text>
+    </g>
+    <g transform="translate(56, 370)">
+      <line x1="0" y1="52" x2="1080" y2="52" stroke="#232833" stroke-width="1"/>
+      <text x="0" y="18" fill="#F2F3F5" font-family="Inter, Segoe UI, sans-serif" font-size="14" font-weight="600">Section Heading</text>
+      <text x="0" y="38" fill="#F2705C" font-family="JetBrains Mono, Consolas, monospace" font-size="12">--type-section · 22–25px -&gt; 28–32px · lh 1.18 · w 600</text>
+      <text x="390" y="30" fill="#F2F3F5" font-family="Georgia, Inter, serif" font-size="26" font-weight="600">Latest Chapter Releases</text>
+    </g>
+    <g transform="translate(56, 434)">
+      <line x1="0" y1="52" x2="1080" y2="52" stroke="#232833" stroke-width="1"/>
+      <text x="0" y="18" fill="#F2F3F5" font-family="Inter, Segoe UI, sans-serif" font-size="14" font-weight="600">Subheading</text>
+      <text x="0" y="38" fill="#F2705C" font-family="JetBrains Mono, Consolas, monospace" font-size="12">--type-subheading · 18–20px -&gt; 21–23px · lh 1.28 · w 600</text>
+      <text x="390" y="30" fill="#F2F3F5" font-family="Georgia, Inter, serif" font-size="20" font-weight="600">Reader Verdict &amp; Community Notes</text>
+    </g>
+    <g transform="translate(56, 498)">
+      <line x1="0" y1="52" x2="1080" y2="52" stroke="#232833" stroke-width="1"/>
+      <text x="0" y="18" fill="#F2F3F5" font-family="Inter, Segoe UI, sans-serif" font-size="14" font-weight="600">Important Statistics</text>
+      <text x="0" y="38" fill="#F2705C" font-family="JetBrains Mono, Consolas, monospace" font-size="12">--type-stat · 22–26px -&gt; 30–34px · tabular-nums · w 700</text>
+      <text x="390" y="30" fill="#F2F3F5" font-family="Georgia, Inter, serif" font-size="26" font-weight="700">14,280 Qi  ·  Lv. 42  ·  #01</text>
+    </g>
+    <g transform="translate(56, 562)">
+      <line x1="0" y1="52" x2="1080" y2="52" stroke="#232833" stroke-width="1"/>
+      <text x="0" y="18" fill="#F2F3F5" font-family="Inter, Segoe UI, sans-serif" font-size="14" font-weight="600">Card Title</text>
+      <text x="0" y="38" fill="#F2705C" font-family="JetBrains Mono, Consolas, monospace" font-size="12">--type-card-title · 15px -&gt; 16–17px · lh 1.35 · w 600</text>
+      <text x="390" y="30" fill="#F2F3F5" font-family="Georgia, Inter, serif" font-size="17" font-weight="600">Return of the Blossoming Blade</text>
+    </g>
+    <g transform="translate(56, 626)">
+      <line x1="0" y1="52" x2="1080" y2="52" stroke="#232833" stroke-width="1"/>
+      <text x="0" y="18" fill="#F2F3F5" font-family="Inter, Segoe UI, sans-serif" font-size="14" font-weight="600">Novel Prose</text>
+      <text x="0" y="38" fill="#F2705C" font-family="JetBrains Mono, Consolas, monospace" font-size="12">--type-novel · 17–22px adjustable · lh 1.78 · max 68ch</text>
+      <text x="390" y="30" fill="#F2F3F5" font-family="Georgia, Inter, serif" font-size="18" font-weight="400">The lantern light trembled across the stone steps as Dok-Ja turned the final page.</text>
+    </g>
+    <g transform="translate(56, 690)">
+      <line x1="0" y1="52" x2="1080" y2="52" stroke="#232833" stroke-width="1"/>
+      <text x="0" y="18" fill="#F2F3F5" font-family="Inter, Segoe UI, sans-serif" font-size="14" font-weight="600">Body Copy</text>
+      <text x="0" y="38" fill="#F2705C" font-family="JetBrains Mono, Consolas, monospace" font-size="12">--type-body · 16px -&gt; 16.5–17px · lh 1.60 · w 400</text>
+      <text x="390" y="30" fill="#F2F3F5" font-family="Georgia, Inter, serif" font-size="16" font-weight="400">High-resolution vertical and paged reading synced across desktop, tablet, and mobile.</text>
+    </g>
+    <g transform="translate(56, 754)">
+      <line x1="0" y1="52" x2="1080" y2="52" stroke="#232833" stroke-width="1"/>
+      <text x="0" y="18" fill="#F2F3F5" font-family="Inter, Segoe UI, sans-serif" font-size="14" font-weight="600">Navigation &amp; Controls</text>
+      <text x="0" y="38" fill="#F2705C" font-family="JetBrains Mono, Consolas, monospace" font-size="12">--type-control · 14–15px · lh 1.40 · w 500</text>
+      <text x="390" y="30" fill="#F2F3F5" font-family="Georgia, Inter, serif" font-size="14.5" font-weight="500">Explore Library   ·   Continue Reading · Ch. 185   ·   Reader Settings</text>
+    </g>
+    <g transform="translate(56, 818)">
+      <line x1="0" y1="52" x2="1080" y2="52" stroke="#232833" stroke-width="1"/>
+      <text x="0" y="18" fill="#F2F3F5" font-family="Inter, Segoe UI, sans-serif" font-size="14" font-weight="600">Chapter Links</text>
+      <text x="0" y="38" fill="#F2705C" font-family="JetBrains Mono, Consolas, monospace" font-size="12">--type-chapter · 13.5–15px · lh 1.40 · tabular-nums</text>
+      <text x="390" y="30" fill="#F2F3F5" font-family="Georgia, Inter, serif" font-size="14" font-weight="500">Chapter 200  ·  20 of 20 available  ·  Updated 3h ago</text>
+    </g>
+    <g transform="translate(56, 882)">
+      <line x1="0" y1="52" x2="1080" y2="52" stroke="#232833" stroke-width="1"/>
+      <text x="0" y="18" fill="#F2F3F5" font-family="Inter, Segoe UI, sans-serif" font-size="14" font-weight="600">Metadata &amp; Badges</text>
+      <text x="0" y="38" fill="#F2705C" font-family="JetBrains Mono, Consolas, monospace" font-size="12">--type-meta · 12–13.5px (zero sub-12px labels) · lh 1.42</text>
+      <text x="390" y="30" fill="#F2F3F5" font-family="Georgia, Inter, serif" font-size="12.5" font-weight="500">Manhwa  ·  Ongoing  ·  Action · Fantasy  ·  96% Positive (14 reviews)</text>
+    </g>
+
+  <!-- Bottom-Left: Desktop & Mobile Component Specimens + Multilingual CJK/Devanagari Proof -->
+  <rect x="40" y="992" width="1120" height="984" rx="18" fill="#111319" stroke="#242934"/>
+  <text x="64" y="1032" fill="#F2F3F5" font-family="Inter, Segoe UI, sans-serif" font-size="22" font-weight="600">02 · Component States, Multilingual Script Coverage &amp; Reader HUD Ergonomics</text>
+
+  <!-- Desktop Reader & Chapter List Specimen (700px) -->
+  <g transform="translate(64, 1060)">
+    <rect width="660" height="410" rx="14" fill="#151821" stroke="#2A2F3A"/>
+    <text x="24" y="36" fill="#F2705C" font-family="Inter, Segoe UI, sans-serif" font-size="13" font-weight="600">Series Detail &amp; Tabular Chapter Rows (1440px Desktop Specimen)</text>
+    <text x="24" y="80" fill="#F2F3F5" font-family="Georgia, serif" font-size="34" font-weight="700">Return of the Blossoming Blade</text>
+    <text x="24" y="108" fill="#C8CDD8" font-family="Inter, Segoe UI, sans-serif" font-size="14">화산귀환  ·  華山歸還  ·  Manhwa · Ongoing · Ch. 1–152 available</text>
+    <text x="24" y="138" fill="#C8CDD8" font-family="Inter, Segoe UI, sans-serif" font-size="14.5">
+      <tspan x="24" dy="0">When Chung Myung, thirteenth disciple of the Mount Hua Sect,</tspan>
+      <tspan x="24" dy="22">awakens a century after defeating the Heavenly Demon, his sect lies in ruins.</tspan>
+    </text>
+
+    <!-- Chapter rows (14px-15px legible links + tabular numerals) -->
+    <rect x="24" y="172" width="612" height="46" rx="10" fill="#1C202B" stroke="#2D3342"/>
+    <text x="40" y="200" fill="#F2F3F5" font-family="Inter, Segoe UI, sans-serif" font-size="14.5" font-weight="600">Chapter 152 · Plum Blossoms in Winter</text>
+    <text x="618" y="200" text-anchor="end" fill="#969DAB" font-family="JetBrains Mono, Consolas, monospace" font-size="13">MommyScans · 2h ago</text>
+
+    <rect x="24" y="228" width="612" height="46" rx="10" fill="#1C202B" stroke="#2D3342"/>
+    <text x="40" y="256" fill="#F2F3F5" font-family="Inter, Segoe UI, sans-serif" font-size="14.5" font-weight="600">Chapter 151 · Sword of the Twenty-Four Petals</text>
+    <text x="618" y="256" text-anchor="end" fill="#969DAB" font-family="JetBrains Mono, Consolas, monospace" font-size="13">MommyScans · 6d ago</text>
+
+    <!-- Reader HUD Pill Controls (upgraded from 9-10px to 13.5-14.5px) -->
+    <rect x="24" y="296" width="612" height="90" rx="12" fill="#0D0E11" stroke="#2A2F3A"/>
+    <text x="40" y="324" fill="#969DAB" font-family="Inter, Segoe UI, sans-serif" font-size="13" font-weight="600">Reader HUD Controls (Upgraded 13.5–15px Controls · Zero 9–10px Micro-Labels)</text>
+    <rect x="40" y="338" width="138" height="36" rx="8" fill="#C93A28"/>
+    <text x="109" y="361" text-anchor="middle" fill="#FFFFFF" font-family="Inter, Segoe UI, sans-serif" font-size="13.5" font-weight="600">Vertical Strip</text>
+    <rect x="188" y="338" width="138" height="36" rx="8" fill="#1C1F26" stroke="#2A2F3A"/>
+    <text x="257" y="361" text-anchor="middle" fill="#F2F3F5" font-family="Inter, Segoe UI, sans-serif" font-size="13.5" font-weight="500">Single Page</text>
+    <rect x="336" y="338" width="152" height="36" rx="8" fill="#1C1F26" stroke="#2A2F3A"/>
+    <text x="412" y="361" text-anchor="middle" fill="#F2F3F5" font-family="JetBrains Mono, Consolas, monospace" font-size="13.5" font-weight="500">Ch. 152 · 18/20</text>
+  </g>
+
+  <!-- Mobile 390px Frame -->
+  <g transform="translate(748, 1060)">
+    <rect width="388" height="410" rx="22" fill="#0D0E11" stroke="#2E3442" stroke-width="2"/>
+    <text x="24" y="36" fill="#969DAB" font-family="JetBrains Mono, Consolas, monospace" font-size="12">Mobile 390px · Compact Hierarchy</text>
+    <text x="24" y="78" fill="#F2F3F5" font-family="Inter, Segoe UI, sans-serif" font-size="32" font-weight="700">Beyond Every Page</text>
+    <text x="24" y="106" fill="#C8CDD8" font-family="Inter, Segoe UI, sans-serif" font-size="14.5">Curated manhwa, manga &amp; novels synced everywhere.</text>
+    <rect x="24" y="130" width="164" height="42" rx="10" fill="#C93A28"/>
+    <text x="106" y="156" text-anchor="middle" fill="#FFFFFF" font-family="Inter, Segoe UI, sans-serif" font-size="14" font-weight="600">Explore Library</text>
+    <rect x="198" y="130" width="166" height="42" rx="10" fill="#161922" stroke="#2A2F3A"/>
+    <text x="281" y="156" text-anchor="middle" fill="#F2F3F5" font-family="Inter, Segoe UI, sans-serif" font-size="14" font-weight="600">Resume · Ch. 185</text>
+
+    <rect x="24" y="192" width="340" height="194" rx="14" fill="#14161B" stroke="#2A2F3A"/>
+    <text x="40" y="222" fill="#F2705C" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Manhwa · Completed · Ch. 181–200</text>
+    <text x="40" y="254" fill="#F2F3F5" font-family="Inter, Segoe UI, sans-serif" font-size="20" font-weight="700">Solo Leveling</text>
+    <text x="40" y="280" fill="#969DAB" font-family="Inter, Segoe UI, sans-serif" font-size="13.5">Action · Adventure · Fantasy</text>
+    <rect x="40" y="326" width="148" height="40" rx="9" fill="#C93A28"/>
+    <text x="114" y="351" text-anchor="middle" fill="#FFFFFF" font-family="Inter, Segoe UI, sans-serif" font-size="14" font-weight="600">Resume Ch. 185</text>
+  </g>
+
+  <!-- Multilingual, Tabular Leaderboard & Novel Prose Specimen -->
+  <g transform="translate(64, 1494)">
+    <rect width="1072" height="456" rx="14" fill="#151821" stroke="#2A2F3A"/>
+    <text x="28" y="38" fill="#F2F3F5" font-family="Inter, Segoe UI, sans-serif" font-size="18" font-weight="600">Multilingual Optical Fallback, Tabular Numerals &amp; Independent Novel Prose</text>
+
+    <text x="28" y="76" fill="#C8CDD8" font-family="Inter, Segoe UI, sans-serif" font-size="16">Korean: 나 혼자만 레벨업 · 전지적 독자 시점 · 화산귀환   |   Japanese: 葬送のフリーレン · とんがり帽子のアトリエ   |   Nepali/Devanagari: मम्मी स्क्यान्स आर्काइभ</text>
+    <text x="28" y="106" fill="#969DAB" font-family="Inter, Segoe UI, sans-serif" font-size="14">Long Title Overflow Stress Test: My Life as an Internet Novel: Surviving as the Villainess's Younger Sister in the Imperial Academy Library</text>
+
+    <!-- Tabular Numerals Leaderboard & VIP Pricing Table -->
+    <rect x="28" y="130" width="500" height="296" rx="12" fill="#0F1117" stroke="#262B36"/>
+    <text x="48" y="162" fill="#F2705C" font-family="Inter, Segoe UI, sans-serif" font-size="13" font-weight="600">Aligned Tabular Numerals (Rank · Level · Qi · VIP Pricing)</text>
+    <text x="48" y="200" fill="#F2F3F5" font-family="JetBrains Mono, Consolas, monospace" font-size="15">#01   MommyScans          Lv. 100     128,450 Qi</text>
+    <text x="48" y="234" fill="#C8CDD8" font-family="JetBrains Mono, Consolas, monospace" font-size="15">#02   ChronicleKeeper     Lv.  64      41,200 Qi</text>
+    <text x="48" y="268" fill="#C8CDD8" font-family="JetBrains Mono, Consolas, monospace" font-size="15">#03   JadeArchivist       Lv.  51      22,850 Qi</text>
+    <line x1="48" y1="292" x2="508" y2="292" stroke="#242934"/>
+    <text x="48" y="326" fill="#F2F3F5" font-family="Inter, Segoe UI, sans-serif" font-size="15" font-weight="600">Jade Insignia VIP</text>
+    <text x="508" y="326" text-anchor="end" fill="#34D399" font-family="JetBrains Mono, Consolas, monospace" font-size="18" font-weight="700">$1.00 / mo</text>
+    <text x="48" y="362" fill="#F2F3F5" font-family="Inter, Segoe UI, sans-serif" font-size="15" font-weight="600">Crimson Regent VIP</text>
+    <text x="508" y="362" text-anchor="end" fill="#FB7185" font-family="JetBrains Mono, Consolas, monospace" font-size="18" font-weight="700">$2.50 / mo</text>
+    <text x="48" y="398" fill="#F2F3F5" font-family="Inter, Segoe UI, sans-serif" font-size="15" font-weight="600">Sovereign of the Archive</text>
+    <text x="508" y="398" text-anchor="end" fill="#FBBF24" font-family="JetBrains Mono, Consolas, monospace" font-size="18" font-weight="700">$4.00 / mo</text>
+
+    <!-- Novel Reader Adjustable Prose Card -->
+    <rect x="552" y="130" width="492" height="296" rx="12" fill="#FAF4E8" stroke="#CFBE9E"/>
+    <text x="576" y="162" fill="#8F2F20" font-family="Inter, Segoe UI, sans-serif" font-size="13" font-weight="600">Novel Reader Prose (17–22px · lh 1.65–1.85 · Independent User Controls)</text>
+    <text x="576" y="204" fill="#2B2118" font-family="Georgia, Lora, serif" font-size="22" font-weight="600">Chapter 14 · The Silent Library</text>
+    <text x="576" y="236" fill="#2B2118" font-family="Georgia, Lora, serif" font-size="16">
+      <tspan x="576" dy="0">“There are three ways to survive in a ruined world,”</tspan>
+      <tspan x="576" dy="27">the screen murmured in the dark carriage. “Yet one</tspan>
+      <tspan x="576" dy="27">certainty remains: whoever reads these lines survives.”</tspan>
+    </text>
+    <text x="576" y="336" fill="#4A3A2B" font-family="Georgia, Lora, serif" font-size="16">
+      <tspan x="576" dy="0">Outside the window, the Han River bridge fractured</tspan>
+      <tspan x="576" dy="27">into silver shards against the winter sky.</tspan>
+    </text>
+    <text x="576" y="402" fill="#655340" font-family="JetBrains Mono, Consolas, monospace" font-size="12">Font: Lora / Source Serif / Inter · Size: 19px · lh: 1.80</text>
+  </g>
+
+  <!-- Right Column: All 19 Actual Theme Typography Specimens -->
+  <text x="1200" y="152" fill="#969DAB" font-family="JetBrains Mono, Consolas, monospace" font-size="12" font-weight="600">03 · ALL 19 ACTUAL CODEBASE THEMES — COORDINATED DISPLAY + UI + TABULAR NUMERAL PAIRINGS</text>
+  
+    <g transform="translate(1200, 166)">
+      <rect width="320" height="198" rx="14" fill="#14161B" stroke="#2A2F3A" stroke-width="1.5"/>
+      <rect x="14" y="14" width="292" height="32" rx="8" fill="#0D0E11" stroke="#2A2F3A" stroke-width="1"/>
+      <circle cx="28" cy="30" r="5" fill="#F2705C"/>
+      <text x="42" y="34" fill="#F2F3F5" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Obsidian (Default)</text>
+      <text x="296" y="34" text-anchor="end" fill="#969DAB" font-family="JetBrains Mono, Consolas, monospace" font-size="11">obsidian</text>
+
+      <text x="16" y="76" fill="#F2705C" font-family="Inter, Segoe UI, sans-serif" font-size="12" font-weight="600">Barlow Condensed + Inter</text>
+      <text x="16" y="108" fill="#F2F3F5" font-family="Barlow Condensed, Georgia, Segoe UI, serif" font-size="21" font-weight="600">Beyond Every Page</text>
+      <text x="16" y="134" fill="#969DAB" font-family="Inter, Segoe UI, sans-serif" font-size="13">Grand Obsidian Archive · Ch. 181–200</text>
+
+      <rect x="16" y="150" width="124" height="32" rx="8" fill="#F2705C"/>
+      <text x="78" y="170" text-anchor="middle" fill="#0D0E11" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Resume Ch. 185</text>
+      <text x="302" y="171" text-anchor="end" fill="#F2F3F5" font-family="JetBrains Mono, Consolas, monospace" font-size="13" font-weight="600">14,280 Qi</text>
+    </g>
+    <g transform="translate(1536, 166)">
+      <rect width="320" height="198" rx="14" fill="#16161A" stroke="#2E2E36" stroke-width="1.5"/>
+      <rect x="14" y="14" width="292" height="32" rx="8" fill="#0E0E11" stroke="#2E2E36" stroke-width="1"/>
+      <circle cx="28" cy="30" r="5" fill="#9CA5FA"/>
+      <text x="42" y="34" fill="#F4F4F5" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Mommy's Default</text>
+      <text x="296" y="34" text-anchor="end" fill="#A1A1AA" font-family="JetBrains Mono, Consolas, monospace" font-size="11">atsu-default</text>
+
+      <text x="16" y="76" fill="#9CA5FA" font-family="Inter, Segoe UI, sans-serif" font-size="12" font-weight="600">Barlow Condensed + Inter</text>
+      <text x="16" y="108" fill="#F4F4F5" font-family="Barlow Condensed, Georgia, Segoe UI, serif" font-size="21" font-weight="600">Blossoming Blade · Ch. 152</text>
+      <text x="16" y="134" fill="#A1A1AA" font-family="Inter, Segoe UI, sans-serif" font-size="13">Astral Indigo Sanctum · Ch. 181–200</text>
+
+      <rect x="16" y="150" width="124" height="32" rx="8" fill="#9CA5FA"/>
+      <text x="78" y="170" text-anchor="middle" fill="#0D0E11" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Resume Ch. 185</text>
+      <text x="302" y="171" text-anchor="end" fill="#F4F4F5" font-family="JetBrains Mono, Consolas, monospace" font-size="13" font-weight="600">14,280 Qi</text>
+    </g>
+    <g transform="translate(1872, 166)">
+      <rect width="320" height="198" rx="14" fill="#0A0B0E" stroke="#242833" stroke-width="1.5"/>
+      <rect x="14" y="14" width="292" height="32" rx="8" fill="#000000" stroke="#242833" stroke-width="1"/>
+      <circle cx="28" cy="30" r="5" fill="#F2705C"/>
+      <text x="42" y="34" fill="#ECEEF2" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Midnight OLED</text>
+      <text x="296" y="34" text-anchor="end" fill="#9198A8" font-family="JetBrains Mono, Consolas, monospace" font-size="11">midnight-oled</text>
+
+      <text x="16" y="76" fill="#F2705C" font-family="Inter, Segoe UI, sans-serif" font-size="12" font-weight="600">Manrope + Inter</text>
+      <text x="16" y="108" fill="#ECEEF2" font-family="Manrope, Georgia, Segoe UI, serif" font-size="21" font-weight="600">Omniscient Reader</text>
+      <text x="16" y="134" fill="#9198A8" font-family="Inter, Segoe UI, sans-serif" font-size="13">Abyssal Starlit Vault · Ch. 181–200</text>
+
+      <rect x="16" y="150" width="124" height="32" rx="8" fill="#F2705C"/>
+      <text x="78" y="170" text-anchor="middle" fill="#0D0E11" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Resume Ch. 185</text>
+      <text x="302" y="171" text-anchor="end" fill="#ECEEF2" font-family="JetBrains Mono, Consolas, monospace" font-size="13" font-weight="600">14,280 Qi</text>
+    </g>
+    <g transform="translate(2208, 166)">
+      <rect width="320" height="198" rx="14" fill="#121216" stroke="#2E2E38" stroke-width="1.5"/>
+      <rect x="14" y="14" width="292" height="32" rx="8" fill="#09090B" stroke="#2E2E38" stroke-width="1"/>
+      <circle cx="28" cy="30" r="5" fill="#F4F4F5"/>
+      <text x="42" y="34" fill="#FAFAFA" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Monochrome Studio</text>
+      <text x="296" y="34" text-anchor="end" fill="#A1A1AA" font-family="JetBrains Mono, Consolas, monospace" font-size="11">monochrome-studio</text>
+
+      <text x="16" y="76" fill="#F4F4F5" font-family="Inter, Segoe UI, sans-serif" font-size="12" font-weight="600">Manrope + Inter</text>
+      <text x="16" y="108" fill="#FAFAFA" font-family="Manrope, Georgia, Segoe UI, serif" font-size="21" font-weight="600">Vagabond · Vol. 37</text>
+      <text x="16" y="134" fill="#A1A1AA" font-family="Inter, Segoe UI, sans-serif" font-size="13">Silverplate Gallery · Ch. 181–200</text>
+
+      <rect x="16" y="150" width="124" height="32" rx="8" fill="#F4F4F5"/>
+      <text x="78" y="170" text-anchor="middle" fill="#0D0E11" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Resume Ch. 185</text>
+      <text x="302" y="171" text-anchor="end" fill="#FAFAFA" font-family="JetBrains Mono, Consolas, monospace" font-size="13" font-weight="600">14,280 Qi</text>
+    </g>
+    <g transform="translate(1200, 380)">
+      <rect width="320" height="198" rx="14" fill="#150C10" stroke="#38222B" stroke-width="1.5"/>
+      <rect x="14" y="14" width="292" height="32" rx="8" fill="#0B0608" stroke="#38222B" stroke-width="1"/>
+      <circle cx="28" cy="30" r="5" fill="#FB7185"/>
+      <text x="42" y="34" fill="#FFF1F2" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Crimson Noir</text>
+      <text x="296" y="34" text-anchor="end" fill="#BA9DA3" font-family="JetBrains Mono, Consolas, monospace" font-size="11">crimson-noir</text>
+
+      <text x="16" y="76" fill="#FB7185" font-family="Inter, Segoe UI, sans-serif" font-size="12" font-weight="600">Cinzel + Inter</text>
+      <text x="16" y="108" fill="#FFF1F2" font-family="Cinzel, Georgia, Segoe UI, serif" font-size="21" font-weight="600">Sovereign of Shadows</text>
+      <text x="16" y="134" fill="#BA9DA3" font-family="Inter, Segoe UI, sans-serif" font-size="13">Scarlet Eclipse Temple · Ch. 181–200</text>
+
+      <rect x="16" y="150" width="124" height="32" rx="8" fill="#FB7185"/>
+      <text x="78" y="170" text-anchor="middle" fill="#0D0E11" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Resume Ch. 185</text>
+      <text x="302" y="171" text-anchor="end" fill="#FFF1F2" font-family="JetBrains Mono, Consolas, monospace" font-size="13" font-weight="600">14,280 Qi</text>
+    </g>
+    <g transform="translate(1536, 380)">
+      <rect width="320" height="198" rx="14" fill="#0E0E16" stroke="#28283A" stroke-width="1.5"/>
+      <rect x="14" y="14" width="292" height="32" rx="8" fill="#07070B" stroke="#28283A" stroke-width="1"/>
+      <circle cx="28" cy="30" r="5" fill="#C084FC"/>
+      <text x="42" y="34" fill="#F8FAFC" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Obsidian Violet</text>
+      <text x="296" y="34" text-anchor="end" fill="#A1A1B8" font-family="JetBrains Mono, Consolas, monospace" font-size="11">obsidian-violet</text>
+
+      <text x="16" y="76" fill="#C084FC" font-family="Inter, Segoe UI, sans-serif" font-size="12" font-weight="600">Cinzel + Inter</text>
+      <text x="16" y="108" fill="#F8FAFC" font-family="Cinzel, Georgia, Segoe UI, serif" font-size="21" font-weight="600">Throne of the Archmage</text>
+      <text x="16" y="134" fill="#A1A1B8" font-family="Inter, Segoe UI, sans-serif" font-size="13">Royal Amethyst Citadel · Ch. 181–200</text>
+
+      <rect x="16" y="150" width="124" height="32" rx="8" fill="#C084FC"/>
+      <text x="78" y="170" text-anchor="middle" fill="#0D0E11" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Resume Ch. 185</text>
+      <text x="302" y="171" text-anchor="end" fill="#F8FAFC" font-family="JetBrains Mono, Consolas, monospace" font-size="13" font-weight="600">14,280 Qi</text>
+    </g>
+    <g transform="translate(1872, 380)">
+      <rect width="320" height="198" rx="14" fill="#15110A" stroke="#382D1D" stroke-width="1.5"/>
+      <rect x="14" y="14" width="292" height="32" rx="8" fill="#0B0905" stroke="#382D1D" stroke-width="1"/>
+      <circle cx="28" cy="30" r="5" fill="#FBBF24"/>
+      <text x="42" y="34" fill="#FFFBEB" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Solar Amber</text>
+      <text x="296" y="34" text-anchor="end" fill="#B7A88C" font-family="JetBrains Mono, Consolas, monospace" font-size="11">solar-amber</text>
+
+      <text x="16" y="76" fill="#FBBF24" font-family="Inter, Segoe UI, sans-serif" font-size="12" font-weight="600">Cinzel + Inter</text>
+      <text x="16" y="108" fill="#FFFBEB" font-family="Cinzel, Georgia, Segoe UI, serif" font-size="21" font-weight="600">Golden Core Chronicles</text>
+      <text x="16" y="134" fill="#B7A88C" font-family="Inter, Segoe UI, sans-serif" font-size="13">Sunken Sun-Dial Vault · Ch. 181–200</text>
+
+      <rect x="16" y="150" width="124" height="32" rx="8" fill="#FBBF24"/>
+      <text x="78" y="170" text-anchor="middle" fill="#0D0E11" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Resume Ch. 185</text>
+      <text x="302" y="171" text-anchor="end" fill="#FFFBEB" font-family="JetBrains Mono, Consolas, monospace" font-size="13" font-weight="600">14,280 Qi</text>
+    </g>
+    <g transform="translate(2208, 380)">
+      <rect width="320" height="198" rx="14" fill="#0E2820" stroke="#284B3E" stroke-width="1.5"/>
+      <rect x="14" y="14" width="292" height="32" rx="8" fill="#0B201A" stroke="#284B3E" stroke-width="1"/>
+      <circle cx="28" cy="30" r="5" fill="#D9B674"/>
+      <text x="42" y="34" fill="#F7F0E2" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Christmas Noir</text>
+      <text x="296" y="34" text-anchor="end" fill="#9AB0A7" font-family="JetBrains Mono, Consolas, monospace" font-size="11">christmas-noir</text>
+
+      <text x="16" y="76" fill="#D9B674" font-family="Inter, Segoe UI, sans-serif" font-size="12" font-weight="600">Cormorant Garamond + Inter</text>
+      <text x="16" y="108" fill="#F7F0E2" font-family="Cormorant Garamond, Georgia, Segoe UI, serif" font-size="21" font-weight="600">Winter Solstice Library</text>
+      <text x="16" y="134" fill="#9AB0A7" font-family="Inter, Segoe UI, sans-serif" font-size="13">Midnight Pine Library · Ch. 181–200</text>
+
+      <rect x="16" y="150" width="124" height="32" rx="8" fill="#D9B674"/>
+      <text x="78" y="170" text-anchor="middle" fill="#0D0E11" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Resume Ch. 185</text>
+      <text x="302" y="171" text-anchor="end" fill="#F7F0E2" font-family="JetBrains Mono, Consolas, monospace" font-size="13" font-weight="600">14,280 Qi</text>
+    </g>
+    <g transform="translate(1200, 594)">
+      <rect width="320" height="198" rx="14" fill="#FCF8EF" stroke="#D7CEBC" stroke-width="1.5"/>
+      <rect x="14" y="14" width="292" height="32" rx="8" fill="#F7F0E2" stroke="#D7CEBC" stroke-width="1"/>
+      <circle cx="28" cy="30" r="5" fill="#8F1E30"/>
+      <text x="42" y="34" fill="#0B201A" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Christmas Ivory</text>
+      <text x="296" y="34" text-anchor="end" fill="#4E635B" font-family="JetBrains Mono, Consolas, monospace" font-size="11">christmas-ivory</text>
+
+      <text x="16" y="76" fill="#8F1E30" font-family="Inter, Segoe UI, sans-serif" font-size="12" font-weight="600">Cormorant Garamond + Inter</text>
+      <text x="16" y="108" fill="#0B201A" font-family="Cormorant Garamond, Georgia, Segoe UI, serif" font-size="21" font-weight="600">Candlelit Anthology IV</text>
+      <text x="16" y="134" fill="#4E635B" font-family="Inter, Segoe UI, sans-serif" font-size="13">Yuletide Reading Room · Ch. 181–200</text>
+
+      <rect x="16" y="150" width="124" height="32" rx="8" fill="#8F1E30"/>
+      <text x="78" y="170" text-anchor="middle" fill="#FFFFFF" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Resume Ch. 185</text>
+      <text x="302" y="171" text-anchor="end" fill="#0B201A" font-family="JetBrains Mono, Consolas, monospace" font-size="13" font-weight="600">14,280 Qi</text>
+    </g>
+    <g transform="translate(1536, 594)">
+      <rect width="320" height="198" rx="14" fill="#282A36" stroke="#44475A" stroke-width="1.5"/>
+      <rect x="14" y="14" width="292" height="32" rx="8" fill="#21222C" stroke="#44475A" stroke-width="1"/>
+      <circle cx="28" cy="30" r="5" fill="#CBA9FA"/>
+      <text x="42" y="34" fill="#F8F8F2" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Dracula</text>
+      <text x="296" y="34" text-anchor="end" fill="#AEB4CF" font-family="JetBrains Mono, Consolas, monospace" font-size="11">dracula</text>
+
+      <text x="16" y="76" fill="#CBA9FA" font-family="Inter, Segoe UI, sans-serif" font-size="12" font-weight="600">Cormorant Garamond + Inter</text>
+      <text x="16" y="108" fill="#F8F8F2" font-family="Cormorant Garamond, Georgia, Segoe UI, serif" font-size="21" font-weight="600">Nocturne Rose Window</text>
+      <text x="16" y="134" fill="#AEB4CF" font-family="Inter, Segoe UI, sans-serif" font-size="13">Nocturne Gothic Athenaeum · Ch. 181–200</text>
+
+      <rect x="16" y="150" width="124" height="32" rx="8" fill="#CBA9FA"/>
+      <text x="78" y="170" text-anchor="middle" fill="#0D0E11" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Resume Ch. 185</text>
+      <text x="302" y="171" text-anchor="end" fill="#F8F8F2" font-family="JetBrains Mono, Consolas, monospace" font-size="13" font-weight="600">14,280 Qi</text>
+    </g>
+    <g transform="translate(1872, 594)">
+      <rect width="320" height="198" rx="14" fill="#FFFFFF" stroke="#D8D1C5" stroke-width="1.5"/>
+      <rect x="14" y="14" width="292" height="32" rx="8" fill="#F7F5F0" stroke="#D8D1C5" stroke-width="1"/>
+      <circle cx="28" cy="30" r="5" fill="#A82C1D"/>
+      <text x="42" y="34" fill="#18191D" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Paper Light</text>
+      <text x="296" y="34" text-anchor="end" fill="#595E6B" font-family="JetBrains Mono, Consolas, monospace" font-size="11">paper-light</text>
+
+      <text x="16" y="76" fill="#A82C1D" font-family="Inter, Segoe UI, sans-serif" font-size="12" font-weight="600">Source Serif 4 + Inter</text>
+      <text x="16" y="108" fill="#18191D" font-family="Source Serif 4, Georgia, Segoe UI, serif" font-size="21" font-weight="600">Frieren: Beyond Journey</text>
+      <text x="16" y="134" fill="#595E6B" font-family="Inter, Segoe UI, sans-serif" font-size="13">Sunlit Hinoki Hall · Ch. 181–200</text>
+
+      <rect x="16" y="150" width="124" height="32" rx="8" fill="#A82C1D"/>
+      <text x="78" y="170" text-anchor="middle" fill="#FFFFFF" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Resume Ch. 185</text>
+      <text x="302" y="171" text-anchor="end" fill="#18191D" font-family="JetBrains Mono, Consolas, monospace" font-size="13" font-weight="600">14,280 Qi</text>
+    </g>
+    <g transform="translate(2208, 594)">
+      <rect width="320" height="198" rx="14" fill="#FAF4E8" stroke="#CFBE9E" stroke-width="1.5"/>
+      <rect x="14" y="14" width="292" height="32" rx="8" fill="#F3EAD8" stroke="#CFBE9E" stroke-width="1"/>
+      <circle cx="28" cy="30" r="5" fill="#8F2F20"/>
+      <text x="42" y="34" fill="#2B2118" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Manga Sepia</text>
+      <text x="296" y="34" text-anchor="end" fill="#655340" font-family="JetBrains Mono, Consolas, monospace" font-size="11">manga-sepia</text>
+
+      <text x="16" y="76" fill="#8F2F20" font-family="Inter, Segoe UI, sans-serif" font-size="12" font-weight="600">Lora + Inter</text>
+      <text x="16" y="108" fill="#2B2118" font-family="Lora, Georgia, Segoe UI, serif" font-size="21" font-weight="600">Witch Hat Atelier · 82</text>
+      <text x="16" y="134" fill="#655340" font-family="Inter, Segoe UI, sans-serif" font-size="13">Antiquarian Atelier · Ch. 181–200</text>
+
+      <rect x="16" y="150" width="124" height="32" rx="8" fill="#8F2F20"/>
+      <text x="78" y="170" text-anchor="middle" fill="#FFFFFF" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Resume Ch. 185</text>
+      <text x="302" y="171" text-anchor="end" fill="#2B2118" font-family="JetBrains Mono, Consolas, monospace" font-size="13" font-weight="600">14,280 Qi</text>
+    </g>
+    <g transform="translate(1200, 808)">
+      <rect width="320" height="198" rx="14" fill="#282828" stroke="#504945" stroke-width="1.5"/>
+      <rect x="14" y="14" width="292" height="32" rx="8" fill="#1D2021" stroke="#504945" stroke-width="1"/>
+      <circle cx="28" cy="30" r="5" fill="#FABD2F"/>
+      <text x="42" y="34" fill="#EBDBB2" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Gruvbox</text>
+      <text x="296" y="34" text-anchor="end" fill="#B8A98E" font-family="JetBrains Mono, Consolas, monospace" font-size="11">gruvbox</text>
+
+      <text x="16" y="76" fill="#FABD2F" font-family="Inter, Segoe UI, sans-serif" font-size="12" font-weight="600">Lora + Inter</text>
+      <text x="16" y="108" fill="#EBDBB2" font-family="Lora, Georgia, Segoe UI, serif" font-size="21" font-weight="600">Dungeon Meshi Ledger</text>
+      <text x="16" y="134" fill="#B8A98E" font-family="Inter, Segoe UI, sans-serif" font-size="13">Amber Hearth Hall · Ch. 181–200</text>
+
+      <rect x="16" y="150" width="124" height="32" rx="8" fill="#FABD2F"/>
+      <text x="78" y="170" text-anchor="middle" fill="#0D0E11" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Resume Ch. 185</text>
+      <text x="302" y="171" text-anchor="end" fill="#EBDBB2" font-family="JetBrains Mono, Consolas, monospace" font-size="13" font-weight="600">14,280 Qi</text>
+    </g>
+    <g transform="translate(1536, 808)">
+      <rect width="320" height="198" rx="14" fill="#0B1612" stroke="#203B31" stroke-width="1.5"/>
+      <rect x="14" y="14" width="292" height="32" rx="8" fill="#050B09" stroke="#203B31" stroke-width="1"/>
+      <circle cx="28" cy="30" r="5" fill="#34D399"/>
+      <text x="42" y="34" fill="#ECFDF5" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Murim Jade</text>
+      <text x="296" y="34" text-anchor="end" fill="#91B2A5" font-family="JetBrains Mono, Consolas, monospace" font-size="11">murim-jade</text>
+
+      <text x="16" y="76" fill="#34D399" font-family="Inter, Segoe UI, sans-serif" font-size="12" font-weight="600">Noto Serif + Inter</text>
+      <text x="16" y="108" fill="#ECFDF5" font-family="Noto Serif, Georgia, Segoe UI, serif" font-size="21" font-weight="600">Mount Hua Pavilion</text>
+      <text x="16" y="134" fill="#91B2A5" font-family="Inter, Segoe UI, sans-serif" font-size="13">Cloud-Peak Jade Sect · Ch. 181–200</text>
+
+      <rect x="16" y="150" width="124" height="32" rx="8" fill="#34D399"/>
+      <text x="78" y="170" text-anchor="middle" fill="#0D0E11" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Resume Ch. 185</text>
+      <text x="302" y="171" text-anchor="end" fill="#ECFDF5" font-family="JetBrains Mono, Consolas, monospace" font-size="13" font-weight="600">14,280 Qi</text>
+    </g>
+    <g transform="translate(1872, 808)">
+      <rect width="320" height="198" rx="14" fill="#FFFFFF" stroke="#C4C9D4" stroke-width="1.5"/>
+      <rect x="14" y="14" width="292" height="32" rx="8" fill="#EFF1F5" stroke="#C4C9D4" stroke-width="1"/>
+      <circle cx="28" cy="30" r="5" fill="#6E23CF"/>
+      <text x="42" y="34" fill="#383B52" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Catppuccin Latte</text>
+      <text x="296" y="34" text-anchor="end" fill="#5B5F77" font-family="JetBrains Mono, Consolas, monospace" font-size="11">catppuccin-latte</text>
+
+      <text x="16" y="76" fill="#6E23CF" font-family="Inter, Segoe UI, sans-serif" font-size="12" font-weight="600">Fraunces + Inter</text>
+      <text x="16" y="108" fill="#383B52" font-family="Fraunces, Georgia, Segoe UI, serif" font-size="21" font-weight="600">Seasons of Blossom</text>
+      <text x="16" y="134" fill="#5B5F77" font-family="Inter, Segoe UI, sans-serif" font-size="13">Wisteria Orangery · Ch. 181–200</text>
+
+      <rect x="16" y="150" width="124" height="32" rx="8" fill="#6E23CF"/>
+      <text x="78" y="170" text-anchor="middle" fill="#FFFFFF" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Resume Ch. 185</text>
+      <text x="302" y="171" text-anchor="end" fill="#383B52" font-family="JetBrains Mono, Consolas, monospace" font-size="13" font-weight="600">14,280 Qi</text>
+    </g>
+    <g transform="translate(2208, 808)">
+      <rect width="320" height="198" rx="14" fill="#242437" stroke="#45475A" stroke-width="1.5"/>
+      <rect x="14" y="14" width="292" height="32" rx="8" fill="#1E1E2E" stroke="#45475A" stroke-width="1"/>
+      <circle cx="28" cy="30" r="5" fill="#D4B6FA"/>
+      <text x="42" y="34" fill="#CDD6F4" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Catppuccin Mocha</text>
+      <text x="296" y="34" text-anchor="end" fill="#A6ADC8" font-family="JetBrains Mono, Consolas, monospace" font-size="11">catppuccin-mocha</text>
+
+      <text x="16" y="76" fill="#D4B6FA" font-family="Inter, Segoe UI, sans-serif" font-size="12" font-weight="600">Fraunces + Inter</text>
+      <text x="16" y="108" fill="#CDD6F4" font-family="Fraunces, Georgia, Segoe UI, serif" font-size="21" font-weight="600">Moonlight Glasshouse</text>
+      <text x="16" y="134" fill="#A6ADC8" font-family="Inter, Segoe UI, sans-serif" font-size="13">Twilight Conservatory · Ch. 181–200</text>
+
+      <rect x="16" y="150" width="124" height="32" rx="8" fill="#D4B6FA"/>
+      <text x="78" y="170" text-anchor="middle" fill="#0D0E11" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Resume Ch. 185</text>
+      <text x="302" y="171" text-anchor="end" fill="#CDD6F4" font-family="JetBrains Mono, Consolas, monospace" font-size="13" font-weight="600">14,280 Qi</text>
+    </g>
+    <g transform="translate(1200, 1022)">
+      <rect width="320" height="198" rx="14" fill="#202230" stroke="#3B4261" stroke-width="1.5"/>
+      <rect x="14" y="14" width="292" height="32" rx="8" fill="#1A1B26" stroke="#3B4261" stroke-width="1"/>
+      <circle cx="28" cy="30" r="5" fill="#8FB3FA"/>
+      <text x="42" y="34" fill="#C8D3F5" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Tokyo Night</text>
+      <text x="296" y="34" text-anchor="end" fill="#98A4CC" font-family="JetBrains Mono, Consolas, monospace" font-size="11">tokyo-night</text>
+
+      <text x="16" y="76" fill="#8FB3FA" font-family="Inter, Segoe UI, sans-serif" font-size="12" font-weight="600">Space Grotesk + Inter + JetBrains Mono</text>
+      <text x="16" y="108" fill="#C8D3F5" font-family="Space Grotesk, Georgia, Segoe UI, serif" font-size="21" font-weight="600">Pick Me Up · Gacha</text>
+      <text x="16" y="134" fill="#98A4CC" font-family="Inter, Segoe UI, sans-serif" font-size="13">Shibuya Sky-Library · Ch. 181–200</text>
+
+      <rect x="16" y="150" width="124" height="32" rx="8" fill="#8FB3FA"/>
+      <text x="78" y="170" text-anchor="middle" fill="#0D0E11" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Resume Ch. 185</text>
+      <text x="302" y="171" text-anchor="end" fill="#C8D3F5" font-family="JetBrains Mono, Consolas, monospace" font-size="13" font-weight="600">14,280 Qi</text>
+    </g>
+    <g transform="translate(1536, 1022)">
+      <rect width="320" height="198" rx="14" fill="#0A1222" stroke="#1F3354" stroke-width="1.5"/>
+      <rect x="14" y="14" width="292" height="32" rx="8" fill="#040812" stroke="#1F3354" stroke-width="1"/>
+      <circle cx="28" cy="30" r="5" fill="#67E8F9"/>
+      <text x="42" y="34" fill="#F0F9FF" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Midnight Cyan</text>
+      <text x="296" y="34" text-anchor="end" fill="#93ADC7" font-family="JetBrains Mono, Consolas, monospace" font-size="11">midnight-cyan</text>
+
+      <text x="16" y="76" fill="#67E8F9" font-family="Inter, Segoe UI, sans-serif" font-size="12" font-weight="600">Space Grotesk + Inter + JetBrains Mono</text>
+      <text x="16" y="108" fill="#F0F9FF" font-family="Space Grotesk, Georgia, Segoe UI, serif" font-size="21" font-weight="600">Leviathan · Deep Arc</text>
+      <text x="16" y="134" fill="#93ADC7" font-family="Inter, Segoe UI, sans-serif" font-size="13">Abyssal Coastline · Ch. 181–200</text>
+
+      <rect x="16" y="150" width="124" height="32" rx="8" fill="#67E8F9"/>
+      <text x="78" y="170" text-anchor="middle" fill="#0D0E11" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Resume Ch. 185</text>
+      <text x="302" y="171" text-anchor="end" fill="#F0F9FF" font-family="JetBrains Mono, Consolas, monospace" font-size="13" font-weight="600">14,280 Qi</text>
+    </g>
+    <g transform="translate(1872, 1022)">
+      <rect width="320" height="198" rx="14" fill="#353C4A" stroke="#4C566A" stroke-width="1.5"/>
+      <rect x="14" y="14" width="292" height="32" rx="8" fill="#2E3440" stroke="#4C566A" stroke-width="1"/>
+      <circle cx="28" cy="30" r="5" fill="#8FCDDD"/>
+      <text x="42" y="34" fill="#ECEFF4" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Nord Frost</text>
+      <text x="296" y="34" text-anchor="end" fill="#B7C1D3" font-family="JetBrains Mono, Consolas, monospace" font-size="11">nord-frost</text>
+
+      <text x="16" y="76" fill="#8FCDDD" font-family="Inter, Segoe UI, sans-serif" font-size="12" font-weight="600">Space Grotesk + Inter + JetBrains Mono</text>
+      <text x="16" y="108" fill="#ECEFF4" font-family="Space Grotesk, Georgia, Segoe UI, serif" font-size="21" font-weight="600">Vinland · North Sea</text>
+      <text x="16" y="134" fill="#B7C1D3" font-family="Inter, Segoe UI, sans-serif" font-size="13">Polar Fjord Scriptorium · Ch. 181–200</text>
+
+      <rect x="16" y="150" width="124" height="32" rx="8" fill="#8FCDDD"/>
+      <text x="78" y="170" text-anchor="middle" fill="#0D0E11" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Resume Ch. 185</text>
+      <text x="302" y="171" text-anchor="end" fill="#ECEFF4" font-family="JetBrains Mono, Consolas, monospace" font-size="13" font-weight="600">14,280 Qi</text>
+    </g>
+</svg>

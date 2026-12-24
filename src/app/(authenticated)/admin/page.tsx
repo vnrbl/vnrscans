@@ -110,16 +110,16 @@ export default function AdminDashboardPage() {
             <span className="editorial-eyebrow text-purple-300">
               {liveSettings.siteName} • Release Studio
             </span>
-            <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
+            <h1 className="type-page-title text-white">
               Scanlation Command Center
             </h1>
-            <p className="text-sm text-neutral-300 max-w-xl">
+            <p className="type-body text-neutral-300 max-w-xl">
               Manage your entire translation pipeline, batch CBZ/ZIP uploads with smart Webtoon auto-splitting, Discord roles, and live site controls in one clean workspace.
             </p>
           </div>
           <Link
             href="/admin/upload"
-            className="inline-flex items-center gap-2 rounded-xl bg-purple-600 hover:bg-purple-500 px-5 py-2.5 text-sm font-semibold text-white shadow-lg transition-transform hover:scale-[1.02]"
+            className="inline-flex items-center gap-2 rounded-xl bg-purple-600 hover:bg-purple-500 px-5 py-2.5 type-control font-semibold text-white shadow-lg transition-transform hover:scale-[1.02]"
           >
             <UploadCloud className="h-4 w-4" />
             New Chapter Upload
@@ -141,15 +141,15 @@ export default function AdminDashboardPage() {
             className="rounded-2xl border border-white/10 bg-[var(--surface-1)]/90 p-4 space-y-1.5"
           >
             <div className="flex items-center justify-between text-neutral-400">
-              <span className="text-[11px] font-mono uppercase tracking-wider">
+              <span className="type-meta font-medium">
                 {kpi.label}
               </span>
               <kpi.icon className="h-3.5 w-3.5 text-purple-400" />
             </div>
-            <div className="text-2xl font-bold text-white tabular-nums">
+            <div className="type-stat font-bold text-white tabular-nums">
               {kpi.value}
             </div>
-            <div className="text-[11px] text-neutral-500">{kpi.sub}</div>
+            <div className="type-meta text-neutral-400 tabular-nums">{kpi.sub}</div>
           </div>
         ))}
       </div>
@@ -158,8 +158,8 @@ export default function AdminDashboardPage() {
       <div className="rounded-2xl border border-white/10 bg-[var(--surface-1)]/90 p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-base font-bold text-white">Scanlation Pipeline Queue</h2>
-            <p className="text-xs text-neutral-400">
+            <h2 className="type-section text-white">Scanlation Pipeline Queue</h2>
+            <p className="type-meta text-neutral-400">
               Track chapters across Raw → Translating → Proofreading → Typesetting → QC → Scheduled → Published.
             </p>
           </div>

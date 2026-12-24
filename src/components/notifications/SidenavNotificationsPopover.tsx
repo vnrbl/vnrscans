@@ -261,12 +261,12 @@ export function SidenavNotificationsPanel({
       <div className="flex items-center justify-between gap-2 px-3.5 py-3 border-b border-[var(--border-subtle)] bg-[var(--surface-2)]/60 shrink-0">
         <div className="flex items-center gap-2 min-w-0">
           <Bell className="h-4 w-4 text-[var(--accent-primary)] shrink-0" />
-          <span className="text-xs font-bold text-[var(--text-primary)] truncate">
+          <span className="type-control font-semibold text-[var(--text-primary)] truncate">
             Notifications &amp; Msgs
           </span>
           {unreadNotifs > 0 && (
             <span
-              className="rounded-full px-1.5 py-0.5 text-[10px] font-mono font-bold leading-none tabular-nums"
+              className="rounded-full px-2 py-0.5 type-meta font-mono font-bold leading-none tabular-nums"
               style={{
                 backgroundColor: "var(--accent-primary)",
                 color: "var(--text-on-primary)",
@@ -333,7 +333,7 @@ export function SidenavNotificationsPanel({
                 type="button"
                 onClick={() => setTab(t.id)}
                 className={cn(
-                  "rounded-lg py-1 text-[10px] font-mono font-bold uppercase tracking-wider transition-colors cursor-pointer",
+                  "rounded-lg py-1.5 type-meta font-semibold tabular-nums transition-colors cursor-pointer",
                   tab === t.id
                     ? "bg-[var(--accent-primary)] text-[var(--text-on-primary)]"
                     : "text-[var(--text-secondary)] hover:bg-[var(--surface-2)] hover:text-[var(--text-primary)]"

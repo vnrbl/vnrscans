@@ -1690,7 +1690,7 @@ export default function Reader({
                         });
                         setShowChapters(false);
                       }}
-                      className={`w-full rounded-xl px-3 py-2 text-left text-xs font-medium cursor-pointer transition-colors ${
+                      className={`w-full rounded-xl px-3 py-2 text-left type-chapter cursor-pointer transition-colors ${
                         isCurrent
                           ? "bg-purple-600 text-white font-semibold"
                           : "text-neutral-300 hover:bg-white/10 hover:text-white"
@@ -1958,10 +1958,10 @@ function ReaderTopBar({
         >
           <ArrowLeft className="h-4 w-4 shrink-0 text-muted-foreground" />
           <div className="min-w-0">
-            <div className="truncate font-semibold text-xs sm:text-sm text-foreground">
+            <div className="truncate font-semibold type-control text-foreground">
               {seriesTitle}
             </div>
-            <div className="truncate text-[10px] min-[360px]:text-[11px] text-muted-foreground">{title}</div>
+            <div className="truncate type-meta text-muted-foreground tabular-nums">{title}</div>
             {/* Screen-reader-only h1 tag for absolute SEO compliance and hierarchy */}
             <h1 className="sr-only">
               Read {seriesTitle} {title.includes("Ch. ") ? `Chapter ${title.replace("Ch. ", "")}` : title} Online Free
@@ -4046,16 +4046,18 @@ function NovelView({
 
   const resolvedFontFamily = useMemo(() => {
     switch (settings.fontFamily) {
+      case "source-serif":
+        return "'Source Serif 4', 'Source Serif 4 Fallback', 'Lora', Georgia, 'Times New Roman', serif";
       case "dyslexic":
         return "'OpenDyslexic', 'Open-Dyslexic', 'Comic Sans MS', sans-serif";
       case "roboto":
         return "'Roboto', 'Inter', sans-serif";
       case "lora":
-        return "'Lora', Georgia, 'Times New Roman', serif";
+        return "'Lora', 'Lora Fallback', Georgia, 'Times New Roman', serif";
       case "mono":
-        return "'JetBrains Mono', monospace";
+        return "'JetBrains Mono', 'JetBrains Mono Fallback', monospace";
       default:
-        return "var(--font-sans), 'Inter', system-ui, -apple-system, sans-serif";
+        return "var(--font-theme-body, 'Inter', 'Inter Fallback', system-ui, -apple-system, sans-serif)";
     }
   }, [settings.fontFamily]);
 
@@ -4168,12 +4170,12 @@ function NovelView({
             {seriesTitle}
           </p>
 
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight mb-2">
+          <h1 className="type-page-title mb-2">
             Chapter {chapterNumber}{resolvedChapterTitle ? `: ${resolvedChapterTitle}` : ""}
           </h1>
 
           {wordCount > 0 && (
-            <p className="text-xs font-mono font-medium opacity-70">
+            <p className="type-meta font-mono font-medium tabular-nums opacity-75">
               [ {wordCount.toLocaleString()} words ]
             </p>
           )}
@@ -4181,11 +4183,11 @@ function NovelView({
 
         {/* Content Body */}
         <article
-          className={`font-novel leading-relaxed ${
+          className={`font-novel ${
             settings.copyText ? "select-text" : "select-none"
           }`}
           style={{
-            fontSize: `${settings.fontSize}px`,
+            fontSize: `${(settings.fontSize / 16).toFixed(4)}rem`,
             fontFamily: resolvedFontFamily,
             lineHeight: settings.lineHeight,
             textAlign: settings.textAlign,

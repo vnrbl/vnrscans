@@ -260,12 +260,12 @@ export const SeriesHeader = React.memo(function SeriesHeader({
         )}
       </div>
 
-      <h1 className="text-[clamp(1.5rem,3.2vw,2.5rem)] font-black tracking-tight text-white uppercase font-heading leading-[1.12]">
+      <h1 className="type-series-title text-foreground">
         {s.title}
       </h1>
 
       {s.alternative_titles && (
-        <p className="mt-1.5 text-xs leading-relaxed text-neutral-400 font-sans font-normal">{s.alternative_titles}</p>
+        <p className="mt-2 text-sm sm:text-[0.9375rem] leading-relaxed text-[var(--text-secondary)] font-sans font-normal">{s.alternative_titles}</p>
       )}
 
       <div className="mt-3 flex flex-wrap items-center justify-start gap-x-3 sm:gap-x-4 gap-y-2 text-xs font-sans">
@@ -331,30 +331,30 @@ export const SeriesHeader = React.memo(function SeriesHeader({
       </div>
 
       {/* atsu.moe 5-Column Metadata Strip */}
-      <div className="mt-3.5 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-1)]/90 p-3 sm:p-3.5 text-left">
+      <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-1)]/90 p-3.5 sm:p-4 text-left">
         <div className="min-w-0">
-          <div className="text-[9px] font-mono font-bold uppercase tracking-widest text-[var(--text-muted)]">Type</div>
-          <div className="mt-0.5 text-xs font-semibold text-[var(--text-primary)] capitalize truncate">{s.type || "Manhwa"}</div>
+          <div className="type-meta font-semibold text-[var(--text-muted)]">Type</div>
+          <div className="mt-0.5 text-sm font-semibold text-[var(--text-primary)] capitalize truncate">{s.type || "Manhwa"}</div>
         </div>
         <div className="min-w-0">
-          <div className="text-[9px] font-mono font-bold uppercase tracking-widest text-[var(--text-muted)]">Original Run</div>
-          <div className="mt-0.5 text-xs font-semibold text-[var(--accent-secondary)] truncate">{statusLabel(s.status || "ongoing")}</div>
+          <div className="type-meta font-semibold text-[var(--text-muted)]">Original Run</div>
+          <div className="mt-0.5 text-sm font-semibold text-[var(--accent-secondary)] truncate">{statusLabel(s.status || "ongoing")}</div>
         </div>
         <div className="min-w-0">
-          <div className="text-[9px] font-mono font-bold uppercase tracking-widest text-[var(--text-muted)]">On This Site</div>
-          <div className="mt-0.5 text-xs font-semibold text-[var(--text-primary)] font-mono truncate">
+          <div className="type-meta font-semibold text-[var(--text-muted)]">On This Site</div>
+          <div className="mt-0.5 text-sm font-semibold text-[var(--text-primary)] font-mono tabular-nums truncate">
             {hasHostedRange ? `${uniqueChapterCount} (${hostedRangeText})` : `${uniqueChapterCount} chs`}
           </div>
         </div>
         <div className="min-w-0">
-          <div className="text-[9px] font-mono font-bold uppercase tracking-widest text-[var(--text-muted)]">Author</div>
-          <div className="mt-0.5 text-xs font-semibold text-[var(--text-primary)] truncate">
+          <div className="type-meta font-semibold text-[var(--text-muted)]">Author</div>
+          <div className="mt-0.5 text-sm font-semibold text-[var(--text-primary)] truncate">
             {authors.length > 0 ? authors[0] : artists.length > 0 ? artists[0] : "Studio Staff"}
           </div>
         </div>
         <div className="min-w-0 col-span-2 sm:col-span-1">
-          <div className="text-[9px] font-mono font-bold uppercase tracking-widest text-[var(--text-muted)]">Other Names</div>
-          <div className="mt-0.5 text-xs font-medium text-[var(--text-secondary)] truncate" title={s.alternative_titles || ""}>
+          <div className="type-meta font-semibold text-[var(--text-muted)]">Other Names</div>
+          <div className="mt-0.5 text-sm font-medium text-[var(--text-secondary)] truncate" title={s.alternative_titles || ""}>
             {s.alternative_titles || "—"}
           </div>
         </div>
@@ -454,7 +454,7 @@ export const SeriesHeader = React.memo(function SeriesHeader({
 function MetaSection({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="mt-4">
-      <h3 className="mb-2 text-[10px] font-mono font-bold uppercase tracking-widest text-neutral-400">{label}</h3>
+      <h3 className="mb-2 type-meta font-semibold text-[var(--text-muted)]">{label}</h3>
       <div className="flex flex-wrap justify-center gap-1.5 sm:justify-start">{children}</div>
     </div>
   );
@@ -625,15 +625,15 @@ function ExpandableSynopsis({ text }: { text: string }) {
   }, [text, expanded, isLong]);
 
   return (
-    <div className="text-[13px] sm:text-sm leading-relaxed text-neutral-300 font-sans">
+    <div className="type-body font-prose text-[var(--text-secondary)]">
       <FormattedText text={displayText} />
       {isLong && (
         <button
           type="button"
           onClick={() => setExpanded((prev) => !prev)}
-          className="mt-1.5 inline-flex items-center text-xs font-mono font-bold uppercase tracking-wider text-purple-400 hover:text-purple-300 cursor-pointer transition-colors"
+          className="mt-2 inline-flex items-center type-control font-semibold text-[var(--accent-text)] hover:underline cursor-pointer transition-colors"
         >
-          {expanded ? "Show Less" : "Read More"}
+          {expanded ? "Show less" : "Read full synopsis"}
         </button>
       )}
     </div>

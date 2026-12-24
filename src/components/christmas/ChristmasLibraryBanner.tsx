@@ -392,10 +392,7 @@ export function ChristmasLibraryBanner() {
             <span>Winter Solstice Library Event</span>
           </div>
 
-          <h2
-            className="text-xl sm:text-2xl md:text-[26px] font-bold tracking-tight text-foreground leading-snug"
-            style={{ fontFamily: "var(--font-novel-lora), Georgia, serif" }}
-          >
+          <h2 className="type-section text-foreground">
             Candlelit shelves, frosted arches &amp; seasonal collectibles
           </h2>
 

@@ -150,13 +150,13 @@ export default function NovelsClient({ initialNovels }: NovelsClientProps) {
         {/* Page Header */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
           <div className="text-center sm:text-left">
-            <div className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3.5 py-1 text-xs font-semibold text-primary mb-3">
+            <div className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3.5 py-1 type-meta font-semibold text-primary mb-3">
               <Book className="h-3.5 w-3.5" /> Light &amp; Web Novels
             </div>
-            <h1 className="text-3xl font-black tracking-tight sm:text-4xl md:text-5xl lg:leading-tight">
+            <h1 className="type-page-title">
               Web Novels Hub
             </h1>
-            <p className="mt-3 text-sm text-muted-foreground max-w-2xl leading-relaxed">
+            <p className="mt-3 type-body text-muted-foreground max-w-2xl">
               Dive into our library of customizable light novels and web novels. Custom theme coloring, adjustable typography, and progress tracking built right into the reader.
             </p>
           </div>
@@ -202,27 +202,27 @@ export default function NovelsClient({ initialNovels }: NovelsClientProps) {
             <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl border border-primary/25 bg-primary/10 text-primary">
               <BookOpen className="h-7 w-7" />
             </div>
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-border bg-secondary/50 px-3 py-1 text-[11px] font-mono font-semibold uppercase tracking-wider text-muted-foreground">
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-border bg-secondary/50 px-3 py-1 type-meta font-mono font-semibold text-muted-foreground tabular-nums">
               <Clock className="h-3 w-3 text-primary" />
               Coming Soon · 0 Novels Published Yet
             </div>
-            <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-foreground">
+            <h2 className="type-section text-foreground">
               No Light Novels Published Yet
             </h2>
-            <p className="text-sm text-muted-foreground max-w-md mx-auto leading-relaxed">
+            <p className="type-body text-muted-foreground max-w-md mx-auto">
               Our novel reader engine is ready, and our translation team is preparing the first serialized web novels. Explore our active Manhwa, Manga &amp; Manhua catalog or request a novel you want translated next.
             </p>
             <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
               <Link
                 to="/browse"
-                className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-5 text-xs font-bold text-primary-foreground hover:opacity-90 transition-opacity"
+                className="inline-flex h-11 items-center gap-2 rounded-xl bg-primary px-5 type-control font-semibold text-primary-foreground hover:opacity-90 transition-opacity"
               >
                 Browse Active Series
                 <ChevronRight className="h-3.5 w-3.5" />
               </Link>
               <Link
                 to="/request-series"
-                className="inline-flex h-10 items-center gap-2 rounded-xl border border-border bg-background/60 hover:bg-secondary/60 px-5 text-xs font-semibold text-foreground transition-colors"
+                className="inline-flex h-11 items-center gap-2 rounded-xl border border-border bg-background/60 hover:bg-secondary/60 px-5 type-control font-semibold text-foreground transition-colors"
               >
                 Request a Light Novel
               </Link>
@@ -382,18 +382,18 @@ export default function NovelsClient({ initialNovels }: NovelsClientProps) {
                         <Link
                           to="/title/$slug"
                           params={{ slug: novel.slug }}
-                          className="font-bold text-base line-clamp-1 group-hover:text-primary transition-colors leading-snug"
+                          className="type-card-title font-semibold line-clamp-1 group-hover:text-primary transition-colors"
                         >
                           {novel.title}
                         </Link>
  
                         {novel.author && (
-                          <p className="text-[11px] text-muted-foreground mt-1 mb-2">
+                          <p className="type-meta text-muted-foreground mt-1 mb-2">
                             By {novel.author}
                           </p>
                         )}
  
-                        <p className="mt-2 text-xs text-muted-foreground line-clamp-2 leading-relaxed">
+                        <p className="mt-2 type-meta text-muted-foreground line-clamp-2 leading-relaxed">
                           {novel.description || `Read ${novel.title} online on MommyScans.`}
                         </p>
                       </CardContent>

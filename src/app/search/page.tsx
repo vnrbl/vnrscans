@@ -88,20 +88,20 @@ function SearchPageContent() {
 
   return (
     <div className="container mx-auto min-h-[75vh] px-4 sm:px-6 md:px-8 lg:px-12 xl:px-16 py-8">
-      <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Search</h1>
+      <h1 className="type-page-title">Search</h1>
       <div className="relative my-6">
-        <SearchIcon className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <SearchIcon className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <Input
           autoFocus
           value={value}
           onChange={(e) => setValue(e.target.value)}
           placeholder="Search series, authors, or users by username / display name..."
-          className="pl-10 h-12 text-base"
+          className="pl-10 h-12 type-body"
         />
       </div>
       {(userResults.data?.length ?? 0) > 0 && (
         <div className="mb-8 space-y-3">
-          <div className="flex items-center gap-2 text-xs font-mono font-bold uppercase tracking-[0.14em] text-muted-foreground">
+          <div className="flex items-center gap-2 type-meta font-semibold text-muted-foreground">
             <Users className="h-3.5 w-3.5 text-primary" />
             <span>Readers &amp; Users</span>
           </div>
@@ -122,15 +122,15 @@ function SearchPageContent() {
                       className="h-11 w-11 shrink-0 rounded-full object-cover bg-[var(--surface-2)]"
                     />
                   ) : (
-                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[var(--accent-soft)] text-sm font-bold text-primary">
+                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[var(--accent-soft)] type-control font-bold text-primary">
                       {(displayLabel.charAt(0) || "?").toUpperCase()}
                     </span>
                   )}
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-sm font-bold text-foreground">
+                    <div className="truncate type-card-title font-semibold text-foreground">
                       {displayLabel}
                     </div>
-                    <div className="truncate text-xs font-mono text-muted-foreground">
+                    <div className="truncate type-meta font-mono tabular-nums text-muted-foreground">
                       @{u.username} • Lv. {u.user_level ?? 1}
                     </div>
                   </div>
@@ -147,7 +147,7 @@ function SearchPageContent() {
           emptyMessage={`No series results for "${displayTerm}"`}
         />
       ) : (userResults.data?.length ?? 0) === 0 ? (
-        <p className="text-sm text-muted-foreground">Type at least 2 characters (or @name for readers) or paste a title link.</p>
+        <p className="type-body text-muted-foreground">Type at least 2 characters (or @name for readers) or paste a title link.</p>
       ) : null}
     </div>
   );

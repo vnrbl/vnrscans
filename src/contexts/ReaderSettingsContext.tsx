@@ -13,6 +13,7 @@ import {
   type ResolvedThemeKey,
   type SiteColorThemeKey,
 } from "@/config/template";
+import { applyThemeTypographyToRoot } from "@/config/typography";
 import { isSupabaseConfigured, supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
 import {
@@ -400,6 +401,7 @@ function applyGlobalAppearance(settings: ReaderSettings) {
   root.setAttribute("data-color-theme", themeDef.key);
   root.setAttribute("data-theme-mode", themeDef.mode);
   root.setAttribute("data-theme-style", getThemeStyleFamily(themeDef.key));
+  applyThemeTypographyToRoot(root, themeDef.key, { warmActiveDisplayFont: true });
   root.classList.remove("dark", "light");
   root.classList.add(themeDef.mode);
 

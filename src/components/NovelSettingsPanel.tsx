@@ -27,7 +27,7 @@ import { Switch } from "@/components/ui/switch";
 import { Slider } from "@/components/ui/slider";
 
 export interface NovelReaderSettings {
-  fontFamily: "default" | "dyslexic" | "roboto" | "lora" | "mono";
+  fontFamily: "default" | "dyslexic" | "roboto" | "lora" | "source-serif" | "mono";
   fontSize: number; // 14 to 34
   textIndent: boolean;
   bionicReading: boolean;
@@ -50,7 +50,7 @@ export const DEFAULT_NOVEL_SETTINGS: NovelReaderSettings = {
   bionicReading: false,
   copyText: true,
   textAlign: "left",
-  lineHeight: 1.9,
+  lineHeight: 1.8,
   paragraphSpacing: 28,
   pageWidth: 90,
   autoScroll: false,
@@ -716,6 +716,22 @@ export default function NovelSettingsPanel({
                     }
                   >
                     Lora
+                  </button>
+
+                  <button
+                    onClick={() => updateSettings({ fontFamily: "source-serif" })}
+                    className={`py-2 px-1 text-xs font-semibold rounded-lg transition-all cursor-pointer truncate font-novel-source-serif ${
+                      settings.fontFamily === "source-serif"
+                        ? "text-white shadow-md"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                    style={
+                      settings.fontFamily === "source-serif"
+                        ? { backgroundColor: activeAccent.hex }
+                        : {}
+                    }
+                  >
+                    Source Serif
                   </button>
                 </div>
               </div>

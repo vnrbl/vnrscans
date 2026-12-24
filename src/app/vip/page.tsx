@@ -325,7 +325,7 @@ export default function VipPage() {
       {/* Hero Header */}
       <div className="text-center max-w-2xl mx-auto space-y-4">
         <span
-          className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-[11px] font-mono font-bold uppercase tracking-[0.16em]"
+          className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 type-meta font-semibold"
           style={{
             backgroundColor: "color-mix(in srgb, var(--accent-highlight) 16%, var(--surface-2))",
             color: "var(--accent-highlight)",
@@ -335,14 +335,14 @@ export default function VipPage() {
           VIP Membership
         </span>
 
-        <h1 className="text-[clamp(2rem,4.5vw,3.35rem)] font-black tracking-tight text-foreground leading-[1.06]">
+        <h1 className="type-page-title text-foreground">
           Upgrade Your {liveSettings.siteName} Experience
         </h1>
-        <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
+        <p className="type-body text-muted-foreground">
           Unlock offline chapter downloads, animated GIF/video avatars &amp; banners, reader Auto
           Scroll &amp; Double-Page Spread — from{" "}
-          <strong className="text-foreground">$1.00/mo</strong> billed monthly (or{" "}
-          <strong className="text-foreground">$0.75/mo equivalent</strong> at $9.00/year).
+          <strong className="text-foreground tabular-nums">$1.00/mo</strong> billed monthly (or{" "}
+          <strong className="text-foreground tabular-nums">$0.75/mo equivalent</strong> at $9.00/year).
         </p>
 
         {/* Always-on discount offer banner */}
@@ -366,7 +366,7 @@ export default function VipPage() {
             <button
               type="button"
               onClick={() => setBilling("monthly")}
-              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold cursor-pointer transition-colors ${
+              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 type-control font-semibold cursor-pointer transition-colors ${
                 billing === "monthly"
                   ? "bg-[var(--primary)] text-[var(--primary-foreground)]"
                   : "text-muted-foreground hover:text-foreground"
@@ -374,7 +374,7 @@ export default function VipPage() {
             >
               Monthly
               <span
-                className="rounded-full px-1.5 py-0.5 text-[10px] font-mono font-bold"
+                className="rounded-full px-2 py-0.5 type-meta font-mono font-bold tabular-nums"
                 style={{
                   backgroundColor: "color-mix(in srgb, var(--accent-highlight) 22%, transparent)",
                   color: billing === "monthly" ? "var(--primary-foreground)" : "var(--accent-highlight)",
@@ -386,7 +386,7 @@ export default function VipPage() {
             <button
               type="button"
               onClick={() => setBilling("yearly")}
-              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold cursor-pointer transition-colors ${
+              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 type-control font-semibold cursor-pointer transition-colors ${
                 billing === "yearly"
                   ? "bg-[var(--primary)] text-[var(--primary-foreground)]"
                   : "text-muted-foreground hover:text-foreground"
@@ -394,7 +394,7 @@ export default function VipPage() {
             >
               Yearly
               <span
-                className="rounded-full px-1.5 py-0.5 text-[10px] font-mono font-bold"
+                className="rounded-full px-2 py-0.5 type-meta font-mono font-bold tabular-nums"
                 style={{
                   backgroundColor: "color-mix(in srgb, var(--accent-secondary) 22%, transparent)",
                   color: billing === "yearly" ? "var(--primary-foreground)" : "var(--accent-secondary)",
@@ -641,28 +641,28 @@ export default function VipPage() {
               <div className="space-y-1.5 pt-1 pr-20">
                 <div className="flex items-center gap-2">
                   <Crown className="h-5 w-5 shrink-0" style={{ color: plan.badge_color }} />
-                  <h2 className="text-lg font-extrabold text-foreground">{plan.name}</h2>
+                  <h2 className="type-subheading font-bold text-foreground">{plan.name}</h2>
                 </div>
-                <p className="text-xs text-muted-foreground leading-relaxed">{plan.tagline}</p>
+                <p className="type-meta text-muted-foreground leading-relaxed">{plan.tagline}</p>
               </div>
 
               <div className="space-y-1">
                 <div className="flex items-baseline gap-2 flex-wrap">
                   <span
-                    className="text-lg font-bold text-muted-foreground line-through tabular-nums"
+                    className="type-subheading font-semibold text-muted-foreground line-through tabular-nums"
                     title="Standard undiscounted list price"
                   >
                     {formatUsdCents(offer.originalCents, plan.currency)}
                   </span>
-                  <span className="text-4xl font-black text-foreground tabular-nums">
+                  <span className="type-stat font-bold text-foreground tabular-nums">
                     {formatUsdCents(offer.priceCents, plan.currency)}
                   </span>
-                  <span className="text-xs text-muted-foreground">
+                  <span className="type-meta text-muted-foreground">
                     /{billing === "yearly" ? "year" : "month"}
                   </span>
                 </div>
                 <p
-                  className="text-[11px] font-mono font-semibold"
+                  className="type-meta font-mono font-medium tabular-nums"
                   style={{ color: "var(--accent-secondary)" }}
                 >
                   {localEst ? `${localEst} • ` : ""}
@@ -672,7 +672,7 @@ export default function VipPage() {
                 </p>
               </div>
 
-              <ul className="flex-1 space-y-2.5 text-xs text-foreground/90">
+              <ul className="flex-1 space-y-2.5 type-control text-foreground/90">
                 {plan.perks.map((perk) => (
                   <li key={perk} className="flex items-start gap-2.5">
                     <span
@@ -694,7 +694,7 @@ export default function VipPage() {
                   type="button"
                   onClick={() => void handleCheckout(plan)}
                   disabled={blockedByLifetime || Boolean(busyPlanId)}
-                  className="h-11 w-full rounded-xl text-xs font-bold gap-2 cursor-pointer"
+                  className="h-11 w-full rounded-xl type-control font-semibold tabular-nums gap-2 cursor-pointer"
                   style={
                     !blockedByLifetime && plan.is_popular
                       ? { backgroundColor: plan.badge_color, color: "#09090b" }
@@ -743,10 +743,10 @@ export default function VipPage() {
       {/* Exclusive VIP Collectible Collections Preview (preserves real DB tier names & pricing) */}
       <section className="space-y-4">
         <div className="space-y-1">
-          <h2 className="text-xl font-bold text-foreground">
+          <h2 className="type-section text-foreground">
             Exclusive VIP Collectible Collections
           </h2>
-          <p className="text-xs text-muted-foreground">
+          <p className="type-body text-muted-foreground">
             Preview each collection with its portrait, frame, nameplate, lettering, tag, title, badge and effect. Membership unlocks the collection for your tier and those below it while active.
           </p>
         </div>

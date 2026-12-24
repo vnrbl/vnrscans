@@ -818,12 +818,12 @@ function ChapterCarouselSection({
           <div className="flex items-center gap-2 min-w-0">
             <span className="h-2 w-2 rounded-full bg-purple-400 shadow-[0_0_8px_var(--accent-glow)] animate-pulse shrink-0" />
             {icon && <span className="text-purple-400 shrink-0">{icon}</span>}
-            <h2 className="font-display text-lg sm:text-xl md:text-2xl font-bold text-white uppercase tracking-wide truncate" title={title}>
+            <h2 className="type-section text-foreground truncate" title={title}>
               {title}
             </h2>
           </div>
           {description && (
-            <p className="mt-0.5 text-xs text-muted-foreground font-light tracking-[0.01em] truncate" title={description}>
+            <p className="mt-1 text-sm text-muted-foreground truncate" title={description}>
               {description}
             </p>
           )}
@@ -940,12 +940,12 @@ function FollowedUpdatesCarouselSection({
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 min-w-0">
             <span className="h-2 w-2 rounded-full bg-purple-400 shadow-[0_0_8px_var(--accent-glow)] animate-pulse shrink-0" />
-            <h2 className="font-display text-lg sm:text-xl md:text-2xl font-bold text-white uppercase tracking-wide truncate" title={title}>
+            <h2 className="type-section text-foreground truncate" title={title}>
               {title}
             </h2>
           </div>
           {description && (
-            <p className="mt-0.5 text-xs text-muted-foreground font-light tracking-[0.01em] truncate" title={description}>
+            <p className="mt-1 text-sm text-muted-foreground truncate" title={description}>
               {description}
             </p>
           )}
@@ -1063,12 +1063,12 @@ function SeriesCarouselSection({
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 min-w-0">
             <span className="h-2 w-2 rounded-full bg-purple-400 shadow-[0_0_8px_var(--accent-glow)] animate-pulse shrink-0" />
-            <h2 className="font-display text-lg sm:text-xl md:text-2xl font-bold text-white uppercase tracking-wide truncate" title={title}>
+            <h2 className="type-section text-foreground truncate" title={title}>
               {title}
             </h2>
           </div>
           {description && (
-            <p className="mt-0.5 text-xs text-muted-foreground font-light tracking-[0.01em] truncate" title={description}>
+            <p className="mt-1 text-sm text-muted-foreground truncate" title={description}>
               {description}
             </p>
           )}
@@ -1303,12 +1303,12 @@ function LatestUpdatesSection({
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 min-w-0">
             <span className="h-2 w-2 rounded-full bg-purple-400 shadow-[0_0_8px_var(--accent-glow)] animate-pulse shrink-0" />
-            <h2 className="font-display text-lg sm:text-xl md:text-2xl font-bold text-white uppercase tracking-wide truncate" title={title}>
+            <h2 className="type-section text-foreground truncate" title={title}>
               {title}
             </h2>
           </div>
           {description && (
-            <p className="mt-0.5 text-xs text-neutral-400 truncate" title={description}>
+            <p className="mt-1 text-sm text-neutral-400 truncate" title={description}>
               {description}
             </p>
           )}
@@ -1405,21 +1405,12 @@ function LatestUpdatesSection({
 
                   {/* Series Info and Chapters */}
                   <div className="flex min-w-0 flex-1 flex-col justify-start">
-                    <div className="mb-2 overflow-hidden">
+                    <div className="mb-2">
                       <Link
                         to="/title/$slug"
                         params={{ slug: item.slug }}
                         title={item.title}
-                        className="font-semibold text-sm text-white hover:text-purple-400 transition-colors line-clamp-2"
-                        style={{
-                          display: "-webkit-box",
-                          WebkitLineClamp: 2,
-                          WebkitBoxOrient: "vertical",
-                          overflow: "hidden",
-                          wordBreak: "break-word",
-                          lineHeight: "1.25rem",
-                          maxHeight: "2.5rem",
-                        }}
+                        className="type-card-title text-foreground hover:text-[var(--accent-text)] transition-colors line-clamp-2"
                       >
                         {item.title}
                       </Link>
@@ -1452,7 +1443,7 @@ function LatestUpdatesSection({
                                   ? `Chapter ${chapter.chapter_number} is on early-access hold${formattedRemaining ? ` (Unlocks in ${formattedRemaining})` : ""}`
                                   : `Chapter ${chapter.chapter_number}`
                               }
-                              className={`flex items-center justify-between text-xs px-2 py-1.5 rounded border transition-colors ${
+                              className={`type-chapter flex items-center justify-between px-2.5 py-1.5 rounded-md border transition-colors ${
                                 isScheduledLock
                                   ? 'border-amber-500/40 bg-amber-950/25 hover:bg-amber-900/35 text-amber-200 shadow-sm'
                                   : isRead
@@ -1462,11 +1453,11 @@ function LatestUpdatesSection({
                             >
                               <div className="flex items-center gap-1.5 shrink-0 min-w-0">
                                 {isScheduledLock ? (
-                                  <Lock className="h-3 w-3 shrink-0 text-amber-400" />
+                                  <Lock className="h-3.5 w-3.5 shrink-0 text-amber-400" />
                                 ) : (
-                                  <BookOpen className={`h-3 w-3 shrink-0 ${isRead ? 'text-neutral-500' : 'text-purple-400'}`} />
+                                  <BookOpen className={`h-3.5 w-3.5 shrink-0 ${isRead ? 'text-neutral-500' : 'text-purple-400'}`} />
                                 )}
-                                <span className={`whitespace-nowrap text-xs ${isScheduledLock ? "font-semibold text-amber-300" : "font-medium"}`}>
+                                <span className={`whitespace-nowrap tabular-nums ${isScheduledLock ? "font-semibold text-amber-300" : "font-medium"}`}>
                                   Ch. {chapter.chapter_number}
                                 </span>
                                 {isNew && !isRead && !isScheduledLock && (

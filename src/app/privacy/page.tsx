@@ -42,26 +42,26 @@ export default function PrivacyPage() {
       <div className="container mx-auto max-w-4xl px-4 sm:px-6 md:px-8">
         <Link
           href="/"
-          className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors mb-8"
+          className="inline-flex items-center gap-1.5 type-control font-medium text-muted-foreground hover:text-foreground transition-colors mb-8"
         >
-          <ArrowLeft className="h-4.5 w-4.5" /> Back to landing
+          <ArrowLeft className="h-4 w-4" /> Back to landing
         </Link>
 
         <div className="mb-12">
-          <div className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/5 px-4 py-1.5 mb-4 text-xs font-semibold text-primary">
+          <div className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/5 px-4 py-1.5 mb-4 type-meta font-semibold text-primary">
             <Shield className="h-4 w-4" /> Your Privacy Matters
           </div>
-          <h1 className="text-4xl font-extrabold tracking-tight sm:text-5xl leading-tight">
+          <h1 className="type-page-title">
             Privacy Policy
           </h1>
-          <p className="mt-4 text-sm text-muted-foreground leading-relaxed max-w-2xl">
+          <p className="mt-4 type-body text-muted-foreground max-w-[68ch]">
             This Privacy Policy explains how MommyScans (&quot;we&quot;,
             &quot;us&quot;, or &quot;our&quot;) collects, uses, and protects your
             information when you visit www.vnrscans.com (the
             &quot;Service&quot;). By using the Service, you agree to the practices
             described here.
           </p>
-          <p className="mt-2 text-3xs text-muted-foreground/60">
+          <p className="mt-2 type-meta text-muted-foreground/80">
             Last updated: {lastUpdated}
           </p>
         </div>
@@ -101,7 +101,7 @@ export default function PrivacyPage() {
         </div>
 
         {/* Full policy */}
-        <div className="prose dark:prose-invert max-w-none space-y-6 text-sm text-muted-foreground leading-relaxed">
+        <div className="prose dark:prose-invert max-w-[68ch] space-y-6 type-body text-muted-foreground">
           <section>
             <h2 className="text-xl font-bold text-foreground mb-2">
               1. Information We Collect
