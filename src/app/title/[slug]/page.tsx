@@ -10,9 +10,28 @@ import {
   getSeriesBySlugCached,
   getChaptersBySeriesCached,
 } from "@/lib/catalog-cache";
+import { supabase, isSupabaseConfigured } from "@/integrations/supabase/client";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 120;
+export const dynamicParams = true;
 export const maxDuration = 300; // Allow server actions up to 5 minutes for chapter imports
+
+export async function generateStaticParams() {
+  if (!isSupabaseConfigured()) return [];
+  try {
+    const { data } = await supabase
+      .from("series")
+      .select("slug")
+      .eq("is_hidden", false)
+      .order("view_count", { ascending: false })
+      .limit(40);
+    return (data ?? [])
+      .filter((row): row is { slug: string } => Boolean(row?.slug))
+      .map((row) => ({ slug: row.slug }));
+  } catch {
+    return [];
+  }
+}
 
 type PageProps = {
   params: Promise<{ slug: string }>;

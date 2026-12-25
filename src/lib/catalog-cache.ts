@@ -29,6 +29,27 @@ const CHAPTERS_TTL = 60;
 const CHAPTER_TTL = 120;
 const TAG_TTL = 120;
 
+/**
+ * Safe wrapper around `unstable_cache` that falls back cleanly to direct execution
+ * when invoked outside a Next.js request/build context (e.g. `node --test`).
+ */
+export async function runWithServerCache<T>(
+  loader: () => Promise<T>,
+  keyParts: string[],
+  options: { revalidate: number; tags: string[] }
+): Promise<T> {
+  try {
+    const cachedFn = unstable_cache(loader, keyParts, options);
+    return await cachedFn();
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (msg.includes("incrementalCache")) {
+      return await loader();
+    }
+    throw err;
+  }
+}
+
 export async function getSeriesBySlugCached(
   slug: string,
   selectQuery: string = "*,series_genres(genre:genres(id,name,slug)),series_tags(tag:tags(id,name,slug,color,icon))"

@@ -4,9 +4,10 @@ import { ARTICLES, type Article } from "@/lib/articles";
 import { buildArticlesIndexBreadcrumbLd } from "@/lib/article-schema";
 import { safeJsonLd } from "@/lib/security";
 import { supabase, isSupabaseConfigured } from "@/integrations/supabase/client";
+import { runWithServerCache } from "@/lib/catalog-cache";
 import ArticlesDirectory from "./ArticlesDirectory";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 300;
 
 export const metadata: Metadata = {
   title: "Editorial Guides, Reading Lists & Platform Notes — MommyScans",
@@ -34,38 +35,47 @@ export const metadata: Metadata = {
 
 async function hydrateArticlesWithLiveCatalog(articles: Article[]): Promise<Article[]> {
   if (!isSupabaseConfigured()) return articles;
-  try {
-    const { data } = await supabase
-      .from("series")
-      .select("slug, title, cover_url, status, chapter_count, rating_average")
-      .eq("is_hidden", false);
-    if (!data || data.length === 0) return articles;
+  return runWithServerCache(
+    async () => {
+      try {
+        const { data } = await supabase
+          .from("series")
+          .select("slug, title, cover_url, status, chapter_count, rating_average")
+          .eq("is_hidden", false);
+        if (!data || data.length === 0) return articles;
 
-    const bySlug = new Map(data.map((row) => [row.slug, row]));
-    return articles.map((article) => ({
-      ...article,
-      sections: article.sections.map((sec) => ({
-        ...sec,
-        seriesList: sec.seriesList?.map((rec) => {
-          const live = bySlug.get(rec.slug);
-          if (!live) return rec;
-          const liveRating = Number(live.rating_average || 0);
-          return {
-            ...rec,
-            title: live.title || rec.title,
-            coverUrl: live.cover_url || rec.coverUrl,
-            status: live.status
-              ? live.status.charAt(0).toUpperCase() + live.status.slice(1)
-              : rec.status,
-            chapterCount: live.chapter_count ?? rec.chapterCount,
-            rating: liveRating > 0 ? liveRating.toFixed(1) : undefined,
-          };
-        }),
-      })),
-    }));
-  } catch {
-    return articles;
-  }
+        const bySlug = new Map(data.map((row) => [row.slug, row]));
+        return articles.map((article) => ({
+          ...article,
+          sections: article.sections.map((sec) => ({
+            ...sec,
+            seriesList: sec.seriesList?.map((rec) => {
+              const live = bySlug.get(rec.slug);
+              if (!live) return rec;
+              const liveRating = Number(live.rating_average || 0);
+              return {
+                ...rec,
+                title: live.title || rec.title,
+                coverUrl: live.cover_url || rec.coverUrl,
+                status: live.status
+                  ? live.status.charAt(0).toUpperCase() + live.status.slice(1)
+                  : rec.status,
+                chapterCount: live.chapter_count ?? rec.chapterCount,
+                rating: liveRating > 0 ? liveRating.toFixed(1) : undefined,
+              };
+            }),
+          })),
+        }));
+      } catch {
+        return articles;
+      }
+    },
+    ["articles-index-hydrated-v2"],
+    {
+      revalidate: 300,
+      tags: ["catalog", "series"],
+    }
+  );
 }
 
 export default async function ArticlesIndexPage() {

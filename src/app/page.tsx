@@ -24,13 +24,14 @@ import {
   LandingMotionToggle,
 } from "@/components/home/LandingMotionBackdrop";
 import { MOMMYSCANS_FAQ_ITEMS } from "@/lib/faq-content";
+import { runWithServerCache } from "@/lib/catalog-cache";
 
 const LandingFaq = nextDynamic(
   () => import("./LandingFaq").then((m) => m.LandingFaq),
   { ssr: true }
 );
 
-export const dynamic = "force-dynamic";
+export const revalidate = 120;
 
 export const metadata: Metadata = {
   title: `${TEMPLATE_CONFIG.siteName} — ${TEMPLATE_CONFIG.tagline}`,
@@ -89,7 +90,7 @@ type LandingRecentChapter = {
   } | null;
 };
 
-async function getLandingData() {
+async function loadLandingDataUncached() {
   if (!isSupabaseConfigured()) {
     const demoSeries = isDemoFallbackEnabled() ? getDemoShowcaseSeries() : [];
     const demoStats = isDemoFallbackEnabled()
@@ -182,6 +183,17 @@ async function getLandingData() {
       stats: { series: 0, chapters: 0, genres: 0, cosmetics: 368 },
     };
   }
+}
+
+async function getLandingData() {
+  return runWithServerCache(
+    loadLandingDataUncached,
+    ["landing-page-data-v2"],
+    {
+      revalidate: 120,
+      tags: ["home", "catalog", "series", "chapters"],
+    }
+  );
 }
 
 export default async function RootLandingPage() {

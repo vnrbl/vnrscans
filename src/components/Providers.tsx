@@ -2,7 +2,7 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createContext, useContext, useState, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSelectedLayoutSegments } from "next/navigation";
 
 import dynamic from "next/dynamic";
 import { Navbar } from "@/components/Navbar";
@@ -72,6 +72,42 @@ export function useIsAdminHost(): boolean {
   return useContext(AdminHostContext);
 }
 
+export function AuthRouteShell({
+  isAdminHost,
+  children,
+}: {
+  isAdminHost: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <AdminHostContext.Provider value={isAdminHost}>
+      {isAdminHost ? (
+        <>
+          <NavigationProgress />
+          <main id="main-content" tabIndex={-1} className="outline-none min-h-screen">
+            {children}
+          </main>
+          <Toaster />
+        </>
+      ) : (
+        <SmoothScrollProvider>
+          <PathWelcome />
+          <ReadingRewards />
+          <ChristmasThemeOverlay snowfall />
+          <NavigationProgress />
+          <WebVitalsReporter />
+          <main id="main-content" tabIndex={-1} className="outline-none">
+            {children}
+          </main>
+          <Toaster />
+          <CommandSearchModal />
+          <PwaInstallPrompt />
+        </SmoothScrollProvider>
+      )}
+    </AdminHostContext.Provider>
+  );
+}
+
 export function Providers({
   children,
   initialIsAdminHost = false,
@@ -79,6 +115,9 @@ export function Providers({
   children: ReactNode;
   initialIsAdminHost?: boolean;
 }) {
+  const segments = useSelectedLayoutSegments();
+  const isAdminRouteTree = initialIsAdminHost || segments.includes("admin");
+  const isAuthRouteTree = segments[0] === "auth";
   const [queryClient] = useState(
     () =>
       new QueryClient({
@@ -95,13 +134,18 @@ export function Providers({
   );
 
   return (
-    <AdminHostContext.Provider value={initialIsAdminHost}>
+    <AdminHostContext.Provider value={isAdminRouteTree}>
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
           <ThemeProvider>
             <ReaderSettingsProvider>
               <ProcessingTaskProvider>
-                <AppShell initialIsAdminHost={initialIsAdminHost}>{children}</AppShell>
+                <AppShell
+                  initialIsAdminHost={isAdminRouteTree}
+                  isAuthRouteTree={isAuthRouteTree}
+                >
+                  {children}
+                </AppShell>
               </ProcessingTaskProvider>
             </ReaderSettingsProvider>
           </ThemeProvider>
@@ -114,15 +158,17 @@ export function Providers({
 function AppShell({
   children,
   initialIsAdminHost,
+  isAuthRouteTree,
 }: {
   children: ReactNode;
   initialIsAdminHost: boolean;
+  isAuthRouteTree: boolean;
 }) {
   const router = useRouter();
   const pathname = usePathname();
   const liveSettings = useLiveSiteSettings();
   const isAdminSurface = initialIsAdminHost || isAdminLayoutPath(pathname);
-  const bare = isReaderLayoutPath(pathname) || pathname.startsWith("/auth");
+  const bare = isReaderLayoutPath(pathname);
   const lastAuthUserId = useRef<string | null | undefined>(undefined);
   const [navbarVariant, setNavbarVariant] = useState<SiteNavbarVariant>(
     TEMPLATE_CONFIG.defaultNavbar
@@ -181,6 +227,13 @@ function AppShell({
     });
     return () => subscription.unsubscribe();
   }, [router]);
+
+  // Auth routes delegate their outer chrome to src/app/auth/layout.tsx so
+  // admin.vnrscans.com/auth and vnrscans.com/auth stay 100% SSR-synchronized
+  // without forcing headers() onto public ISR/static pages.
+  if (isAuthRouteTree) {
+    return <>{children}</>;
+  }
 
   // Isolated Enterprise Admin Studio shell: zero reader nav, zero seasonal overlays,
   // zero Lenis scroll interception, zero reader popups or promotional modals.

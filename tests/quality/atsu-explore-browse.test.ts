@@ -186,6 +186,11 @@ test("BrowseClient enforces single-line PC filter bar, progressive tag caps, mob
     "utf8"
   );
 
+  const adminServiceSrc = fs.readFileSync(
+    path.join(ROOT, "src", "lib", "admin", "server-service.ts"),
+    "utf8"
+  );
+
   assert.ok(
     browseClient.includes("lg:flex-row lg:items-end"),
     "Expected single-line PC filter bar on lg+ screens"
@@ -200,11 +205,14 @@ test("BrowseClient enforces single-line PC filter bar, progressive tag caps, mob
     "Expected dedicated mobile Genres and nested Tags bottom sheets"
   );
   assert.ok(
-    browsePage.includes('export const dynamic = "force-dynamic"'),
-    "Expected dynamic SSR on /browse to prevent 1-year stale-while-revalidate HTML"
+    browsePage.includes("export const revalidate = 120;") &&
+      browsePage.includes("runWithServerCache"),
+    "Expected bounded 120s ISR + tagged server cache on /browse for sub-100ms Vercel regional edge HITs"
   );
   assert.ok(
-    middlewareSrc.includes("s-maxage=10, stale-while-revalidate=20"),
-    "Expected bounded edge cache window on /browse in middleware"
+    adminServiceSrc.includes('revalidateTag("catalog")') &&
+      adminServiceSrc.includes('revalidatePath("/browse")') &&
+      middlewareSrc.includes('req.headers.has("authorization")'),
+    "Expected on-demand Studio CMS invalidation for /browse and private no-store protection on authenticated headers"
   );
 });

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { getArticle, type Article } from "@/lib/articles";
+import { getArticle, ARTICLES, type Article } from "@/lib/articles";
 import {
   buildArticleLd,
   buildArticlesBreadcrumbLd,
@@ -8,9 +8,14 @@ import {
 } from "@/lib/article-schema";
 import { safeJsonLd } from "@/lib/security";
 import { supabase, isSupabaseConfigured } from "@/integrations/supabase/client";
+import { runWithServerCache } from "@/lib/catalog-cache";
 import ArticleBody from "./ArticleBody";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 300;
+
+export function generateStaticParams() {
+  return ARTICLES.map((a) => ({ slug: a.slug }));
+}
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -44,45 +49,54 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 async function hydrateSingleArticle(article: Article): Promise<Article> {
   if (!isSupabaseConfigured()) return article;
-  const slugs = Array.from(
-    new Set(
-      article.sections.flatMap((sec) => (sec.seriesList ?? []).map((item) => item.slug))
-    )
+  return runWithServerCache(
+    async () => {
+      const slugs = Array.from(
+        new Set(
+          article.sections.flatMap((sec) => (sec.seriesList ?? []).map((item) => item.slug))
+        )
+      );
+      if (slugs.length === 0) return article;
+
+      try {
+        const { data } = await supabase
+          .from("series")
+          .select("slug, title, cover_url, status, chapter_count, rating_average")
+          .in("slug", slugs);
+        if (!data || data.length === 0) return article;
+
+        const bySlug = new Map(data.map((row) => [row.slug, row]));
+        return {
+          ...article,
+          sections: article.sections.map((sec) => ({
+            ...sec,
+            seriesList: sec.seriesList?.map((rec) => {
+              const live = bySlug.get(rec.slug);
+              if (!live) return rec;
+              const liveRating = Number(live.rating_average || 0);
+              return {
+                ...rec,
+                title: live.title || rec.title,
+                coverUrl: live.cover_url || rec.coverUrl,
+                status: live.status
+                  ? live.status.charAt(0).toUpperCase() + live.status.slice(1)
+                  : rec.status,
+                chapterCount: live.chapter_count ?? rec.chapterCount,
+                rating: liveRating > 0 ? liveRating.toFixed(1) : undefined,
+              };
+            }),
+          })),
+        };
+      } catch {
+        return article;
+      }
+    },
+    ["article-hydrated-v2", article.slug],
+    {
+      revalidate: 300,
+      tags: ["catalog", "series"],
+    }
   );
-  if (slugs.length === 0) return article;
-
-  try {
-    const { data } = await supabase
-      .from("series")
-      .select("slug, title, cover_url, status, chapter_count, rating_average")
-      .in("slug", slugs);
-    if (!data || data.length === 0) return article;
-
-    const bySlug = new Map(data.map((row) => [row.slug, row]));
-    return {
-      ...article,
-      sections: article.sections.map((sec) => ({
-        ...sec,
-        seriesList: sec.seriesList?.map((rec) => {
-          const live = bySlug.get(rec.slug);
-          if (!live) return rec;
-          const liveRating = Number(live.rating_average || 0);
-          return {
-            ...rec,
-            title: live.title || rec.title,
-            coverUrl: live.cover_url || rec.coverUrl,
-            status: live.status
-              ? live.status.charAt(0).toUpperCase() + live.status.slice(1)
-              : rec.status,
-            chapterCount: live.chapter_count ?? rec.chapterCount,
-            rating: liveRating > 0 ? liveRating.toFixed(1) : undefined,
-          };
-        }),
-      })),
-    };
-  } catch {
-    return article;
-  }
 }
 
 export default async function ArticlePage({ params }: PageProps) {

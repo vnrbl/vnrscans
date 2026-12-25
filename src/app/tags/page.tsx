@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { supabase } from "@/integrations/supabase/client";
+import { runWithServerCache } from "@/lib/catalog-cache";
 import { TagsClient, type TagsInitialData } from "./TagsClient";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 300;
 
 export const metadata: Metadata = {
   title: "Browse Manga, Manhwa & Manhua by Tags — MommyScans",
@@ -39,14 +40,23 @@ export const metadata: Metadata = {
 };
 
 async function fetchTagsData(): Promise<TagsInitialData> {
-  const tagsRes = await supabase
-    .from("tags")
-    .select("*")
-    .order("usage_count", { ascending: false });
+  return runWithServerCache(
+    async () => {
+      const tagsRes = await supabase
+        .from("tags")
+        .select("id,name,slug,description,color,icon,usage_count,created_at")
+        .order("usage_count", { ascending: false });
 
-  return {
-    tags: tagsRes.data ?? [],
-  };
+      return {
+        tags: tagsRes.data ?? [],
+      };
+    },
+    ["tags-directory-v2"],
+    {
+      revalidate: 300,
+      tags: ["tags", "catalog"],
+    }
+  );
 }
 
 export default async function Page() {

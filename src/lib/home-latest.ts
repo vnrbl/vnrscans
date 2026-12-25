@@ -1,5 +1,6 @@
 import { supabase, isSupabaseConfigured } from "@/integrations/supabase/client";
 import { getDemoHomeInitialData } from "@/data/demo-catalog";
+import { runWithServerCache } from "@/lib/catalog-cache";
 
 /** Number of series sent with the initial /home HTML. */
 export const INITIAL_LATEST_UPDATES_LIMIT = 48;
@@ -28,12 +29,7 @@ export type LatestUpdateSeries = {
  * `limit` is clamped to [1, FULL_LATEST_UPDATES_LIMIT].
  * Throws when Supabase is configured but a query fails, so callers can fall back.
  */
-export async function getLatestUpdates(limit: number): Promise<LatestUpdateSeries[]> {
-  const safeLimit = Math.min(
-    Math.max(Math.trunc(limit) || INITIAL_LATEST_UPDATES_LIMIT, 1),
-    FULL_LATEST_UPDATES_LIMIT
-  );
-
+async function loadLatestUpdatesUncached(safeLimit: number): Promise<LatestUpdateSeries[]> {
   if (!isSupabaseConfigured()) {
     return (getDemoHomeInitialData().latestUpdates ?? []) as LatestUpdateSeries[];
   }
@@ -108,4 +104,20 @@ export async function getLatestUpdates(limit: number): Promise<LatestUpdateSerie
         (ch.scheduled_at && new Date(ch.scheduled_at) > new Date() ? "scheduled" : "published"),
     })),
   }));
+}
+
+export async function getLatestUpdates(limit: number): Promise<LatestUpdateSeries[]> {
+  const safeLimit = Math.min(
+    Math.max(Math.trunc(limit) || INITIAL_LATEST_UPDATES_LIMIT, 1),
+    FULL_LATEST_UPDATES_LIMIT
+  );
+
+  return runWithServerCache(
+    () => loadLatestUpdatesUncached(safeLimit),
+    ["home-latest-updates-v2", String(safeLimit)],
+    {
+      revalidate: 60,
+      tags: ["home", "catalog", "series", "chapters"],
+    }
+  );
 }

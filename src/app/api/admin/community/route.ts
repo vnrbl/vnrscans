@@ -4,6 +4,7 @@ import {
   adminJson,
   archiveToRecycleBin,
   requireAdminApiAuth,
+  revalidatePublicReaderCache,
   writeAdminAuditLog,
 } from "@/lib/admin/server-service";
 
@@ -226,6 +227,7 @@ export async function POST(req: Request) {
       reason,
       next: { banned },
     });
+    revalidatePublicReaderCache();
 
     return adminJson({ ok: true, userId: targetUserId, banned });
   }
@@ -297,6 +299,7 @@ export async function POST(req: Request) {
       resourceId: commentId,
       reason: body?.reason || null,
     });
+    revalidatePublicReaderCache();
 
     return adminJson({ ok: true, commentId, mode });
   }

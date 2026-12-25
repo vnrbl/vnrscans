@@ -14,8 +14,9 @@ import { TEMPLATE_CONFIG, isDemoFallbackEnabled } from "@/config/template";
 import { getDemoHomeInitialData } from "@/data/demo-catalog";
 import { getLatestUpdates, INITIAL_LATEST_UPDATES_LIMIT } from "@/lib/home-latest";
 import { fetchHomeCommunityData } from "@/lib/home-community";
+import { runWithServerCache } from "@/lib/catalog-cache";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 export const metadata: Metadata = {
   title: `${TEMPLATE_CONFIG.tagline} — ${TEMPLATE_CONFIG.siteName}`,
@@ -31,7 +32,7 @@ export const metadata: Metadata = {
   },
 };
 
-async function fetchHomeInitialData(): Promise<HomeInitialData> {
+async function loadHomeInitialDataUncached(): Promise<HomeInitialData> {
   if (!isSupabaseConfigured()) {
     return isDemoFallbackEnabled()
       ? (getDemoHomeInitialData() as HomeInitialData)
@@ -40,8 +41,8 @@ async function fetchHomeInitialData(): Promise<HomeInitialData> {
 
   try {
     // Only the first page of Latest Updates is serialized into the HTML.
-    // The full catalog (up to 1000 series) is fetched on demand from
-    // /api/home/latest-updates when the reader clicks "Load More".
+    // Carousel slides fetch their earliest published chapter via a single
+    // PostgREST embedded lateral join (zero N+1 chapter round-trips).
     const [carouselRes, latestUpdates, popularRes, highScoreRes, communityData] = await Promise.all([
       supabase
         .from("carousel_items")
@@ -62,46 +63,36 @@ async function fetchHomeInitialData(): Promise<HomeInitialData> {
             status,
             rating_average,
             chapter_count,
-            series_genres(genres(name))
+            series_genres(genres(name)),
+            first_chapters:chapters(slug,chapter_number,scanlation_group)
           )
         `)
         .eq("is_active", true)
+        .eq("series.first_chapters.status", "published")
         .order("position", { ascending: true })
+        .order("chapter_number", {
+          referencedTable: "series.first_chapters",
+          ascending: true,
+        })
+        .limit(1, { referencedTable: "series.first_chapters" })
         .limit(20),
       getLatestUpdates(INITIAL_LATEST_UPDATES_LIMIT),
       supabase
         .from("series")
         .select("id,slug,title,cover_url,type,rating_average,status,view_count")
+        .eq("is_hidden", false)
         .order("view_count", { ascending: false })
         .limit(15),
       supabase
         .from("series")
         .select("id,slug,title,cover_url,type,rating_average,status,view_count")
+        .eq("is_hidden", false)
         .order("rating_average", { ascending: false })
         .limit(15),
       fetchHomeCommunityData(),
     ]);
 
     const rawCarousel = (carouselRes.data ?? []).filter((item: any) => item.series);
-    // Fetch each carousel series' actual lowest published chapter so "Read Ch. X"
-    // across all 20 deck slides never guesses chapter-1.
-    const firstChapterPairs = await Promise.all(
-      rawCarousel.map(async (item: any) => {
-        try {
-          const { data: chRows } = await supabase
-            .from("chapters")
-            .select("slug,chapter_number,scanlation_group")
-            .eq("series_id", item.series.id)
-            .eq("status", "published")
-            .order("chapter_number", { ascending: true })
-            .limit(1);
-          return [item.series.id, chRows?.[0] ?? null] as const;
-        } catch {
-          return [item.series.id, null] as const;
-        }
-      })
-    );
-    const firstChapterMap = new Map(firstChapterPairs);
 
     const carouselItems = rawCarousel.map((item: any) => {
       const rawGenres = Array.isArray(item.series?.series_genres)
@@ -109,6 +100,9 @@ async function fetchHomeInitialData(): Promise<HomeInitialData> {
             .map((sg: any) => sg?.genres?.name)
             .filter((name: unknown): name is string => typeof name === "string" && name.length > 0)
         : [];
+      const embeddedFirst = Array.isArray(item.series?.first_chapters)
+        ? item.series.first_chapters[0] ?? null
+        : null;
       return {
         id: item.id,
         position: item.position,
@@ -127,7 +121,7 @@ async function fetchHomeInitialData(): Promise<HomeInitialData> {
           rating_average: item.series.rating_average ?? null,
           chapter_count: item.series.chapter_count ?? null,
           genres: rawGenres,
-          first_chapter: firstChapterMap.get(item.series.id) ?? null,
+          first_chapter: embeddedFirst,
         },
       };
     });
@@ -149,6 +143,17 @@ async function fetchHomeInitialData(): Promise<HomeInitialData> {
       ? (getDemoHomeInitialData() as HomeInitialData)
       : { carouselItems: [], latestUpdates: [], popular: [], highScore: [] };
   }
+}
+
+async function fetchHomeInitialData(): Promise<HomeInitialData> {
+  return runWithServerCache(
+    loadHomeInitialDataUncached,
+    ["home-initial-data-v2"],
+    {
+      revalidate: 60,
+      tags: ["home", "catalog", "series", "chapters"],
+    }
+  );
 }
 
 export default async function Page() {

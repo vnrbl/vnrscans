@@ -5,7 +5,12 @@ import { SeriesMomentsView } from "@/components/moments/SeriesMomentsView";
 import { getSeriesBySlugCached, getChaptersBySeriesCached } from "@/lib/catalog-cache";
 import { TEMPLATE_CONFIG } from "@/config/template";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 120;
+export const dynamicParams = true;
+
+export async function generateStaticParams() {
+  return [];
+}
 
 type PageProps = {
   params: Promise<{ slug: string }>;

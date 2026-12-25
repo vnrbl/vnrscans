@@ -1,4 +1,9 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
+import { AuthRouteShell } from "@/components/Providers";
+import { isAdminHostname } from "@/lib/admin-routing";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   robots: {
@@ -7,6 +12,23 @@ export const metadata: Metadata = {
   },
 };
 
-export default function AuthLayout({ children }: { children: React.ReactNode }) {
-  return children;
+export default async function AuthLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const hdrs = await headers();
+  const forwardedHost = (
+    hdrs.get("x-forwarded-host") ||
+    hdrs.get("host") ||
+    ""
+  )
+    .split(",")[0]
+    .trim();
+  const isAdminWorkspace =
+    hdrs.get("x-admin-workspace") === "1" || isAdminHostname(forwardedHost);
+
+  return (
+    <AuthRouteShell isAdminHost={isAdminWorkspace}>{children}</AuthRouteShell>
+  );
 }

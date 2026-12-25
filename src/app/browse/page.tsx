@@ -3,9 +3,9 @@ import BrowsePage, { type BrowseInitialData } from "./BrowseClient";
 import { supabase, isSupabaseConfigured } from "@/integrations/supabase/client";
 import { TEMPLATE_CONFIG, isDemoFallbackEnabled } from "@/config/template";
 import { getDemoBrowseInitialData } from "@/data/demo-catalog";
+import { runWithServerCache } from "@/lib/catalog-cache";
 
-// Render dynamically with short edge s-maxage controlled in middleware (prevents Next.js's 1-year stale-while-revalidate=31535940 serving pre-deploy HTML)
-export const dynamic = "force-dynamic";
+export const revalidate = 120;
 
 export const metadata: Metadata = {
   title: `Explore Manga, Manhwa, Manhua & Novels - ${TEMPLATE_CONFIG.siteName}`,
@@ -31,7 +31,7 @@ export const metadata: Metadata = {
   },
 };
 
-async function fetchInitialData(): Promise<BrowseInitialData> {
+async function loadBrowseInitialDataUncached(): Promise<BrowseInitialData> {
   if (!isSupabaseConfigured()) {
     return isDemoFallbackEnabled()
       ? (getDemoBrowseInitialData() as BrowseInitialData)
@@ -117,23 +117,18 @@ async function fetchInitialData(): Promise<BrowseInitialData> {
   }
 }
 
-export default async function Page({
-  searchParams,
-}: {
-  searchParams?: Promise<Record<string, string | string[] | undefined>>;
-}) {
-  const [initialData, resolvedParams] = await Promise.all([
-    fetchInitialData(),
-    searchParams ? searchParams.catch(() => ({})) : Promise.resolve({}),
-  ]);
-
-  const initialQueryRecord: Record<string, string> = {};
-  for (const [k, v] of Object.entries(resolvedParams || {})) {
-    if (typeof v === "string") initialQueryRecord[k] = v;
-    else if (Array.isArray(v) && v.length > 0 && typeof v[0] === "string") {
-      initialQueryRecord[k] = v[0];
+async function fetchInitialData(): Promise<BrowseInitialData> {
+  return runWithServerCache(
+    loadBrowseInitialDataUncached,
+    ["browse-initial-data-v2"],
+    {
+      revalidate: 120,
+      tags: ["catalog", "series", "tags"],
     }
-  }
+  );
+}
 
-  return <BrowsePage initialData={initialData} initialQuery={initialQueryRecord} />;
+export default async function Page() {
+  const initialData = await fetchInitialData();
+  return <BrowsePage initialData={initialData} />;
 }

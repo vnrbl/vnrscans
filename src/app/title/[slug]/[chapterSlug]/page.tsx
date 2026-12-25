@@ -6,7 +6,12 @@ import { TEMPLATE_CONFIG } from "@/config/template";
 import { getCleanChapterSlug } from "@/lib/chapter-utils";
 import { getChapterFullDataCached } from "@/lib/catalog-cache";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 300;
+export const dynamicParams = true;
+
+export async function generateStaticParams() {
+  return [];
+}
 
 type PageProps = {
   params: Promise<{ slug: string; chapterSlug: string }>;

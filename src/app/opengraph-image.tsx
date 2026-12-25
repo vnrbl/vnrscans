@@ -17,7 +17,7 @@ import { ImageResponse } from "next/og";
  *  - A real bold font must be supplied or heavy weights fall back thin.
  */
 
-export const dynamic = "force-dynamic";
+export const revalidate = 86400;
 export const alt = "MommyScans — Read Manga, Manhwa, Manhua & Novels Online Free";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";

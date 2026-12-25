@@ -4,8 +4,6 @@ import { Home, Search, ArrowRight } from "lucide-react";
 import { TEMPLATE_CONFIG } from "@/config/template";
 import { LostReindeerIllustration } from "@/components/christmas/LostReindeerIllustration";
 
-export const dynamic = "force-dynamic";
-
 export const metadata: Metadata = {
   title: `Page Not Found — ${TEMPLATE_CONFIG.siteName}`,
   description: `The page you were looking for could not be found. Browse manga, manhwa, and manhua on ${TEMPLATE_CONFIG.siteName}.`,

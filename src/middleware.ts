@@ -212,62 +212,20 @@ export function middleware(req: NextRequest) {
     return applyAdminSecurityHeaders(res);
   }
 
-  const isSafePublicRead =
-    (req.method === "GET" || req.method === "HEAD") &&
-    !req.headers.has("authorization");
-
-  if (isSafePublicRead && pathname === "/") {
+  // 5. Never allow bearer-authenticated public requests to be shared in CDN cache
+  if (req.headers.has("authorization")) {
     const res = NextResponse.next();
     res.headers.set(
       "Cache-Control",
-      "public, max-age=0, s-maxage=30, stale-while-revalidate=60"
+      "private, no-store, no-cache, must-revalidate"
     );
+    res.headers.set("Vary", "Authorization");
     return res;
   }
 
-  if (isSafePublicRead && pathname === "/home") {
-    const res = NextResponse.next();
-    res.headers.set(
-      "Cache-Control",
-      "public, max-age=0, s-maxage=10, stale-while-revalidate=30"
-    );
-    return res;
-  }
-
-  if (isSafePublicRead && pathname === "/browse") {
-    const res = NextResponse.next();
-    res.headers.set(
-      "Cache-Control",
-      "public, max-age=0, s-maxage=10, stale-while-revalidate=20"
-    );
-    return res;
-  }
-
-  if (isSafePublicRead && pathname.startsWith("/title/")) {
-    const res = NextResponse.next();
-    res.headers.set(
-      "Cache-Control",
-      "public, max-age=0, s-maxage=15, stale-while-revalidate=30"
-    );
-    return res;
-  }
-
-  if (
-    isSafePublicRead &&
-    (pathname === "/novels" ||
-      pathname === "/articles" ||
-      pathname.startsWith("/articles/") ||
-      pathname === "/tags" ||
-      pathname.startsWith("/tags/"))
-  ) {
-    const res = NextResponse.next();
-    res.headers.set(
-      "Cache-Control",
-      "public, max-age=0, s-maxage=60, stale-while-revalidate=120"
-    );
-    return res;
-  }
-
+  // Allow Next.js Static Generation & ISR routes on Vercel to emit their native
+  // prerender/ISR cache metadata (x-vercel-cache: HIT/PRERENDER/STALE + instant
+  // revalidateTag/revalidatePath purges) without overwriting Cache-Control here.
   return NextResponse.next();
 }
 

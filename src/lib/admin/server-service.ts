@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { isSupabaseConfigured } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
@@ -597,13 +597,33 @@ export async function reconcileSeriesChapterCount(seriesId: string): Promise<num
 export function revalidatePublicReaderCache(opts?: {
   seriesSlug?: string | null;
   chapterSlug?: string | null;
+  includeTaxonomy?: boolean;
 }) {
   try {
+    // 1. Purge Next.js Data Cache (unstable_cache) tags first so ISR regeneration reads fresh DB state
+    revalidateTag("home");
+    revalidateTag("catalog");
+    revalidateTag("series");
+    revalidateTag("chapters");
+    if (opts?.includeTaxonomy || !opts?.seriesSlug) {
+      revalidateTag("tags");
+    }
+    if (opts?.seriesSlug) {
+      revalidateTag(`series:${opts.seriesSlug}`);
+      revalidateTag(`series-chapters:${opts.seriesSlug}`);
+      if (opts?.chapterSlug) {
+        revalidateTag(`chapter:${opts.seriesSlug}:${opts.chapterSlug}`);
+      }
+    }
+
+    // 2. Purge Vercel regional CDN & durable ISR route entries (~300ms global propagation)
     revalidatePath("/");
     revalidatePath("/home");
     revalidatePath("/browse");
     revalidatePath("/novels");
     revalidatePath("/rankings");
+    revalidatePath("/tags");
+    revalidatePath("/articles");
     if (opts?.seriesSlug) {
       revalidatePath(`/title/${opts.seriesSlug}`);
       if (opts?.chapterSlug) {
@@ -611,6 +631,6 @@ export function revalidatePublicReaderCache(opts?: {
       }
     }
   } catch {
-    // revalidatePath may throw outside Next request lifecycle (e.g. unit test runner)
+    // revalidateTag / revalidatePath may throw outside Next request lifecycle (e.g. unit test runner)
   }
 }

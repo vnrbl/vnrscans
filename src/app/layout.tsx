@@ -1,17 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import { headers } from "next/headers";
 import { Providers } from "@/components/Providers";
 import CookieConsentBanner from "@/components/CookieConsentBanner";
 import { TEMPLATE_CONFIG } from "@/config/template";
-import { isAdminHostname } from "@/lib/admin-routing";
 import "@/styles/fonts.css";
 import "@/styles.css";
 import "@/styles/knit-theme.css";
-
-// Force per-request SSR in Cloudflare Workers (workerd) so Next.js never
-// shares cross-request I/O promises in its module-scope ResponseCache batcher.
-// Public edge caching is managed explicitly via Cache-Control in middleware.ts.
-export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   metadataBase: new URL(TEMPLATE_CONFIG.siteUrl),
@@ -53,27 +46,15 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-export default async function RootLayout({
+export default function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const hdrs = await headers();
-  const forwardedHost = (
-    hdrs.get("x-forwarded-host") ||
-    hdrs.get("host") ||
-    ""
-  )
-    .split(",")[0]
-    .trim();
-  const isAdminWorkspace =
-    hdrs.get("x-admin-workspace") === "1" || isAdminHostname(forwardedHost);
-
   return (
     <html
       lang="en"
       className="dark"
-      data-admin-workspace={isAdminWorkspace ? "true" : undefined}
       suppressHydrationWarning
     >
       <head>
@@ -107,8 +88,8 @@ export default async function RootLayout({
         <a href="#main-content" className="skip-link">
           Skip to main content
         </a>
-        <Providers initialIsAdminHost={isAdminWorkspace}>{children}</Providers>
-        {!isAdminWorkspace ? <CookieConsentBanner /> : null}
+        <Providers>{children}</Providers>
+        <CookieConsentBanner />
       </body>
     </html>
   );

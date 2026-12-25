@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import { NextRequest } from "next/server";
+import { middleware } from "../../src/middleware";
 
 const ROOT = process.cwd();
 
@@ -9,19 +11,7 @@ function readSrc(relPath: string): string {
   return fs.readFileSync(path.join(ROOT, relPath), "utf8");
 }
 
-function collectFiles(dir: string, out: string[] = []): string[] {
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) {
-      collectFiles(full, out);
-    } else if (/\.(ts|tsx)$/.test(entry.name)) {
-      out.push(full);
-    }
-  }
-  return out;
-}
-
-test("Root App Router defines global-error.tsx so workerd never falls back to legacy pages/_error AmpContext", () => {
+test("Root App Router defines global-error.tsx so SSR never falls back to legacy pages/_error AmpContext", () => {
   const globalErrorPath = path.join(ROOT, "src/app/global-error.tsx");
   assert.ok(fs.existsSync(globalErrorPath), "src/app/global-error.tsx must exist");
   const src = fs.readFileSync(globalErrorPath, "utf8");
@@ -31,49 +21,117 @@ test("Root App Router defines global-error.tsx so workerd never falls back to le
   assert.ok(src.includes('role="alert"'), "global-error.tsx must announce errors via role=\"alert\"");
 });
 
-test("No App Router route exports ISR revalidate that triggers cross-request ResponseCache promise sharing in workerd", () => {
-  const layoutSrc = readSrc("src/app/layout.tsx");
-  assert.ok(
-    layoutSrc.includes('export const dynamic = "force-dynamic";'),
-    "Root layout must enforce force-dynamic per-request isolation in Cloudflare Workers"
-  );
-
-  const appFiles = collectFiles(path.join(ROOT, "src/app"));
-  const offending: string[] = [];
-  for (const file of appFiles) {
-    const content = fs.readFileSync(file, "utf8");
-    if (/export\s+const\s+revalidate\s*=/.test(content)) {
-      offending.push(path.relative(ROOT, file));
-    }
-  }
+test("Vercel regional compute is co-located in dub1 (eu-west-1) alongside Supabase Postgres", () => {
+  const vercelCfg = JSON.parse(readSrc("vercel.json"));
   assert.deepEqual(
-    offending,
-    [],
-    `Found App Router files still exporting ISR revalidate (causes unsettled cross-request ResponseCache.batcher promises on canceled Worker requests): ${offending.join(", ")}`
+    vercelCfg.regions,
+    ["dub1"],
+    "vercel.json must pin Function compute to dub1 (AWS eu-west-1) matching Supabase Postgres"
   );
 });
 
-test("Middleware applies bounded Cloudflare Edge CDN Cache-Control headers only on safe public GET/HEAD reads", () => {
-  const mw = readSrc("src/middleware.ts");
+test("Root layout stays static/ISR-capable while /auth and (authenticated) enforce dynamic isolation", () => {
+  const rootLayout = readSrc("src/app/layout.tsx");
   assert.ok(
-    mw.includes('req.method === "GET" || req.method === "HEAD"') &&
-      mw.includes('!req.headers.has("authorization")'),
-    "Middleware must restrict public CDN Cache-Control headers to unauthenticated GET/HEAD requests"
+    !rootLayout.includes("force-dynamic"),
+    "Root src/app/layout.tsx must not force-dynamic across public static/ISR routes"
   );
   assert.ok(
-    mw.includes("s-maxage=30, stale-while-revalidate=60"),
-    "Root landing page / must have bounded edge s-maxage Cache-Control"
+    !/\b(headers|cookies)\s*\(/.test(rootLayout),
+    "Root src/app/layout.tsx must not call headers() or cookies(), which would emit private, no-store on all public pages"
   );
+
+  const authLayout = readSrc("src/app/auth/layout.tsx");
   assert.ok(
-    mw.includes("s-maxage=10, stale-while-revalidate=30"),
-    "Reader home /home must have bounded edge s-maxage Cache-Control"
+    authLayout.includes('export const dynamic = "force-dynamic";'),
+    "src/app/auth/layout.tsx must isolate host-aware auth shell dynamically"
   );
+
+  const authedLayout = readSrc("src/app/(authenticated)/layout.tsx");
   assert.ok(
-    mw.includes("s-maxage=10, stale-while-revalidate=20"),
-    "Catalog /browse must retain its s-maxage=10, stale-while-revalidate=20 header"
+    authedLayout.includes('export const dynamic = "force-dynamic";'),
+    "src/app/(authenticated)/layout.tsx must enforce per-request dynamic rendering on private/admin routes"
   );
+});
+
+test("Public reader routes export bounded ISR revalidate and /home eliminates N+1 chapter queries", () => {
+  const isrRoutes: Array<[string, RegExp]> = [
+    ["src/app/page.tsx", /export const revalidate = 120;/],
+    ["src/app/home/page.tsx", /export const revalidate = 60;/],
+    ["src/app/browse/page.tsx", /export const revalidate = 120;/],
+    ["src/app/title/[slug]/page.tsx", /export const revalidate = 120;/],
+    ["src/app/title/[slug]/[chapterSlug]/page.tsx", /export const revalidate = 300;/],
+    ["src/app/tags/page.tsx", /export const revalidate = 300;/],
+    ["src/app/articles/page.tsx", /export const revalidate = 300;/],
+    ["src/app/articles/[slug]/page.tsx", /export const revalidate = 300;/],
+    ["src/app/novels/page.tsx", /export const revalidate = 120;/],
+  ];
+
+  for (const [file, pattern] of isrRoutes) {
+    const content = readSrc(file);
+    assert.match(content, pattern, `${file} must declare bounded ISR revalidation`);
+    assert.ok(!content.includes('dynamic = "force-dynamic"'), `${file} must not force-dynamic`);
+  }
+
+  const browseSrc = readSrc("src/app/browse/page.tsx");
   assert.ok(
-    mw.includes("s-maxage=15, stale-while-revalidate=30"),
-    "Series & reader /title/* routes must retain their s-maxage=15, stale-while-revalidate=30 header"
+    !browseSrc.includes("searchParams"),
+    "src/app/browse/page.tsx must not await searchParams on SSR (client ExploreUrlObserver handles query params so /browse prerenders at edge)"
   );
+
+  const homeSrc = readSrc("src/app/home/page.tsx");
+  assert.ok(
+    homeSrc.includes("first_chapters:chapters(") && !homeSrc.includes("rawCarousel.map(async"),
+    "src/app/home/page.tsx must fetch earliest chapter via embedded PostgREST lateral join instead of 20 N+1 queries"
+  );
+
+  const adminService = readSrc("src/lib/admin/server-service.ts");
+  assert.ok(
+    adminService.includes('revalidateTag("home")') &&
+      adminService.includes('revalidateTag("catalog")') &&
+      adminService.includes("revalidatePath("),
+    "revalidatePublicReaderCache must purge both unstable_cache tags and ISR paths"
+  );
+});
+
+test("Middleware enforces private, no-store on bearer-authenticated & admin requests while letting public ISR cache freely", () => {
+  // Anonymous public GET -> passes through cleanly without private/no-store override
+  const anonHome = middleware(
+    new NextRequest("https://www.vnrscans.com/home", {
+      headers: { host: "www.vnrscans.com" },
+    })
+  );
+  assert.equal(
+    anonHome.headers.get("Cache-Control"),
+    null,
+    "Anonymous public GET must let Next.js ISR/Static emit native Vercel CDN cache headers"
+  );
+
+  // Bearer-authenticated GET on public path -> strictly private, no-store
+  const authedRead = middleware(
+    new NextRequest("https://www.vnrscans.com/home", {
+      headers: {
+        host: "www.vnrscans.com",
+        authorization: "Bearer test_jwt_token",
+      },
+    })
+  );
+  assert.match(
+    authedRead.headers.get("Cache-Control") || "",
+    /private,\s*no-store/,
+    "Authenticated Authorization requests must never be cached publicly"
+  );
+  assert.match(authedRead.headers.get("Vary") || "", /Authorization/);
+
+  // Admin subdomain -> strictly private, no-store + noindex
+  const adminReq = middleware(
+    new NextRequest("https://admin.vnrscans.com/chapters", {
+      headers: { host: "admin.vnrscans.com" },
+    })
+  );
+  assert.match(
+    adminReq.headers.get("Cache-Control") || "",
+    /private,\s*no-store/
+  );
+  assert.match(adminReq.headers.get("X-Robots-Tag") || "", /noindex/);
 });

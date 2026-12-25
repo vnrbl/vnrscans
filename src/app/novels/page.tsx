@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import NovelsClient from "./NovelsClient";
 import { supabase, isSupabaseConfigured } from "@/integrations/supabase/client";
 import { TEMPLATE_CONFIG } from "@/config/template";
+import { runWithServerCache } from "@/lib/catalog-cache";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 120;
 
 export const metadata: Metadata = {
   title: `Read Light Novels & Web Novels Online — ${TEMPLATE_CONFIG.siteName}`,
@@ -25,7 +26,7 @@ export const metadata: Metadata = {
   },
 };
 
-async function fetchNovelsData() {
+async function loadNovelsDataUncached() {
   if (!isSupabaseConfigured()) return [];
   try {
   const { data: novels, error: novelsError } = await supabase
@@ -74,6 +75,17 @@ async function fetchNovelsData() {
   } catch {
     return [];
   }
+}
+
+async function fetchNovelsData() {
+  return runWithServerCache(
+    loadNovelsDataUncached,
+    ["novels-directory-v2"],
+    {
+      revalidate: 120,
+      tags: ["catalog", "series", "chapters"],
+    }
+  );
 }
 
 export default async function Page() {
