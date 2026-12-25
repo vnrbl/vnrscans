@@ -8,6 +8,8 @@
  *    streams up to 25 MB directly into R2, bypassing Vercel's 4.5 MB Function body limit.
  */
 
+/// <reference types="@cloudflare/workers-types" />
+
 export interface MediaEdgeEnv {
   MEDIA: R2Bucket;
   SUPABASE_URL: string;
@@ -237,9 +239,9 @@ export default {
       const isHead = method === "HEAD";
       const encodedPath = key.split("/").map(encodeURIComponent).join("/");
       const cacheKeyReq = new Request(`${url.origin}/media/${encodedPath}`, { method: "GET" });
-      const edgeCache = caches.default;
+      const edgeCache = (caches as unknown as { default?: Cache }).default ?? null;
 
-      if (!isHead) {
+      if (!isHead && edgeCache) {
         const hit = await edgeCache.match(cacheKeyReq);
         if (hit) return hit;
       }
@@ -264,7 +266,9 @@ export default {
       }
 
       const response = new Response(obj.body, { status: 200, headers });
-      ctx.waitUntil(edgeCache.put(cacheKeyReq, response.clone()));
+      if (edgeCache) {
+        ctx.waitUntil(edgeCache.put(cacheKeyReq, response.clone()));
+      }
       return response;
     }
 

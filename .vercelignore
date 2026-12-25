@@ -1,0 +1,13 @@
+.next
+.open-next
+.wrangler
+.perf
+.kiro
+design
+docs
+tests
+playwright-report
+test-results
+*.log
+glow-removal-changes.md
+glow-removal-summary.md
