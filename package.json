@@ -32,7 +32,8 @@
     "cf:preview": "wrangler pages dev .vercel/output/static",
     "cf:app:build": "opennextjs-cloudflare build",
     "cf:app:deploy": "wrangler deploy --config wrangler.jsonc",
-    "cf:app:preview": "opennextjs-cloudflare preview"
+    "cf:app:preview": "opennextjs-cloudflare preview",
+    "cf:media:deploy": "wrangler deploy --config wrangler.media.jsonc"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

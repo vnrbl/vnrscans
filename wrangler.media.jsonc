@@ -1,0 +1,34 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "vnrscans-media-edge",
+  "account_id": "21abe90da3c9aeb9911e2cfce02866e1",
+  "main": "src/workers/media-edge.ts",
+  "compatibility_date": "2026-12-21",
+  "r2_buckets": [
+    {
+      "binding": "MEDIA",
+      "bucket_name": "vnrscans-media"
+    }
+  ],
+  "routes": [
+    { "pattern": "media.vnrscans.com", "custom_domain": true },
+    { "pattern": "vnrscans.com/media/*", "zone_name": "vnrscans.com" },
+    { "pattern": "www.vnrscans.com/media/*", "zone_name": "vnrscans.com" },
+    { "pattern": "admin.vnrscans.com/media/*", "zone_name": "vnrscans.com" },
+    { "pattern": "vnrscans.com/api/media/upload*", "zone_name": "vnrscans.com" },
+    { "pattern": "www.vnrscans.com/api/media/upload*", "zone_name": "vnrscans.com" },
+    { "pattern": "admin.vnrscans.com/api/media/upload*", "zone_name": "vnrscans.com" }
+  ],
+  "vars": {
+    "SUPABASE_URL": "https://rswxfmcpvvllnbzfmmdt.supabase.co",
+    "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_wKNKReu6eQbKj7_n84lmuA_miv_qYlr"
+  },
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    }
+  }
+}
