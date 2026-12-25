@@ -229,6 +229,20 @@ export default function Reader({
   const [activePageIndex, setActivePageIndex] = useState(0);
   const [scrollPercent, setScrollPercent] = useState(0);
   const [commentsRevealed, setCommentsRevealed] = useState(false);
+  // Continuous Multi-Chapter Stream State (atsu.moe seamless scroll)
+  const [appendedChapters, setAppendedChapters] = useState<
+    Array<{ chapter: any; pages: any[] }>
+  >([]);
+  const [loadingNextContinuousSlug, setLoadingNextContinuousSlug] = useState<string | null>(
+    null
+  );
+  const [lockedNextContinuousChapter, setLockedNextContinuousChapter] = useState<any | null>(
+    null
+  );
+  const [activeStreamChapterId, setActiveStreamChapterId] = useState<string | null>(null);
+  const loadingContinuousSetRef = useRef<Set<string>>(new Set());
+  const completedStreamChaptersRef = useRef<Set<string>>(new Set());
+  const viewedStreamChaptersRef = useRef<Set<string>>(new Set());
   const visitedPagesRef = useRef<Set<number>>(new Set([0]));
   const cancelPendingPagedTapRef = useRef<(() => void) | null>(null);
   const openCaptureCurrentPageRef = useRef<(() => void) | null>(null);
@@ -251,12 +265,23 @@ export default function Reader({
     );
   }, []);
 
-  // Track vertical reading scroll percentage for AtsuReaderHud progress pill & edge bar
+  // Track vertical reading scroll percentage (scoped to the active chapter block during continuous scroll)
   useEffect(() => {
     let raf = 0;
     const handleScroll = () => {
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
+        const activeBlock = document.querySelector(
+          '[data-active-stream-block="true"]'
+        ) as HTMLElement | null;
+        if (activeBlock) {
+          const rect = activeBlock.getBoundingClientRect();
+          const span = Math.max(1, rect.height - window.innerHeight * 0.55);
+          const progressed = Math.max(0, -rect.top + window.innerHeight * 0.15);
+          const pct = Math.round(Math.max(0, Math.min(100, (progressed / span) * 100)));
+          setScrollPercent((prev) => (prev === pct ? prev : pct));
+          return;
+        }
         const doc = document.documentElement;
         const maxScroll = Math.max(1, doc.scrollHeight - window.innerHeight);
         const pct = Math.round(Math.max(0, Math.min(100, (window.scrollY / maxScroll) * 100)));
@@ -269,7 +294,7 @@ export default function Reader({
       cancelAnimationFrame(raf);
       window.removeEventListener("scroll", handleScroll);
     };
-  }, [chapterSlug]);
+  }, [chapterSlug, activeStreamChapterId]);
 
   // Live auto-scroll driven by atsu.moe settings (creep via delta-timed rAF / jump)
   useEffect(() => {
@@ -361,7 +386,7 @@ export default function Reader({
   const chapterQ = useQuery({
     queryKey: ["chapter", titleSlug, chapterSlug],
     queryFn: async () => {
-      if (!isSupabaseConfigured() || isDemoSeriesSlug(titleSlug)) {
+      if (!isSupabaseConfigured()) {
         const demo = getDemoChapterFullData(titleSlug, chapterSlug);
         if (demo?.chapter) return demo.chapter;
         throw new Error(`Chapter "${chapterSlug}" not found`);
@@ -428,6 +453,11 @@ export default function Reader({
         if (resGlobal.data && resGlobal.data.length > 0) {
           data = resGlobal.data[0];
         }
+      }
+
+      if (!data && isDemoSeriesSlug(titleSlug)) {
+        const demo = getDemoChapterFullData(titleSlug, chapterSlug);
+        if (demo?.chapter) return demo.chapter;
       }
 
       if (!data) {
@@ -565,6 +595,11 @@ export default function Reader({
   useEffect(() => {
     setActivePageIndex(0);
     setScrollPercent(0);
+    setAppendedChapters([]);
+    setLoadingNextContinuousSlug(null);
+    setLockedNextContinuousChapter(null);
+    setActiveStreamChapterId(chapterQ.data?.id ?? null);
+    loadingContinuousSetRef.current.clear();
     visitedPagesRef.current = new Set([0]);
   }, [chapterQ.data?.id, chapterSlug]);
 
@@ -724,10 +759,6 @@ export default function Reader({
       if (visitedPagesRef.current.size < minRequiredVisited) {
         return;
       }
-      const stepSize = settings.readingMode === "page" && settings.pageLayout === "spread" ? 2 : 1;
-      if (settings.readingMode === "page" && activePageIndex + stepSize < totalPgs) {
-        return;
-      }
     }
     const chapterId = chapterQ.data.id;
     const key = user.id + ":" + chapterId;
@@ -754,16 +785,8 @@ export default function Reader({
 
   useEffect(() => {
     if (!user || !chapterQ.data || !manifestReport.isEligibleForProgression) return;
-    if (settings.readingMode === "page" && chapterQ.data.chapter_type !== "novel") {
-      const totalPgs = pagesQ.data?.length ?? 0;
-      const stepSize = settings.pageLayout === "spread" ? 2 : 1;
-      if (totalPgs > 0 && activePageIndex + stepSize >= totalPgs) {
-        void saveCompletion();
-      }
-      return;
-    }
 
-    // IntersectionObserver strictly on the end-of-chapter anchor element in vertical/novel modes
+    // IntersectionObserver strictly on the end-of-chapter anchor element in one-scroll vertical/novel modes
     let observer: IntersectionObserver | null = null;
     if (typeof IntersectionObserver !== "undefined") {
       observer = new IntersectionObserver(
@@ -1339,8 +1362,253 @@ export default function Reader({
   }, [isAutoScrolling, autoScrollSpeed]);
 
   // Reset spoiler-guarded comments reveal state when switching chapters
-  const activeChapterId = chapterQ.data?.id as string | undefined;
-  const activeSeriesId = chapterQ.data?.series_id as string | undefined;
+  const effectiveActiveChapter = useMemo(() => {
+    if (settings.continuousScroll && activeStreamChapterId) {
+      if (chapterQ.data?.id === activeStreamChapterId) return chapterQ.data;
+      const found = appendedChapters.find((entry) => entry.chapter?.id === activeStreamChapterId);
+      if (found?.chapter) return found.chapter;
+    }
+    return chapterQ.data;
+  }, [settings.continuousScroll, activeStreamChapterId, chapterQ.data, appendedChapters]);
+
+  const effectiveActivePages = useMemo(() => {
+    if (settings.continuousScroll && activeStreamChapterId) {
+      if (chapterQ.data?.id === activeStreamChapterId) return pagesQ.data || [];
+      const found = appendedChapters.find((entry) => entry.chapter?.id === activeStreamChapterId);
+      if (found?.pages) return found.pages;
+    }
+    return pagesQ.data || [];
+  }, [settings.continuousScroll, activeStreamChapterId, chapterQ.data?.id, pagesQ.data, appendedChapters]);
+
+  const activeChapterId = effectiveActiveChapter?.id as string | undefined;
+  const activeSeriesId = (effectiveActiveChapter?.series_id ?? chapterQ.data?.series_id) as
+    | string
+    | undefined;
+
+  // Next chapter candidate after the tail of the continuous scroll stream
+  const nextAfterContinuousStream = useMemo(() => {
+    if (!chapterQ.data || chapterQ.data.chapter_type === "novel") return null;
+    const tailChapter =
+      appendedChapters.length > 0
+        ? appendedChapters[appendedChapters.length - 1].chapter
+        : chapterQ.data;
+    const tailNum = Number(tailChapter?.chapter_number);
+    if (!Number.isFinite(tailNum) || navChapters.length === 0) return null;
+    return (
+      navChapters.find(
+        (ch) => typeof ch.chapter_number === "number" && ch.chapter_number > tailNum
+      ) ?? null
+    );
+  }, [chapterQ.data, appendedChapters, navChapters]);
+
+  // Fetch & append the next chapter into the active vertical continuous scroll stream
+  const loadNextContinuousChapter = useCallback(async () => {
+    if (!settings.continuousScroll || !chapterQ.data || chapterQ.data.chapter_type === "novel") {
+      return;
+    }
+    const candidate = nextAfterContinuousStream;
+    if (!candidate) return;
+    const nextSlug = getCleanChapterSlug(candidate);
+    if (!nextSlug || loadingContinuousSetRef.current.has(nextSlug)) return;
+    if (
+      candidate.id === chapterQ.data.id ||
+      appendedChapters.some((e) => e.chapter?.id === candidate.id)
+    ) {
+      return;
+    }
+
+    loadingContinuousSetRef.current.add(nextSlug);
+    setLoadingNextContinuousSlug(nextSlug);
+    try {
+      let nextCh: any = null;
+      let nextPages: any[] = [];
+
+      if (
+        !isSupabaseConfigured() ||
+        isDemoSeriesId(chapterQ.data?.series?.id || chapterQ.data?.series_id)
+      ) {
+        const demo = getDemoChapterFullData(titleSlug, nextSlug);
+        nextCh = demo?.chapter ?? null;
+        nextPages = (demo?.pages ?? []).map((p: any) => ({
+          ...p,
+          image_url: resolveChapterImageUrl(p.image_url),
+        }));
+      } else {
+        const seriesId = chapterQ.data.series?.id || chapterQ.data.series_id;
+        nextCh = await qc.fetchQuery({
+          queryKey: ["chapter", titleSlug, nextSlug],
+          staleTime: 1000 * 60 * 5,
+          queryFn: async () => {
+            const byId = await supabase
+              .from("chapters")
+              .select("*, series:series_id(id,slug,title,type)")
+              .eq("id", candidate.id)
+              .maybeSingle();
+            if (byId.data) return byId.data;
+            const bySlug = await supabase
+              .from("chapters")
+              .select("*, series:series_id(id,slug,title,type)")
+              .eq("series_id", seriesId)
+              .eq("slug", candidate.slug)
+              .maybeSingle();
+            if (bySlug.error) throw bySlug.error;
+            return bySlug.data;
+          },
+        });
+
+        if (nextCh?.id) {
+          // Respect 30-min scheduled hold for non-staff readers
+          if (
+            nextCh.scheduled_at &&
+            new Date(nextCh.scheduled_at) > new Date() &&
+            settings.enable30MinHold !== false &&
+            !canManage
+          ) {
+            setLockedNextContinuousChapter(nextCh);
+            return;
+          }
+
+          if (nextCh.chapter_type === "novel") {
+            return;
+          }
+
+          nextPages = await qc.fetchQuery({
+            queryKey: ["pages", nextCh.id],
+            staleTime: 1000 * 60 * 5,
+            queryFn: async () => {
+              const { data: pageRows, error: pageErr } = await supabase
+                .from("chapter_pages")
+                .select("id,page_number,image_url,width,height")
+                .eq("chapter_id", nextCh.id)
+                .order("page_number");
+              if (pageErr) throw pageErr;
+              return (pageRows ?? []).map((p: any) => ({
+                ...p,
+                image_url: resolveChapterImageUrl(p.image_url),
+              }));
+            },
+          });
+        }
+      }
+
+      if (nextCh && nextPages.length > 0) {
+        setLockedNextContinuousChapter(null);
+        setAppendedChapters((prevList) => {
+          if (prevList.some((e) => e.chapter?.id === nextCh.id)) return prevList;
+          return [...prevList, { chapter: nextCh, pages: nextPages }];
+        });
+      }
+    } catch (err) {
+      loadingContinuousSetRef.current.delete(nextSlug);
+      console.warn("[ContinuousScroll] Could not append next chapter:", err);
+    } finally {
+      setLoadingNextContinuousSlug((cur) => (cur === nextSlug ? null : cur));
+    }
+  }, [
+    settings.continuousScroll,
+    settings.enable30MinHold,
+    chapterQ.data,
+    nextAfterContinuousStream,
+    appendedChapters,
+    titleSlug,
+    qc,
+    canManage,
+  ]);
+
+  // Synchronize URL bar, document title, view count & reading history as user scrolls across streamed chapters
+  const handleActiveStreamChapterChange = useCallback(
+    (streamCh: any, pageIdx: number) => {
+      if (!streamCh?.id) return;
+      setActiveStreamChapterId((prevId) => (prevId === streamCh.id ? prevId : streamCh.id));
+      setActivePageIndex((prevIdx) => (prevIdx === pageIdx ? prevIdx : pageIdx));
+
+      const targetCleanSlug = getCleanChapterSlug(streamCh);
+      const targetPath = `/title/${seriesSlug}/${targetCleanSlug}`;
+      if (typeof window !== "undefined" && window.location.pathname !== targetPath) {
+        window.history.replaceState(window.history.state, "", targetPath + window.location.search);
+        const sTitle = streamCh.series?.title || chapterQ.data?.series?.title || seriesSlug;
+        document.title = `Read ${sTitle} Chapter ${streamCh.chapter_number} — MommyScans`;
+      }
+
+      // Count view once per session for each appended chapter entered
+      if (
+        streamCh.id !== chapterQ.data?.id &&
+        isSupabaseConfigured() &&
+        !viewedStreamChaptersRef.current.has(streamCh.id)
+      ) {
+        viewedStreamChaptersRef.current.add(streamCh.id);
+        const sessionKey = `vnr_viewed_ch_${streamCh.id}`;
+        let alreadyViewed = false;
+        try {
+          alreadyViewed = Boolean(sessionStorage.getItem(sessionKey));
+          if (!alreadyViewed) sessionStorage.setItem(sessionKey, "1");
+        } catch {}
+        if (!alreadyViewed) {
+          void supabase.rpc("increment_chapter_view", { _chapter_id: streamCh.id });
+        }
+      }
+
+      // Persist reading history once reader passes midpoint of an appended chapter
+      const streamEntry =
+        streamCh.id === chapterQ.data?.id
+          ? { chapter: chapterQ.data, pages: pagesQ.data || [] }
+          : appendedChapters.find((e) => e.chapter?.id === streamCh.id);
+      const totalPgs = Math.max(1, streamEntry?.pages?.length || 1);
+      const pct = Math.min(100, Math.round(((pageIdx + 1) / totalPgs) * 100));
+      if (user && streamCh.id !== chapterQ.data?.id && pct >= 50 && isSupabaseConfigured()) {
+        const storageKey = `chapter-db-progress-${user.id}:${streamCh.id}`;
+        const prevSaved = parseInt(localStorage.getItem(storageKey) || "-1", 10);
+        if (prevSaved === -1 || pct - prevSaved >= 15 || (pct >= 95 && prevSaved < 95)) {
+          localStorage.setItem(storageKey, String(pct));
+          void supabase.from("reading_history").upsert(
+            {
+              user_id: user.id,
+              series_id: streamCh.series_id || chapterQ.data?.series_id,
+              chapter_id: streamCh.id,
+              progress: pct,
+              updated_at: new Date().toISOString(),
+            },
+            { onConflict: "user_id,chapter_id" } as any
+          );
+        }
+      }
+    },
+    [seriesSlug, chapterQ.data, pagesQ.data, appendedChapters, user]
+  );
+
+  // Award verified completion XP for appended chapters when their end anchor is crossed
+  const handleStreamChapterCompleted = useCallback(
+    async (streamCh: any, streamPages: any[]) => {
+      if (!user || !streamCh?.id || !isSupabaseConfigured()) return;
+      if (streamCh.id === chapterQ.data?.id) {
+        void saveCompletion();
+        return;
+      }
+      const key = `${user.id}:${streamCh.id}`;
+      if (completedStreamChaptersRef.current.has(key)) return;
+      const report = analyzeChapterManifest({
+        chapterType: streamCh.chapter_type,
+        novelContent: streamCh.novel_content,
+        chapterStatus: streamCh.status,
+        isSampleFlag: streamCh.is_sample,
+        manifestStatus: streamCh.manifest_status,
+        pages: streamPages,
+      });
+      if (!report.isEligibleForProgression) return;
+      completedStreamChaptersRef.current.add(key);
+      const { error } = await supabase.rpc("award_chapter_completion_xp", {
+        _chapter_id: streamCh.id,
+      });
+      if (error) {
+        completedStreamChaptersRef.current.delete(key);
+        return;
+      }
+      for (const name of ["chapter-reader-counts", "read-chapters", "reading-history"]) {
+        void qc.invalidateQueries({ queryKey: [name] });
+      }
+    },
+    [user, chapterQ.data?.id, saveCompletion, qc]
+  );
   useEffect(() => {
     setCommentsRevealed(false);
     return () => {
@@ -1507,17 +1775,24 @@ export default function Reader({
   }
 
   const c = chapterQ.data;
+  const hudChapter = effectiveActiveChapter || c;
   const isNovel = c.chapter_type === "novel";
   const currentChapterSeqIndex = navChapters.findIndex(
     (ch) =>
-      ch.id === c.id ||
-      Number(ch.chapter_number) === Number(c.chapter_number) ||
-      getCleanChapterSlug(ch) === getCleanChapterSlug(chapterSlug)
+      ch.id === hudChapter.id ||
+      Number(ch.chapter_number) === Number(hudChapter.chapter_number) ||
+      getCleanChapterSlug(ch) === getCleanChapterSlug(hudChapter)
   );
+  const hudPrevChapter =
+    currentChapterSeqIndex > 0 ? navChapters[currentChapterSeqIndex - 1] : prev;
+  const hudNextChapter =
+    currentChapterSeqIndex >= 0 && currentChapterSeqIndex < navChapters.length - 1
+      ? navChapters[currentChapterSeqIndex + 1]
+      : next;
   const distinctSequenceTitle =
     currentChapterSeqIndex >= 0 && navChapters.length > 0
-      ? `Chapter ${c.chapter_number} · ${currentChapterSeqIndex + 1} of ${navChapters.length} available`
-      : `Chapter ${c.chapter_number}`;
+      ? `Chapter ${hudChapter.chapter_number} · ${currentChapterSeqIndex + 1} of ${navChapters.length} available`
+      : `Chapter ${hudChapter.chapter_number}`;
 
   return (
     <div
@@ -1596,13 +1871,21 @@ export default function Reader({
       }}
       onClick={(e) => {
         if (Date.now() - lastTouchDoubleTapAtRef.current < 500) return;
-        if (isNovel || isInteractiveReaderTarget(e.target)) return;
+        if (isInteractiveReaderTarget(e.target)) return;
+        if (typeof window !== "undefined") {
+          const sel = window.getSelection?.()?.toString().trim() || "";
+          if (sel.length > 0) return;
+        }
+        if (isNovel) {
+          setNovelSettingsOpen((v) => !v);
+          return;
+        }
         if (settings.clickBehavior === "settings") {
           cancelPendingPagedTapRef.current?.();
           setAtsuSettingsOpen((v) => !v);
           return;
         }
-        if (settings.clickBehavior === "scroll" && settings.readingMode === "webtoon") {
+        if (settings.clickBehavior === "scroll") {
           const clickY = e.clientY;
           if (singleClickTimerRef.current != null) {
             window.clearTimeout(singleClickTimerRef.current);
@@ -1749,9 +2032,12 @@ export default function Reader({
               loading={pagesQ.isLoading}
               onRefresh={() => pagesQ.refetch()}
               chapterId={c.id}
+              primaryChapter={c}
               seriesId={c.series_id}
               hasPrev={!!prev}
               hasNext={!!next}
+              prevChapter={prev}
+              nextChapter={next}
               onPrev={() =>
                 prev &&
                 navigate({
@@ -1776,6 +2062,14 @@ export default function Reader({
               onActivePageChange={setActivePageIndex}
               commentsRevealed={commentsRevealed}
               onRevealComments={() => setCommentsRevealed(true)}
+              appendedChapters={appendedChapters}
+              nextAfterStream={nextAfterContinuousStream}
+              loadingNextContinuousSlug={loadingNextContinuousSlug}
+              lockedNextContinuousChapter={lockedNextContinuousChapter}
+              activeStreamChapterId={hudChapter.id}
+              onLoadNextContinuous={loadNextContinuousChapter}
+              onActiveStreamChapterChange={handleActiveStreamChapterChange}
+              onStreamChapterCompleted={handleStreamChapterCompleted}
               registerCancelPagedTap={(fn) => {
                 cancelPendingPagedTapRef.current = fn;
               }}
@@ -1824,45 +2118,49 @@ export default function Reader({
             onOpenChange={setAtsuSettingsOpen}
             seriesSlug={seriesSlug}
             seriesTitle={c.series?.title ?? ""}
-            chapterNumber={c.chapter_number}
+            chapterNumber={hudChapter.chapter_number}
             totalChapters={navChapters.length}
             currentChapterIndex={currentChapterSeqIndex}
             allChapters={navChapters}
-            currentChapterSlug={getCleanChapterSlug(c)}
+            currentChapterSlug={getCleanChapterSlug(hudChapter)}
             onSelectChapter={(targetChSlug) =>
               navigate({
                 to: "/title/$titleSlug/$chapterSlug",
                 params: { titleSlug: seriesSlug, chapterSlug: getCleanChapterSlug(targetChSlug) },
               })
             }
-            hasPrev={!!prev}
-            hasNext={!!next}
+            hasPrev={!!hudPrevChapter}
+            hasNext={!!hudNextChapter}
             onPrevChapter={() =>
-              prev &&
+              hudPrevChapter &&
               navigate({
                 to: "/title/$titleSlug/$chapterSlug",
-                params: { titleSlug: seriesSlug, chapterSlug: getCleanChapterSlug(prev) },
+                params: {
+                  titleSlug: seriesSlug,
+                  chapterSlug: getCleanChapterSlug(hudPrevChapter),
+                },
               })
             }
             onNextChapter={() => {
-              saveCompletion();
-              if (next) {
+              void handleStreamChapterCompleted(hudChapter, effectiveActivePages);
+              if (hudNextChapter) {
                 navigate({
                   to: "/title/$titleSlug/$chapterSlug",
-                  params: { titleSlug: seriesSlug, chapterSlug: getCleanChapterSlug(next) },
+                  params: {
+                    titleSlug: seriesSlug,
+                    chapterSlug: getCleanChapterSlug(hudNextChapter),
+                  },
                 });
               }
             }}
-            pages={pagesQ.data || []}
+            pages={effectiveActivePages}
             activePageIndex={activePageIndex}
             onSelectPage={(idx) => {
               setActivePageIndex(idx);
-              if (settings.readingMode === "webtoon") {
-                const el = document.getElementById(`chapter-page-${idx}`);
-                if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
-              } else {
-                window.scrollTo({ top: 0, behavior: "smooth" });
-              }
+              const streamEl =
+                document.getElementById(`stream-ch-${hudChapter.id}-page-${idx}`) ||
+                document.getElementById(`chapter-page-${idx}`);
+              if (streamEl) streamEl.scrollIntoView({ behavior: "smooth", block: "start" });
             }}
             scrollPercent={scrollPercent}
             isFullscreen={isFullscreen}
@@ -1918,7 +2216,7 @@ export default function Reader({
             <div
               data-reader-overlay
               data-no-snow
-              className="fixed inset-x-3 bottom-6 md:inset-x-auto md:bottom-auto md:right-6 md:top-16 z-[65] md:w-80 max-h-[65vh] md:max-h-[70vh] overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] shadow-2xl"
+              className="fixed inset-x-3 bottom-6 md:inset-x-auto md:bottom-auto md:right-6 md:top-16 z-[96] md:w-80 max-h-[65vh] md:max-h-[70vh] overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] shadow-2xl"
             >
               <div className="sticky top-0 flex items-center justify-between border-b border-[var(--border)] bg-[var(--surface-1)]/98 px-4 py-3">
                 <span className="text-sm font-bold text-foreground">Chapters ({navChapters.length})</span>
@@ -2529,6 +2827,8 @@ export interface ChapterPageItemProps {
     height?: number | null;
   };
   index: number;
+  domId?: string;
+  streamChapterId?: string;
   seriesTitle?: string;
   chapterNumber?: number;
   isPriority: boolean;
@@ -2538,6 +2838,8 @@ export interface ChapterPageItemProps {
 export const ChapterPageItem = memo(function ChapterPageItem({
   page,
   index,
+  domId,
+  streamChapterId,
   seriesTitle,
   chapterNumber,
   isPriority,
@@ -2623,7 +2925,9 @@ export const ChapterPageItem = memo(function ChapterPageItem({
   return (
     <div
       ref={containerRef}
-      id={`chapter-page-${index}`}
+      id={domId || `chapter-page-${index}`}
+      data-stream-page="true"
+      data-stream-chapter-id={streamChapterId}
       data-page-index={index}
       className={
         hasDims
@@ -2751,9 +3055,12 @@ function ImageView({
   loading,
   onRefresh,
   chapterId,
+  primaryChapter,
   seriesId,
   hasPrev,
   hasNext,
+  prevChapter,
+  nextChapter,
   onPrev,
   onNext,
   seriesSlug,
@@ -2764,6 +3071,14 @@ function ImageView({
   onActivePageChange,
   commentsRevealed = false,
   onRevealComments,
+  appendedChapters = [],
+  nextAfterStream = null,
+  loadingNextContinuousSlug = null,
+  lockedNextContinuousChapter = null,
+  activeStreamChapterId,
+  onLoadNextContinuous,
+  onActiveStreamChapterChange,
+  onStreamChapterCompleted,
   registerCancelPagedTap,
   registerOpenCaptureCurrentPage,
 }: {
@@ -2771,9 +3086,12 @@ function ImageView({
   loading: boolean;
   onRefresh?: () => void;
   chapterId: string;
+  primaryChapter?: any;
   seriesId: string;
   hasPrev: boolean;
   hasNext: boolean;
+  prevChapter?: any;
+  nextChapter?: any;
   onPrev: () => void;
   onNext: () => void;
   seriesSlug: string;
@@ -2784,6 +3102,14 @@ function ImageView({
   onActivePageChange?: (idx: number) => void;
   commentsRevealed?: boolean;
   onRevealComments?: () => void;
+  appendedChapters?: Array<{ chapter: any; pages: any[] }>;
+  nextAfterStream?: any | null;
+  loadingNextContinuousSlug?: string | null;
+  lockedNextContinuousChapter?: any | null;
+  activeStreamChapterId?: string;
+  onLoadNextContinuous?: () => void;
+  onActiveStreamChapterChange?: (ch: any, pageIdx: number) => void;
+  onStreamChapterCompleted?: (ch: any, pages: any[]) => void;
   registerCancelPagedTap?: (cancelFn: () => void) => void;
   registerOpenCaptureCurrentPage?: (openFn: () => void) => void;
 }) {
@@ -2791,19 +3117,14 @@ function ImageView({
   const { user } = useAuth();
   const { settings, updateSettings } = useReaderSettings();
   const [viewportWidth, setViewportWidth] = useState(1280);
-  const pagedTapTimerRef = useRef<number | null>(null);
+  const [openSeamComments, setOpenSeamComments] = useState<Record<string, boolean>>({});
+  const continuousSentinelRef = useRef<HTMLDivElement>(null);
+  const userScrolledForContinuousRef = useRef(false);
 
-  const clearPendingPagedTap = useCallback(() => {
-    if (pagedTapTimerRef.current != null) {
-      window.clearTimeout(pagedTapTimerRef.current);
-      pagedTapTimerRef.current = null;
-    }
-  }, []);
-
+  const noopCancelTap = useCallback(() => {}, []);
   useEffect(() => {
-    registerCancelPagedTap?.(clearPendingPagedTap);
-    return () => clearPendingPagedTap();
-  }, [registerCancelPagedTap, clearPendingPagedTap]);
+    registerCancelPagedTap?.(noopCancelTap);
+  }, [registerCancelPagedTap, noopCancelTap]);
 
   useEffect(() => {
     const syncViewport = () => setViewportWidth(window.innerWidth);
@@ -2821,29 +3142,28 @@ function ImageView({
     [settings, viewportWidth]
   );
   const imageFilterCss = useMemo(() => buildReaderImageFilter(settings), [settings]);
-  const isPagedMode = settings.readingMode === "page";
-  const isRtlPaged = isPagedMode && settings.readingDirection === "rtl";
-  const isDoubleSpread = settings.pageLayout === "spread";
-  const offsetCover = isDoubleSpread && settings.spreadOffsetCover !== false;
-  const getSpreadStepAt = useCallback(
-    (idx: number) => {
-      if (!isDoubleSpread) return 1;
-      if (offsetCover && idx === 0) return 1;
-      return 2;
-    },
-    [isDoubleSpread, offsetCover]
-  );
-  const getPrevSpreadIndex = useCallback(
-    (idx: number) => {
-      if (idx <= 0) return 0;
-      if (!isDoubleSpread) return idx - 1;
-      if (offsetCover && idx <= 2) return idx === 1 ? 0 : 1;
-      return Math.max(0, idx - 2);
-    },
-    [isDoubleSpread, offsetCover]
-  );
-  const spreadStep = getSpreadStepAt(activePageIndex);
-  const prevIsPagedRef = useRef<boolean>(isPagedMode);
+
+  // Unified One-Scroll Stream: [initialChapter, ...appendedChapters] when Continuous Scroll is ON
+  const streamEntries = useMemo(() => {
+    const rootChapter = primaryChapter || {
+      id: chapterId,
+      chapter_number: chapterNumber,
+      slug: chapterSlug || `chapter-${chapterNumber}`,
+      series_id: seriesId,
+    };
+    const base = [{ chapter: rootChapter, pages: pages || [] }];
+    if (!settings.continuousScroll || !appendedChapters.length) return base;
+    return [...base, ...appendedChapters];
+  }, [
+    primaryChapter,
+    chapterId,
+    chapterNumber,
+    chapterSlug,
+    seriesId,
+    pages,
+    settings.continuousScroll,
+    appendedChapters,
+  ]);
 
   // ---------------------------------------------------------------
   // Moments: hold-any-panel capture + deep-link highlighting
@@ -2853,6 +3173,9 @@ function ImageView({
     offsetRatio: number;
     pageNumber: number;
     pageIndex: number;
+    targetChapterId: string;
+    targetChapterNumber: number;
+    targetChapterSlug: string;
   };
   const [captureTarget, setCaptureTarget] = useState<CaptureTarget | null>(null);
   const [highlightTarget, setHighlightTarget] = useState<{ index: number; offset: number } | null>(null);
@@ -2872,18 +3195,36 @@ function ImageView({
 
   useEffect(() => {
     registerOpenCaptureCurrentPage?.(() => {
-      if (!pages || pages.length === 0) return;
-      const idx = Math.max(0, Math.min(pages.length - 1, activePageIndex));
-      const pg = pages[idx];
+      const activeEntry =
+        streamEntries.find((e) => String(e.chapter?.id) === String(activeStreamChapterId)) ||
+        streamEntries[0];
+      const entryPages = activeEntry?.pages || [];
+      if (entryPages.length === 0) return;
+      const idx = Math.max(0, Math.min(entryPages.length - 1, activePageIndex));
+      const pg = entryPages[idx];
       if (!pg?.image_url) return;
+      const ch = activeEntry.chapter;
       setCaptureTarget({
         imageUrl: pg.image_url,
         offsetRatio: 0.5,
         pageNumber: Number(pg.page_number ?? idx + 1),
         pageIndex: idx,
+        targetChapterId: String(ch?.id || chapterId),
+        targetChapterNumber: Number(ch?.chapter_number ?? chapterNumber),
+        targetChapterSlug: getCleanChapterSlug(
+          ch || chapterSlug || chapterNumber.toString()
+        ),
       });
     });
-  }, [registerOpenCaptureCurrentPage, pages, activePageIndex]);
+  }, [
+    registerOpenCaptureCurrentPage,
+    streamEntries,
+    activeStreamChapterId,
+    activePageIndex,
+    chapterId,
+    chapterNumber,
+    chapterSlug,
+  ]);
 
   useEffect(() => {
     return () => clearHold();
@@ -2929,12 +3270,6 @@ function ImageView({
       const offset = Math.max(0, Math.min(1, targetAnchor.offset));
       setHighlightTarget({ index: idx, offset });
 
-      if (isPagedMode) {
-        onActivePageChange?.(idx);
-        window.scrollTo({ top: 0, behavior: "smooth" });
-        return;
-      }
-
       const scrollToAnchor = () => {
         const el = document.getElementById(`chapter-page-${idx}`);
         if (!el) return false;
@@ -2959,7 +3294,7 @@ function ImageView({
     return () => {
       cancelled = true;
     };
-  }, [pages, isPagedMode, onActivePageChange, user?.id]);
+  }, [pages, user?.id]);
 
   useEffect(() => {
     if (!highlightTarget || linkedMoment) return;
@@ -2971,25 +3306,23 @@ function ImageView({
     (e: ReactPointerEvent<HTMLDivElement>) => {
       if (e.pointerType === "mouse" && e.button !== 0) return;
       const target = e.target as HTMLElement | null;
-      const img = target?.closest?.(
-        "img[data-page-id], img[data-moment-paged='true']"
-      ) as HTMLImageElement | null;
-      if (!img || !pages || pages.length === 0) return;
+      const img = target?.closest?.("img[data-page-id]") as HTMLImageElement | null;
+      if (!img) return;
 
-      let idx = NaN;
-      const directIndex = img.getAttribute("data-moment-index");
-      if (directIndex != null) {
-        idx = Number(directIndex);
-      } else {
-        const container = img.closest("[data-page-index]") as HTMLElement | null;
-        const attr = container?.getAttribute("data-page-index");
-        if (attr != null) idx = Number(attr);
-      }
-      if (!Number.isFinite(idx) || idx < 0 || idx >= pages.length) {
+      const container = img.closest("[data-page-index]") as HTMLElement | null;
+      const streamChId = container?.getAttribute("data-stream-chapter-id") || chapterId;
+      const matchedEntry =
+        streamEntries.find((entry) => String(entry.chapter?.id) === String(streamChId)) ||
+        streamEntries[0];
+      const entryPages = matchedEntry?.pages || [];
+      if (entryPages.length === 0) return;
+
+      let idx = Number(container?.getAttribute("data-page-index") ?? NaN);
+      if (!Number.isFinite(idx) || idx < 0 || idx >= entryPages.length) {
         const pageNumber = Number(img.getAttribute("data-moment-page-number"));
-        idx = pages.findIndex((p: any) => Number(p.page_number) === pageNumber);
+        idx = entryPages.findIndex((p: any) => Number(p.page_number) === pageNumber);
       }
-      if (!Number.isFinite(idx) || idx < 0 || idx >= pages.length) return;
+      if (!Number.isFinite(idx) || idx < 0 || idx >= entryPages.length) return;
 
       const rect = img.getBoundingClientRect();
       if (rect.height <= 0) return;
@@ -3000,18 +3333,24 @@ function ImageView({
       holdTimerRef.current = window.setTimeout(() => {
         holdTimerRef.current = null;
         holdOriginRef.current = null;
-        const page = pages[idx];
+        const page = entryPages[idx];
         const imageUrl = img.currentSrc || img.src || page?.image_url || "";
         if (!imageUrl) return;
+        const ch = matchedEntry.chapter;
         setCaptureTarget({
           imageUrl,
           offsetRatio,
           pageNumber: Number(page?.page_number ?? idx + 1),
           pageIndex: idx,
+          targetChapterId: String(ch?.id || chapterId),
+          targetChapterNumber: Number(ch?.chapter_number ?? chapterNumber),
+          targetChapterSlug: getCleanChapterSlug(
+            ch || chapterSlug || chapterNumber.toString()
+          ),
         });
       }, 550);
     },
-    [clearHold, pages]
+    [clearHold, chapterId, chapterNumber, chapterSlug, streamEntries]
   );
 
   const handleCapturePointerMove = useCallback(
@@ -3028,54 +3367,19 @@ function ImageView({
   const handleCaptureContextMenu = useCallback(
     (e: ReactMouseEvent<HTMLDivElement>) => {
       const target = e.target as HTMLElement | null;
-      if (target?.closest?.("img[data-page-id], img[data-moment-paged='true']")) {
+      if (target?.closest?.("img[data-page-id]")) {
         e.preventDefault();
       }
     },
     []
   );
 
-  // Reset active page when switching chapters
+  // Reset active page & scroll flag when route chapterId changes
   useEffect(() => {
+    userScrolledForContinuousRef.current = false;
+    setOpenSeamComments({});
     onActivePageChange?.(0);
   }, [chapterId]);
-
-  // Active page tracking is handled by the mid-viewport IntersectionObserver below
-  // (zero per-scroll getBoundingClientRect loops or layout thrashing).
-
-  // Keyboard ArrowLeft / ArrowRight navigation in paged mode
-  useEffect(() => {
-    if (!isPagedMode || !pages || pages.length === 0 || !onActivePageChange) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (target && ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)) return;
-      if (e.key === "ArrowRight") {
-        e.preventDefault();
-        const stepNow = getSpreadStepAt(activePageIndex);
-        if (isRtlPaged) {
-          onActivePageChange(getPrevSpreadIndex(activePageIndex));
-        } else if (activePageIndex + stepNow < pages.length) {
-          onActivePageChange(activePageIndex + stepNow);
-        } else if (hasNext) {
-          onNext();
-        }
-      } else if (e.key === "ArrowLeft") {
-        e.preventDefault();
-        const stepNow = getSpreadStepAt(activePageIndex);
-        if (isRtlPaged) {
-          if (activePageIndex + stepNow < pages.length) {
-            onActivePageChange(activePageIndex + stepNow);
-          } else if (hasNext) {
-            onNext();
-          }
-        } else {
-          onActivePageChange(getPrevSpreadIndex(activePageIndex));
-        }
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isPagedMode, isRtlPaged, pages, activePageIndex, getSpreadStepAt, getPrevSpreadIndex, hasNext, onNext, onActivePageChange]);
 
   // Exact reading position tracking & continue where left off prompt
   type ContinuePromptData = {
@@ -3169,38 +3473,14 @@ function ImageView({
     []
   );
 
-  // Retain exact logical page position when switching between Vertical, LTR Paged, and RTL Paged (including Spreads)
+  // 1. Mid-viewport IntersectionObserver across all streamed chapters:
+  // tracks active chapter + page index, updates URL/title, and preloads 2 lookahead panels
   useEffect(() => {
-    if (prevIsPagedRef.current === isPagedMode) return;
-    prevIsPagedRef.current = isPagedMode;
-    if (!pages || pages.length === 0) return;
-
-    const targetIdx = Math.max(0, Math.min(pages.length - 1, activePageIndex));
-    activePageRef.current = targetIdx;
-
-    if (isPagedMode) {
-      window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+    if (!streamEntries.length || typeof window === "undefined" || typeof IntersectionObserver === "undefined") {
       return;
     }
-
-    let attempts = 0;
-    let cancelled = false;
-    const syncToVerticalPanel = () => {
-      if (cancelled) return;
-      const ok = performScrollToTarget(targetIdx, undefined, undefined, false);
-      if (!ok && attempts++ < 12) {
-        window.requestAnimationFrame(syncToVerticalPanel);
-      }
-    };
-    window.requestAnimationFrame(syncToVerticalPanel);
-    return () => {
-      cancelled = true;
-    };
-  }, [isPagedMode, pages, activePageIndex, performScrollToTarget]);
-
-  // Native high-performance IntersectionObserver: track visible page with 0 layout thrashing
-  useEffect(() => {
-    if (!pages?.length || typeof window === "undefined" || typeof IntersectionObserver === "undefined") return;
+    const root = captureRootRef.current;
+    if (!root) return;
 
     const conn =
       typeof navigator !== "undefined"
@@ -3215,47 +3495,158 @@ function ImageView({
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
-          if (entry.isIntersecting) {
-            const idxStr = entry.target.getAttribute("data-page-index");
-            if (idxStr != null) {
-              const idx = parseInt(idxStr, 10);
-              if (!isNaN(idx)) {
-                activePageRef.current = idx;
-                if (!isPagedMode && onActivePageChange) {
-                  onActivePageChange(idx);
-                }
-                // Bounded predictive preloading: next 2 panels only on healthy connections
-                if (allowLookahead && pages) {
-                  for (let offset = 1; offset <= 2; offset++) {
-                    const nextPg = pages[idx + offset];
-                    if (nextPg?.image_url && !isVideoUrl(nextPg.image_url)) {
-                      const img = new window.Image();
-                      (img as HTMLImageElement & { fetchPriority?: string }).fetchPriority = "low";
-                      img.decoding = "async";
-                      img.src = nextPg.image_url;
-                    }
-                  }
-                }
+          if (!entry.isIntersecting) continue;
+          const idxStr = entry.target.getAttribute("data-page-index");
+          const chIdAttr = entry.target.getAttribute("data-stream-chapter-id");
+          const idx = idxStr != null ? parseInt(idxStr, 10) : NaN;
+          if (isNaN(idx)) continue;
+
+          activePageRef.current = idx;
+          const matchedIdx = streamEntries.findIndex(
+            (e) => String(e.chapter?.id) === String(chIdAttr)
+          );
+          const matchedEntry = matchedIdx >= 0 ? streamEntries[matchedIdx] : streamEntries[0];
+
+          if (settings.continuousScroll && onActiveStreamChapterChange) {
+            onActiveStreamChapterChange(matchedEntry.chapter, idx);
+          } else {
+            onActivePageChange?.(idx);
+          }
+
+          if (allowLookahead && matchedEntry?.pages) {
+            for (let offset = 1; offset <= 2; offset++) {
+              let nextPg = matchedEntry.pages[idx + offset];
+              if (!nextPg && matchedIdx >= 0 && streamEntries[matchedIdx + 1]?.pages?.length) {
+                nextPg = streamEntries[matchedIdx + 1].pages[idx + offset - matchedEntry.pages.length];
+              }
+              if (nextPg?.image_url && !isVideoUrl(nextPg.image_url)) {
+                const img = new window.Image();
+                (img as HTMLImageElement & { fetchPriority?: string }).fetchPriority = "low";
+                img.decoding = "async";
+                img.src = nextPg.image_url;
               }
             }
           }
         }
       },
       {
-        rootMargin: "-35% 0px -35% 0px", // Mid-viewport crossing detection
+        rootMargin: "-35% 0px -35% 0px",
         threshold: 0,
       }
     );
 
-    for (let i = 0; i < pages.length; i++) {
-      const el = document.getElementById(`chapter-page-${i}`);
-      if (el) observer.observe(el);
-    }
+    const nodes = root.querySelectorAll('[data-stream-page="true"]');
+    nodes.forEach((el) => observer.observe(el));
 
     return () => observer.disconnect();
-  }, [pages, isPagedMode, onActivePageChange]);
+  }, [streamEntries, settings.continuousScroll, onActiveStreamChapterChange, onActivePageChange]);
 
-  // Track scroll position and save reading progress throttled without forced reflows
+  // 2. Per-chapter bottom completion anchor IntersectionObserver across streamed chapters
+  useEffect(() => {
+    if (
+      !onStreamChapterCompleted ||
+      !streamEntries.length ||
+      typeof window === "undefined" ||
+      typeof IntersectionObserver === "undefined"
+    ) {
+      return;
+    }
+    const root = captureRootRef.current;
+    if (!root) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          const chIdAttr = entry.target.getAttribute("data-stream-completion-id");
+          const matched = streamEntries.find(
+            (e) => String(e.chapter?.id) === String(chIdAttr)
+          );
+          if (matched) {
+            onStreamChapterCompleted(matched.chapter, matched.pages);
+          }
+        }
+      },
+      { rootMargin: "0px 0px 80px 0px", threshold: 0 }
+    );
+
+    const anchors = root.querySelectorAll("[data-stream-completion-id]");
+    anchors.forEach((el) => observer.observe(el));
+
+    return () => observer.disconnect();
+  }, [streamEntries, onStreamChapterCompleted]);
+
+  // 3. Continuous Multi-Chapter Pre-Fetch & Auto-Append Sentinel (atsu.moe continuous scroll)
+  useEffect(() => {
+    if (
+      !settings.continuousScroll ||
+      !nextAfterStream ||
+      loadingNextContinuousSlug ||
+      lockedNextContinuousChapter ||
+      !onLoadNextContinuous ||
+      typeof window === "undefined"
+    ) {
+      return;
+    }
+
+    const sentinel = continuousSentinelRef.current;
+    if (!sentinel) return;
+
+    const maybeTriggerLoad = () => {
+      const rect = sentinel.getBoundingClientRect();
+      const withinLookahead = rect.top <= window.innerHeight + 1400;
+      if (!withinLookahead) return;
+      const pageTooShortToScroll =
+        document.documentElement.scrollHeight <= window.innerHeight * 1.18 &&
+        appendedChapters.length === 0;
+      if (userScrolledForContinuousRef.current || window.scrollY > 36 || pageTooShortToScroll) {
+        onLoadNextContinuous();
+      }
+    };
+
+    let observer: IntersectionObserver | null = null;
+    if (typeof IntersectionObserver !== "undefined") {
+      observer = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (entry.isIntersecting) {
+              maybeTriggerLoad();
+            }
+          }
+        },
+        { rootMargin: "0px 0px 1400px 0px", threshold: 0 }
+      );
+      observer.observe(sentinel);
+    }
+
+    let rafId = 0;
+    const onScrollCheck = () => {
+      if (window.scrollY > 24) {
+        userScrolledForContinuousRef.current = true;
+      }
+      if (rafId) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        maybeTriggerLoad();
+      });
+    };
+
+    window.addEventListener("scroll", onScrollCheck, { passive: true });
+    return () => {
+      if (observer) observer.disconnect();
+      if (rafId) window.cancelAnimationFrame(rafId);
+      window.removeEventListener("scroll", onScrollCheck);
+    };
+  }, [
+    settings.continuousScroll,
+    nextAfterStream,
+    loadingNextContinuousSlug,
+    lockedNextContinuousChapter,
+    onLoadNextContinuous,
+    appendedChapters.length,
+  ]);
+
+  // Track scroll position and save reading progress for active chapter throttled without forced reflows
   useEffect(() => {
     if (!chapterId || loading || !pages?.length) return;
 
@@ -3263,23 +3654,45 @@ function ImageView({
     let saveTimeout: NodeJS.Timeout | null = null;
 
     const handleScroll = () => {
-      // Do NOT overwrite saved position while page is mounting, restoring, or in grace lock
       if (isRestoringRef.current || Date.now() < restoreLockUntilRef.current) return;
 
-      const scrollTop = window.pageYOffset || document.documentElement.scrollTop;
-      const scrollHeight = document.documentElement.scrollHeight - window.innerHeight;
-      const scrollRatio = scrollHeight > 0 ? scrollTop / scrollHeight : 0;
-      const visibleIdx = activePageRef.current;
+      const activeEntry =
+        (settings.continuousScroll &&
+          streamEntries.find((e) => String(e.chapter?.id) === String(activeStreamChapterId))) ||
+        streamEntries[0];
+      const activeCh = activeEntry?.chapter;
+      const targetId = String(activeCh?.id || chapterId);
+      const targetNum = Number(activeCh?.chapter_number ?? chapterNumber);
+      const targetSlug = getCleanChapterSlug(activeCh || currentChapterSlug);
 
-      saveChapterReadingPosition({
-        chapterId,
-        seriesSlug,
-        chapterSlug: currentChapterSlug,
-        chapterNumber,
-        pageIndex: visibleIdx,
-        scrollRatio,
-        scrollTop,
-      },user?.id);
+      const activeBlock = document.querySelector(
+        `[data-stream-chapter-block="${CSS.escape(targetId)}"]`
+      ) as HTMLElement | null;
+
+      let scrollRatio = 0;
+      let scrollTop = window.pageYOffset || document.documentElement.scrollTop;
+      if (activeBlock) {
+        const rect = activeBlock.getBoundingClientRect();
+        const span = Math.max(1, rect.height - window.innerHeight * 0.5);
+        scrollRatio = Math.max(0, Math.min(1, (-rect.top + window.innerHeight * 0.15) / span));
+        scrollTop = Math.max(0, Math.round(-rect.top));
+      } else {
+        const scrollHeight = document.documentElement.scrollHeight - window.innerHeight;
+        scrollRatio = scrollHeight > 0 ? scrollTop / scrollHeight : 0;
+      }
+
+      saveChapterReadingPosition(
+        {
+          chapterId: targetId,
+          seriesSlug,
+          chapterSlug: targetSlug,
+          chapterNumber: targetNum,
+          pageIndex: activePageRef.current,
+          scrollRatio,
+          scrollTop,
+        },
+        user?.id
+      );
     };
 
     const onScroll = () => {
@@ -3291,7 +3704,7 @@ function ImageView({
         ticking = true;
       }
       if (saveTimeout) clearTimeout(saveTimeout);
-      saveTimeout = setTimeout(handleScroll, 200);
+      saveTimeout = setTimeout(handleScroll, 220);
     };
 
     window.addEventListener("scroll", onScroll, { passive: true });
@@ -3303,7 +3716,18 @@ function ImageView({
         handleScroll();
       }
     };
-  }, [user?.id,chapterId, seriesSlug, chapterNumber, currentChapterSlug, loading, pages?.length]);
+  }, [
+    user?.id,
+    chapterId,
+    seriesSlug,
+    chapterNumber,
+    currentChapterSlug,
+    loading,
+    pages?.length,
+    settings.continuousScroll,
+    streamEntries,
+    activeStreamChapterId,
+  ]);
 
   // Restore exact left-off place for visited chapters OR start from top for new chapters
   useEffect(() => {
@@ -3487,7 +3911,7 @@ function ImageView({
         </div>
       )}
 
-      {/* Pages — Vertical/Webtoon or Paged (RTL/LTR, Single/Spread, Live Filters) */}
+      {/* Pages — Unified One-Scroll Vertical & atsu.moe Continuous Multi-Chapter Stream */}
       <div
         ref={captureRootRef}
         className="w-full"
@@ -3498,222 +3922,8 @@ function ImageView({
         onPointerLeave={clearHold}
         onContextMenu={handleCaptureContextMenu}
       >
-      {isPagedMode ? (
-        <div className="mx-auto w-full px-2 sm:px-4 py-4 pb-24 flex flex-col items-center">
-          {(() => {
-            const safeIdx = Math.max(0, Math.min(pages.length - 1, activePageIndex));
-            const currentStep = getSpreadStepAt(safeIdx);
-            const slice = pages.slice(safeIdx, safeIdx + currentStep);
-            const orderedPages = isRtlPaged ? [...slice].reverse() : slice;
-            const zoom = Math.max(1, Math.min(2.5, settings.pagedZoom || 1));
-
-            const goPrevPage = () => {
-              if (safeIdx > 0) {
-                onActivePageChange?.(getPrevSpreadIndex(safeIdx));
-                window.scrollTo({ top: 0, behavior: "smooth" });
-              } else if (hasPrev) {
-                onPrev();
-              }
-            };
-            const goNextPage = () => {
-              if (safeIdx + currentStep < pages.length) {
-                onActivePageChange?.(safeIdx + currentStep);
-                window.scrollTo({ top: 0, behavior: "smooth" });
-              } else if (hasNext) {
-                onNext();
-              }
-            };
-
-            const isSpread = settings.pageLayout === "spread" && orderedPages.length > 1;
-            const fitClass = isSpread
-              ? settings.pageFit === "height"
-                ? "max-h-[calc(100dvh-6.5rem)] w-auto max-w-full object-contain"
-                : "w-full h-auto max-h-[calc(100dvh-5.5rem)] object-contain"
-              : settings.pageFit === "height"
-                ? "max-h-[calc(100dvh-7.5rem)] w-auto object-contain"
-                : settings.pageFit === "original"
-                  ? "max-w-none w-auto h-auto"
-                  : "w-full h-auto max-h-[calc(100dvh-6rem)] object-contain";
-
-            return (
-              <div
-                className="relative w-full flex flex-col items-center overflow-x-auto"
-                style={{ minHeight: "70vh" }}
-              >
-                <div
-                  className="relative flex items-center justify-center gap-0"
-                  style={{
-                    maxWidth: isSpread
-                      ? "min(96vw, 1520px)"
-                      : settings.pageFit === "original"
-                        ? undefined
-                        : readerLayout.maxWidthCss,
-                    filter: imageFilterCss !== "none" ? imageFilterCss : undefined,
-                    transform: zoom > 1 ? `scale(${zoom})` : undefined,
-                    transformOrigin: "top center",
-                  }}
-                >
-                  {orderedPages.map((p, i) => {
-                    const originalIndex = pages.findIndex(
-                      (pg) => (pg.id && p.id ? pg.id === p.id : pg === p)
-                    );
-                    const pageIndex = originalIndex >= 0 ? originalIndex : safeIdx + i;
-                    const isHighlighted = highlightTarget?.index === pageIndex;
-                    const spineAlignClass = isSpread
-                      ? i === 0
-                        ? "justify-end"
-                        : "justify-start"
-                      : "justify-center";
-                    return (
-                      <div
-                        key={p.id || `${safeIdx}-${i}`}
-                        className={`relative flex min-w-0 ${isSpread ? "max-w-[50%]" : "max-w-full"} shrink items-center ${spineAlignClass}`}
-                      >
-                        <img
-                          data-moment-paged="true"
-                          data-moment-index={pageIndex}
-                          data-moment-page-number={p.page_number}
-                          src={p.image_url}
-                          alt={`${seriesTitle} Chapter ${chapterNumber} Page ${safeIdx + i + 1}`}
-                          loading="eager"
-                          draggable={false}
-                          className={`block select-none shadow-2xl ${isSpread ? "rounded-none" : "rounded-sm"} ${fitClass} ${
-                            isSpread ? (i === 0 ? "object-right" : "object-left") : ""
-                          }`}
-                        />
-                        {isHighlighted && highlightTarget && (
-                          <div
-                            aria-hidden="true"
-                            className="pointer-events-none absolute left-1/2 z-20 -translate-x-1/2 -translate-y-1/2"
-                            style={{
-                              top: `${Math.max(2, Math.min(98, highlightTarget.offset * 100))}%`,
-                            }}
-                          >
-                            <span className="block h-16 w-16 rounded-full border-2 border-purple-300/90 bg-purple-500/25 shadow-[0_0_32px_rgba(168,85,247,0.9)] animate-pulse sm:h-24 sm:w-24" />
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-
-                  {/* Tap Left / Right Invisible Navigation Zones (respects clickBehavior; 220ms deferred so double-tap opens Settings) */}
-                  {settings.clickBehavior !== "nothing" &&
-                    settings.clickBehavior !== "settings" && (
-                      <>
-                        <button
-                          type="button"
-                          data-paged-nav-zone="left"
-                          aria-label="Tap left page zone"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            clearPendingPagedTap();
-                            pagedTapTimerRef.current = window.setTimeout(() => {
-                              pagedTapTimerRef.current = null;
-                              if (isRtlPaged) goNextPage();
-                              else goPrevPage();
-                            }, 220);
-                          }}
-                          className="absolute inset-y-0 left-0 w-1/3 cursor-w-resize bg-transparent"
-                        />
-                        <button
-                          type="button"
-                          data-paged-nav-zone="right"
-                          aria-label="Tap right page zone"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            clearPendingPagedTap();
-                            pagedTapTimerRef.current = window.setTimeout(() => {
-                              pagedTapTimerRef.current = null;
-                              if (isRtlPaged) goPrevPage();
-                              else goNextPage();
-                            }, 220);
-                          }}
-                          className="absolute inset-y-0 right-0 w-1/3 cursor-e-resize bg-transparent"
-                        />
-                      </>
-                    )}
-                </div>
-
-                {/* Inline Page Stepper */}
-                <div
-                  data-no-snow
-                  data-reader-interactive="true"
-                  className="mt-5 flex items-center gap-3 rounded-full border border-[var(--border)] bg-[var(--surface-1)]/95 px-4 py-1.5 text-xs font-mono text-foreground shadow-sm"
-                >
-                  <button
-                    type="button"
-                    onClick={goPrevPage}
-                    disabled={safeIdx === 0 && !hasPrev}
-                    className="px-2 py-0.5 rounded-md hover:bg-[var(--surface-2)] disabled:opacity-30 cursor-pointer transition-colors"
-                  >
-                    Prev
-                  </button>
-                  <span className="text-primary font-bold tabular-nums">
-                    {safeIdx + 1}
-                    {slice.length > 1 ? `–${safeIdx + slice.length}` : ""} / {pages.length}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={goNextPage}
-                    disabled={safeIdx + currentStep >= pages.length && !hasNext}
-                    className="px-2 py-0.5 rounded-md hover:bg-[var(--surface-2)] disabled:opacity-30 cursor-pointer transition-colors"
-                  >
-                    Next
-                  </button>
-                </div>
-              </div>
-            );
-          })()}
-
-          <div data-reader-interactive="true" className="w-full max-w-3xl mt-6">
-            <ChapterNavigation
-              hasPrev={hasPrev}
-              hasNext={hasNext}
-              onPrev={onPrev}
-              onNext={onNext}
-              seriesSlug={seriesSlug}
-            />
-            {settings.focusMode ? (
-              <div className="my-4 flex justify-center">
-                <button
-                  type="button"
-                  onClick={() => updateSettings({ focusMode: false })}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] hover:bg-white/[0.12] px-4 py-1.5 text-xs font-semibold text-neutral-200 cursor-pointer transition-colors"
-                >
-                  <Eye className="h-3.5 w-3.5" />
-                  Exit Focus Mode to view reactions &amp; comments
-                </button>
-              </div>
-            ) : settings.commentsDisplayMode === "hidden" ? (
-              <div className="my-4 flex justify-center">
-                <button
-                  type="button"
-                  onClick={() => updateSettings({ commentsDisplayMode: "visible" })}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface-1)]/85 hover:bg-[var(--surface-2)] px-4 py-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground cursor-pointer transition-colors"
-                >
-                  <MessageSquare className="h-3.5 w-3.5" />
-                  Comments hidden · Show comments
-                </button>
-              </div>
-            ) : settings.commentsDisplayMode === "click-to-reveal" && !commentsRevealed ? (
-              <div className="my-6 flex justify-center">
-                <button
-                  type="button"
-                  onClick={() => onRevealComments?.()}
-                  className="inline-flex items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] hover:bg-[var(--surface-2)] px-5 py-2.5 text-xs font-semibold text-foreground shadow-sm cursor-pointer transition-colors"
-                >
-                  <MessageSquare className="h-3.5 w-3.5 text-primary" />
-                  Click to reveal comments &amp; reactions
-                </button>
-              </div>
-            ) : (
-              <ChapterLikeAndMemes chapterId={chapterId} seriesId={seriesId} />
-            )}
-          </div>
-        </div>
-      ) : (
         <div
-          className={`mx-auto w-full ${readerLayout.paddingClass} py-0 sm:py-3 transition-[max-width] duration-200`}
+          className={`mx-auto w-full ${readerLayout.paddingClass} py-0 transition-[max-width] duration-200`}
           style={{
             maxWidth: readerLayout.maxWidthCss,
           }}
@@ -3722,81 +3932,325 @@ function ImageView({
             className="flex flex-col w-full"
             style={{
               gap: `${Math.max(0, settings.pageGap || 0)}px`,
-              filter: imageFilterCss !== "none" ? imageFilterCss : undefined,
             }}
           >
-            {pages.map((p, idx) => (
-              <ChapterPageItem
-                key={p.id}
-                page={p}
-                index={idx}
-                seriesTitle={seriesTitle}
-                chapterNumber={chapterNumber}
-                isPriority={
-                  settings.loadingStrategy === "eager" ||
-                  idx < 2 ||
-                  (continuePrompt?.targetPage != null &&
-                    Math.abs(idx - continuePrompt.targetPage) <= 2)
-                }
-                highlightOffset={
-                  highlightTarget?.index === idx ? highlightTarget.offset : null
-                }
-              />
-            ))}
+            {streamEntries.map((entry, streamIdx) => {
+              const entryCh = entry.chapter;
+              const entryChId = String(entryCh?.id || `${chapterId}-${streamIdx}`);
+              const entryChNum = Number(entryCh?.chapter_number ?? chapterNumber);
+              const prevEntry = streamIdx > 0 ? streamEntries[streamIdx - 1] : null;
+              const prevChId = prevEntry ? String(prevEntry.chapter?.id) : "";
+              const isSeamCommentsOpen = Boolean(prevChId && openSeamComments[prevChId]);
+              const isActiveStreamBlock =
+                String(activeStreamChapterId || chapterId) === entryChId;
+              const cleanSub =
+                entryCh?.title &&
+                !/^chapter\s+\d+(?:\.\d+)?$/i.test(String(entryCh.title).trim())
+                  ? String(entryCh.title).trim()
+                  : "";
+
+              return (
+                <div
+                  key={entryChId}
+                  data-stream-chapter-block={entryChId}
+                  data-active-stream-block={isActiveStreamBlock ? "true" : undefined}
+                  className="flex flex-col w-full"
+                >
+                  {/* atsu.moe Chapter Seam Divider (only between streamed chapters when Seam is ON) */}
+                  {streamIdx > 0 && settings.chapterTransition && !settings.focusMode && (
+                    <div
+                      data-testid="continuous-chapter-seam"
+                      data-reader-interactive="true"
+                      data-no-snow
+                      className="my-5 px-2 sm:px-0"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-1)]/92 px-3.5 py-2.5 text-xs shadow-sm backdrop-blur-sm">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span className="inline-flex h-5 items-center rounded-md bg-emerald-500/15 px-1.5 font-mono text-[10.5px] font-semibold text-emerald-300 tabular-nums">
+                            Ch. {prevEntry?.chapter?.chapter_number} done
+                          </span>
+                          <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                          <span className="truncate font-semibold text-foreground tabular-nums">
+                            Chapter {entryChNum}
+                            {cleanSub ? ` — ${cleanSub}` : ""}
+                          </span>
+                        </div>
+
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          {prevChId && settings.commentsDisplayMode !== "hidden" && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setOpenSeamComments((prev) => ({
+                                  ...prev,
+                                  [prevChId]: !prev[prevChId],
+                                }))
+                              }
+                              aria-expanded={isSeamCommentsOpen}
+                              className="inline-flex h-7 items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2.5 text-[11px] font-medium text-muted-foreground hover:text-foreground cursor-pointer transition-colors"
+                            >
+                              <MessageSquare className="h-3 w-3" />
+                              <span>
+                                {isSeamCommentsOpen
+                                  ? `Hide Ch. ${prevEntry?.chapter?.chapter_number} comments`
+                                  : `Ch. ${prevEntry?.chapter?.chapter_number} comments`}
+                              </span>
+                            </button>
+                          )}
+                          <NextLink
+                            href={`/title/${seriesSlug}`}
+                            className="inline-flex h-7 items-center rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2 text-[11px] font-medium text-muted-foreground hover:text-foreground transition-colors"
+                          >
+                            Series
+                          </NextLink>
+                        </div>
+                      </div>
+
+                      {isSeamCommentsOpen && prevChId && (
+                        <div className="mt-3">
+                          <ChapterLikeAndMemes chapterId={prevChId} seriesId={seriesId} />
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* One-Scroll Vertical Panels for This Chapter */}
+                  <div
+                    className="flex flex-col w-full"
+                    style={{
+                      gap: `${Math.max(0, settings.pageGap || 0)}px`,
+                      filter: imageFilterCss !== "none" ? imageFilterCss : undefined,
+                    }}
+                  >
+                    {(entry.pages || []).map((p: any, idx: number) => (
+                      <ChapterPageItem
+                        key={p.id || `${entryChId}-${idx}`}
+                        page={p}
+                        index={idx}
+                        domId={
+                          streamIdx === 0
+                            ? `chapter-page-${idx}`
+                            : `stream-ch-${entryChId}-page-${idx}`
+                        }
+                        streamChapterId={entryChId}
+                        seriesTitle={seriesTitle}
+                        chapterNumber={entryChNum}
+                        isPriority={
+                          settings.loadingStrategy === "eager" ||
+                          (streamIdx === 0 &&
+                            (idx < 2 ||
+                              (continuePrompt?.targetPage != null &&
+                                Math.abs(idx - continuePrompt.targetPage) <= 2))) ||
+                          (streamIdx > 0 && idx === 0)
+                        }
+                        highlightOffset={
+                          streamIdx === 0 && highlightTarget?.index === idx
+                            ? highlightTarget.offset
+                            : null
+                        }
+                      />
+                    ))}
+                  </div>
+
+                  {/* Per-Chapter Completion Anchor */}
+                  <div
+                    id={streamIdx === 0 ? "chapter-bottom-completion-anchor" : undefined}
+                    data-stream-completion-id={entryChId}
+                    className="h-2 w-full"
+                  />
+                </div>
+              );
+            })}
           </div>
 
-          {/* Chapter bottom completion anchor - triggers Qi when reaching the end */}
-          <div id="chapter-bottom-completion-anchor" className="h-4 w-full" />
+          {/* Continuous Next-Chapter Auto-Load Sentinel */}
+          <div
+            ref={continuousSentinelRef}
+            data-testid="continuous-scroll-sentinel"
+            className="h-4 w-full"
+          />
 
-          {/* Chapter Navigation & Reactions - Marked interactive so double-clicking comments won't open Settings */}
-          <div data-reader-interactive="true">
-            <ChapterNavigation
-              hasPrev={hasPrev}
-              hasNext={hasNext}
-              onPrev={onPrev}
-              onNext={onNext}
-              seriesSlug={seriesSlug}
-            />
+          {/* Stream Footer: Seamless Auto-Stream when Continuous is ON, or Clean 3-Col Bar when OFF */}
+          <div data-reader-interactive="true" data-no-snow className="pb-12">
+            {settings.continuousScroll ? (
+              <>
+                {loadingNextContinuousSlug ? (
+                  <div
+                    data-testid="continuous-loading-pill"
+                    className="my-6 flex items-center justify-center gap-2 text-xs font-medium text-muted-foreground"
+                  >
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
+                    <span>
+                      Loading Chapter {nextAfterStream?.chapter_number ?? ""}…
+                    </span>
+                  </div>
+                ) : lockedNextContinuousChapter ? (
+                  <div className="my-6 mx-2 sm:mx-0 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/35 bg-amber-950/30 px-4 py-3 text-xs text-amber-100">
+                    <div className="flex items-center gap-2">
+                      <Lock className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+                      <span>
+                        Chapter {lockedNextContinuousChapter.chapter_number} is scheduled for early hold.
+                      </span>
+                    </div>
+                    <NextLink
+                      href={`/title/${seriesSlug}/${getCleanChapterSlug(lockedNextContinuousChapter)}`}
+                      className="rounded-lg border border-amber-400/40 bg-amber-500/20 px-3 py-1 font-semibold text-amber-100 hover:bg-amber-500/30 transition-colors"
+                    >
+                      View timer
+                    </NextLink>
+                  </div>
+                ) : nextAfterStream ? (
+                  <div className="my-6 flex justify-center">
+                    <button
+                      type="button"
+                      data-testid="continuous-next-indicator"
+                      onClick={() => onLoadNextContinuous?.()}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface-1)]/85 px-3.5 py-1.5 text-xs font-medium text-muted-foreground hover:border-primary/45 hover:text-foreground cursor-pointer transition-colors"
+                    >
+                      <ArrowDown className="h-3.5 w-3.5 text-primary" />
+                      <span>
+                        Continue scrolling for Chapter {nextAfterStream.chapter_number}
+                      </span>
+                    </button>
+                  </div>
+                ) : (
+                  (() => {
+                    const tailEntry = streamEntries[streamEntries.length - 1];
+                    const tailChId = String(tailEntry?.chapter?.id || chapterId);
+                    const tailChNum = Number(tailEntry?.chapter?.chapter_number ?? chapterNumber);
+                    return (
+                      <div className="mt-6 space-y-5 px-2 sm:px-0">
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-1)]/92 px-4 py-3 text-xs">
+                          <div className="flex items-center gap-2 text-foreground font-medium">
+                            <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
+                            <span>Caught up through Chapter {tailChNum}</span>
+                          </div>
+                          <NextLink
+                            href={`/title/${seriesSlug}`}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-1.5 font-semibold text-foreground hover:border-primary/45 transition-colors"
+                          >
+                            <BookOpen className="h-3.5 w-3.5 text-primary" />
+                            <span>Back to {seriesTitle || "Series"}</span>
+                          </NextLink>
+                        </div>
 
-            {settings.focusMode ? (
-              <div className="my-4 flex justify-center pb-8">
-                <button
-                  type="button"
-                  onClick={() => updateSettings({ focusMode: false })}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] hover:bg-white/[0.12] px-4 py-1.5 text-xs font-semibold text-neutral-200 cursor-pointer transition-colors"
-                >
-                  <Eye className="h-3.5 w-3.5" />
-                  Exit Focus Mode to view reactions &amp; comments
-                </button>
-              </div>
-            ) : settings.commentsDisplayMode === "hidden" ? (
-              <div className="my-4 flex justify-center pb-8">
-                <button
-                  type="button"
-                  onClick={() => updateSettings({ commentsDisplayMode: "visible" })}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface-1)]/85 hover:bg-[var(--surface-2)] px-4 py-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground cursor-pointer transition-colors"
-                >
-                  <MessageSquare className="h-3.5 w-3.5" />
-                  Comments hidden · Show comments
-                </button>
-              </div>
-            ) : settings.commentsDisplayMode === "click-to-reveal" && !commentsRevealed ? (
-              <div className="my-6 flex justify-center pb-8">
-                <button
-                  type="button"
-                  onClick={() => onRevealComments?.()}
-                  className="inline-flex items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] hover:bg-[var(--surface-2)] px-5 py-2.5 text-xs font-semibold text-foreground shadow-sm cursor-pointer transition-colors"
-                >
-                  <MessageSquare className="h-3.5 w-3.5 text-primary" />
-                  Click to reveal comments &amp; reactions
-                </button>
-              </div>
+                        {settings.focusMode ? (
+                          <div className="flex justify-center">
+                            <button
+                              type="button"
+                              onClick={() => updateSettings({ focusMode: false })}
+                              className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] hover:bg-white/[0.12] px-4 py-1.5 text-xs font-semibold text-neutral-200 cursor-pointer transition-colors"
+                            >
+                              <Eye className="h-3.5 w-3.5" />
+                              Exit Focus Mode to view comments
+                            </button>
+                          </div>
+                        ) : settings.commentsDisplayMode === "hidden" ? (
+                          <div className="flex justify-center">
+                            <button
+                              type="button"
+                              onClick={() => updateSettings({ commentsDisplayMode: "visible" })}
+                              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface-1)]/85 hover:bg-[var(--surface-2)] px-4 py-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground cursor-pointer transition-colors"
+                            >
+                              <MessageSquare className="h-3.5 w-3.5" />
+                              Comments hidden · Show comments
+                            </button>
+                          </div>
+                        ) : settings.commentsDisplayMode === "click-to-reveal" &&
+                          !commentsRevealed ? (
+                          <div className="flex justify-center">
+                            <button
+                              type="button"
+                              onClick={() => onRevealComments?.()}
+                              className="inline-flex items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] hover:bg-[var(--surface-2)] px-5 py-2.5 text-xs font-semibold text-foreground shadow-sm cursor-pointer transition-colors"
+                            >
+                              <MessageSquare className="h-3.5 w-3.5 text-primary" />
+                              Click to reveal comments &amp; reactions
+                            </button>
+                          </div>
+                        ) : (
+                          <ChapterLikeAndMemes chapterId={tailChId} seriesId={seriesId} />
+                        )}
+                      </div>
+                    );
+                  })()
+                )}
+              </>
             ) : (
-              <ChapterLikeAndMemes chapterId={chapterId} seriesId={seriesId} />
+              /* Non-Continuous Single-Chapter Footer (only shown if user turns Continuous Scroll OFF) */
+              <div className="mt-6 space-y-5 px-2 sm:px-0">
+                <div className="grid grid-cols-3 gap-2">
+                  <button
+                    type="button"
+                    disabled={!hasPrev}
+                    onClick={onPrev}
+                    className="flex h-11 items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-3 text-xs font-semibold text-foreground hover:bg-[var(--surface-2)] disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed transition-colors"
+                  >
+                    <ChevronLeft className="h-4 w-4 shrink-0" />
+                    <span className="truncate">
+                      {prevChapter ? `Ch. ${prevChapter.chapter_number}` : "Previous"}
+                    </span>
+                  </button>
+                  <NextLink
+                    href={`/title/${seriesSlug}`}
+                    className="flex h-11 items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-3 text-xs font-semibold text-foreground hover:bg-[var(--surface-2)] transition-colors"
+                  >
+                    <BookOpen className="h-3.5 w-3.5 shrink-0 text-primary" />
+                    <span className="truncate">Series</span>
+                  </NextLink>
+                  <button
+                    type="button"
+                    disabled={!hasNext}
+                    onClick={onNext}
+                    className="flex h-11 items-center justify-center gap-1.5 rounded-xl border border-primary/45 bg-primary px-3 text-xs font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed transition-colors"
+                  >
+                    <span className="truncate">
+                      {nextChapter ? `Ch. ${nextChapter.chapter_number}` : "Next"}
+                    </span>
+                    <ChevronRight className="h-4 w-4 shrink-0" />
+                  </button>
+                </div>
+
+                {settings.focusMode ? (
+                  <div className="flex justify-center">
+                    <button
+                      type="button"
+                      onClick={() => updateSettings({ focusMode: false })}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] hover:bg-white/[0.12] px-4 py-1.5 text-xs font-semibold text-neutral-200 cursor-pointer transition-colors"
+                    >
+                      <Eye className="h-3.5 w-3.5" />
+                      Exit Focus Mode to view comments
+                    </button>
+                  </div>
+                ) : settings.commentsDisplayMode === "hidden" ? (
+                  <div className="flex justify-center">
+                    <button
+                      type="button"
+                      onClick={() => updateSettings({ commentsDisplayMode: "visible" })}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface-1)]/85 hover:bg-[var(--surface-2)] px-4 py-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground cursor-pointer transition-colors"
+                    >
+                      <MessageSquare className="h-3.5 w-3.5" />
+                      Comments hidden · Show comments
+                    </button>
+                  </div>
+                ) : settings.commentsDisplayMode === "click-to-reveal" && !commentsRevealed ? (
+                  <div className="flex justify-center">
+                    <button
+                      type="button"
+                      onClick={() => onRevealComments?.()}
+                      className="inline-flex items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] hover:bg-[var(--surface-2)] px-5 py-2.5 text-xs font-semibold text-foreground shadow-sm cursor-pointer transition-colors"
+                    >
+                      <MessageSquare className="h-3.5 w-3.5 text-primary" />
+                      Click to reveal comments &amp; reactions
+                    </button>
+                  </div>
+                ) : (
+                  <ChapterLikeAndMemes chapterId={chapterId} seriesId={seriesId} />
+                )}
+              </div>
             )}
           </div>
         </div>
-      )}
       </div>
 
       {linkedMoment && (
@@ -3852,11 +4306,9 @@ function ImageView({
           seriesId={seriesId}
           seriesSlug={seriesSlug}
           seriesTitle={seriesTitle}
-          chapterId={chapterId}
-          chapterNumber={chapterNumber}
-          chapterSlug={
-            chapterSlug || getCleanChapterSlug(chapterNumber.toString())
-          }
+          chapterId={captureTarget.targetChapterId}
+          chapterNumber={captureTarget.targetChapterNumber}
+          chapterSlug={captureTarget.targetChapterSlug}
           pageNumber={captureTarget.pageNumber}
           onClose={() => setCaptureTarget(null)}
           onSaved={(moment) => {

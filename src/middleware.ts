@@ -169,6 +169,15 @@ export function middleware(req: NextRequest) {
     return res;
   }
 
+  if (pathname.startsWith("/title/")) {
+    const res = NextResponse.next();
+    res.headers.set(
+      "Cache-Control",
+      "public, max-age=0, s-maxage=15, stale-while-revalidate=30"
+    );
+    return res;
+  }
+
   return NextResponse.next();
 }
 

@@ -114,10 +114,11 @@ export interface ReaderSettings {
   wakeDistance: number; // 0 - 50px
   controlBarEnabled: boolean;
   controlBarItems: ReaderControlBarItems;
+  oneScrollMigratedV1?: boolean;
 }
 
 const defaultSettings: ReaderSettings = {
-  readingDirection: "ltr",
+  readingDirection: "vertical",
   pageFit: "width",
   readingMode: "webtoon",
   imageQuality: "high",
@@ -180,12 +181,13 @@ const defaultSettings: ReaderSettings = {
   animatedBackgrounds: true,
   readerWidthScale: 100,
   spreadOffsetCover: true,
-  clickBehavior: "hybrid",
+  clickBehavior: "settings",
   progressBarEdge: "bottom",
   commentsDisplayMode: "visible",
   showReaderToasts: true,
   wakeDistance: 22,
   controlBarEnabled: false,
+  oneScrollMigratedV1: true,
   controlBarItems: {
     fullscreen: true,
     focusMode: true,
@@ -401,6 +403,32 @@ const ReaderSettingsContext = createContext<ReaderSettingsContextType | undefine
 
 function isValidHex(hex: string): boolean {
   return /^#[0-9a-fA-F]{6}$/.test((hex || "").trim());
+}
+
+/**
+ * Enforces the atsu.moe One-Scroll Vertical architecture across all localStorage,
+ * cookie, and Supabase profile states so no chapter is ever split into paged spreads,
+ * and upgrades pre-migration states to single-tap compact settings + continuous scroll.
+ */
+export function normalizeOneScrollSettings(candidate: ReaderSettings): ReaderSettings {
+  const firstMigration = candidate.oneScrollMigratedV1 !== true;
+  return {
+    ...candidate,
+    readingMode: "webtoon",
+    readingDirection: "vertical",
+    pageLayout: "single",
+    ...(firstMigration
+      ? {
+          continuousScroll: true,
+          clickBehavior: "settings",
+          progressPosition: "bc",
+          progressBarEdge: "bottom",
+          oneScrollMigratedV1: true,
+        }
+      : {
+          oneScrollMigratedV1: true,
+        }),
+  };
 }
 
 function isLightHex(hex: string): boolean {
@@ -619,9 +647,10 @@ export function ReaderSettingsProvider({ children }: { children: React.ReactNode
       try {
         const parsed = JSON.parse(stored);
         hasLocalOverride = true;
-        initial = {
+        initial = normalizeOneScrollSettings({
           ...defaultSettings,
           ...parsed,
+          oneScrollMigratedV1: parsed?.oneScrollMigratedV1 === true,
           colorTheme: migrateThemeKey(parsed?.colorTheme, defaultSettings.colorTheme as ResolvedThemeKey),
           deviceWidths: {
             ...defaultSettings.deviceWidths,
@@ -631,14 +660,15 @@ export function ReaderSettingsProvider({ children }: { children: React.ReactNode
             ...defaultSettings.controlBarItems,
             ...(parsed?.controlBarItems || {}),
           },
-        };
+        });
+        localStorage.setItem("readerSettings", JSON.stringify(initial));
       } catch (e) {
         console.error("Failed to parse reader settings:", e);
       }
     } else if (cookiePrefs) {
       // Cross-subdomain hydration from `mommy_prefs` cookie (e.g. vnrscans.com <-> www.vnrscans.com)
       hasLocalOverride = true;
-      initial = {
+      initial = normalizeOneScrollSettings({
         ...defaultSettings,
         colorTheme: migrateThemeKey(cookiePrefs.theme, defaultSettings.colorTheme as ResolvedThemeKey),
         themeMode: cookiePrefs.themeMode === "system" ? "system" : "custom",
@@ -646,9 +676,9 @@ export function ReaderSettingsProvider({ children }: { children: React.ReactNode
           cookiePrefs.knitTexture === "subtle" || cookiePrefs.knitTexture === "minimal"
             ? cookiePrefs.knitTexture
             : "full",
-        readingMode: cookiePrefs.readingMode === "page" ? "page" : "webtoon",
+        readingMode: "webtoon",
         snowfallEnabled: cookiePrefs.snowfall !== false,
-      };
+      });
     }
     setSettings(initial);
     applyGlobalAppearance(initial);
@@ -726,9 +756,12 @@ export function ReaderSettingsProvider({ children }: { children: React.ReactNode
           return;
         }
         setSettings((prev) => {
-          const merged: ReaderSettings = {
+          const needsRemoteCleanup =
+            remote.readingMode === "page" || remote.oneScrollMigratedV1 !== true;
+          const merged = normalizeOneScrollSettings({
             ...prev,
             ...remote,
+            oneScrollMigratedV1: remote.oneScrollMigratedV1 === true,
             ...(remoteTheme ? { colorTheme: remoteTheme } : {}),
             deviceWidths: {
               ...prev.deviceWidths,
@@ -738,9 +771,12 @@ export function ReaderSettingsProvider({ children }: { children: React.ReactNode
               ...prev.controlBarItems,
               ...(remote.controlBarItems || {}),
             },
-          };
+          });
           localStorage.setItem("readerSettings", JSON.stringify(merged));
           applyGlobalAppearance(merged);
+          if (needsRemoteCleanup) {
+            scheduleProfileSync(merged);
+          }
           return merged;
         });
       } catch {
@@ -780,7 +816,7 @@ export function ReaderSettingsProvider({ children }: { children: React.ReactNode
 
   const updateSettings = (newSettings: Partial<ReaderSettings>) => {
     setSettings((prev) => {
-      const updated = { ...prev, ...newSettings };
+      const updated = normalizeOneScrollSettings({ ...prev, ...newSettings });
       if (mounted) {
         localStorage.setItem("readerSettings", JSON.stringify(updated));
         applyGlobalAppearance(updated);

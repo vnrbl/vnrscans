@@ -633,46 +633,71 @@ function SettingsConsoleInner() {
             {/* TAB 3: READING & LAYOUT */}
             {activeTab === "reader" && (
               <div className="editorial-card rounded-2xl border border-white/10 bg-[var(--surface-1)]/95 p-6 space-y-6">
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid gap-4 sm:grid-cols-3">
                   <div className="space-y-2">
-                    <Label className="text-xs font-bold text-white">Reading Direction</Label>
-                    <div className="grid grid-cols-3 gap-1.5">
+                    <Label className="text-xs font-bold text-white">Continuous Scroll</Label>
+                    <div className="grid grid-cols-2 gap-1.5">
                       {[
-                        { id: "vertical" as const, label: "Vertical" },
-                        { id: "rtl" as const, label: "RTL" },
-                        { id: "ltr" as const, label: "LTR" },
-                      ].map((d) => (
+                        { val: true, label: "Continuous" },
+                        { val: false, label: "Single Ch." },
+                      ].map((opt) => (
                         <button
-                          key={d.id}
+                          key={opt.label}
                           type="button"
-                          onClick={() => updateSettings({ readingDirection: d.id })}
+                          onClick={() => updateSettings({ continuousScroll: opt.val })}
                           className={`rounded-lg border py-2 text-xs font-semibold cursor-pointer ${
-                            settings.readingDirection === d.id
+                            settings.continuousScroll === opt.val
                               ? "border-purple-500 bg-purple-500/20 text-white"
                               : "border-white/10 bg-black/40 text-neutral-400"
                           }`}
                         >
-                          {d.label}
+                          {opt.label}
                         </button>
                       ))}
                     </div>
                   </div>
 
                   <div className="space-y-2">
-                    <Label className="text-xs font-bold text-white">Page Layout</Label>
+                    <Label className="text-xs font-bold text-white">Chapter Seam</Label>
                     <div className="grid grid-cols-2 gap-1.5">
-                      {(["single", "spread"] as const).map((ly) => (
+                      {[
+                        { val: true, label: "Show Seam" },
+                        { val: false, label: "Seamless" },
+                      ].map((opt) => (
                         <button
-                          key={ly}
+                          key={opt.label}
                           type="button"
-                          onClick={() => updateSettings({ pageLayout: ly })}
-                          className={`rounded-lg border py-2 text-xs font-semibold capitalize cursor-pointer ${
-                            settings.pageLayout === ly
+                          onClick={() => updateSettings({ chapterTransition: opt.val })}
+                          className={`rounded-lg border py-2 text-xs font-semibold cursor-pointer ${
+                            settings.chapterTransition === opt.val
                               ? "border-purple-500 bg-purple-500/20 text-white"
                               : "border-white/10 bg-black/40 text-neutral-400"
                           }`}
                         >
-                          {ly}
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label className="text-xs font-bold text-white">Panel Tap Action</Label>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {[
+                        { id: "settings" as const, label: "1-Tap Settings" },
+                        { id: "scroll" as const, label: "Tap to Scroll" },
+                      ].map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => updateSettings({ clickBehavior: opt.id })}
+                          className={`rounded-lg border py-2 text-xs font-semibold cursor-pointer ${
+                            settings.clickBehavior === opt.id
+                              ? "border-purple-500 bg-purple-500/20 text-white"
+                              : "border-white/10 bg-black/40 text-neutral-400"
+                          }`}
+                        >
+                          {opt.label}
                         </button>
                       ))}
                     </div>
