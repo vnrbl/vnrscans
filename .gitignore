@@ -7,29 +7,28 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
+# Dependencies & Build Outputs
 node_modules
 dist
 dist-ssr
 .output
-.vinxi
-.tanstack/**
-.nitro
+.next/
+.open-next/
 .vercel/
+.wrangler/
+*.tsbuildinfo
+
+# Environment Variables
+.env*
+!.env.example
 *.local
-
-# Environment variables
-.env
-.env.local
-.env.*.local
-
-# MCP server config (contains secrets)
+.dev.vars
 .mcp.json
 
-# Wrangler / Cloudflare
-.wrangler/
-.dev.vars
+# Supabase Local Temp
+supabase/.temp/
 
-# Editor directories and files
+# Editor & OS Files
 .vscode/*
 !.vscode/extensions.json
 .idea
@@ -39,21 +38,11 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
-.vercel
-.next/
-.open-next/
-.astro/
-*.tsbuildinfo
 
-# Scratch / Agent files
+# Local Scratch
+.cloud-attachments/
+.perf/
+.kiro/
 system.tmp
 tiny.dat
 nul
-my-agent/
-
-.env*
-
-.vercel
-
-.vercel
-.env*
