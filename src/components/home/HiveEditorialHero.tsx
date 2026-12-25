@@ -129,13 +129,21 @@ export function HiveEditorialHero({
   const activeSlide = safeSlides[activeIdx] || safeSlides[0];
   const fullTagline = activeSlide?.accentTagline || "";
 
-  // Character-by-character typewriter motion for the active slide's accent tagline
+  // Character-by-character typewriter motion for slide transitions, while rendering
+  // complete text immediately on initial SSR/first paint so mobile/LCP never clips mid-word.
   const [typedTagline, setTypedTagline] = useState(fullTagline);
   const [isTyping, setIsTyping] = useState(false);
+  const hasVisitedFirstSlideRef = useRef(false);
 
   useEffect(() => {
     if (!fullTagline) {
       setTypedTagline("");
+      setIsTyping(false);
+      return;
+    }
+    if (!hasVisitedFirstSlideRef.current) {
+      hasVisitedFirstSlideRef.current = true;
+      setTypedTagline(fullTagline);
       setIsTyping(false);
       return;
     }
@@ -159,13 +167,13 @@ export function HiveEditorialHero({
         charIdx += 1;
         setTypedTagline(fullTagline.slice(0, charIdx));
         if (charIdx < fullTagline.length) {
-          stepTimer = window.setTimeout(tick, 34);
+          stepTimer = window.setTimeout(tick, 24);
         } else {
           setIsTyping(false);
         }
       };
       tick();
-    }, 90);
+    }, 60);
 
     return () => {
       window.clearTimeout(startTimer);
@@ -173,33 +181,51 @@ export function HiveEditorialHero({
     };
   }, [fullTagline, activeIdx, settings.reducedMotion]);
 
-  // 3-stage resilient image fallback: direct URL -> /api/proxy/image -> self-hosted coverUrl
-  // Prevents hotlink-blocked wallpaper hosts (e.g. 403) from leaving hero or deck cards blank.
+  // 3-stage resilient image fallback: proxy untrusted external origins upfront to avoid
+  // Cross-Origin-Resource-Policy (ERR_BLOCKED_BY_RESPONSE.NotSameOrigin) console errors.
   const [bannerFallbackStage, setBannerFallbackStage] = useState<Record<string, number>>({});
   const [deckCoverFailed, setDeckCoverFailed] = useState<Record<string, number>>({});
+
+  const toSafeImageUrl = useCallback((rawUrl: string): string => {
+    if (!rawUrl || !/^https?:\/\//i.test(rawUrl) || rawUrl.startsWith("/api/proxy/image")) {
+      return rawUrl;
+    }
+    try {
+      const host = new URL(rawUrl).hostname.toLowerCase();
+      if (
+        host === "vnrscans.com" ||
+        host.endsWith(".vnrscans.com") ||
+        host.endsWith(".supabase.co")
+      ) {
+        return rawUrl;
+      }
+    } catch {
+      // fall through to proxy
+    }
+    return `/api/proxy/image?url=${encodeURIComponent(rawUrl)}`;
+  }, []);
 
   const resolveHeroSrc = useCallback(
     (slide: HiveHeroSlide): string => {
       const stage = bannerFallbackStage[slide.id] ?? 0;
-      const primary = slide.bannerUrl || slide.coverUrl || "/brand/mommyscans-hero.jpg?v=manhwa2k";
+      const rawBanner = slide.bannerUrl || "";
+      const isBlockedWallpaperHost = /4kwallpapers\.com/i.test(rawBanner);
+      const primary =
+        (!isBlockedWallpaperHost && rawBanner) ||
+        slide.coverUrl ||
+        "/brand/mommyscans-hero.jpg?v=manhwa2k";
       const cover = slide.coverUrl || "/brand/mommyscans-hero.jpg?v=manhwa2k";
-      if (stage === 0) return primary;
-      if (stage === 1) {
-        if (/^https?:\/\//i.test(primary) && !primary.startsWith("/api/proxy/image")) {
-          return `/api/proxy/image?url=${encodeURIComponent(primary)}`;
-        }
-        return cover;
-      }
-      if (stage === 2) return cover;
+      if (stage === 0) return toSafeImageUrl(primary);
+      if (stage === 1) return toSafeImageUrl(cover);
       return "/brand/mommyscans-hero.jpg?v=manhwa2k";
     },
-    [bannerFallbackStage]
+    [bannerFallbackStage, toSafeImageUrl]
   );
 
   const handleHeroImgError = useCallback((slideId: string) => {
     setBannerFallbackStage((prev) => {
       const cur = prev[slideId] ?? 0;
-      if (cur >= 3) return prev;
+      if (cur >= 2) return prev;
       return { ...prev, [slideId]: cur + 1 };
     });
   }, []);
@@ -208,19 +234,16 @@ export function HiveEditorialHero({
     (slide: HiveHeroSlide): string => {
       const stage = deckCoverFailed[slide.id] ?? 0;
       const raw = slide.coverUrl || slide.bannerUrl || "/brand/mommyscans-hero.jpg?v=manhwa2k";
-      if (stage === 0) return raw;
-      if (stage === 1 && /^https?:\/\//i.test(raw)) {
-        return `/api/proxy/image?url=${encodeURIComponent(raw)}`;
-      }
+      if (stage === 0) return toSafeImageUrl(raw);
       return "/brand/mommyscans-hero.jpg?v=manhwa2k";
     },
-    [deckCoverFailed]
+    [deckCoverFailed, toSafeImageUrl]
   );
 
   const handleDeckCoverError = useCallback((slideId: string) => {
     setDeckCoverFailed((prev) => {
       const cur = prev[slideId] ?? 0;
-      if (cur >= 2) return prev;
+      if (cur >= 1) return prev;
       return { ...prev, [slideId]: cur + 1 };
     });
   }, []);
@@ -281,183 +304,13 @@ export function HiveEditorialHero({
       onFocusCapture={() => setPaused(true)}
       onBlurCapture={() => setPaused(false)}
     >
-      {/* ─── MOBILE HERO (Exact HiveToons Mobile Layout) ─── */}
-      <div className={`${isLight ? "" : "theme-preserve-white "}lg:hidden w-full`}>
-        <div
-          className={
-            isKnit
-              ? "mx-3 mt-3 mb-2 rounded-2xl knit-surface px-4 py-4 space-y-3"
-              : "px-4 sm:px-6 pt-5 pb-3 space-y-3"
-          }
-        >
-          <h1
-            style={DISPLAY_FONT}
-            className={`hero-display-headline type-hero uppercase ${
-              isLight ? "text-foreground" : "text-white"
-            }`}
-          >
-            <span className="block">{activeSlide.headlineTop}</span>
-            <span className="block">{activeSlide.headlineBottom}</span>
-          </h1>
-
-          <div
-            aria-label={fullTagline}
-            className="hero-typing-tagline type-subheading font-semibold uppercase tracking-[0.04em] min-h-[1.35em] flex items-center"
-            style={{ ...DISPLAY_FONT, color: secondaryAccent }}
-          >
-            <span aria-hidden="true">{typedTagline}</span>
-            <span
-              aria-hidden="true"
-              className={`hero-typing-caret ml-1 inline-block h-[0.92em] w-[2px] rounded-full ${
-                isTyping ? "opacity-100" : "hero-typing-caret-blink"
-              }`}
-              style={{ backgroundColor: "currentColor" }}
-            />
-          </div>
-
-          <div className="flex items-center gap-2.5 pt-1.5">
-            <Link
-              href={readHref}
-              className="inline-flex h-[44px] items-center gap-2 rounded-lg px-5 type-control font-semibold tabular-nums text-primary-foreground transition-opacity hover:opacity-90 active:scale-[0.98]"
-              style={{ backgroundColor: primaryAccent }}
-            >
-              <span>{readLabel}</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-            <Link
-              href={`/title/${activeSlide.slug}`}
-              className={`inline-flex h-[44px] items-center rounded-full border px-5 type-control font-semibold transition-colors ${
-                isLight
-                  ? "border-black/15 bg-transparent hover:bg-black/[0.06] text-foreground"
-                  : "border-white/15 bg-transparent hover:bg-white/[0.06] text-white"
-              }`}
-            >
-              Explore Series
-            </Link>
-          </div>
-        </div>
-
-        {/* Full-bleed edge-to-edge artwork dissolved top & bottom (fits portrait covers without over-zoom) */}
-        <div className="relative w-full h-[380px] sm:h-[440px] overflow-hidden">
-          <div
-            className="absolute inset-0 pointer-events-none select-none overflow-hidden"
-            style={{
-              WebkitMaskImage:
-                "linear-gradient(to bottom, transparent 0%, black 15%, black 78%, transparent 100%)",
-              maskImage:
-                "linear-gradient(to bottom, transparent 0%, black 15%, black 78%, transparent 100%)",
-            }}
-          >
-            {safeSlides.map((s, idx) => {
-              const src = resolveHeroSrc(s);
-              const isActiveSlide = idx === activeIdx;
-              const isWide = Boolean(landscapeMap[s.id]);
-              const renderImg = shouldRenderSlideImg(idx);
-              return (
-                <div
-                  key={s.id}
-                  aria-hidden={!isActiveSlide}
-                  className={`absolute inset-0 flex items-center justify-center transition-opacity duration-700 ease-out ${
-                    isActiveSlide ? "opacity-100" : "opacity-0 pointer-events-none"
-                  }`}
-                >
-                  {renderImg && (
-                    <>
-                      {!isWide && (
-                        <img
-                          src={src}
-                          alt=""
-                          aria-hidden="true"
-                          width={600}
-                          height={900}
-                          sizes="100vw"
-                          referrerPolicy="no-referrer"
-                          loading={idx === 0 ? "eager" : "lazy"}
-                          decoding="async"
-                          fetchPriority="low"
-                          className="absolute inset-0 h-full w-full object-cover object-center opacity-30 blur-xl scale-105"
-                        />
-                      )}
-                      <img
-                        src={src}
-                        alt={isActiveSlide ? s.title : ""}
-                        width={isWide ? 1920 : 600}
-                        height={isWide ? 1080 : 900}
-                        sizes="100vw"
-                        referrerPolicy="no-referrer"
-                        onLoad={(e) => handleHeroImgLoad(s.id, e)}
-                        onError={() => handleHeroImgError(s.id)}
-                        loading={idx === 0 ? "eager" : "lazy"}
-                        decoding="async"
-                        fetchPriority={idx === 0 ? "high" : "low"}
-                        className={
-                          isWide
-                            ? "relative h-full w-full object-cover object-center"
-                            : "relative h-full w-auto max-w-full mx-auto object-contain object-center"
-                        }
-                      />
-                    </>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Lower-left frosted FEATURED SERIES card (no thumbnail) */}
-          <Link
-            href={`/title/${activeSlide.slug}`}
-            className="absolute left-4 sm:left-6 bottom-4 z-10 w-[min(228px,64%)] rounded-2xl border-0 p-4 backdrop-blur-xl transition-transform duration-300 active:scale-[0.98]"
-            style={{
-              background: featuredGlassBg,
-              boxShadow: isLight
-                ? "0 14px 30px rgba(15,23,42,0.14)"
-                : "0 18px 38px rgba(0,0,0,0.42)",
-            }}
-          >
-            <div
-              className={`type-meta font-mono font-semibold uppercase tracking-[0.08em] ${
-                isLight ? "text-foreground/70" : "text-white/75"
-              }`}
-            >
-              Featured Series
-            </div>
-            <div
-              className={`mt-1.5 type-subheading font-bold line-clamp-3 ${
-                isLight ? "text-foreground" : "text-white"
-              }`}
-            >
-              {activeSlide.title}
-            </div>
-            <div className="mt-2.5 flex flex-wrap gap-1.5">
-              {activeSlide.genres.slice(0, 3).map((g) => (
-                <span
-                  key={g}
-                  className={`rounded-md px-2 py-0.5 type-meta font-medium ${
-                    isLight ? "bg-black/[0.08] text-foreground" : "bg-white/12 text-white/90"
-                  }`}
-                >
-                  {g}
-                </span>
-              ))}
-            </div>
-            <div
-              className={`mt-3 type-meta font-medium tabular-nums ${
-                isLight ? "text-foreground/75" : "text-white/80"
-              }`}
-            >
-              {activeSlide.chapterCount} chapters
-            </div>
-          </Link>
-        </div>
-      </div>
-
-      {/* ─── DESKTOP HERO (Exact HiveToons Desktop Layout — Full-bleed blended canvas) ─── */}
+      {/* ─── UNIFIED RESPONSIVE HERO (Single semantic <h1> across mobile & desktop) ─── */}
       <div
-        className={`${isLight ? "" : "theme-preserve-white "}relative hidden lg:flex w-full min-h-[540px] xl:min-h-[600px] items-center overflow-hidden ${
-          isKnit ? "bg-[var(--knit-surface-solid)] border-b border-[var(--knit-edge)]" : "bg-transparent"
+        className={`${isLight ? "" : "theme-preserve-white "}relative flex w-full flex-col lg:min-h-[540px] xl:min-h-[600px] lg:flex-row lg:items-center overflow-hidden ${
+          isKnit ? "lg:bg-[var(--knit-surface-solid)] lg:border-b lg:border-[var(--knit-edge)]" : "bg-transparent"
         }`}
       >
-        {/* Cozy Winter Knit Cabin / Lodge / Chalet / Fjord / Cashmere Nook Scene Layer */}
+        {/* Cozy Winter Knit Cabin / Lodge / Chalet / Fjord / Cashmere Nook Scene Layer (Desktop) */}
         {isKnit && knitHeroScene && (
           <img
             src={knitHeroScene.desktop.posterWebp}
@@ -466,12 +319,13 @@ export function HiveEditorialHero({
             width={1280}
             height={640}
             decoding="async"
-            className="pointer-events-none select-none absolute inset-0 h-full w-full object-cover object-right opacity-55"
+            className="hidden lg:block pointer-events-none select-none absolute inset-0 h-full w-full object-cover object-right opacity-55"
           />
         )}
-        {/* Showcase artwork anchored right so portrait covers & wide banners fit cleanly without over-zoom */}
+
+        {/* Desktop Showcase Artwork anchored right */}
         <div
-          className="absolute inset-y-0 left-[34%] right-0 xl:left-[38%] pointer-events-none select-none overflow-hidden"
+          className="hidden lg:block absolute inset-y-0 left-[34%] right-0 xl:left-[38%] pointer-events-none select-none overflow-hidden"
           style={{
             WebkitMaskImage:
               "linear-gradient(to bottom, transparent 0%, black 12%, black 82%, transparent 100%)",
@@ -544,20 +398,25 @@ export function HiveEditorialHero({
           </div>
         </div>
 
-        {/* Left readability fade strictly synced to active page canvas */}
+        {/* Desktop Left readability fade strictly synced to active page canvas */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0"
+          className="hidden lg:block pointer-events-none absolute inset-0"
           style={{
             background:
               "linear-gradient(90deg, var(--bg-canvas) 0%, var(--bg-canvas) 28%, color-mix(in srgb, var(--bg-canvas) 70%, transparent) 44%, transparent 64%)",
           }}
         />
 
-        {/* Inner aligned content wrapper */}
-        <div className="relative z-10 w-full max-w-[1680px] mx-auto px-6 lg:px-10 py-14 flex items-end justify-between gap-10">
-          {/* Clean Left Copy Column (Theme-adaptive editorial display hierarchy) */}
-          <div className="w-full max-w-[58%] space-y-4 self-center">
+        {/* Shared Copy + Desktop Featured Card Row */}
+        <div className="relative z-10 w-full max-w-[1680px] mx-auto lg:px-10 lg:py-14 flex flex-col lg:flex-row lg:items-end lg:justify-between lg:gap-10">
+          <div
+            className={`${
+              isKnit
+                ? "mx-3 mt-3 mb-2 rounded-2xl knit-surface px-4 py-4 space-y-3 lg:mx-0 lg:my-0 lg:rounded-none lg:p-0 lg:[background:none!important] lg:[border:none!important] lg:[box-shadow:none!important]"
+                : "px-4 sm:px-6 pt-5 pb-3 space-y-3 lg:p-0"
+            } lg:w-full lg:max-w-[58%] lg:space-y-4 lg:self-center`}
+          >
             <h1
               style={DISPLAY_FONT}
               className={`hero-display-headline type-hero uppercase ${
@@ -570,13 +429,13 @@ export function HiveEditorialHero({
 
             <div
               aria-label={fullTagline}
-              className="hero-typing-tagline type-subheading font-semibold uppercase tracking-[0.04em] min-h-[1.35em] flex items-center"
+              className="hero-typing-tagline type-subheading font-semibold uppercase tracking-[0.04em] min-h-[1.35em] flex flex-wrap items-center"
               style={{ ...DISPLAY_FONT, color: secondaryAccent }}
             >
               <span aria-hidden="true">{typedTagline}</span>
               <span
                 aria-hidden="true"
-                className={`hero-typing-caret ml-1 inline-block h-[0.92em] w-[2.5px] rounded-full ${
+                className={`hero-typing-caret ml-1 inline-block h-[0.92em] w-[2px] lg:w-[2.5px] rounded-full ${
                   isTyping ? "opacity-100" : "hero-typing-caret-blink"
                 }`}
                 style={{ backgroundColor: "currentColor" }}
@@ -584,7 +443,7 @@ export function HiveEditorialHero({
             </div>
 
             {activeSlide.genres.length > 0 && (
-              <div className="flex flex-wrap items-center gap-2 pt-0.5">
+              <div className="hidden lg:flex flex-wrap items-center gap-2 pt-0.5">
                 {activeSlide.genres.slice(0, 4).map((g) => (
                   <span
                     key={g}
@@ -609,32 +468,33 @@ export function HiveEditorialHero({
               </div>
             )}
 
-            <div className="flex items-center gap-3 pt-2">
+            <div className="flex flex-wrap items-center gap-2.5 lg:gap-3 pt-1.5 lg:pt-2">
               <Link
                 href={readHref}
-                className="inline-flex h-[46px] items-center gap-2.5 rounded-lg px-6 type-control font-semibold tabular-nums text-primary-foreground transition-opacity hover:opacity-90 active:scale-[0.98]"
+                className="inline-flex h-[44px] lg:h-[46px] items-center gap-2 lg:gap-2.5 rounded-lg px-5 lg:px-6 type-control font-semibold tabular-nums text-primary-foreground transition-opacity hover:opacity-90 active:scale-[0.98]"
                 style={{ backgroundColor: primaryAccent }}
               >
                 <span>{readLabel}</span>
-                <ArrowRight className="h-4 w-4" />
+                <ArrowRight className="h-3.5 w-3.5 lg:h-4 lg:w-4" />
               </Link>
               <Link
                 href={`/title/${activeSlide.slug}`}
-                className={`inline-flex h-[46px] items-center rounded-lg border px-6 type-control font-medium transition-colors ${
+                className={`inline-flex h-[44px] lg:h-[46px] items-center rounded-full lg:rounded-lg border px-5 lg:px-6 type-control font-semibold lg:font-medium transition-colors ${
                   isLight
                     ? "border-[var(--border)] bg-[var(--surface-1)] hover:bg-[var(--surface-2)] text-foreground"
                     : "border-white/20 bg-black/25 hover:bg-white/10 text-white"
                 }`}
               >
-                Series Info
+                <span className="lg:hidden">Explore Series</span>
+                <span className="hidden lg:inline">Series Info</span>
               </Link>
             </div>
           </div>
 
-          {/* Right Bottom-Aligned Floating FEATURED SERIES Glass Card (No thumbnail) */}
+          {/* Desktop Right Bottom-Aligned Floating FEATURED SERIES Card */}
           <Link
             href={`/title/${activeSlide.slug}`}
-            className="w-[264px] xl:w-[280px] shrink-0 rounded-2xl border-0 p-5 backdrop-blur-xl transition-transform duration-300 hover:-translate-y-1 group"
+            className="hidden lg:block w-[264px] xl:w-[280px] shrink-0 rounded-2xl border-0 p-5 backdrop-blur-xl transition-transform duration-300 hover:-translate-y-1 group"
             style={{
               background: featuredGlassBg,
               boxShadow: isLight
@@ -680,6 +540,118 @@ export function HiveEditorialHero({
 
             <div
               className={`mt-3.5 type-meta font-medium tabular-nums ${
+                isLight ? "text-foreground/75" : "text-white/80"
+              }`}
+            >
+              {activeSlide.chapterCount} chapters
+            </div>
+          </Link>
+        </div>
+
+        {/* Mobile Full-bleed edge-to-edge artwork + lower-left FEATURED SERIES card */}
+        <div className="lg:hidden relative w-full h-[380px] sm:h-[440px] overflow-hidden">
+          <div
+            className="absolute inset-0 pointer-events-none select-none overflow-hidden"
+            style={{
+              WebkitMaskImage:
+                "linear-gradient(to bottom, transparent 0%, black 15%, black 78%, transparent 100%)",
+              maskImage:
+                "linear-gradient(to bottom, transparent 0%, black 15%, black 78%, transparent 100%)",
+            }}
+          >
+            {safeSlides.map((s, idx) => {
+              const src = resolveHeroSrc(s);
+              const isActiveSlide = idx === activeIdx;
+              const isWide = Boolean(landscapeMap[s.id]);
+              const renderImg = shouldRenderSlideImg(idx);
+              return (
+                <div
+                  key={s.id}
+                  aria-hidden={!isActiveSlide}
+                  className={`absolute inset-0 flex items-center justify-center transition-opacity duration-700 ease-out ${
+                    isActiveSlide ? "opacity-100" : "opacity-0 pointer-events-none"
+                  }`}
+                >
+                  {renderImg && (
+                    <>
+                      {!isWide && (
+                        <img
+                          src={src}
+                          alt=""
+                          aria-hidden="true"
+                          width={600}
+                          height={900}
+                          sizes="100vw"
+                          referrerPolicy="no-referrer"
+                          loading="lazy"
+                          decoding="async"
+                          fetchPriority="low"
+                          className="absolute inset-0 h-full w-full object-cover object-center opacity-30 blur-xl scale-105"
+                        />
+                      )}
+                      <img
+                        src={src}
+                        alt={isActiveSlide ? s.title : ""}
+                        width={isWide ? 1920 : 600}
+                        height={isWide ? 1080 : 900}
+                        sizes="100vw"
+                        referrerPolicy="no-referrer"
+                        onLoad={(e) => handleHeroImgLoad(s.id, e)}
+                        onError={() => handleHeroImgError(s.id)}
+                        loading={idx === 0 ? "eager" : "lazy"}
+                        decoding="async"
+                        fetchPriority={idx === 0 ? "high" : "low"}
+                        className={
+                          isWide
+                            ? "relative h-full w-full object-cover object-center"
+                            : "relative h-full w-auto max-w-full mx-auto object-contain object-center"
+                        }
+                      />
+                    </>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          <Link
+            href={`/title/${activeSlide.slug}`}
+            className="absolute left-4 sm:left-6 bottom-4 z-10 w-[min(228px,64%)] rounded-2xl border-0 p-4 backdrop-blur-xl transition-transform duration-300 active:scale-[0.98]"
+            style={{
+              background: featuredGlassBg,
+              boxShadow: isLight
+                ? "0 14px 30px rgba(15,23,42,0.14)"
+                : "0 18px 38px rgba(0,0,0,0.42)",
+            }}
+          >
+            <div
+              className={`type-meta font-mono font-semibold uppercase tracking-[0.08em] ${
+                isLight ? "text-foreground/70" : "text-white/75"
+              }`}
+            >
+              Featured Series
+            </div>
+            <div
+              className={`mt-1.5 type-subheading font-bold line-clamp-3 ${
+                isLight ? "text-foreground" : "text-white"
+              }`}
+            >
+              {activeSlide.title}
+            </div>
+            <div className="mt-2.5 flex flex-wrap gap-1.5">
+              {activeSlide.genres.slice(0, 3).map((g) => (
+                <span
+                  key={g}
+                  className={`rounded-md px-2 py-0.5 type-meta font-medium ${
+                    isLight ? "bg-black/[0.08] text-foreground" : "bg-white/12 text-white/90"
+                  }`}
+                >
+                  {g}
+                </span>
+              ))}
+            </div>
+            <div
+              className={`mt-3 type-meta font-medium tabular-nums ${
                 isLight ? "text-foreground/75" : "text-white/80"
               }`}
             >
@@ -739,9 +711,8 @@ export function HiveEditorialHero({
                       width={62}
                       height={82}
                       referrerPolicy="no-referrer"
-                      loading={idx < 8 ? "eager" : "lazy"}
+                      loading={idx < 6 ? "eager" : "lazy"}
                       decoding="async"
-                      fetchPriority={idx < 5 ? "high" : "low"}
                       onError={() => handleDeckCoverError(slide.id)}
                       className="w-[62px] h-[82px] shrink-0 object-cover object-top bg-[var(--surface-2)] transition-transform duration-300 group-hover:scale-105"
                     />
@@ -844,9 +815,8 @@ export function HiveEditorialHero({
                     width={98}
                     height={130}
                     referrerPolicy="no-referrer"
-                    loading={idx < 8 ? "eager" : "lazy"}
+                    loading={idx < 5 ? "eager" : "lazy"}
                     decoding="async"
-                    fetchPriority={idx < 5 ? "high" : "low"}
                     onError={() => handleDeckCoverError(slide.id)}
                     className="h-full w-full object-cover object-top bg-[var(--surface-2)]"
                   />

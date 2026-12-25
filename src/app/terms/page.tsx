@@ -36,15 +36,13 @@ const lastUpdated = "June 23, 2026";
 
 export default function TermsPage() {
   return (
-    <div className="min-h-screen bg-background py-16 md:py-24 relative overflow-hidden">
-      <div className="absolute top-[-10%] right-[-10%] h-[400px] w-[400px] rounded-full bg-red-500/5 blur-[80px] pointer-events-none" />
-
+    <div className="min-h-screen bg-background py-12 md:py-16">
       <div className="container mx-auto max-w-4xl px-4 sm:px-6 md:px-8">
         <Link
-          href="/"
+          href="/home"
           className="inline-flex items-center gap-1.5 type-control font-medium text-muted-foreground hover:text-foreground transition-colors mb-8"
         >
-          <ArrowLeft className="h-4 w-4" /> Back to landing
+          <ArrowLeft className="h-4 w-4" /> Back to Reader Home
         </Link>
 
         <div className="mb-12">
@@ -69,9 +67,9 @@ export default function TermsPage() {
         <div className="flex gap-4 p-5 rounded-2xl border border-amber-500/15 bg-amber-500/5 mb-10 max-w-[68ch]">
           <AlertTriangle className="h-5 w-5 text-amber-500 shrink-0 mt-0.5" />
           <div className="space-y-1">
-            <h4 className="type-meta font-bold text-amber-500 tracking-wide">
+            <p className="type-meta font-bold text-amber-500 tracking-wide">
               Please Read Carefully
-            </h4>
+            </p>
             <p className="type-meta text-muted-foreground leading-relaxed">
               If you do not agree with any part of these Terms, you must not use
               the Service. We may revise these Terms at any time, and continued

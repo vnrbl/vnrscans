@@ -3,6 +3,7 @@ import {
   ADMIN_PRODUCTION_HOST,
   isAdminHostname,
   normalizeAdminSubpath,
+  publicReaderHref,
 } from "@/lib/admin-routing";
 
 const PASSTHROUGH_PREFIXES = [
@@ -11,9 +12,45 @@ const PASSTHROUGH_PREFIXES = [
   "/fonts/",
   "/brand/",
   "/trackers/",
+  "/cosmetics/",
+  "/knit/",
+  "/landing-deck/",
+  "/cursors/",
+  "/icons/",
   "/media/",
   "/hero-scenes/",
   "/demo-catalog/",
+];
+
+const PUBLIC_READER_ONLY_EXACT = new Set([
+  "/home",
+  "/browse",
+  "/rankings",
+  "/leaderboard",
+  "/cultivation",
+  "/christmas",
+  "/collections",
+  "/library",
+  "/articles",
+  "/tags",
+  "/search",
+  "/recommendations",
+  "/request-series",
+  "/status",
+  "/about",
+  "/contact",
+  "/privacy",
+  "/terms",
+  "/dmca",
+  "/notifications",
+]);
+
+const PUBLIC_READER_ONLY_PREFIXES = [
+  "/title/",
+  "/articles/",
+  "/tags/",
+  "/user/",
+  "/profile",
 ];
 
 const PASSTHROUGH_EXACT = new Set([
@@ -100,7 +137,21 @@ export function middleware(req: NextRequest) {
 
     // Allow /auth directly on admin.vnrscans.com/auth for host-only staff sign-in
     if (pathname === "/auth" || pathname.startsWith("/auth/")) {
-      return applyAdminSecurityHeaders(NextResponse.next());
+      const requestHeaders = new Headers(req.headers);
+      requestHeaders.set("x-admin-workspace", "1");
+      return applyAdminSecurityHeaders(
+        NextResponse.next({ request: { headers: requestHeaders } })
+      );
+    }
+
+    // Redirect public-reader-only routes on admin.* cleanly to the public reader origin
+    // so accidental reader links or prefetches never 404 on /admin/<reader-path>.
+    if (
+      PUBLIC_READER_ONLY_EXACT.has(pathname) ||
+      PUBLIC_READER_ONLY_PREFIXES.some((prefix) => pathname.startsWith(prefix))
+    ) {
+      const targetHref = publicReaderHref(`${pathname}${search}`, rawHost);
+      return applyAdminSecurityHeaders(NextResponse.redirect(targetHref, 307));
     }
 
     // Canonicalize redundant /admin prefix on the subdomain -> clean root paths
@@ -222,6 +273,6 @@ export function middleware(req: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|brand/|fonts/|trackers/|hero-scenes/).*)",
+    "/((?!_next/static|_next/image|favicon.ico|brand/|fonts/|trackers/|cosmetics/|knit/|landing-deck/|cursors/|icons/|hero-scenes/).*)",
   ],
 };

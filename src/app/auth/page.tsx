@@ -31,7 +31,10 @@ import { BrandLogo } from "@/components/BrandLogo";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
+import "@/styles/admin-studio.css";
 import { isSafeInternalRedirect } from "@/lib/security";
+import { isAdminHostname, publicReaderHref } from "@/lib/admin-routing";
+import { useIsAdminHost } from "@/components/Providers";
 
 type AuthTab = "signin" | "signup";
 
@@ -117,10 +120,25 @@ export default function AuthPage() {
   const [showSignUpPassword, setShowSignUpPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [showForgotPassword, setShowForgotPassword] = useState(false);
+  const ssrIsAdminHost = useIsAdminHost();
   const [upgrading, setUpgrading] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [isAdminWorkspace, setIsAdminWorkspace] = useState<boolean>(ssrIsAdminHost);
+  const [hostForLinks, setHostForLinks] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    setHostForLinks(window.location.hostname);
+    const detected =
+      ssrIsAdminHost ||
+      isAdminHostname(window.location.hostname) ||
+      document.documentElement.getAttribute("data-admin-workspace") === "true" ||
+      new URLSearchParams(window.location.search).get("workspace") === "admin";
+    setIsAdminWorkspace(detected);
+  }, [ssrIsAdminHost]);
 
   const isDemoMode = !isSupabaseConfigured();
+  const defaultAuthDestination = isAdminWorkspace ? "/" : "/home";
 
   // Build 4 counter-drifting rows of cover & high-res portrait tiles
   const wallRows = useMemo(() => {
@@ -151,8 +169,8 @@ export default function AuthPage() {
   };
 
   useEffect(() => {
-    if (user && !isGuest) router.push(getSafeRedirect("/home"));
-  }, [user, isGuest, router]);
+    if (user && !isGuest) router.push(getSafeRedirect(defaultAuthDestination));
+  }, [user, isGuest, router, defaultAuthDestination]);
 
   const onOAuthSignIn = async (provider: "google" | "discord") => {
     if (isDemoMode) {
@@ -165,7 +183,7 @@ export default function AuthPage() {
     const { error } = await supabase.auth.signInWithOAuth({
       provider,
       options: {
-        redirectTo: `${window.location.origin}${getSafeRedirect("/home")}`,
+        redirectTo: `${window.location.origin}${getSafeRedirect(defaultAuthDestination)}`,
       },
     });
     setLoading(false);
@@ -222,7 +240,7 @@ export default function AuthPage() {
         return;
       }
       toast.success("Signed in as Demo Admin");
-      router.push(getSafeRedirect("/admin"));
+      router.push(getSafeRedirect(isAdminWorkspace ? "/" : "/admin"));
       return;
     }
 
@@ -341,6 +359,188 @@ export default function AuthPage() {
     ? "It's free and takes less than a minute."
     : `Sign in to enter ${SITE_NAME}.`;
 
+  if (isAdminWorkspace) {
+    return (
+      <div className="adm-shell min-h-[100svh] w-full bg-[var(--adm-bg-canvas)] text-[var(--adm-text-primary)] flex flex-col items-center justify-center px-4 py-10">
+        <div className="w-full max-w-[420px] space-y-6">
+          <header className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <BrandLogo size="sm" />
+              <div>
+                <h1 className="text-[18px] font-semibold text-[var(--adm-text-primary)] leading-tight">
+                  {SITE_NAME} Studio
+                </h1>
+                <p className="text-[12px] text-[var(--adm-text-muted)] adm-mono">
+                  admin.vnrscans.com · Staff Access
+                </p>
+              </div>
+            </div>
+            <a
+              href={publicReaderHref("/home", hostForLinks)}
+              className="adm-btn adm-btn-secondary adm-btn-sm"
+            >
+              Public Reader
+            </a>
+          </header>
+
+          <div className="rounded-xl border border-[var(--adm-border-default)] bg-[var(--adm-bg-surface)] p-6 shadow-lg space-y-5">
+            <div className="space-y-1">
+              <h2 className="text-[16px] font-semibold text-[var(--adm-text-primary)]">
+                {showForgotPassword ? "Reset staff password" : "Sign in to Content Studio"}
+              </h2>
+              <p className="text-[13px] text-[var(--adm-text-secondary)]">
+                {showForgotPassword
+                  ? "Enter your staff email to receive a password recovery link."
+                  : "Requires verified Administrator, Moderator, or Uploader clearance."}
+              </p>
+            </div>
+
+            {showForgotPassword ? (
+              <form onSubmit={onForgotPassword} className="space-y-4">
+                <div className="space-y-1.5">
+                  <Label htmlFor="studio-forgot-email" className="text-[13px] font-medium text-[var(--adm-text-primary)]">
+                    Staff Email
+                  </Label>
+                  <Input
+                    id="studio-forgot-email"
+                    name="email"
+                    type="email"
+                    autoComplete="username"
+                    required
+                    placeholder="staff@vnrscans.com"
+                    className="h-11 rounded-lg border-[var(--adm-border-default)] bg-[var(--adm-bg-elevated)] text-sm text-[var(--adm-text-primary)]"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="adm-btn adm-btn-primary w-full h-11 justify-center font-semibold cursor-pointer"
+                >
+                  {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                  <span>Send Recovery Link</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowForgotPassword(false)}
+                  className="adm-btn adm-btn-ghost w-full justify-center text-xs cursor-pointer"
+                >
+                  Back to Studio Sign-In
+                </button>
+              </form>
+            ) : (
+              <>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={() => onOAuthSignIn("google")}
+                    className="adm-btn adm-btn-secondary h-10 justify-center gap-2 cursor-pointer"
+                  >
+                    <GoogleGlyph />
+                    <span>Google</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={() => onOAuthSignIn("discord")}
+                    className="adm-btn adm-btn-secondary h-10 justify-center gap-2 cursor-pointer"
+                  >
+                    <DiscordGlyph />
+                    <span>Discord</span>
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <span className="h-px flex-1 bg-[var(--adm-border-subtle)]" />
+                  <span className="text-xs font-mono text-[var(--adm-text-muted)]">
+                    OR EMAIL
+                  </span>
+                  <span className="h-px flex-1 bg-[var(--adm-border-subtle)]" />
+                </div>
+
+                <form onSubmit={onSignIn} className="space-y-4">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="studio-signin-email" className="text-[13px] font-medium text-[var(--adm-text-primary)]">
+                      Staff Email
+                    </Label>
+                    <Input
+                      id="studio-signin-email"
+                      name="email"
+                      type={isDemoMode ? "text" : "email"}
+                      autoComplete="username"
+                      required
+                      placeholder="admin@vnrscans.com"
+                      className="h-11 rounded-lg border-[var(--adm-border-default)] bg-[var(--adm-bg-elevated)] text-sm text-[var(--adm-text-primary)]"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <Label htmlFor="studio-signin-password" className="text-[13px] font-medium text-[var(--adm-text-primary)]">
+                        Password
+                      </Label>
+                      <button
+                        type="button"
+                        onClick={() => setShowForgotPassword(true)}
+                        className="text-xs font-medium text-[var(--adm-accent)] hover:underline cursor-pointer"
+                      >
+                        Forgot password?
+                      </button>
+                    </div>
+                    <div className="relative">
+                      <Input
+                        id="studio-signin-password"
+                        name="password"
+                        type={showPassword ? "text" : "password"}
+                        autoComplete="current-password"
+                        required
+                        minLength={6}
+                        placeholder="Enter password"
+                        className="h-11 rounded-lg border-[var(--adm-border-default)] bg-[var(--adm-bg-elevated)] pr-11 text-sm text-[var(--adm-text-primary)]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        aria-label={showPassword ? "Hide password" : "Show password"}
+                        className="absolute right-1.5 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-md text-[var(--adm-text-muted)] hover:text-[var(--adm-text-primary)] cursor-pointer"
+                      >
+                        {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 pt-0.5">
+                    <Checkbox
+                      id="studio-remember-me"
+                      aria-label="Remember session for 2 weeks"
+                      checked={rememberMe}
+                      onCheckedChange={(v) => setRememberMe(v === true)}
+                    />
+                    <Label
+                      htmlFor="studio-remember-me"
+                      className="cursor-pointer text-xs font-medium text-[var(--adm-text-secondary)] select-none"
+                    >
+                      Remember session for 2 weeks
+                    </Label>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="adm-btn adm-btn-primary w-full h-11 justify-center font-semibold cursor-pointer"
+                  >
+                    {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                    <span>Sign In to Studio</span>
+                  </button>
+                </form>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="relative flex min-h-[100svh] w-full overflow-x-clip bg-background text-foreground">
       {/* ─── Left Showcase Panel (Desktop Split-Screen 55%) ─── */}
@@ -454,30 +654,30 @@ export default function AuthPage() {
           </ul>
         </div>
 
-        {/* Bottom Platform Stats Row */}
+        {/* Bottom Platform Capability Row (Honest non-fabricated copy per BRAND.md) */}
         <div className="relative z-10 hidden [@media(min-height:660px)]:grid grid-cols-3 gap-6 max-w-md pt-4 border-t border-white/10">
           <div>
             <p className="text-2xl xl:text-3xl font-bold text-white tabular-nums">
-              {DEMO_SERIES.length}+
+              24
             </p>
-            <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-neutral-400">
-              Series
+            <p className="mt-0.5 text-xs font-semibold uppercase tracking-[0.06em] text-neutral-400">
+              Reader Themes
             </p>
           </div>
           <div>
             <p className="text-2xl xl:text-3xl font-bold text-white tabular-nums">
-              {totalChapters}+
+              Sync
             </p>
-            <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-neutral-400">
-              Chapters
+            <p className="mt-0.5 text-xs font-semibold uppercase tracking-[0.06em] text-neutral-400">
+              Cross-Device
             </p>
           </div>
           <div>
             <p className="text-2xl xl:text-3xl font-bold text-[var(--accent-highlight)] tabular-nums">
               HD
             </p>
-            <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-neutral-400">
-              Scans
+            <p className="mt-0.5 text-xs font-semibold uppercase tracking-[0.06em] text-neutral-400">
+              Vertical Scans
             </p>
           </div>
         </div>
@@ -782,6 +982,7 @@ export default function AuthPage() {
                     <div className="flex items-center gap-2 pt-0.5">
                       <Checkbox
                         id="remember-me"
+                        aria-label="Remember me for 2 weeks"
                         checked={rememberMe}
                         onCheckedChange={(v) => setRememberMe(v === true)}
                         className="border-white/25 data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground data-[state=checked]:border-primary"

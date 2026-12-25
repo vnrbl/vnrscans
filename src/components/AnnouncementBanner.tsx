@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
+import Link from "next/link";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { X, Crown } from "lucide-react";
+import { X, Crown, Megaphone } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
@@ -162,54 +163,45 @@ export function AnnouncementBanner() {
     );
   }
 
+  const showVipCta =
+    top.target_audience === "vip" ||
+    top.type?.toLowerCase().includes("vip") ||
+    top.title?.toLowerCase().includes("vip");
+
   return (
-    <div className="relative overflow-hidden border-b border-border/50 bg-gradient-to-r from-gray-900 via-purple-900/20 to-gray-900" style={{ minHeight: 64 }}>
-      {/* Background pattern */}
-      <div className="absolute inset-0 bg-[linear-gradient(to_right,#4f4f4f2e_1px,transparent_1px),linear-gradient(to_bottom,#4f4f4f2e_1px,transparent_1px)] bg-[size:14px_24px] opacity-20" />
-      
-      <div className="container relative mx-auto px-6 py-3">
+    <div className="relative border-b border-[var(--border)] bg-[var(--surface-1)] text-foreground">
+      <div className="container mx-auto px-4 sm:px-6 py-3">
         <div className="flex items-center justify-between gap-4">
-          {/* Left: Icon and Content */}
           <div className="flex items-center gap-3 min-w-0 flex-1">
-            {/* Icon */}
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-violet-600/20 ring-1 ring-violet-600/40">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-2)] text-primary">
               {top.icon ? (
-                <span className="text-2xl">{top.icon}</span>
+                <span className="text-lg leading-none">{top.icon}</span>
+              ) : showVipCta ? (
+                <Crown className="h-4 w-4" />
               ) : (
-                <Crown className="h-5 w-5 text-violet-400" />
+                <Megaphone className="h-4 w-4" />
               )}
             </div>
 
-            {/* Title and Description */}
             <div className="min-w-0 flex-1">
-              <h3 className="text-sm font-bold text-white">{top.title}</h3>
-              <p className="mt-0.5 truncate text-xs text-gray-300">{top.content}</p>
+              <p className="text-sm font-semibold text-foreground truncate">{top.title}</p>
+              <p className="mt-0.5 truncate text-xs text-[var(--text-secondary)]">{top.content}</p>
             </div>
           </div>
 
-          {/* Center: Price Badge (if available) */}
-          <div className="hidden shrink-0 items-center gap-2 md:flex">
-            <div className="rounded-lg bg-orange-600/20 px-4 py-1.5 ring-1 ring-orange-500/40">
-              <div className="flex items-baseline gap-1">
-                <span className="text-2xl font-bold text-orange-400">$2.99</span>
-                <span className="text-xs text-orange-300">/month</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Right: Action Button and Close */}
           <div className="flex shrink-0 items-center gap-2">
-            <Button
-              size="sm"
-              className="bg-violet-600 font-semibold text-white hover:bg-violet-700"
-            >
-              Subscribe Now
-            </Button>
+            {showVipCta ? (
+              <Button asChild size="sm" className="bg-primary font-semibold text-primary-foreground hover:opacity-95">
+                <Link href="/vip" onClick={() => dismiss.mutate(top.id)}>
+                  View Membership
+                </Link>
+              </Button>
+            ) : null}
 
             <Button
               variant="ghost"
               size="icon"
-              className="h-8 w-8 shrink-0 text-gray-400 hover:bg-white/10 hover:text-white"
+              className="h-8 w-8 shrink-0 text-[var(--muted-foreground)] hover:bg-[var(--surface-2)] hover:text-foreground"
               onClick={() => dismiss.mutate(top.id)}
               aria-label="Dismiss announcement"
             >

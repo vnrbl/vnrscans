@@ -197,20 +197,21 @@ export default function RecommendationsPage() {
 
   if (!user) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-background p-4 relative overflow-hidden">
-        <div className="absolute top-[20%] right-[10%] h-[300px] w-[300px] rounded-full bg-primary/5 blur-[80px] pointer-events-none" />
-        <Card className="max-w-md p-8 text-center border-border/40 bg-card/45 backdrop-blur-md relative z-10 shadow-xl">
-          <div className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-2xl border border-primary/20 bg-primary/10 text-primary shadow-lg shadow-primary/5">
+      <div className="flex min-h-[75vh] items-center justify-center bg-background p-4">
+        <Card className="max-w-md p-8 text-center border-[var(--border)] bg-[var(--surface-1)] shadow-xl">
+          <div className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] text-primary">
             <Sparkles className="h-6 w-6" />
           </div>
-          <h2 className="mb-2 text-2xl font-extrabold tracking-tight">Sign In for Recommendations</h2>
-          <p className="mb-6 text-sm text-muted-foreground leading-relaxed">
-            Get personalized series suggestions and reading matches based on your story bookmarks and history.
+          <h1 className="mb-2 type-section text-foreground">
+            Personalized Recommendations
+          </h1>
+          <p className="mb-6 type-control text-[var(--text-secondary)]">
+            Sign in to get tailored series matches derived from your reading history and library bookmarks.
           </p>
           <Button
             asChild
             size="lg"
-            className="w-full bg-primary hover:bg-primary/95 text-primary-foreground font-semibold shadow-md"
+            className="w-full bg-primary hover:opacity-95 text-primary-foreground font-semibold"
           >
             <Link to="/auth">Sign In</Link>
           </Button>
@@ -220,10 +221,7 @@ export default function RecommendationsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background relative overflow-hidden">
-      {/* Background glow */}
-      <div className="absolute top-[-10%] right-[-10%] h-[400px] w-[400px] rounded-full bg-primary/5 blur-[80px] pointer-events-none" />
-      <div className="absolute bottom-[-10%] left-[-10%] h-[450px] w-[450px] rounded-full bg-accent/5 blur-[100px] pointer-events-none" />
+    <div className="min-h-screen bg-background">
 
       <div className="container mx-auto px-4 sm:px-6 md:px-8 lg:px-12 xl:px-16 py-8 relative">
         <div className="mb-8">
@@ -344,7 +342,7 @@ function SeriesCard({ series }: { series: any }) {
           {series.title}
         </h3>
         <div className="mt-2 flex items-center gap-2">
-          <Badge variant="outline" className="text-3xs uppercase tracking-wider font-semibold border-border/50">
+          <Badge variant="outline" className="text-xs capitalize tracking-wide font-medium border-[var(--border)]">
             {series.type}
           </Badge>
         </div>

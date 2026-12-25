@@ -559,15 +559,53 @@ export function WinterEventClient() {
 
   if (eventQuery.isLoading) {
     return (
-      <div className="min-h-[70vh] flex items-center justify-center px-4">
-        <ChristmasOrnamentLoader label="Unsealing the Winter Archive…" />
+      <div className="container mx-auto max-w-6xl px-4 sm:px-6 lg:px-10 py-8 sm:py-10 space-y-8">
+        <header
+          className="rounded-2xl p-6 sm:p-8 space-y-3"
+          style={{
+            backgroundColor: isIvory ? "#F2E9D8" : "#0E2820",
+            border: isIvory
+              ? "1px solid rgba(16, 60, 47, 0.10)"
+              : "1px solid rgba(217, 182, 116, 0.09)",
+          }}
+        >
+          <span
+            className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium"
+            style={{
+              backgroundColor: isIvory ? "rgba(16, 60, 47, 0.09)" : "rgba(217, 182, 116, 0.12)",
+              color: isIvory ? "#103C2F" : "#D9B674",
+            }}
+          >
+            <Snowflake className="h-3.5 w-3.5" />
+            <span>Seasonal Library Event</span>
+          </span>
+          <h1 className="type-page-title text-foreground">
+            The Winter Solstice Reading Room
+          </h1>
+          <p className="text-sm text-[var(--text-secondary)] leading-relaxed max-w-2xl">
+            Read chapters across the catalog to complete advent missions, unwrap gift boxes, and illuminate your library Christmas tree.
+          </p>
+        </header>
+        <div className="min-h-[38vh] flex items-center justify-center px-4">
+          <ChristmasOrnamentLoader label="Unsealing the Winter Archive…" />
+        </div>
       </div>
     );
   }
 
   if (eventQuery.isError && !data) return (
-    <div role="alert" className="p-8 text-center">
-      Winter event details are unavailable. <button onClick={() => void eventQuery.refetch()}>Retry</button>
+    <div role="alert" className="container mx-auto max-w-3xl p-8 text-center space-y-3">
+      <h1 className="type-page-title text-foreground">The Winter Solstice Reading Room</h1>
+      <p className="text-sm text-[var(--text-secondary)]">
+        Winter event details are temporarily unavailable.
+      </p>
+      <button
+        type="button"
+        onClick={() => void eventQuery.refetch()}
+        className="inline-flex min-h-[40px] items-center justify-center rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground cursor-pointer"
+      >
+        Retry
+      </button>
     </div>
   );
 

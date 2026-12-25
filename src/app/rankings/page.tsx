@@ -1,15 +1,44 @@
 "use client";
 
-import { useState, useEffect, Suspense } from "react";
-import { useSearchParams } from "next/navigation";
-import { Link } from "@/lib/router-compat";
+import { Suspense, useEffect, useState } from "react";
+import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { Trophy, TrendingUp, Eye, Star, Heart, BookOpen } from "lucide-react";
+import { BookOpen, Eye, Heart, TrendingUp, Trophy } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Card } from "@/components/ui/card";
+import { OptimizedImage } from "@/components/OptimizedImage";
+import { CountryFlag, getTypeLabel } from "@/components/CountryFlag";
 import { PageKineticLoader } from "@/components/ui/kinetic-text-loader";
+
+type RankingTab = "top-rated" | "trending" | "most-viewed" | "most-followed";
+
+const VALID_TABS: RankingTab[] = [
+  "top-rated",
+  "trending",
+  "most-viewed",
+  "most-followed",
+];
+
+type RankedSeries = {
+  id: string;
+  slug: string;
+  title: string;
+  cover_url: string | null;
+  type: string;
+  status: string | null;
+  rating_average: number | null;
+  view_count: number | null;
+  chapter_count?: number | null;
+  follower_count?: number | null;
+  recentChapters?: number;
+};
+
+function formatScore10(raw: number | null | undefined): string | null {
+  const num = Number(raw ?? 0);
+  if (!Number.isFinite(num) || num <= 0) return null;
+  const scaled = num <= 5 ? num * 2 : num;
+  return scaled.toFixed(1);
+}
 
 export default function RankingsPage() {
   return (
@@ -20,164 +49,223 @@ export default function RankingsPage() {
 }
 
 function RankingsContent() {
+  const router = useRouter();
+  const pathname = usePathname();
   const searchParams = useSearchParams();
-  const tabParam = searchParams.get("tab");
-  const validTabs = ["top-rated", "trending", "most-viewed", "most-followed"];
-  const [activeTab, setActiveTab] = useState(
-    tabParam && validTabs.includes(tabParam) ? tabParam : "top-rated"
-  );
+  const rawTab = searchParams.get("tab") as RankingTab | null;
+  const initialTab: RankingTab =
+    rawTab && VALID_TABS.includes(rawTab) ? rawTab : "top-rated";
+  const [activeTab, setActiveTab] = useState<RankingTab>(initialTab);
 
   useEffect(() => {
-    if (tabParam && validTabs.includes(tabParam)) {
-      setActiveTab(tabParam);
+    if (rawTab && VALID_TABS.includes(rawTab) && rawTab !== activeTab) {
+      setActiveTab(rawTab);
     }
-  }, [tabParam]);
+  }, [rawTab, activeTab]);
+
+  const handleTabSelect = (nextTab: RankingTab) => {
+    setActiveTab(nextTab);
+    const sp = new URLSearchParams(searchParams.toString());
+    if (nextTab === "top-rated") sp.delete("tab");
+    else sp.set("tab", nextTab);
+    const qs = sp.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  };
 
   const topRated = useQuery({
     queryKey: ["rankings", "top-rated"],
-    queryFn: async () => {
+    queryFn: async (): Promise<RankedSeries[]> => {
       const { data, error } = await supabase
         .from("series")
-        .select("id,slug,title,cover_url,type,rating_average,view_count,status")
-        .not("rating_average", "is", null)
-        .order("rating_average", { ascending: false })
+        .select(
+          "id,slug,title,cover_url,type,rating_average,view_count,status,chapter_count"
+        )
+        .eq("is_hidden", false)
+        .order("rating_average", { ascending: false, nullsFirst: false })
         .order("view_count", { ascending: false })
         .limit(50);
       if (error) throw error;
-      return data ?? [];
+      const rows = (data ?? []) as RankedSeries[];
+      // Place rated titles ahead of unrated titles deterministically
+      return rows.sort((a, b) => {
+        const aRated = Number(a.rating_average ?? 0) > 0 ? 1 : 0;
+        const bRated = Number(b.rating_average ?? 0) > 0 ? 1 : 0;
+        if (bRated !== aRated) return bRated - aRated;
+        const aScore = Number(a.rating_average ?? 0);
+        const bScore = Number(b.rating_average ?? 0);
+        if (bScore !== aScore) return bScore - aScore;
+        return Number(b.view_count ?? 0) - Number(a.view_count ?? 0);
+      });
     },
     enabled: activeTab === "top-rated",
-    staleTime: 1000 * 60 * 15,
+    staleTime: 1000 * 60 * 10,
   });
 
   const mostViewed = useQuery({
     queryKey: ["rankings", "most-viewed"],
-    queryFn: async () => {
+    queryFn: async (): Promise<RankedSeries[]> => {
       const { data, error } = await supabase
         .from("series")
-        .select("id,slug,title,cover_url,type,rating_average,view_count,status")
+        .select(
+          "id,slug,title,cover_url,type,rating_average,view_count,status,chapter_count"
+        )
+        .eq("is_hidden", false)
         .order("view_count", { ascending: false })
         .limit(50);
       if (error) throw error;
-      return data ?? [];
+      return (data ?? []) as RankedSeries[];
     },
     enabled: activeTab === "most-viewed",
-    staleTime: 1000 * 60 * 15,
+    staleTime: 1000 * 60 * 10,
   });
 
   const mostFollowed = useQuery({
     queryKey: ["rankings", "most-followed"],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .rpc("get_most_followed_series", { limit_count: 50 });
-      if (error) {
-        // Fallback if function doesn't exist
-        const { data: fallback, error: fallbackError } = await supabase
-          .from("series")
-          .select("id,slug,title,cover_url,type,rating_average,view_count,status")
-          .order("view_count", { ascending: false })
-          .limit(50);
-        if (fallbackError) throw fallbackError;
-        return fallback ?? [];
+    queryFn: async (): Promise<RankedSeries[]> => {
+      const { data, error } = await supabase.rpc("get_most_followed_series", {
+        limit_count: 50,
+      });
+      if (!error && Array.isArray(data) && data.length > 0) {
+        return (data as any[])
+          .filter((row) => row && row.is_hidden !== true)
+          .map((row) => ({
+            id: row.id,
+            slug: row.slug,
+            title: row.title,
+            cover_url: row.cover_url ?? null,
+            type: row.type ?? "manhwa",
+            status: row.status ?? "ongoing",
+            rating_average: row.rating_average ?? null,
+            view_count: row.view_count ?? 0,
+            chapter_count: row.chapter_count ?? null,
+            follower_count: Number(row.follower_count ?? 0),
+          }));
       }
-      return data ?? [];
+      const { data: fallback, error: fallbackError } = await supabase
+        .from("series")
+        .select(
+          "id,slug,title,cover_url,type,rating_average,view_count,status,chapter_count"
+        )
+        .eq("is_hidden", false)
+        .order("view_count", { ascending: false })
+        .limit(50);
+      if (fallbackError) throw fallbackError;
+      return (fallback ?? []) as RankedSeries[];
     },
     enabled: activeTab === "most-followed",
-    staleTime: 1000 * 60 * 15,
+    staleTime: 1000 * 60 * 10,
   });
 
   const trending = useQuery({
     queryKey: ["rankings", "trending"],
-    queryFn: async () => {
+    queryFn: async (): Promise<RankedSeries[]> => {
       const sevenDaysAgo = new Date();
       sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
-      
+
       const { data, error } = await supabase
         .from("chapters")
-        .select("series_id, series:series(id,slug,title,cover_url,type,rating_average,view_count,status)")
+        .select(
+          "series_id, series:series_id(id,slug,title,cover_url,type,rating_average,view_count,status,chapter_count,is_hidden)"
+        )
+        .eq("status", "published")
         .gte("created_at", sevenDaysAgo.toISOString())
         .order("created_at", { ascending: false });
-      
+
       if (error) throw error;
-      
-      // Count chapters per series and aggregate
-      const seriesMap = new Map();
+
+      const seriesMap = new Map<string, RankedSeries>();
       (data ?? []).forEach((chapter: any) => {
-        const series = chapter.series;
-        if (!series) return;
-        
-        if (seriesMap.has(series.id)) {
-          seriesMap.get(series.id).recentChapters++;
+        const s = chapter.series;
+        if (!s || s.is_hidden === true) return;
+        const existing = seriesMap.get(s.id);
+        if (existing) {
+          existing.recentChapters = (existing.recentChapters ?? 0) + 1;
         } else {
-          seriesMap.set(series.id, { ...series, recentChapters: 1 });
+          seriesMap.set(s.id, { ...s, recentChapters: 1 });
         }
       });
-      
+
       return Array.from(seriesMap.values())
-        .sort((a, b) => b.recentChapters - a.recentChapters)
+        .sort(
+          (a, b) =>
+            (b.recentChapters ?? 0) - (a.recentChapters ?? 0) ||
+            Number(b.view_count ?? 0) - Number(a.view_count ?? 0)
+        )
         .slice(0, 50);
     },
     enabled: activeTab === "trending",
     staleTime: 1000 * 60 * 5,
   });
 
-  return (
-    <div className="min-h-screen bg-background relative overflow-hidden">
-      {/* Background glow */}
-      <div className="absolute top-[-10%] right-[-10%] h-[400px] w-[400px] rounded-full bg-primary/5 blur-[80px] pointer-events-none" />
-      <div className="absolute bottom-[-10%] left-[-10%] h-[450px] w-[450px] rounded-full bg-accent/5 blur-[100px] pointer-events-none" />
+  const tabs: Array<{
+    id: RankingTab;
+    label: string;
+    icon: typeof Trophy;
+  }> = [
+    { id: "top-rated", label: "Top Rated", icon: Trophy },
+    { id: "trending", label: "Trending (7d)", icon: TrendingUp },
+    { id: "most-viewed", label: "Most Viewed", icon: Eye },
+    { id: "most-followed", label: "Most Followed", icon: Heart },
+  ];
 
-      <div className="container mx-auto px-4 sm:px-6 md:px-8 lg:px-12 xl:px-16 py-8 relative">
-        <div className="mb-8">
-          <div className="flex items-center gap-3">
-            <div className="grid h-12 w-12 place-items-center rounded-xl border border-primary/20 bg-primary/10 text-primary shadow-lg shadow-primary/5">
-              <Trophy className="h-6 w-6" />
-            </div>
-            <div>
-              <h1 className="type-page-title">Manga, Manhwa &amp; Manhua Rankings</h1>
-              <p className="mt-1.5 type-body text-muted-foreground max-w-2xl">
-                Top rated manga, trending manhwa series, and the most popular manhwa on MommyScans — updated continuously.
-              </p>
-            </div>
-          </div>
+  const activeQuery =
+    activeTab === "top-rated"
+      ? topRated
+      : activeTab === "trending"
+        ? trending
+        : activeTab === "most-viewed"
+          ? mostViewed
+          : mostFollowed;
+
+  return (
+    <div className="min-h-screen bg-background">
+      <div className="container mx-auto max-w-5xl px-4 sm:px-6 lg:px-10 py-8 space-y-6">
+        <header className="space-y-2 border-b border-[var(--border)] pb-5">
+          <p className="type-meta font-mono uppercase tracking-[0.08em] text-[var(--accent-text)]">
+            Catalog Standings
+          </p>
+          <h1 className="type-page-title text-foreground">
+            Series Rankings
+          </h1>
+          <p className="type-body text-[var(--text-secondary)] max-w-2xl">
+            Live archive standings ranked by community score out of 10, 7-day release velocity, verified views, and library follows.
+          </p>
+        </header>
+
+        {/* Accessible Single-Row / 2x2 Mobile Tab Bar */}
+        <div
+          role="tablist"
+          aria-label="Ranking categories"
+          className="grid grid-cols-2 sm:grid-cols-4 gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] p-1.5"
+        >
+          {tabs.map((tab) => {
+            const Icon = tab.icon;
+            const selected = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                onClick={() => handleTabSelect(tab.id)}
+                className={`flex min-h-[42px] items-center justify-center gap-2 rounded-lg px-3 py-2 type-control font-semibold transition-colors cursor-pointer ${
+                  selected
+                    ? "bg-primary text-primary-foreground shadow-sm"
+                    : "text-[var(--text-secondary)] hover:bg-[var(--surface-2)] hover:text-foreground"
+                }`}
+              >
+                <Icon className="h-4 w-4 shrink-0" />
+                <span className="truncate">{tab.label}</span>
+              </button>
+            );
+          })}
         </div>
 
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-          <TabsList className="grid w-full grid-cols-2 lg:grid-cols-4 p-1 bg-secondary/30 border border-border/30 backdrop-blur-md rounded-xl h-auto">
-            <TabsTrigger value="top-rated" className="rounded-lg py-2 type-control font-medium data-[state=active]:bg-primary/25 data-[state=active]:text-primary data-[state=active]:shadow-sm">
-              <Star className="mr-2 h-4 w-4" />
-              Top Rated
-            </TabsTrigger>
-            <TabsTrigger value="trending" className="rounded-lg py-2 type-control font-medium data-[state=active]:bg-primary/25 data-[state=active]:text-primary data-[state=active]:shadow-sm">
-              <TrendingUp className="mr-2 h-4 w-4" />
-              Trending
-            </TabsTrigger>
-            <TabsTrigger value="most-viewed" className="rounded-lg py-2 type-control font-medium data-[state=active]:bg-primary/25 data-[state=active]:text-primary data-[state=active]:shadow-sm">
-              <Eye className="mr-2 h-4 w-4" />
-              Most Viewed
-            </TabsTrigger>
-            <TabsTrigger value="most-followed" className="rounded-lg py-2 type-control font-medium data-[state=active]:bg-primary/25 data-[state=active]:text-primary data-[state=active]:shadow-sm">
-              <Heart className="mr-2 h-4 w-4" />
-              Most Followed
-            </TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="top-rated" className="space-y-4 focus-visible:outline-none">
-            <RankingList data={topRated.data ?? []} loading={topRated.isLoading} type="rating" />
-          </TabsContent>
-
-          <TabsContent value="trending" className="space-y-4 focus-visible:outline-none">
-            <RankingList data={trending.data ?? []} loading={trending.isLoading} type="trending" />
-          </TabsContent>
-
-          <TabsContent value="most-viewed" className="space-y-4 focus-visible:outline-none">
-            <RankingList data={mostViewed.data ?? []} loading={mostViewed.isLoading} type="views" />
-          </TabsContent>
-
-          <TabsContent value="most-followed" className="space-y-4 focus-visible:outline-none">
-            <RankingList data={mostFollowed.data ?? []} loading={mostFollowed.isLoading} type="followers" />
-          </TabsContent>
-        </Tabs>
+        <RankingList
+          data={activeQuery.data ?? []}
+          loading={activeQuery.isLoading}
+          mode={activeTab}
+        />
       </div>
     </div>
   );
@@ -186,22 +274,25 @@ function RankingsContent() {
 function RankingList({
   data,
   loading,
-  type,
+  mode,
 }: {
-  data: any[];
+  data: RankedSeries[];
   loading: boolean;
-  type: "rating" | "views" | "followers" | "trending";
+  mode: RankingTab;
 }) {
   if (loading) {
     return (
-      <div className="space-y-3">
-        {[...Array(10)].map((_, i) => (
-          <div key={i} className="flex items-center gap-4 rounded-xl border border-border/40 bg-card/40 p-4">
-            <div className="h-8 w-8 animate-pulse rounded bg-secondary" />
-            <div className="h-20 w-14 animate-pulse rounded bg-secondary" />
+      <div className="space-y-2.5" aria-busy="true">
+        {Array.from({ length: 8 }).map((_, i) => (
+          <div
+            key={i}
+            className="flex items-center gap-4 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] p-3.5"
+          >
+            <div className="h-8 w-8 animate-pulse rounded-lg bg-[var(--surface-2)]" />
+            <div className="h-[76px] w-[54px] animate-pulse rounded-lg bg-[var(--surface-2)]" />
             <div className="flex-1 space-y-2">
-              <div className="h-5 w-3/4 animate-pulse rounded bg-secondary" />
-              <div className="h-4 w-1/2 animate-pulse rounded bg-secondary" />
+              <div className="h-4 w-1/2 animate-pulse rounded bg-[var(--surface-2)]" />
+              <div className="h-3.5 w-1/3 animate-pulse rounded bg-[var(--surface-2)]" />
             </div>
           </div>
         ))}
@@ -211,106 +302,173 @@ function RankingList({
 
   if (data.length === 0) {
     return (
-      <Card className="p-8 text-center border-border/40 bg-card/40 backdrop-blur-sm">
-        <p className="text-muted-foreground">No rankings available yet.</p>
-      </Card>
+      <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] p-8 text-center space-y-3">
+        <p className="type-subheading font-semibold text-foreground">
+          {mode === "trending"
+            ? "No new chapters published in the last 7 days"
+            : "No ranked series available yet"}
+        </p>
+        <p className="type-control text-[var(--text-secondary)] max-w-md mx-auto">
+          {mode === "trending"
+            ? "Switch to Top Rated or Most Viewed to explore all published titles in the archive."
+            : "Published series appear here automatically as readers rate, view, and follow titles."}
+        </p>
+        <div className="pt-1">
+          <Link
+            href="/browse"
+            className="inline-flex min-h-[42px] items-center justify-center rounded-lg bg-primary px-4 py-2 type-control font-semibold text-primary-foreground hover:opacity-95 transition-opacity"
+          >
+            Explore Catalog
+          </Link>
+        </div>
+      </div>
     );
   }
 
-  // Helper classes for top 3 badges
-  const rankBadges = [
-    "bg-gradient-to-br from-amber-400 via-yellow-300 to-amber-500 shadow-[0_0_15px_var(--accent-highlight-glow)] text-amber-950 border border-yellow-300/30",
-    "bg-gradient-to-br from-slate-300 via-gray-100 to-slate-400 shadow-[0_0_15px_var(--accent-secondary-glow)] text-slate-900 border border-slate-200/20",
-    "bg-gradient-to-br from-amber-700 via-amber-600 to-orange-800 shadow-[0_0_15px_var(--accent-highlight-glow)] text-amber-50 border border-amber-600/20",
+  const podiumStyles = [
+    "border-amber-400/50 bg-amber-500/15 text-amber-300",
+    "border-slate-300/45 bg-slate-400/15 text-slate-200",
+    "border-amber-600/50 bg-amber-700/18 text-amber-200",
   ];
 
   return (
-    <div className="space-y-3">
-      {data.map((series, index) => (
-        <Link
-          key={series.id}
-          to="/title/$slug"
-          params={{ slug: series.slug }}
-          className="group flex items-center gap-4 rounded-xl border border-border/30 bg-card/35 p-4 transition-all duration-300 hover:bg-card/65 hover:shadow-lg hover:shadow-primary/5 hover:translate-x-1"
-        >
-          {/* Rank */}
-          <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full type-meta font-bold tabular-nums ${index < 3 ? rankBadges[index] : 'bg-secondary/40 text-muted-foreground border border-border/40'}`}>
-            {index < 3 ? (
-              <Trophy className="h-4.5 w-4.5" />
-            ) : (
-              index + 1
-            )}
-          </div>
+    <ol className="space-y-2.5">
+      {data.map((series, index) => {
+        const score10 = formatScore10(series.rating_average);
+        const views = Number(series.view_count ?? 0);
+        const followers =
+          series.follower_count != null ? Number(series.follower_count) : null;
+        const chapters =
+          series.chapter_count != null && Number(series.chapter_count) > 0
+            ? Number(series.chapter_count)
+            : null;
 
-          {/* Cover */}
-          <div className="h-20 w-14 shrink-0 overflow-hidden rounded-lg bg-secondary shadow-md border border-border/20">
-            {series.cover_url ? (
-              <img
-                src={series.cover_url}
-                alt={series.title}
-                className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110"
-                loading="lazy"
-                referrerPolicy="no-referrer"
-              />
-            ) : (
-              <div className="flex h-full w-full items-center justify-center text-muted-foreground">
-                <BookOpen className="h-6 w-6" />
+        return (
+          <li key={series.id}>
+            <Link
+              href={`/title/${series.slug}`}
+              className="group flex items-center gap-3.5 sm:gap-4 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] p-3 sm:p-3.5 transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--surface-2)]"
+            >
+              {/* Rank Number */}
+              <div
+                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border font-mono text-xs sm:text-sm font-bold tabular-nums ${
+                  index < 3
+                    ? podiumStyles[index]
+                    : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted-foreground)]"
+                }`}
+              >
+                #{index + 1}
               </div>
-            )}
-          </div>
 
-          {/* Info */}
-          <div className="min-w-0 flex-1">
-            <h3 className="truncate type-card-title font-semibold group-hover:text-primary transition-colors">
-              {series.title}
-            </h3>
-            <div className="mt-1.5 flex flex-wrap items-center gap-2 text-muted-foreground">
-              <Badge variant="outline" className="type-meta capitalize font-semibold border-border/50">
-                {series.type}
-              </Badge>
-              {series.status && (
-                <Badge variant="secondary" className="type-meta capitalize font-medium">
-                  {series.status}
-                </Badge>
-              )}
-            </div>
-          </div>
+              {/* Cover Thumbnail */}
+              <div className="relative h-[74px] w-[52px] sm:h-[80px] sm:w-[56px] shrink-0 overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface-2)]">
+                {series.cover_url ? (
+                  <OptimizedImage
+                    src={series.cover_url}
+                    alt={series.title}
+                    seriesId={series.id}
+                    fit="cover"
+                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                  />
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center text-[var(--muted-foreground)]">
+                    <BookOpen className="h-5 w-5" />
+                  </div>
+                )}
+              </div>
 
-          {/* Stats */}
-          <div className="hidden shrink-0 text-right sm:block pr-2 tabular-nums">
-            {type === "rating" && series.rating_average && (
-              <div className="flex items-center gap-1.5 type-stat font-bold text-primary tabular-nums">
-                <Star className="h-5 w-5 fill-primary text-primary" />
-                {Number(series.rating_average).toFixed(2)}
+              {/* Series Title & Metadata */}
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <h2 className="truncate type-card-title font-semibold text-foreground group-hover:text-[var(--accent-text)] transition-colors">
+                  {series.title}
+                </h2>
+                <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-secondary)]">
+                  <span className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2 py-0.5 font-medium capitalize">
+                    <CountryFlag
+                      type={series.type}
+                      className="h-3 w-4 rounded-[2px] overflow-hidden shrink-0"
+                    />
+                    <span>{getTypeLabel(series.type)}</span>
+                  </span>
+                  {series.status ? (
+                    <span className="rounded-md border border-[var(--border)] px-2 py-0.5 capitalize text-[var(--muted-foreground)]">
+                      {series.status}
+                    </span>
+                  ) : null}
+                  {chapters !== null ? (
+                    <span className="font-mono tabular-nums text-[var(--muted-foreground)]">
+                      {chapters} chs
+                    </span>
+                  ) : null}
+                </div>
               </div>
-            )}
-            {type === "views" && (
-              <div className="flex items-center gap-1.5 type-subheading font-bold text-foreground tabular-nums">
-                <Eye className="h-4 w-4 text-accent" />
-                {Number(series.view_count || 0).toLocaleString()}
+
+              {/* Right Metric Column (Visible on Mobile & Desktop, Zero literal "00") */}
+              <div className="shrink-0 text-right tabular-nums pl-1">
+                {mode === "top-rated" ? (
+                  score10 ? (
+                    <div>
+                      <div className="font-mono text-base sm:text-lg font-bold text-foreground">
+                        {score10}
+                        <span className="text-xs font-normal text-[var(--muted-foreground)]">
+                          /10
+                        </span>
+                      </div>
+                      <div className="text-xs text-[var(--muted-foreground)]">
+                        {views.toLocaleString()} views
+                      </div>
+                    </div>
+                  ) : (
+                    <div>
+                      <div className="text-xs font-medium text-[var(--muted-foreground)]">
+                        Unrated
+                      </div>
+                      <div className="text-xs font-mono text-[var(--muted-foreground)]">
+                        {views.toLocaleString()} views
+                      </div>
+                    </div>
+                  )
+                ) : null}
+
+                {mode === "most-viewed" ? (
+                  <div>
+                    <div className="font-mono text-sm sm:text-base font-bold text-foreground">
+                      {views.toLocaleString()}
+                    </div>
+                    <div className="text-xs text-[var(--muted-foreground)]">
+                      {score10 ? `${score10}/10` : "views"}
+                    </div>
+                  </div>
+                ) : null}
+
+                {mode === "most-followed" ? (
+                  <div>
+                    <div className="font-mono text-sm sm:text-base font-bold text-foreground">
+                      {followers !== null
+                        ? followers.toLocaleString()
+                        : views.toLocaleString()}
+                    </div>
+                    <div className="text-xs text-[var(--muted-foreground)]">
+                      {followers !== null ? "follows" : "views"}
+                    </div>
+                  </div>
+                ) : null}
+
+                {mode === "trending" ? (
+                  <div>
+                    <div className="font-mono text-sm sm:text-base font-bold text-[var(--accent-text)]">
+                      +{series.recentChapters ?? 0} chs
+                    </div>
+                    <div className="text-xs text-[var(--muted-foreground)]">
+                      last 7 days
+                    </div>
+                  </div>
+                ) : null}
               </div>
-            )}
-            {type === "followers" && series.follower_count && (
-              <div className="flex items-center gap-1.5 type-subheading font-bold text-foreground tabular-nums">
-                <Heart className="h-4 w-4 text-rose-500 fill-rose-500/20" />
-                {Number(series.follower_count).toLocaleString()}
-              </div>
-            )}
-            {type === "trending" && series.recentChapters && (
-              <div className="flex items-center gap-1.5 type-subheading font-bold text-primary tabular-nums">
-                <TrendingUp className="h-4 w-4" />
-                {series.recentChapters} new
-              </div>
-            )}
-            {series.rating_average && type !== "rating" && (
-              <div className="mt-1 flex items-center gap-1 justify-end type-meta text-muted-foreground font-medium tabular-nums">
-                <Star className="h-3 w-3 fill-primary text-primary" />
-                {Number(series.rating_average).toFixed(1)}
-              </div>
-            )}
-          </div>
-        </Link>
-      ))}
-    </div>
+            </Link>
+          </li>
+        );
+      })}
+    </ol>
   );
 }

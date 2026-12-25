@@ -1371,6 +1371,7 @@ function LatestUpdatesSection({
                   <Link
                     to="/title/$slug"
                     params={{ slug: item.slug }}
+                    aria-label={item.title}
                     className="shrink-0 self-stretch block"
                   >
                     <div className="relative h-full w-[125px] sm:w-[130px] md:w-[135px] min-h-[160px] overflow-hidden rounded-lg bg-neutral-950">

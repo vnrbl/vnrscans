@@ -85,13 +85,19 @@ html[data-color-theme="christmas-ivory"] .christmas-bg-tree {
 .solstice {
   position: fixed;
   inset: 0 0 auto;
-  height: 46px;
+  height: 36px;
   pointer-events: none;
-  background: url(/cosmetics/garland.svg) center top / 438px auto repeat-x;
+  background: url(/cosmetics/garland.svg) center top / 360px auto repeat-x;
   z-index: 46;
   overflow: visible;
   transform: translateZ(0);
   backface-visibility: hidden;
+}
+
+@media (min-width: 1024px) {
+  html[data-color-theme^="christmas-"]:not([data-admin-workspace="true"])[data-nav-variant="sidenav"] main#main-content {
+    padding-top: 0.75rem;
+  }
 }
 
 .christmas-fairy-bulb {

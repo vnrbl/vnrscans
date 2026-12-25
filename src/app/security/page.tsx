@@ -3,7 +3,7 @@
 export const dynamic = "force-dynamic";
 
 import React, { useState, useMemo, useEffect, useRef } from "react";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ResponsiveContainer,
@@ -176,7 +176,6 @@ function CyberRadarHUD({ dbPingMs, totalAdmins, totalBans }: { dbPingMs: number 
 }
 
 export default function StandaloneSecuritySOC() {
-  const router = useRouter();
   const { user, loading: authLoading } = useAuth();
   const { isAdmin, loading: roleLoading } = useIsAdmin();
   const qc = useQueryClient();
@@ -240,15 +239,6 @@ export default function StandaloneSecuritySOC() {
     const interval = setInterval(measureDbPing, 10000);
     return () => clearInterval(interval);
   }, []);
-
-  // Guard page for Admin access
-  useEffect(() => {
-    if (!authLoading && !roleLoading) {
-      if (!user || !isAdmin) {
-        router.push("/home");
-      }
-    }
-  }, [authLoading, roleLoading, user, isAdmin, router]);
 
   // 1. Fetch Real Database Telemetry Metrics
   const metricsQ = useQuery({
@@ -575,11 +565,11 @@ export default function StandaloneSecuritySOC() {
           <ShieldAlert className="h-8 w-8 animate-pulse" />
         </div>
         <div className="text-center space-y-1">
-          <p className="text-xs font-mono font-bold text-primary tracking-widest uppercase animate-pulse">
-            AUTHENTICATING CYBER DEFENSE CLEARANCE...
-          </p>
-          <p className="text-[11px] font-mono text-muted-foreground">
-            CONNECTING TO MommyScans SOC COMMAND PIPELINE
+          <h1 className="text-sm font-mono font-bold text-primary tracking-widest uppercase">
+            MommyScans Security Operations
+          </h1>
+          <p className="text-xs font-mono text-muted-foreground">
+            Verifying administrator clearance…
           </p>
         </div>
       </div>
@@ -587,7 +577,29 @@ export default function StandaloneSecuritySOC() {
   }
 
   if (!isAdmin) {
-    return null;
+    return (
+      <div className="container mx-auto flex min-h-[60vh] flex-col items-center justify-center px-4 text-center">
+        <div className="w-full max-w-md rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] p-8 space-y-4">
+          <div className="mx-auto grid h-12 w-12 place-items-center rounded-xl border border-[var(--border)] bg-[var(--surface-2)] text-primary">
+            <Lock className="h-5 w-5" />
+          </div>
+          <h1 className="type-section text-foreground">Security Operations Restricted</h1>
+          <p className="type-control text-[var(--text-secondary)]">
+            This operations console requires verified administrator clearance.
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+            {!user ? (
+              <Button asChild className="bg-primary text-primary-foreground font-semibold">
+                <Link href="/auth?redirect=%2Fsecurity">Sign In</Link>
+              </Button>
+            ) : null}
+            <Button asChild variant="outline">
+              <Link href="/home">Return to Reader Home</Link>
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   const totalLogs = metricsQ.data?.totalLogsCount ?? 0;
@@ -600,9 +612,9 @@ export default function StandaloneSecuritySOC() {
       <header className="flex flex-wrap items-center justify-between gap-4 border-b border-border/40 pb-4">
         <div className="flex items-center gap-3.5">
           <div className="flex items-center gap-2">
-            <span className="text-xl sm:text-2xl font-black tracking-tight text-foreground font-sans flex items-center gap-2">
+            <h1 className="text-xl sm:text-2xl font-black tracking-tight text-foreground font-sans flex items-center gap-2">
               <ShieldAlert className="h-6 w-6 text-primary inline" /> MommyScans SOC
-            </span>
+            </h1>
             <span className="text-xs font-mono text-muted-foreground">|</span>
             <span className="text-xs sm:text-sm font-bold text-muted-foreground uppercase tracking-wider">
               Security Operations Center

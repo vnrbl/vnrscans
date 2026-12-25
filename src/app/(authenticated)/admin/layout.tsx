@@ -241,13 +241,13 @@ function AdminStudioShell({ children }: { children: React.ReactNode }) {
         setStaffIdentity({ name: "Demo Admin", roleLabel: "Administrator" });
         setRolesLoading(false);
       } else {
-        router.push("/auth");
+        router.push(`/auth?redirect=${encodeURIComponent(rawPathname)}`);
       }
       return;
     }
 
     if (!user) {
-      router.push("/auth");
+      router.push(`/auth?redirect=${encodeURIComponent(rawPathname)}`);
       return;
     }
 
@@ -309,7 +309,7 @@ function AdminStudioShell({ children }: { children: React.ReactNode }) {
       .catch((err) => {
         if (cancelled) return;
         if (err instanceof AdminApiError && err.status === 401) {
-          router.push("/auth");
+          router.push(`/auth?redirect=${encodeURIComponent(rawPathname)}`);
         } else {
           router.push(publicReaderHref("/home", hostname));
         }

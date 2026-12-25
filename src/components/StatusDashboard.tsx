@@ -57,19 +57,19 @@ export function StatusDashboard({ site }: StatusDashboardProps) {
     {
       key: "frontend",
       name: "Web Application & Edge SSR",
-      description: "Cloudflare Workers / Next.js HTML & static asset response",
+      description: "Vercel Fluid Compute Next.js SSR & Cloudflare WAF perimeter",
       status: "checking",
     },
     {
       key: "backend",
       name: "Database & Auth API",
-      description: "Live catalog query & health telemetry endpoint",
+      description: "Live Supabase catalog query & health telemetry endpoint",
       status: "checking",
     },
     {
       key: "media",
       name: "Media Delivery CDN",
-      description: "Cover & chapter WebP asset delivery",
+      description: "Cloudflare R2 direct media edge (/media/*) & WebP delivery",
       status: "checking",
     },
   ]);
@@ -130,21 +130,21 @@ export function StatusDashboard({ site }: StatusDashboardProps) {
       {
         key: "frontend",
         name: "Web Application & Edge SSR",
-        description: "Cloudflare Workers / Next.js HTML & static asset response",
+        description: "Vercel Fluid Compute Next.js SSR & Cloudflare WAF perimeter",
         status: feStatus,
         latencyMs: feLatency,
       },
       {
         key: "backend",
         name: "Database & Auth API",
-        description: "Live catalog query & health telemetry endpoint",
+        description: "Live Supabase catalog query & health telemetry endpoint",
         status: beStatus,
         latencyMs: beLatency,
       },
       {
         key: "media",
         name: "Media Delivery CDN",
-        description: "Cover & chapter WebP asset delivery",
+        description: "Cloudflare R2 direct media edge (/media/*) & WebP delivery",
         status: imgStatus,
         latencyMs: imgLatency,
       },

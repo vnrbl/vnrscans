@@ -1120,6 +1120,7 @@ export const ChapterList = React.memo(function ChapterList({
                 <Button
                   variant="outline"
                   size="sm"
+                  aria-label="Previous chapter page"
                   onClick={() => {
                     setCurrentPage((prev) => Math.max(prev - 1, 1));
                     document.getElementById("chapters-section")?.scrollIntoView({ behavior: "smooth" });
@@ -1164,6 +1165,7 @@ export const ChapterList = React.memo(function ChapterList({
                 <Button
                   variant="outline"
                   size="sm"
+                  aria-label="Next chapter page"
                   onClick={() => {
                     setCurrentPage((prev) => Math.min(prev + 1, totalPages));
                     document.getElementById("chapters-section")?.scrollIntoView({ behavior: "smooth" });

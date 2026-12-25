@@ -1,9 +1,18 @@
 "use client";
 
 import { useState } from "react";
-import { Mail, ArrowLeft, Send, CheckCircle2, MessageSquare, ShieldCheck, Heart } from "lucide-react";
+import Link from "next/link";
+import {
+  ArrowLeft,
+  CheckCircle2,
+  Heart,
+  Mail,
+  MessageSquare,
+  Send,
+  ShieldCheck,
+} from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -14,8 +23,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { toast } from "sonner";
-import Link from "next/link";
 
 export default function ContactPage() {
   const [name, setName] = useState("");
@@ -33,17 +40,16 @@ export default function ContactPage() {
     }
 
     setSending(true);
-
     try {
       const res = await fetch("/api/contact", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ 
-          name, 
-          email, 
-          subject: subject,           // the selected category value
+        body: JSON.stringify({
+          name,
+          email,
+          subject,
           message,
-          inquiryType: subject,       // for nicer display in email
+          inquiryType: subject,
         }),
       });
 
@@ -53,7 +59,7 @@ export default function ContactPage() {
       }
 
       setSubmitted(true);
-      toast.success("Message sent successfully! We'll get back to you soon.");
+      toast.success("Message sent! We will reply by email.");
     } catch (err: any) {
       toast.error(err?.message || "Something went wrong. Please try again.");
     } finally {
@@ -62,81 +68,89 @@ export default function ContactPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background py-16 md:py-24 relative overflow-hidden">
-      {/* Background glow */}
-      <div className="absolute top-[-10%] left-[-10%] h-[400px] w-[400px] rounded-full bg-violet-600/5 blur-[80px] pointer-events-none" />
-
-      <div className="container mx-auto max-w-5xl px-4 sm:px-6 md:px-8">
-        {/* Back Link */}
-        <Link href="/" className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors mb-8">
-          <ArrowLeft className="h-4.5 w-4.5" /> Back to landing
+    <div className="min-h-screen bg-background py-12 md:py-16">
+      <div className="container mx-auto max-w-5xl px-4 sm:px-6 md:px-8 space-y-8">
+        <Link
+          href="/home"
+          className="inline-flex items-center gap-1.5 type-control font-medium text-[var(--text-secondary)] hover:text-foreground transition-colors"
+        >
+          <ArrowLeft className="h-4 w-4" /> Back to Reader Home
         </Link>
 
-        {/* Layout grid */}
-        <div className="grid gap-12 lg:grid-cols-12 items-start">
-          {/* Info Column */}
+        <div className="grid gap-10 lg:grid-cols-12 items-start">
+          {/* Left Column: Direct Channels */}
           <div className="lg:col-span-5 space-y-6">
-            <div>
-              <div className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/5 px-4 py-1.5 mb-4 text-xs font-semibold text-primary">
-                <MessageSquare className="h-4 w-4" /> Support & Inquiries
+            <header className="space-y-3">
+              <div className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface-1)] px-3.5 py-1.5 type-meta font-semibold text-[var(--accent-text)]">
+                <MessageSquare className="h-4 w-4" /> Support &amp; Inquiries
               </div>
-              <h1 className="text-4xl font-extrabold tracking-tight sm:text-5xl leading-tight">
-                Get in Touch
-              </h1>
-              <p className="mt-3 text-sm text-muted-foreground leading-relaxed">
-                Whether you have partnership requests, content submissions, licensing queries, or just need general support, we are here to help.
+              <h1 className="type-page-title text-foreground">Get in Touch</h1>
+              <p className="type-body text-[var(--text-secondary)]">
+                Reach out for account assistance, bug reports, creator partnerships, or formal licensing and DMCA notices.
               </p>
-            </div>
+            </header>
 
-            {/* Direct Cards */}
-            <div className="space-y-4 pt-4">
-              <div className="flex gap-4 p-4 rounded-xl border border-border/30 bg-card/30 backdrop-blur-sm">
-                <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-violet-600/10 text-primary">
+            <div className="space-y-3">
+              <div className="flex gap-3.5 p-4 rounded-xl border border-[var(--border)] bg-[var(--surface-1)]">
+                <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-[var(--border)] bg-[var(--surface-2)] text-primary">
                   <Mail className="h-5 w-5" />
                 </div>
                 <div>
-                  <h4 className="text-xs font-bold text-foreground uppercase tracking-wider">General Email</h4>
-                  <p className="text-sm mt-0.5 text-muted-foreground">creator@vnrscans.com</p>
+                  <h2 className="text-xs font-semibold text-foreground uppercase tracking-wider">
+                    General Support
+                  </h2>
+                  <p className="text-sm mt-0.5 text-[var(--text-secondary)]">
+                    creator@vnrscans.com
+                  </p>
                 </div>
               </div>
 
-              <div className="flex gap-4 p-4 rounded-xl border border-border/30 bg-card/30 backdrop-blur-sm">
-                <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-emerald-500/10 text-emerald-500">
+              <div className="flex gap-3.5 p-4 rounded-xl border border-[var(--border)] bg-[var(--surface-1)]">
+                <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-[var(--border)] bg-[var(--surface-2)] text-emerald-400">
                   <ShieldCheck className="h-5 w-5" />
                 </div>
                 <div>
-                  <h4 className="text-xs font-bold text-foreground uppercase tracking-wider">Copyright / DMCA</h4>
-                  <p className="text-sm mt-0.5 text-muted-foreground">creator@vnrscans.com</p>
+                  <h2 className="text-xs font-semibold text-foreground uppercase tracking-wider">
+                    Copyright / DMCA
+                  </h2>
+                  <p className="text-sm mt-0.5 text-[var(--text-secondary)]">
+                    creator@vnrscans.com
+                  </p>
                 </div>
               </div>
 
-              <div className="flex gap-4 p-4 rounded-xl border border-border/30 bg-card/30 backdrop-blur-sm">
-                <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-cyan-500/10 text-cyan-500">
+              <div className="flex gap-3.5 p-4 rounded-xl border border-[var(--border)] bg-[var(--surface-1)]">
+                <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-[var(--border)] bg-[var(--surface-2)] text-[var(--accent-secondary)]">
                   <Heart className="h-5 w-5" />
                 </div>
                 <div>
-                  <h4 className="text-xs font-bold text-foreground uppercase tracking-wider">Creator Relations</h4>
-                  <p className="text-sm mt-0.5 text-muted-foreground">creator@vnrscans.com</p>
+                  <h2 className="text-xs font-semibold text-foreground uppercase tracking-wider">
+                    Creator Relations
+                  </h2>
+                  <p className="text-sm mt-0.5 text-[var(--text-secondary)]">
+                    creator@vnrscans.com
+                  </p>
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Form Column */}
+          {/* Right Column: Accessible Contact Form */}
           <div className="lg:col-span-7">
-            <Card className="p-6 md:p-8 border-border/40 bg-card/45 backdrop-blur-md rounded-2xl relative">
+            <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] p-6 sm:p-8 shadow-sm">
               {submitted ? (
-                <div className="text-center py-12 space-y-4">
-                  <div className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-emerald-500/10 text-emerald-500">
-                    <CheckCircle2 className="h-10 w-10" />
+                <div role="status" className="text-center py-10 space-y-4">
+                  <div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-emerald-500/15 text-emerald-400">
+                    <CheckCircle2 className="h-8 w-8" />
                   </div>
-                  <h3 className="text-2xl font-bold text-foreground">Message Sent!</h3>
-                  <p className="text-xs text-muted-foreground max-w-sm mx-auto leading-relaxed">
-                    Thank you for reaching out. A representative from the MommyScans support team will review your inquiry and reply via email within 48 hours.
+                  <h2 className="type-section text-foreground">Message Sent</h2>
+                  <p className="type-control text-[var(--text-secondary)] max-w-sm mx-auto">
+                    Thank you for reaching out. Our team reviews every submission and replies via email within 48 hours.
                   </p>
                   <Button
+                    type="button"
                     variant="outline"
-                    className="mt-4 rounded-lg font-bold text-xs"
+                    className="mt-2 min-h-[44px] rounded-xl font-semibold"
                     onClick={() => {
                       setSubmitted(false);
                       setName("");
@@ -149,78 +163,95 @@ export default function ContactPage() {
                   </Button>
                 </div>
               ) : (
-                <form onSubmit={handleSubmit} className="space-y-6">
+                <form onSubmit={handleSubmit} className="space-y-5">
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div className="space-y-1.5">
-                      <Label htmlFor="name" className="text-xs font-bold text-foreground uppercase tracking-wider">Your Name *</Label>
+                      <Label htmlFor="contact-name" className="text-xs font-semibold text-foreground">
+                        Your Name <span aria-hidden="true">*</span>
+                      </Label>
                       <Input
-                        id="name"
+                        id="contact-name"
+                        name="name"
+                        autoComplete="name"
                         value={name}
                         onChange={(e) => setName(e.target.value)}
-                        placeholder="John Doe"
+                        placeholder="Alex Rivera"
                         required
-                        className="rounded-lg text-xs h-10 border-border bg-card/30"
+                        className="h-11 rounded-xl text-sm border-[var(--border)] bg-[var(--surface-2)]"
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="email" className="text-xs font-bold text-foreground uppercase tracking-wider">Email Address *</Label>
+                      <Label htmlFor="contact-email" className="text-xs font-semibold text-foreground">
+                        Email Address <span aria-hidden="true">*</span>
+                      </Label>
                       <Input
-                        id="email"
+                        id="contact-email"
+                        name="email"
                         type="email"
+                        autoComplete="email"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
-                        placeholder="john@example.com"
+                        placeholder="alex@example.com"
                         required
-                        className="rounded-lg text-xs h-10 border-border bg-card/30"
+                        className="h-11 rounded-xl text-sm border-[var(--border)] bg-[var(--surface-2)]"
                       />
                     </div>
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label htmlFor="subject" className="text-xs font-bold text-foreground uppercase tracking-wider">Inquiry Subject *</Label>
+                    <Label htmlFor="contact-subject" className="text-xs font-semibold text-foreground">
+                      Inquiry Topic <span aria-hidden="true">*</span>
+                    </Label>
                     <Select value={subject} onValueChange={setSubject}>
-                      <SelectTrigger id="subject" className="rounded-lg text-xs h-10 border-border bg-card/30 text-left">
-                        <SelectValue placeholder="Select topic of discussion" />
+                      <SelectTrigger
+                        id="contact-subject"
+                        className="h-11 rounded-xl text-sm border-[var(--border)] bg-[var(--surface-2)] text-left"
+                      >
+                        <SelectValue placeholder="Choose a topic" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="Support">General Support & Accounts</SelectItem>
+                        <SelectItem value="Support">General Support &amp; Accounts</SelectItem>
                         <SelectItem value="Partnership">Creator Partnership / Submission</SelectItem>
-                        <SelectItem value="Licensing">Official Licensing Desk</SelectItem>
+                        <SelectItem value="Licensing">Official Licensing &amp; DMCA</SelectItem>
                         <SelectItem value="Bug">Technical Issue or Bug Report</SelectItem>
-                        <SelectItem value="Other">Other Topic</SelectItem>
+                        <SelectItem value="Other">Other Inquiry</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label htmlFor="message" className="text-xs font-bold text-foreground uppercase tracking-wider">Detailed Message *</Label>
+                    <Label htmlFor="contact-message" className="text-xs font-semibold text-foreground">
+                      Message <span aria-hidden="true">*</span>
+                    </Label>
                     <Textarea
-                      id="message"
+                      id="contact-message"
+                      name="message"
                       value={message}
                       onChange={(e) => setMessage(e.target.value)}
-                      placeholder="Write your message here... Please include links or account details if relevant."
+                      placeholder="Include series links, chapter numbers, or account details if relevant."
                       rows={5}
                       required
-                      className="rounded-lg text-xs resize-none border-border bg-card/30"
+                      className="rounded-xl text-sm border-[var(--border)] bg-[var(--surface-2)]"
                     />
                   </div>
 
                   <Button
                     type="submit"
                     disabled={sending}
-                    className="w-full rounded-xl font-bold text-xs h-12 bg-primary text-primary-foreground hover:bg-primary/95 transition-all shadow-[0_4px_20px_var(--accent-glow)] flex items-center justify-center gap-2"
+                    className="w-full min-h-[46px] rounded-xl font-semibold text-sm bg-primary text-primary-foreground hover:opacity-95 transition-opacity flex items-center justify-center gap-2 cursor-pointer"
                   >
                     {sending ? (
-                      "Sending Message..."
+                      "Sending Message…"
                     ) : (
                       <>
-                        Submit Inquiry <Send className="h-3.5 w-3.5" />
+                        <span>Submit Inquiry</span>
+                        <Send className="h-4 w-4" />
                       </>
                     )}
                   </Button>
                 </form>
               )}
-            </Card>
+            </div>
           </div>
         </div>
       </div>

@@ -651,10 +651,10 @@ function AtsuExplorePosterCard({
         {/* Bottom-Left Segmented atsu.moe Pill Strip: [Type | ★ Score | 👁 Views] */}
         <div
           data-dark-overlay
-          className="pointer-events-none absolute bottom-1.5 left-1.5 z-10 inline-flex max-w-[calc(100%-0.75rem)] items-center overflow-hidden rounded-[5px] shadow-[0_1px_4px_rgba(0,0,0,0.55)] text-[9.5px] sm:text-[10.5px] font-bold leading-none text-white tabular-nums"
+          className="pointer-events-none absolute bottom-1.5 left-1.5 z-10 inline-flex max-w-[calc(100%-0.75rem)] items-center overflow-hidden rounded-[5px] shadow-[0_1px_4px_rgba(0,0,0,0.55)] text-xs font-semibold leading-none text-white tabular-nums"
         >
           <span
-            className="shrink-0 px-1 py-1 sm:px-1.5 tracking-tight text-white"
+            className="shrink-0 px-1 py-0.5 sm:px-1.5 sm:py-1 tracking-tight text-white"
             style={{ backgroundColor: badge.bg }}
           >
             {badge.label}
@@ -662,20 +662,22 @@ function AtsuExplorePosterCard({
 
           {displayScore && (
             <span
-              className="inline-flex shrink-0 items-center gap-0.5 px-1 py-1 sm:px-1.5 text-amber-100"
+              className="inline-flex shrink-0 items-center gap-0.5 px-1 py-0.5 sm:px-1.5 sm:py-1 text-amber-100"
               style={{ backgroundColor: "rgba(128, 94, 3, 0.94)" }}
             >
-              <Star className="h-2.5 w-2.5 shrink-0 fill-amber-300 text-amber-300" />
+              <Star className="h-3 w-3 shrink-0 fill-amber-300 text-amber-300" />
               <span>{displayScore}</span>
             </span>
           )}
 
           <span
-            className="inline-flex min-w-0 items-center gap-0.5 px-1 py-1 sm:px-1.5 text-slate-100"
+            className={`${
+              displayScore ? "hidden sm:inline-flex" : "inline-flex"
+            } shrink-0 items-center gap-0.5 px-1 py-0.5 sm:px-1.5 sm:py-1 text-slate-100`}
             style={{ backgroundColor: "rgba(30, 41, 59, 0.92)" }}
           >
-            <Eye className="h-2.5 w-2.5 shrink-0 opacity-85" />
-            <span className="truncate">{viewsText}</span>
+            <Eye className="h-3 w-3 shrink-0 opacity-85" />
+            <span>{viewsText}</span>
           </span>
         </div>
       </div>
@@ -1928,6 +1930,7 @@ function BrowsePageContent({
 
       {/* Exact atsu.moe 1200px wrapper (`--wrapper: 1200px`, `--padding: 20px` desktop / `16px` mobile) */}
       <div className="mx-auto w-full max-w-[1200px] px-4 py-5 sm:px-5">
+        <h1 className="sr-only">Explore Manga, Manhwa, Manhua &amp; Novels</h1>
         {/* ── 1. Exact atsu.moe Single-Line PC Filter Bar (`lg:flex-row` on PC, `sm:grid-cols-3` tablet, compact 2-row mobile) ── */}
         <section aria-label="Explore catalog filters">
           <div

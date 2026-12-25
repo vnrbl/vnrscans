@@ -72,57 +72,100 @@ async function handleRequest(
     }
   }
 
+  const reqHost = (
+    request.headers.get("x-forwarded-host") ||
+    request.headers.get("host") ||
+    request.nextUrl.hostname ||
+    ""
+  )
+    .split(",")[0]
+    .trim()
+    .split(":")[0]
+    .toLowerCase();
+  const isProductionVnrHost =
+    reqHost === "vnrscans.com" || reqHost.endsWith(".vnrscans.com");
+
   let response: Response | null = null;
 
   if (cf.bucket) {
     try {
       const object = await cf.bucket.get(key);
-      if (!object) {
+      if (object) {
+        const etag = object.httpEtag || undefined;
+        const contentType =
+          object.httpMetadata?.contentType || inferContentTypeFromKey(key);
+        const headers = buildHeaders({
+          contentType,
+          etag,
+          size: object.size,
+        });
+
+        const ifNoneMatch = request.headers.get("if-none-match");
+        if (ifNoneMatch && etag && ifNoneMatch.split(",").some((v) => v.trim() === etag)) {
+          return new Response(null, { status: 304, headers });
+        }
+
+        response = new Response(object.body, { status: 200, headers });
+      } else if (isProductionVnrHost) {
         return new Response("Not found", {
           status: 404,
           headers: { "Cache-Control": NOT_FOUND_CACHE },
         });
       }
-
-      const etag = object.httpEtag || undefined;
-      const contentType =
-        object.httpMetadata?.contentType || inferContentTypeFromKey(key);
-      const headers = buildHeaders({
-        contentType,
-        etag,
-        size: object.size,
-      });
-
-      const ifNoneMatch = request.headers.get("if-none-match");
-      if (ifNoneMatch && etag && ifNoneMatch.split(",").some((v) => v.trim() === etag)) {
-        return new Response(null, { status: 304, headers });
-      }
-
-      response = new Response(object.body, { status: 200, headers });
     } catch (err) {
-      console.error("[media] R2 get failed:", err);
-      return new Response("Media storage error", {
-        status: 500,
-        headers: { "Cache-Control": "no-store" },
-      });
+      if (isProductionVnrHost) {
+        console.error("[media] R2 get failed:", err);
+        return new Response("Media storage error", {
+          status: 500,
+          headers: { "Cache-Control": "no-store" },
+        });
+      }
     }
-  } else {
-    // Local/dev fallback when the R2 binding is not available (e.g. next start).
+  }
+
+  if (!response) {
+    // Local/dev (where Miniflare R2 is empty) & *.vercel.app preview fallback.
     const workerUrl = (process.env.WORKER_URL || process.env.CLOUDFLARE_WORKER_URL || "").replace(/\/$/, "");
-    if (!workerUrl) {
+
+    let customWorkerBase = "";
+    if (workerUrl) {
+      try {
+        const wHost = new URL(workerUrl).hostname.toLowerCase();
+        if (wHost !== "vnrscans.com" && !wHost.endsWith(".vnrscans.com")) {
+          customWorkerBase = workerUrl;
+        }
+      } catch {
+        // ignore invalid WORKER_URL
+      }
+    }
+
+    const candidates: string[] = [];
+    if (customWorkerBase) {
+      candidates.push(`${customWorkerBase}/media/${encodeKeyPath(key)}`);
+    }
+    if (!isProductionVnrHost) {
+      candidates.push(`https://www.vnrscans.com/media/${encodeKeyPath(key)}`);
+    }
+
+    if (candidates.length === 0) {
       return new Response("Media storage is not configured", {
         status: 503,
         headers: { "Cache-Control": "no-store" },
       });
     }
     try {
-      const upstream = await fetch(`${workerUrl}/assets/${encodeKeyPath(key)}`, {
-        method: isHead ? "HEAD" : "GET",
-        signal: AbortSignal.timeout(20_000),
-      });
-      if (!upstream.ok) {
+      let upstream: Response | null = null;
+      for (const candidateUrl of candidates) {
+        const attempt = await fetch(candidateUrl, {
+          method: isHead ? "HEAD" : "GET",
+          signal: AbortSignal.timeout(20_000),
+        });
+        upstream = attempt;
+        if (attempt.ok) break;
+      }
+      if (!upstream || !upstream.ok) {
         return new Response("Not found", {
-          status: upstream.status === 404 ? 404 : 502,
+          status: upstream?.status === 404 ? 404 : 502,
           headers: { "Cache-Control": NOT_FOUND_CACHE },
         });
       }

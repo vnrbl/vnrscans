@@ -316,7 +316,7 @@ html:not([data-admin-workspace="true"])[data-knit-theme="true"] footer::before {
 
 /* ── 6. Reusable KnitSurface & Public Card / Modal / Panel Styling ───────── */
 
-.knit-surface,
+html:not([data-admin-workspace="true"])[data-knit-theme="true"] .knit-surface,
 html:not([data-admin-workspace="true"])[data-knit-theme="true"] .editorial-card,
 html:not([data-admin-workspace="true"])[data-knit-theme="true"] .liquid-glass,
 html:not([data-admin-workspace="true"])[data-knit-theme="true"] .liquid-glass-card,

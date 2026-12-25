@@ -1,7 +1,7 @@
 "use client";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useState, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import { createContext, useContext, useState, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 
 import dynamic from "next/dynamic";
@@ -66,7 +66,19 @@ const PwaInstallPrompt = dynamic(
   { ssr: false }
 );
 
-export function Providers({ children }: { children: ReactNode }) {
+const AdminHostContext = createContext<boolean>(false);
+
+export function useIsAdminHost(): boolean {
+  return useContext(AdminHostContext);
+}
+
+export function Providers({
+  children,
+  initialIsAdminHost = false,
+}: {
+  children: ReactNode;
+  initialIsAdminHost?: boolean;
+}) {
   const [queryClient] = useState(
     () =>
       new QueryClient({
@@ -83,27 +95,33 @@ export function Providers({ children }: { children: ReactNode }) {
   );
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <ThemeProvider>
-          <ReaderSettingsProvider>
-            <ProcessingTaskProvider>
-              <AppShell>{children}</AppShell>
-            </ProcessingTaskProvider>
-          </ReaderSettingsProvider>
-        </ThemeProvider>
-      </AuthProvider>
-    </QueryClientProvider>
+    <AdminHostContext.Provider value={initialIsAdminHost}>
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <ThemeProvider>
+            <ReaderSettingsProvider>
+              <ProcessingTaskProvider>
+                <AppShell initialIsAdminHost={initialIsAdminHost}>{children}</AppShell>
+              </ProcessingTaskProvider>
+            </ReaderSettingsProvider>
+          </ThemeProvider>
+        </AuthProvider>
+      </QueryClientProvider>
+    </AdminHostContext.Provider>
   );
 }
 
-function AppShell({ children }: { children: ReactNode }) {
+function AppShell({
+  children,
+  initialIsAdminHost,
+}: {
+  children: ReactNode;
+  initialIsAdminHost: boolean;
+}) {
   const router = useRouter();
   const pathname = usePathname();
   const liveSettings = useLiveSiteSettings();
-  const isAdminSurface =
-    isAdminLayoutPath(pathname) ||
-    (typeof window !== "undefined" && isAdminHostname(window.location.hostname));
+  const isAdminSurface = initialIsAdminHost || isAdminLayoutPath(pathname);
   const bare = isReaderLayoutPath(pathname) || pathname.startsWith("/auth");
   const lastAuthUserId = useRef<string | null | undefined>(undefined);
   const [navbarVariant, setNavbarVariant] = useState<SiteNavbarVariant>(

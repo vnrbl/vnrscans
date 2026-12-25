@@ -45,6 +45,8 @@ export async function GET(req: NextRequest) {
       headers["Referer"] = "https://comix.to/";
     } else if (matchesHost(host, "pinimg.com") || matchesHost(host, "pinterest.com")) {
       headers["Referer"] = "https://www.pinterest.com/";
+    } else {
+      headers["Referer"] = `${parsedUrl.origin}/`;
     }
 
     const { response: upstreamRes, body } = await fetchSafePublicUrl(parsedUrl.toString(), {

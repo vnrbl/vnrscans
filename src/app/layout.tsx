@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
 import { Providers } from "@/components/Providers";
 import CookieConsentBanner from "@/components/CookieConsentBanner";
 import { TEMPLATE_CONFIG } from "@/config/template";
+import { isAdminHostname } from "@/lib/admin-routing";
 import "@/styles/fonts.css";
 import "@/styles.css";
 import "@/styles/knit-theme.css";
@@ -51,13 +53,29 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const hdrs = await headers();
+  const forwardedHost = (
+    hdrs.get("x-forwarded-host") ||
+    hdrs.get("host") ||
+    ""
+  )
+    .split(",")[0]
+    .trim();
+  const isAdminWorkspace =
+    hdrs.get("x-admin-workspace") === "1" || isAdminHostname(forwardedHost);
+
   return (
-    <html lang="en" className="dark" suppressHydrationWarning>
+    <html
+      lang="en"
+      className="dark"
+      data-admin-workspace={isAdminWorkspace ? "true" : undefined}
+      suppressHydrationWarning
+    >
       <head>
         <meta name="color-scheme" content="dark light" />
         {/* Opt into OS-level Dynamic Type / accessibility text scaling (Modern Web Guidance) */}
@@ -89,8 +107,8 @@ export default function RootLayout({
         <a href="#main-content" className="skip-link">
           Skip to main content
         </a>
-        <Providers>{children}</Providers>
-        <CookieConsentBanner />
+        <Providers initialIsAdminHost={isAdminWorkspace}>{children}</Providers>
+        {!isAdminWorkspace ? <CookieConsentBanner /> : null}
       </body>
     </html>
   );
