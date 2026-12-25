@@ -3,6 +3,10 @@
 .wrangler
 .perf
 .kiro
+.agents
+AGENTS.md
+TASTE.md
+BRAND.md
 design
 docs
 tests
