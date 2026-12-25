@@ -10,6 +10,7 @@ const PASSTHROUGH_PREFIXES = [
   "/api/",
   "/fonts/",
   "/brand/",
+  "/trackers/",
   "/media/",
   "/hero-scenes/",
   "/demo-catalog/",
@@ -183,6 +184,6 @@ export function middleware(req: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|brand/|fonts/|hero-scenes/).*)",
+    "/((?!_next/static|_next/image|favicon.ico|brand/|fonts/|trackers/|hero-scenes/).*)",
   ],
 };

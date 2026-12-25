@@ -1,9 +1,13 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import test from "node:test";
 
 import {
   ATSU_TRACKER_ORDER,
+  TRACKER_OFFICIAL_LOGO_PATHS,
   resolveSeriesTrackers,
+  type TrackerProviderId,
 } from "../../src/components/series/ExternalTrackerLogos";
 
 test("ATSU_TRACKER_ORDER matches the exact 11-tracker sequence displayed on atsu.moe", () => {
@@ -102,4 +106,26 @@ test("Stored deep links and external IDs override search fallbacks while rejecti
     trackers.find((t) => t.id === "kenmei")?.href.startsWith("https://www.kenmei.co/"),
     "Expected unsafe javascript: tracker link to be rejected"
   );
+});
+
+test("Every external tracker resolves to a self-hosted official logo asset in public/trackers", () => {
+  const allProviders: TrackerProviderId[] = [...ATSU_TRACKER_ORDER, "source"];
+  for (const id of allProviders) {
+    const rel = TRACKER_OFFICIAL_LOGO_PATHS[id];
+    assert.ok(
+      rel && rel.startsWith("/trackers/"),
+      `Expected /trackers/* official asset path for ${id}, got ${rel}`
+    );
+    const abs = path.join(process.cwd(), "public", rel.replace(/^\//, ""));
+    assert.ok(fs.existsSync(abs), `Missing official tracker logo file on disk: ${abs}`);
+    const buf = fs.readFileSync(abs);
+    assert.ok(buf.length > 200, `Tracker logo file ${rel} appears empty (${buf.length} bytes)`);
+    if (rel.endsWith(".png")) {
+      assert.equal(buf[0], 0x89, `${rel} must have valid PNG magic byte 0x89`);
+      assert.equal(buf[1], 0x50, `${rel} must have valid PNG magic byte 'P'`);
+    } else if (rel.endsWith(".svg")) {
+      const txt = buf.toString("utf8");
+      assert.ok(txt.includes("<svg"), `${rel} must be a valid SVG document`);
+    }
+  }
 });
