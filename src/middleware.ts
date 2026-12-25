@@ -160,6 +160,15 @@ export function middleware(req: NextRequest) {
     return applyAdminSecurityHeaders(res);
   }
 
+  if (pathname === "/browse") {
+    const res = NextResponse.next();
+    res.headers.set(
+      "Cache-Control",
+      "public, max-age=0, s-maxage=10, stale-while-revalidate=20"
+    );
+    return res;
+  }
+
   return NextResponse.next();
 }
 

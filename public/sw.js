@@ -1,5 +1,5 @@
 // MommyScans Progressive Web App Service Worker
-const CACHE_NAME = "mommyscans-pwa-v3";
+const CACHE_NAME = "mommyscans-pwa-v4";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

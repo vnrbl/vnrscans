@@ -1,7 +1,6 @@
 "use client";
 
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -18,7 +17,6 @@ import {
   LayoutGrid,
   List,
   Loader2,
-  Minus,
   Search,
   Shuffle,
   SlidersHorizontal,
@@ -35,7 +33,6 @@ import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
-  DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
@@ -43,14 +40,12 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { PageKineticLoader } from "@/components/ui/kinetic-text-loader";
 import { useReaderSettings } from "@/contexts/ReaderSettingsContext";
 import { useAuth } from "@/hooks/useAuth";
 import { getDemoBrowseInitialData } from "@/data/demo-catalog";
 import { isSupabaseConfigured, supabase } from "@/integrations/supabase/client";
 import { canonicalScanlationGroup } from "@/lib/import-source-utils";
 import {
-  buildSeriesSearchOrFilter,
   prepareSearchInput,
   rankSeriesResults,
 } from "@/lib/search-utils";
@@ -99,8 +94,10 @@ export type BrowseInitialData = {
 
 type TriState = "neutral" | "include" | "exclude";
 type BrowseViewMode = "poster" | "classic" | "list";
+type QueryLookup = (key: string) => string | null;
 
 const DEFAULT_PAGE_SIZE = 30;
+const INITIAL_TAGS_PER_CATEGORY = 6;
 
 function useGridPageSize(viewMode: BrowseViewMode) {
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
@@ -109,9 +106,9 @@ function useGridPageSize(viewMode: BrowseViewMode) {
     const calc = () => {
       const w = window.innerWidth;
       if (viewMode === "poster") {
-        // 6 cols on xl (6*5=30), 5 cols on lg (5*6=30), 4 cols on sm/md (4*7=28), 2 cols mobile (2*12=24)
         if (w >= 1024) setPageSize(30);
-        else if (w >= 640) setPageSize(28);
+        else if (w >= 768) setPageSize(25);
+        else if (w >= 640) setPageSize(24);
         else setPageSize(24);
       } else {
         if (w >= 1280) setPageSize(28);
@@ -130,8 +127,63 @@ function useGridPageSize(viewMode: BrowseViewMode) {
 }
 
 /**
- * Accessible Tri-State Checkbox Row:
- * 1st click -> Include (+), 2nd click -> Exclude (-), 3rd click -> Clear (Neutral).
+ * Exact `atsu.moe/explore` Descending 3-Bar Sort Icon (`fa-bars-sort`)
+ */
+function AtsuBarsSortIcon({ className = "h-3.5 w-3.5" }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      fill="none"
+      aria-hidden="true"
+      className={className}
+    >
+      <path
+        d="M2 3.75H14M2 8H10.25M2 12.25H6.5"
+        stroke="currentColor"
+        strokeWidth="1.65"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+/**
+ * Exact `atsu.moe/explore` Binary / Tri-State Checkbox Indicator (`20x20px` desktop, `22x22px` mobile):
+ * - Neutral: subtle dark recessed box (`border-[var(--border-strong)] bg-black/20`)
+ * - Include (1st click): emerald green wash + crisp Check
+ * - Exclude (2nd click): rose red wash + crisp X (xmark)
+ */
+function AtsuCheckboxBox({
+  state,
+  mobile = false,
+}: {
+  state: TriState;
+  mobile?: boolean;
+}) {
+  const sizeCls = mobile ? "h-[22px] w-[22px] rounded-[5px]" : "h-5 w-5 rounded-[4px]";
+  return (
+    <span
+      aria-hidden="true"
+      className={`grid shrink-0 place-items-center border transition-colors ${sizeCls} ${
+        state === "include"
+          ? "border-emerald-400/60 bg-emerald-500/22 text-emerald-300"
+          : state === "exclude"
+            ? "border-rose-400/60 bg-rose-500/22 text-rose-300"
+            : "border-[var(--border-strong)] bg-black/15 group-hover:border-[var(--text-muted)]"
+      }`}
+    >
+      {state === "include" ? (
+        <Check className="h-3.5 w-3.5 stroke-[2.7]" />
+      ) : state === "exclude" ? (
+        <X className="h-3.5 w-3.5 stroke-[2.7]" />
+      ) : null}
+    </span>
+  );
+}
+
+/**
+ * Accessible `atsu.moe` Tri-State Row (`1st click -> Include (+)`, `2nd click -> Exclude (×)`, `3rd click -> Neutral`).
+ * Supports compact desktop menu rows and spacious 48px mobile bottom-sheet rows with dividers.
  */
 function TriStateOptionButton({
   label,
@@ -139,12 +191,14 @@ function TriStateOptionButton({
   onCycle,
   localCount = 0,
   globalCount,
+  mobileRow = false,
 }: {
   label: string;
   state: TriState;
   onCycle: () => void;
   localCount?: number;
   globalCount?: number;
+  mobileRow?: boolean;
 }) {
   const stateLabel =
     state === "include" ? "Included" : state === "exclude" ? "Excluded" : "Not selected";
@@ -155,58 +209,47 @@ function TriStateOptionButton({
       onClick={onCycle}
       aria-label={`${label} (${stateLabel})`}
       data-tristate={state}
-      className={`group flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition-colors cursor-pointer ${
+      className={`group flex w-full items-center justify-between gap-2.5 text-left transition-colors cursor-pointer ${
+        mobileRow
+          ? "min-h-[48px] border-b border-[var(--border)]/35 px-1 py-2 text-sm last:border-b-0 active:bg-[var(--surface-2)]/60"
+          : "rounded-[6px] px-2 py-1.5 text-[13px] hover:bg-black/20"
+      } ${
         state === "include"
-          ? "bg-primary/15 text-foreground font-semibold"
+          ? "text-foreground font-medium"
           : state === "exclude"
-            ? "bg-rose-500/12 text-rose-300 font-medium"
-            : "text-[var(--text-secondary)] hover:bg-[var(--surface-2)] hover:text-foreground"
+            ? "text-rose-300 font-medium"
+            : "text-[var(--text-secondary)] hover:text-foreground"
       }`}
     >
-      <span className="flex min-w-0 items-center gap-2">
-        <span
-          aria-hidden="true"
-          className={`grid h-4 w-4 shrink-0 place-items-center rounded-[4px] border transition-colors ${
-            state === "include"
-              ? "border-primary bg-primary text-primary-foreground"
-              : state === "exclude"
-                ? "border-rose-400 bg-rose-500 text-white"
-                : "border-[var(--border)] bg-[var(--surface-2)]/60 group-hover:border-[var(--text-muted)]"
-          }`}
-        >
-          {state === "include" ? (
-            <Check className="h-3 w-3 stroke-[2.75]" />
-          ) : state === "exclude" ? (
-            <Minus className="h-3 w-3 stroke-[2.75]" />
-          ) : null}
-        </span>
-        <span className={`truncate ${state === "exclude" ? "line-through opacity-85" : ""}`}>
+      <span className="flex min-w-0 items-center gap-2.5">
+        <AtsuCheckboxBox state={state} mobile={mobileRow} />
+        <span className={`${mobileRow ? "line-clamp-2" : "truncate"}`}>
           {label}
         </span>
       </span>
 
-      <span className="flex shrink-0 items-center gap-1 font-mono text-[11px] tabular-nums">
-        {localCount > 0 && (
-          <span
-            title={`${localCount} series on MommyScans`}
-            className="rounded bg-primary/18 px-1.5 py-0.5 font-semibold text-primary"
-          >
-            {localCount}
-          </span>
-        )}
-        {globalCount != null && localCount === 0 && (
-          <span className="text-[var(--text-muted)] opacity-75">
-            {globalCount.toLocaleString()}
-          </span>
-        )}
-      </span>
+      {(localCount > 0 || globalCount != null) && (
+        <span className="flex shrink-0 items-center gap-1 font-mono text-xs tabular-nums">
+          {localCount > 0 ? (
+            <span
+              title={`${localCount} series on MommyScans`}
+              className="rounded bg-primary/18 px-1.5 py-0.5 text-[11px] font-semibold text-primary"
+            >
+              {localCount}
+            </span>
+          ) : globalCount != null ? (
+            <span className="text-[var(--text-muted)] opacity-70">
+              {globalCount}
+            </span>
+          ) : null}
+        </span>
+      )}
     </button>
   );
 }
 
 /**
- * Dual-thumb native `<input type="range">` release year slider (1970–2027),
- * built according to Modern Web Guidance `slider` accessibility & cross-browser rules.
+ * Dual-thumb native `<input type="range">` release year slider (`1970`–`2027`).
  */
 function DualYearRangeSlider({
   minYear,
@@ -222,65 +265,64 @@ function DualYearRangeSlider({
   const rightPct = ((maxYear - EXPLORE_MIN_YEAR) / span) * 100;
 
   return (
-    <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/55 px-3 py-2.5">
-      <div className="flex items-center gap-3">
-        <span className="w-10 shrink-0 font-mono text-xs font-semibold tabular-nums text-[var(--text-secondary)]">
-          {minYear}
-        </span>
+    <div className="flex h-[42px] items-center gap-3 rounded-[8px] border border-[var(--border)] bg-[var(--surface-2)] px-3">
+      <span className="w-9 shrink-0 text-xs font-medium tabular-nums text-[var(--text-secondary)]">
+        {minYear}
+      </span>
 
-        <div className="relative flex h-6 flex-1 items-center">
-          {/* Base track */}
-          <div className="h-1.5 w-full rounded-full bg-[var(--border)]" />
-          {/* Active range fill */}
-          <div
-            className="pointer-events-none absolute h-1.5 rounded-full bg-primary"
-            style={{
-              left: `${leftPct}%`,
-              width: `${Math.max(0, rightPct - leftPct)}%`,
-            }}
-          />
+      <div className="relative flex h-6 flex-1 items-center">
+        <div className="h-1 w-full rounded-full bg-black/30" />
+        <div
+          className="pointer-events-none absolute h-1 rounded-full bg-primary/75"
+          style={{
+            left: `${leftPct}%`,
+            width: `${Math.max(0, rightPct - leftPct)}%`,
+          }}
+        />
 
-          <input
-            type="range"
-            min={EXPLORE_MIN_YEAR}
-            max={EXPLORE_MAX_YEAR}
-            step={1}
-            value={minYear}
-            aria-label="Minimum release year"
-            aria-valuetext={`From year ${minYear}`}
-            onChange={(e) => {
-              const v = Math.min(Number(e.target.value), maxYear);
-              onChange(v, maxYear);
-            }}
-            className="explore-dual-range-thumb absolute inset-0 h-full w-full appearance-none bg-transparent pointer-events-none focus-visible:outline-none"
-          />
+        <input
+          type="range"
+          min={EXPLORE_MIN_YEAR}
+          max={EXPLORE_MAX_YEAR}
+          step={1}
+          value={minYear}
+          aria-label="Minimum release year"
+          aria-valuetext={`From year ${minYear}`}
+          onChange={(e) => {
+            const v = Math.min(Number(e.target.value), maxYear);
+            onChange(v, maxYear);
+          }}
+          className="explore-dual-range-thumb absolute inset-0 h-full w-full appearance-none bg-transparent pointer-events-none focus-visible:outline-none"
+        />
 
-          <input
-            type="range"
-            min={EXPLORE_MIN_YEAR}
-            max={EXPLORE_MAX_YEAR}
-            step={1}
-            value={maxYear}
-            aria-label="Maximum release year"
-            aria-valuetext={`Through year ${maxYear}`}
-            onChange={(e) => {
-              const v = Math.max(Number(e.target.value), minYear);
-              onChange(minYear, v);
-            }}
-            className="explore-dual-range-thumb absolute inset-0 h-full w-full appearance-none bg-transparent pointer-events-none focus-visible:outline-none"
-          />
-        </div>
-
-        <span className="w-10 shrink-0 text-right font-mono text-xs font-semibold tabular-nums text-[var(--text-secondary)]">
-          {maxYear}
-        </span>
+        <input
+          type="range"
+          min={EXPLORE_MIN_YEAR}
+          max={EXPLORE_MAX_YEAR}
+          step={1}
+          value={maxYear}
+          aria-label="Maximum release year"
+          aria-valuetext={`Through year ${maxYear}`}
+          onChange={(e) => {
+            const v = Math.max(Number(e.target.value), minYear);
+            onChange(minYear, v);
+          }}
+          className="explore-dual-range-thumb absolute inset-0 h-full w-full appearance-none bg-transparent pointer-events-none focus-visible:outline-none"
+        />
       </div>
+
+      <span className="w-9 shrink-0 text-right text-xs font-medium tabular-nums text-[var(--text-secondary)]">
+        {maxYear}
+      </span>
     </div>
   );
 }
 
 /**
- * 20-Category, 6,249-Tag Searchable Tri-State Picker matching `https://atsu.moe/explore`.
+ * Optimized, Responsive, Fit-to-Size 20-Category / 6,249-Tag Tri-State Picker (`https://atsu.moe/explore`).
+ * - Never renders all 6,249 tags at once: initially displays only the top 6 tags per category (~114 items total)
+ *   with `Show N more` progressive expansion, instant search filtering, and horizontal category quick-pills.
+ * - Uses `h-auto` with a bounded viewport `max-h` so small search results or categories shrink tightly to fit!
  */
 function CategorizedTagsPicker({
   categories,
@@ -290,6 +332,7 @@ function CategorizedTagsPicker({
   excludeSet,
   localTagCounts,
   onCycleTag,
+  mobileSheet = false,
 }: {
   categories: AtsuCategoryGroupPayload[];
   isLoading: boolean;
@@ -298,10 +341,11 @@ function CategorizedTagsPicker({
   excludeSet: Set<string>;
   localTagCounts: Map<string, number>;
   onCycleTag: (slug: string) => void;
+  mobileSheet?: boolean;
 }) {
   const [query, setQuery] = useState("");
-  const [onlyInCatalog, setOnlyInCatalog] = useState(false);
   const [activeCategory, setActiveCategory] = useState<string>("all");
+  const [onlyInCatalog, setOnlyInCatalog] = useState(false);
   const [expandedCounts, setExpandedCounts] = useState<Record<string, number>>({});
 
   const q = query.trim().toLowerCase();
@@ -332,9 +376,8 @@ function CategorizedTagsPicker({
       for (const tuple of cat.tags) {
         const [atsuId, slug, name, , safeCount, adultCount] = tuple;
         const isSelected = includeSet.has(slug) || excludeSet.has(slug);
-
-        // Exact atsu.moe adult gating: when Show Adult Content is OFF, hide adult-only tags (safeCount === 0) unless selected or present on a safe catalog series
         const localCount = localTagCounts.get(slug) || 0;
+
         if (!showAdult && safeCount === 0 && localCount === 0 && !isSelected) {
           continue;
         }
@@ -354,110 +397,137 @@ function CategorizedTagsPicker({
       }
     }
     return out;
-  }, [categories, activeCategory, showAdult, onlyInCatalog, q, includeSet, excludeSet, localTagCounts]);
-
-  const totalMatchingTags = useMemo(
-    () => preparedGroups.reduce((sum, g) => sum + g.visibleTags.length, 0),
-    [preparedGroups]
-  );
+  }, [
+    categories,
+    activeCategory,
+    showAdult,
+    onlyInCatalog,
+    q,
+    includeSet,
+    excludeSet,
+    localTagCounts,
+  ]);
 
   return (
-    <div className="space-y-3">
-      {/* Top Search & Quick Controls */}
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-        <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={`Search across ${totalMatchingTags.toLocaleString()} tags in 20 categories...`}
-            aria-label="Search tags"
-            className="h-9 w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] pl-9 pr-8 text-xs text-foreground placeholder:text-[var(--text-muted)] focus:border-primary focus:outline-none"
-          />
-          {query && (
-            <button
-              type="button"
-              onClick={() => setQuery("")}
-              aria-label="Clear tag search"
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-foreground cursor-pointer"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          )}
-        </div>
-
-        <div className="flex items-center gap-2">
-          <select
-            value={activeCategory}
-            onChange={(e) => setActiveCategory(e.target.value)}
-            aria-label="Jump to tag category"
-            className="h-9 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2.5 text-xs text-foreground focus:border-primary focus:outline-none"
-          >
-            <option value="all">All 20 Categories</option>
-            {ATSU_TAG_CATEGORIES.map((cat) => (
-              <option key={cat} value={cat}>
-                {cat}
-              </option>
-            ))}
-          </select>
-
+    <div className="flex w-full min-h-0 min-w-0 flex-col gap-2.5">
+      {/* Top Sticky Search Input (`Search…` matching atsu.moe) */}
+      <div className="relative shrink-0">
+        <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]" />
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search…"
+          aria-label="Search tags"
+          className="h-[34px] w-full rounded-[6px] border border-[var(--border-strong)] bg-black/20 pl-8 pr-8 text-sm text-foreground placeholder:text-[var(--text-muted)] focus:border-primary focus:outline-none [&::-webkit-search-cancel-button]:appearance-none"
+        />
+        {query && (
           <button
             type="button"
-            onClick={() => setOnlyInCatalog((v) => !v)}
-            aria-pressed={onlyInCatalog}
-            className={`h-9 shrink-0 rounded-lg border px-2.5 text-xs font-medium transition-colors cursor-pointer ${
-              onlyInCatalog
-                ? "border-primary bg-primary/15 text-foreground"
-                : "border-[var(--border)] bg-[var(--surface-2)]/60 text-[var(--text-secondary)] hover:text-foreground"
-            }`}
-            title="Show only tags currently linked to MommyScans series"
+            onClick={() => setQuery("")}
+            aria-label="Clear tag search"
+            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-foreground cursor-pointer"
           >
-            In Catalog
+            <X className="h-3.5 w-3.5" />
           </button>
-        </div>
+        )}
       </div>
 
-      <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)] px-0.5">
-        <span>
-          Click once to <strong className="text-foreground">include (+)</strong>, twice to{" "}
-          <strong className="text-rose-300">exclude (−)</strong>, third time to clear.
-        </span>
-        <span className="font-mono tabular-nums">
-          {preparedGroups.length} {preparedGroups.length === 1 ? "group" : "groups"} ·{" "}
-          {totalMatchingTags.toLocaleString()} tags
-        </span>
+      {/* Compact Horizontal Scrollable Category Pills (Zero vertical bloat, 1-tap category isolation) */}
+      <div
+        role="tablist"
+        aria-label="Tag categories"
+        className="flex shrink-0 items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeCategory === "all" && !onlyInCatalog}
+          onClick={() => {
+            setActiveCategory("all");
+            setOnlyInCatalog(false);
+          }}
+          className={`h-7 shrink-0 rounded-full border px-2.5 text-[11px] font-semibold transition-colors cursor-pointer ${
+            activeCategory === "all" && !onlyInCatalog
+              ? "border-primary/60 bg-primary/20 text-foreground"
+              : "border-[var(--border)] bg-black/15 text-[var(--text-secondary)] hover:text-foreground"
+          }`}
+        >
+          All (20)
+        </button>
+
+        <button
+          type="button"
+          aria-pressed={onlyInCatalog}
+          onClick={() => setOnlyInCatalog((v) => !v)}
+          className={`h-7 shrink-0 rounded-full border px-2.5 text-[11px] font-semibold transition-colors cursor-pointer ${
+            onlyInCatalog
+              ? "border-emerald-400/60 bg-emerald-500/20 text-emerald-200"
+              : "border-[var(--border)] bg-black/15 text-[var(--text-secondary)] hover:text-foreground"
+          }`}
+        >
+          In Catalog
+        </button>
+
+        {ATSU_TAG_CATEGORIES.map((cat) => {
+          const active = activeCategory === cat;
+          return (
+            <button
+              key={cat}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setActiveCategory(active ? "all" : cat)}
+              className={`h-7 shrink-0 rounded-full border px-2.5 text-[11px] font-medium transition-colors cursor-pointer ${
+                active
+                  ? "border-primary/60 bg-primary/20 text-foreground font-semibold"
+                  : "border-[var(--border)] bg-black/15 text-[var(--text-secondary)] hover:text-foreground"
+              }`}
+            >
+              {cat}
+            </button>
+          );
+        })}
       </div>
 
+      {/* Fit-to-Size Scrollable Category List */}
       {isLoading ? (
-        <div className="flex items-center justify-center gap-2 py-10 text-xs text-[var(--text-muted)]">
+        <div className="flex items-center justify-center gap-2 py-8 text-xs text-[var(--text-muted)]">
           <Loader2 className="h-4 w-4 animate-spin" />
-          <span>Loading 6,249 categorized tags…</span>
+          <span>Loading tags…</span>
         </div>
       ) : preparedGroups.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-[var(--border)] py-8 text-center text-xs text-[var(--text-muted)]">
+        <div className="rounded-lg border border-dashed border-[var(--border)] py-6 text-center text-xs text-[var(--text-muted)]">
           No tags matched &ldquo;{query}&rdquo;.
         </div>
       ) : (
-        <div className="max-h-[56vh] space-y-5 overflow-y-auto pr-1">
+        <div
+          className={`overflow-y-auto overscroll-contain pr-1 ${
+            mobileSheet
+              ? "max-h-[calc(100dvh-156px)] space-y-5 pb-14"
+              : "h-auto max-h-[min(450px,calc(100dvh-235px))] space-y-4"
+          }`}
+        >
           {preparedGroups.map((grp) => {
-            const defaultVisible = q ? 24 : 8;
+            const defaultVisible =
+              q || activeCategory !== "all" ? 24 : INITIAL_TAGS_PER_CATEGORY;
             const limit = expandedCounts[grp.group] ?? defaultVisible;
             const sliced = grp.visibleTags.slice(0, limit);
             const remaining = grp.visibleTags.length - sliced.length;
 
             return (
-              <section key={grp.group} className="space-y-1.5">
-                <div className="flex items-center justify-between border-b border-[var(--border)]/50 pb-1">
-                  <h4 className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                    {grp.group}
-                  </h4>
-                  <span className="font-mono text-[10px] tabular-nums text-[var(--text-muted)]">
-                    {grp.visibleTags.length.toLocaleString()}
-                  </span>
-                </div>
+              <section key={grp.group} className="space-y-1">
+                <h4 className="px-1 text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+                  {grp.group}
+                </h4>
 
-                <div className="grid grid-cols-1 gap-1 sm:grid-cols-2 lg:grid-cols-3">
+                <div
+                  className={
+                    mobileSheet
+                      ? "flex flex-col"
+                      : "grid grid-cols-1 gap-x-2 gap-y-0.5 sm:grid-cols-2 lg:grid-cols-3"
+                  }
+                >
                   {sliced.map((t) => {
                     const st: TriState = includeSet.has(t.slug)
                       ? "include"
@@ -471,6 +541,7 @@ function CategorizedTagsPicker({
                         state={st}
                         localCount={t.localCount}
                         globalCount={t.globalCount}
+                        mobileRow={mobileSheet}
                         onCycle={() => onCycleTag(t.slug)}
                       />
                     );
@@ -483,10 +554,12 @@ function CategorizedTagsPicker({
                     onClick={() =>
                       setExpandedCounts((prev) => ({
                         ...prev,
-                        [grp.group]: (prev[grp.group] ?? defaultVisible) + 40,
+                        [grp.group]: (prev[grp.group] ?? defaultVisible) + 36,
                       }))
                     }
-                    className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-[var(--text-secondary)] underline decoration-[var(--border)] underline-offset-4 hover:text-foreground cursor-pointer"
+                    className={`inline-block px-1 pt-1 text-xs font-medium text-[var(--text-secondary)] underline decoration-[var(--text-muted)]/60 underline-offset-4 hover:text-foreground cursor-pointer ${
+                      mobileSheet ? "py-1.5 text-sm" : ""
+                    }`}
                   >
                     Show {remaining.toLocaleString()} more
                   </button>
@@ -515,13 +588,12 @@ function AtsuExplorePosterCard({
 }) {
   const badge = getTypeBadgeColor(series.type);
   const rawScore = Number(series.rating_average || 0);
-  // Display score on a clean 10-point scale matching atsu.moe (if stored on 5-pt legacy scale <=5 and >0, keep raw stored number as MommyScans ratings table uses 0.5-10)
   const displayScore = rawScore > 0 ? Number(rawScore.toFixed(1)).toString() : null;
   const viewsText = formatCompactCount(series.view_count);
 
   return (
     <article className="group relative flex flex-col">
-      <div className="relative aspect-[215/323] w-full overflow-hidden rounded-lg border border-[var(--border)]/60 bg-neutral-950 shadow-sm transition-transform duration-200 group-hover:-translate-y-0.5">
+      <div className="relative aspect-[215/323] w-full overflow-hidden rounded-[8px] border border-[var(--border)]/55 bg-neutral-950 shadow-sm transition-transform duration-200 group-hover:-translate-y-0.5">
         <IntentLink
           href={`/title/${series.slug}`}
           aria-label={series.title}
@@ -538,7 +610,7 @@ function AtsuExplorePosterCard({
 
         {/* Top-Right Quick Bookmark & Info Actions */}
         <div
-          className={`absolute right-2 top-2 z-10 flex items-center gap-1 transition-opacity ${
+          className={`absolute right-1.5 top-1.5 z-10 flex items-center gap-1 transition-opacity ${
             isBookmarked
               ? "opacity-100"
               : "opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100"
@@ -579,10 +651,10 @@ function AtsuExplorePosterCard({
         {/* Bottom-Left Segmented atsu.moe Pill Strip: [Type | ★ Score | 👁 Views] */}
         <div
           data-dark-overlay
-          className="pointer-events-none absolute bottom-2 left-2 z-10 inline-flex max-w-[calc(100%-1rem)] items-center overflow-hidden rounded-md shadow-[0_1px_4px_rgba(0,0,0,0.55)] text-[10.5px] font-bold leading-none text-white tabular-nums"
+          className="pointer-events-none absolute bottom-1.5 left-1.5 z-10 inline-flex max-w-[calc(100%-0.75rem)] items-center overflow-hidden rounded-[5px] shadow-[0_1px_4px_rgba(0,0,0,0.55)] text-[9.5px] sm:text-[10.5px] font-bold leading-none text-white tabular-nums"
         >
           <span
-            className="px-1.5 py-1 tracking-tight text-white"
+            className="shrink-0 px-1 py-1 sm:px-1.5 tracking-tight text-white"
             style={{ backgroundColor: badge.bg }}
           >
             {badge.label}
@@ -590,27 +662,27 @@ function AtsuExplorePosterCard({
 
           {displayScore && (
             <span
-              className="inline-flex items-center gap-0.5 px-1.5 py-1 text-amber-100"
+              className="inline-flex shrink-0 items-center gap-0.5 px-1 py-1 sm:px-1.5 text-amber-100"
               style={{ backgroundColor: "rgba(128, 94, 3, 0.94)" }}
             >
-              <Star className="h-2.5 w-2.5 fill-amber-300 text-amber-300" />
+              <Star className="h-2.5 w-2.5 shrink-0 fill-amber-300 text-amber-300" />
               <span>{displayScore}</span>
             </span>
           )}
 
           <span
-            className="inline-flex items-center gap-0.5 px-1.5 py-1 text-slate-100"
+            className="inline-flex min-w-0 items-center gap-0.5 px-1 py-1 sm:px-1.5 text-slate-100"
             style={{ backgroundColor: "rgba(30, 41, 59, 0.92)" }}
           >
-            <Eye className="h-2.5 w-2.5 opacity-85" />
-            <span>{viewsText}</span>
+            <Eye className="h-2.5 w-2.5 shrink-0 opacity-85" />
+            <span className="truncate">{viewsText}</span>
           </span>
         </div>
       </div>
 
       <IntentLink
         href={`/title/${series.slug}`}
-        className="mt-1.5 line-clamp-2 text-xs sm:text-sm font-medium leading-snug text-foreground transition-colors group-hover:text-primary"
+        className="mt-1.5 line-clamp-2 text-xs sm:text-[13px] font-medium leading-snug text-foreground transition-colors group-hover:text-primary"
       >
         {series.title}
       </IntentLink>
@@ -739,12 +811,131 @@ function SeriesList({
   );
 }
 
-function BrowsePageContent({ initialData }: { initialData?: BrowseInitialData }) {
+/**
+ * Isolated `useSearchParams()` observer so the entire Explore UI renders immediately in SSR HTML
+ * without a blocking `<PageKineticLoader />` fallback skeleton!
+ */
+function ExploreUrlObserver({
+  onExternalSearchChange,
+}: {
+  onExternalSearchChange: (qs: string, getParam: QueryLookup, pageNum: number) => void;
+}) {
+  const searchParams = useSearchParams();
+  useEffect(() => {
+    const qs = searchParams.toString();
+    const p = parseInt(searchParams.get("page") || "1", 10);
+    onExternalSearchChange(
+      qs,
+      (k: string) => searchParams.get(k),
+      Number.isNaN(p) || p < 1 ? 1 : p
+    );
+  }, [onExternalSearchChange, searchParams]);
+  return null;
+}
+
+function buildFilterStateFromLookup(
+  getParam: QueryLookup,
+  resolveGenreTokens: (t: string[]) => string[],
+  resolveTagTokens: (t: string[]) => string[]
+): ExploreFilterState {
+  const search = getParam("search") || getParam("q") || "";
+  const incG = parseDotOrCommaParam(getParam("genres") || getParam("genre"));
+  const excG = parseDotOrCommaParam(getParam("excludeGenres"));
+  const incT = parseDotOrCommaParam(getParam("tags") || getParam("tag"));
+  const excT = parseDotOrCommaParam(getParam("excludeTags"));
+
+  const types = parseDotOrCommaParam(getParam("types") || getParam("type"));
+  const mediums = parseDotOrCommaParam(getParam("mediums"));
+  const rawStatuses = parseDotOrCommaParam(getParam("status")).filter((s) => s !== "all");
+
+  let minYear = EXPLORE_MIN_YEAR;
+  let maxYear = EXPLORE_MAX_YEAR;
+  const yearsDot = parseDotOrCommaParam(getParam("years"))
+    .map(Number)
+    .filter((n) => Number.isInteger(n) && n >= EXPLORE_MIN_YEAR && n <= EXPLORE_MAX_YEAR);
+  if (yearsDot.length > 0) {
+    minYear = Math.min(...yearsDot);
+    maxYear = Math.max(...yearsDot);
+  } else {
+    const minY = Number(getParam("minYear"));
+    const maxY = Number(getParam("maxYear"));
+    if (Number.isInteger(minY) && minY >= EXPLORE_MIN_YEAR && minY <= EXPLORE_MAX_YEAR) {
+      minYear = minY;
+    }
+    if (Number.isInteger(maxY) && maxY >= minYear && maxY <= EXPLORE_MAX_YEAR) {
+      maxYear = maxY;
+    }
+  }
+
+  const minChRaw = getParam("minChapters");
+  const maxChRaw = getParam("maxChapters");
+  const minChapters =
+    minChRaw != null && minChRaw !== "" && Number.isFinite(Number(minChRaw))
+      ? Math.max(0, Number(minChRaw))
+      : null;
+  const maxChapters =
+    maxChRaw != null && maxChRaw !== "" && Number.isFinite(Number(maxChRaw))
+      ? Math.max(0, Number(maxChRaw))
+      : null;
+
+  const legacyRating = (getParam("rating") || "").toLowerCase();
+  const showAdult =
+    getParam("showAdult") === "true" ||
+    legacyRating === "nsfw" ||
+    legacyRating === "pornographic";
+
+  const hideBookmarked = getParam("hideBookmarked") === "true";
+  const usePreferences = getParam("prefs") === "true";
+  const sortBy = normalizeExploreSort(getParam("sortBy") || getParam("sort"));
+
+  const rawTf = (getParam("timeframe") || getParam("duration") || "all").toLowerCase();
+  const timeframe: ExploreTimeframe =
+    rawTf === "daily" || rawTf === "day"
+      ? "daily"
+      : rawTf === "weekly" || rawTf === "week"
+        ? "weekly"
+        : rawTf === "monthly" || rawTf === "month"
+          ? "monthly"
+          : "all";
+
+  const seedRaw = Number(getParam("seed"));
+  const randomSeed = Number.isInteger(seedRaw) && seedRaw > 0 ? seedRaw : 774281;
+  const groupFilter = getParam("group") || "";
+
+  return {
+    search,
+    includeGenres: resolveGenreTokens(incG),
+    excludeGenres: resolveGenreTokens(excG),
+    includeTags: resolveTagTokens(incT),
+    excludeTags: resolveTagTokens(excT),
+    types,
+    mediums,
+    statuses: rawStatuses,
+    minYear,
+    maxYear,
+    minChapters,
+    maxChapters,
+    showAdult,
+    hideBookmarked,
+    usePreferences,
+    sortBy,
+    timeframe,
+    randomSeed,
+    groupFilter,
+  };
+}
+
+function BrowsePageContent({
+  initialData,
+  initialQuery,
+}: {
+  initialData?: BrowseInitialData;
+  initialQuery?: Record<string, string>;
+}) {
   const qc = useQueryClient();
   const { user } = useAuth();
   const { settings } = useReaderSettings();
   const router = useRouter();
-  const searchParams = useSearchParams();
   const pathname = usePathname();
 
   // Load full 20-category, 6,249-tag atsu.moe taxonomy dataset (cached permanently in memory)
@@ -759,7 +950,6 @@ function BrowsePageContent({ initialData }: { initialData?: BrowseInitialData })
     gcTime: Infinity,
   });
 
-  // Lookup maps from numeric atsu.moe ID -> canonical slug so `?genres=39.37&tags=248` URLs also work!
   const atsuIdMaps = useMemo(() => {
     const genreIdToSlug = new Map<string, string>();
     for (const g of ATSU_CANONICAL_GENRES) {
@@ -783,150 +973,59 @@ function BrowsePageContent({ initialData }: { initialData?: BrowseInitialData })
 
   const resolveGenreTokens = useCallback(
     (tokens: string[]) =>
-      Array.from(
-        new Set(tokens.map((tok) => atsuIdMaps.genreIdToSlug.get(tok) || tok))
-      ),
+      Array.from(new Set(tokens.map((tok) => atsuIdMaps.genreIdToSlug.get(tok) || tok))),
     [atsuIdMaps.genreIdToSlug]
   );
 
   const resolveTagTokens = useCallback(
     (tokens: string[]) =>
-      Array.from(
-        new Set(tokens.map((tok) => atsuIdMaps.tagIdToSlug.get(tok) || tok))
-      ),
+      Array.from(new Set(tokens.map((tok) => atsuIdMaps.tagIdToSlug.get(tok) || tok))),
     [atsuIdMaps.tagIdToSlug]
   );
 
-  // Parse initial state from URL (supporting both atsu.moe query keys and MommyScans legacy keys)
-  const parseUrlState = useCallback((): ExploreFilterState => {
-    const search = searchParams.get("search") || searchParams.get("q") || "";
-    const incG = parseDotOrCommaParam(
-      searchParams.get("genres") || searchParams.get("genre")
-    );
-    const excG = parseDotOrCommaParam(searchParams.get("excludeGenres"));
-    const incT = parseDotOrCommaParam(
-      searchParams.get("tags") || searchParams.get("tag")
-    );
-    const excT = parseDotOrCommaParam(searchParams.get("excludeTags"));
-
-    const types = parseDotOrCommaParam(
-      searchParams.get("types") || searchParams.get("type")
-    );
-    const mediums = parseDotOrCommaParam(searchParams.get("mediums"));
-    const rawStatuses = parseDotOrCommaParam(searchParams.get("status")).filter(
-      (s) => s !== "all"
-    );
-
-    let minYear = EXPLORE_MIN_YEAR;
-    let maxYear = EXPLORE_MAX_YEAR;
-    const yearsDot = parseDotOrCommaParam(searchParams.get("years"))
-      .map(Number)
-      .filter((n) => Number.isInteger(n) && n >= EXPLORE_MIN_YEAR && n <= EXPLORE_MAX_YEAR);
-    if (yearsDot.length > 0) {
-      minYear = Math.min(...yearsDot);
-      maxYear = Math.max(...yearsDot);
-    } else {
-      const minY = Number(searchParams.get("minYear"));
-      const maxY = Number(searchParams.get("maxYear"));
-      if (Number.isInteger(minY) && minY >= EXPLORE_MIN_YEAR && minY <= EXPLORE_MAX_YEAR) {
-        minYear = minY;
-      }
-      if (Number.isInteger(maxY) && maxY >= minYear && maxY <= EXPLORE_MAX_YEAR) {
-        maxYear = maxY;
-      }
-    }
-
-    const minChRaw = searchParams.get("minChapters");
-    const maxChRaw = searchParams.get("maxChapters");
-    const minChapters =
-      minChRaw != null && minChRaw !== "" && Number.isFinite(Number(minChRaw))
-        ? Math.max(0, Number(minChRaw))
-        : null;
-    const maxChapters =
-      maxChRaw != null && maxChRaw !== "" && Number.isFinite(Number(maxChRaw))
-        ? Math.max(0, Number(maxChRaw))
-        : null;
-
-    const legacyRating = (searchParams.get("rating") || "").toLowerCase();
-    const showAdult =
-      searchParams.get("showAdult") === "true" ||
-      legacyRating === "nsfw" ||
-      legacyRating === "pornographic";
-
-    const hideBookmarked = searchParams.get("hideBookmarked") === "true";
-    const usePreferences = searchParams.get("prefs") === "true";
-
-    const sortBy = normalizeExploreSort(
-      searchParams.get("sortBy") || searchParams.get("sort")
-    );
-
-    const rawTf = (
-      searchParams.get("timeframe") ||
-      searchParams.get("duration") ||
-      "all"
-    ).toLowerCase();
-    const timeframe: ExploreTimeframe =
-      rawTf === "daily" || rawTf === "day"
-        ? "daily"
-        : rawTf === "weekly" || rawTf === "week"
-          ? "weekly"
-          : rawTf === "monthly" || rawTf === "month"
-            ? "monthly"
-            : "all";
-
-    const seedRaw = Number(searchParams.get("seed"));
-    const randomSeed = Number.isInteger(seedRaw) && seedRaw > 0 ? seedRaw : 774281;
-    const groupFilter = searchParams.get("group") || "";
-
-    return {
-      search,
-      includeGenres: resolveGenreTokens(incG),
-      excludeGenres: resolveGenreTokens(excG),
-      includeTags: resolveTagTokens(incT),
-      excludeTags: resolveTagTokens(excT),
-      types,
-      mediums,
-      statuses: rawStatuses,
-      minYear,
-      maxYear,
-      minChapters,
-      maxChapters,
-      showAdult,
-      hideBookmarked,
-      usePreferences,
-      sortBy,
-      timeframe,
-      randomSeed,
-      groupFilter,
-    };
-  }, [searchParams, resolveGenreTokens, resolveTagTokens]);
-
-  const [filterState, setFilterState] = useState<ExploreFilterState>(parseUrlState);
+  const [filterState, setFilterState] = useState<ExploreFilterState>(() =>
+    buildFilterStateFromLookup(
+      (k) => initialQuery?.[k] ?? null,
+      resolveGenreTokens,
+      resolveTagTokens
+    )
+  );
   const filterStateRef = useRef<ExploreFilterState>(filterState);
   filterStateRef.current = filterState;
   const lastCommittedQsRef = useRef<string | null>(null);
+
   const [searchInput, setSearchInput] = useState(filterState.search);
+  const [mobileGenresOpen, setMobileGenresOpen] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
-  const [mobileTagsExpanded, setMobileTagsExpanded] = useState(false);
+  const [mobileTagsSheetOpen, setMobileTagsSheetOpen] = useState(false);
   const [viewMode, setViewMode] = useState<BrowseViewMode>("poster");
   const [browseMode, setBrowseMode] = useState<"infinite" | "paged">("infinite");
 
-  // Re-sync state only when URL changes externally (e.g., sidebar navigation `/browse?type=manhwa` or browser Back/Forward)
-  useEffect(() => {
-    const incomingQs = searchParams.toString();
-    if (lastCommittedQsRef.current !== null && incomingQs === lastCommittedQsRef.current) {
-      lastCommittedQsRef.current = null;
-      return;
-    }
-    if (lastCommittedQsRef.current !== null) {
-      // Ignore intermediate async router.replace flush while a newer state is already committed
-      return;
-    }
-    const next = parseUrlState();
-    setFilterState(next);
-    filterStateRef.current = next;
-    setSearchInput(next.search);
-  }, [parseUrlState, searchParams]);
+  const pageSize = useGridPageSize(viewMode);
+  const initialPage = parseInt(initialQuery?.page || "1", 10);
+  const [currentPage, setCurrentPage] = useState<number>(
+    Number.isNaN(initialPage) || initialPage < 1 ? 1 : initialPage
+  );
+  const [infiniteCount, setInfiniteCount] = useState<number>(DEFAULT_PAGE_SIZE);
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
+
+  const handleExternalSearchChange = useCallback(
+    (incomingQs: string, getParam: QueryLookup, pageNum: number) => {
+      if (lastCommittedQsRef.current !== null && incomingQs === lastCommittedQsRef.current) {
+        lastCommittedQsRef.current = null;
+        return;
+      }
+      if (lastCommittedQsRef.current !== null) {
+        return;
+      }
+      const next = buildFilterStateFromLookup(getParam, resolveGenreTokens, resolveTagTokens);
+      setFilterState(next);
+      filterStateRef.current = next;
+      setSearchInput(next.search);
+      setCurrentPage(pageNum);
+    },
+    [resolveGenreTokens, resolveTagTokens]
+  );
 
   // Hydrate persisted view/scroll mode preferences
   useEffect(() => {
@@ -941,14 +1040,6 @@ function BrowsePageContent({ initialData }: { initialData?: BrowseInitialData })
       }
     } catch {}
   }, []);
-
-  const pageSize = useGridPageSize(viewMode);
-  const urlPage = parseInt(searchParams.get("page") || "1", 10);
-  const [currentPage, setCurrentPage] = useState<number>(
-    Number.isNaN(urlPage) || urlPage < 1 ? 1 : urlPage
-  );
-  const [infiniteCount, setInfiniteCount] = useState<number>(DEFAULT_PAGE_SIZE);
-  const sentinelRef = useRef<HTMLDivElement | null>(null);
 
   // Real-time catalog invalidation
   useEffect(() => {
@@ -976,7 +1067,6 @@ function BrowsePageContent({ initialData }: { initialData?: BrowseInitialData })
     };
   }, [qc]);
 
-  // Serialize ExploreFilterState cleanly to URL query params
   const commitStateToUrl = useCallback(
     (next: ExploreFilterState) => {
       const params = new URLSearchParams();
@@ -1031,7 +1121,6 @@ function BrowsePageContent({ initialData }: { initialData?: BrowseInitialData })
     return () => clearTimeout(t);
   }, [searchInput, filterState.search, applyFilterUpdate]);
 
-  // Tri-state cycle helpers
   const cycleGenre = useCallback(
     (slug: string) => {
       const s = slug.toLowerCase();
@@ -1114,18 +1203,19 @@ function BrowsePageContent({ initialData }: { initialData?: BrowseInitialData })
       showAdult: false,
       hideBookmarked: false,
       usePreferences: false,
-      sortBy: filterState.sortBy,
-      timeframe: filterState.timeframe,
-      randomSeed: filterState.randomSeed,
+      sortBy: filterStateRef.current.sortBy,
+      timeframe: filterStateRef.current.timeframe,
+      randomSeed: filterStateRef.current.randomSeed,
       groupFilter: "",
     };
+    filterStateRef.current = clean;
     setFilterState(clean);
     commitStateToUrl(clean);
     setCurrentPage(1);
     setInfiniteCount(pageSize);
-  }, [commitStateToUrl, filterState.randomSeed, filterState.sortBy, filterState.timeframe, pageSize]);
+  }, [commitStateToUrl, pageSize]);
 
-  // Fetch base catalog series pool (fast single query + server initialData hydration)
+  // Fetch base catalog series pool (hydrates synchronously from SSR initialData!)
   const catalogQuery = useQuery({
     queryKey: ["browse-explore-series", filterState.groupFilter],
     initialData: !filterState.groupFilter ? initialData?.defaultManhwa : undefined,
@@ -1198,7 +1288,6 @@ function BrowsePageContent({ initialData }: { initialData?: BrowseInitialData })
     },
   });
 
-  // Fetch aggregate engagement metrics for curated sorts (Most Bookmarked, Most Talked About, Most Polarizing)
   const metricsQuery = useQuery<{
     bookmarksBySeries: Record<string, number>;
     talkCountBySeries: Record<string, number>;
@@ -1219,7 +1308,6 @@ function BrowsePageContent({ initialData }: { initialData?: BrowseInitialData })
     staleTime: 120_000,
   });
 
-  // User bookmarked series IDs & slugs (powers quick Bookmark button + Hide Bookmarked filter)
   const [guestBookmarkedIds, setGuestBookmarkedIds] = useState<Set<string>>(new Set());
   const [guestBookmarkedSlugs, setGuestBookmarkedSlugs] = useState<Set<string>>(new Set());
 
@@ -1327,7 +1415,6 @@ function BrowsePageContent({ initialData }: { initialData?: BrowseInitialData })
     [combinedBookmarkedIds, guestBookmarkedSlugs, qc, syncGuestBookmarks, user]
   );
 
-  // Live MommyScans series counts per Genre & per Tag (including synonym expansion)
   const { localGenreCounts, localTagCounts, mergedCategories } = useMemo(() => {
     const gCounts = new Map<string, number>();
     const tCounts = new Map<string, number>();
@@ -1340,15 +1427,11 @@ function BrowsePageContent({ initialData }: { initialData?: BrowseInitialData })
       }
     }
 
-    // Merge canonical 6,249-tag categories with any custom admin-created tags from initialData.tags
     const baseCats = taxonomyQuery.data?.categories || [];
     const seenSlugs = new Set<string>();
     const clonedCats: AtsuCategoryGroupPayload[] = baseCats.map((c) => {
       for (const tup of c.tags) seenSlugs.add(tup[1]);
-      return {
-        ...c,
-        tags: [...c.tags],
-      };
+      return { ...c, tags: [...c.tags] };
     });
 
     if (clonedCats.length > 0 && initialData?.tags) {
@@ -1384,7 +1467,6 @@ function BrowsePageContent({ initialData }: { initialData?: BrowseInitialData })
     };
   }, [catalogQuery.data, taxonomyQuery.data, initialData?.tags]);
 
-  // Execute search, tri-state filtering, preference gating, and 17-mode sorting
   const filteredAndSortedSeries = useMemo(() => {
     const rawPool = catalogQuery.data ?? [];
     if (rawPool.length === 0) return [];
@@ -1404,15 +1486,11 @@ function BrowsePageContent({ initialData }: { initialData?: BrowseInitialData })
     };
 
     const afterFilters = filterAndSortExploreSeries(rawPool, filterState, aux);
-
     const preparedSearch = prepareSearchInput(filterState.search);
     if (!preparedSearch.primaryTerm) {
       return afterFilters;
     }
-
-    // Apply search matching across title, alt titles, author, artist, genres & single-typo fuzzy rank
-    const searchRanked = rankSeriesResults(afterFilters, preparedSearch);
-    return searchRanked;
+    return rankSeriesResults(afterFilters, preparedSearch);
   }, [
     catalogQuery.data,
     combinedBookmarkedIds,
@@ -1437,7 +1515,6 @@ function BrowsePageContent({ initialData }: { initialData?: BrowseInitialData })
 
   const rankOffset = browseMode === "paged" ? (activePage - 1) * pageSize : 0;
 
-  // Infinite scroll IntersectionObserver
   useEffect(() => {
     if (browseMode !== "infinite") return;
     if (infiniteCount >= totalItems) return;
@@ -1474,7 +1551,6 @@ function BrowsePageContent({ initialData }: { initialData?: BrowseInitialData })
     [filterState.excludeTags]
   );
 
-  // Visible canonical genres (18 safe when showAdult is OFF, all 21 when showAdult is ON)
   const visibleGenres: AtsuGenreDef[] = useMemo(
     () =>
       ATSU_CANONICAL_GENRES.filter(
@@ -1510,251 +1586,6 @@ function BrowsePageContent({ initialData }: { initialData?: BrowseInitialData })
     filterState.statuses.length > 0 ||
     Boolean(filterState.groupFilter) ||
     hasAdvancedActive;
-
-  // Shared Advanced Filters Body (rendered inside Popover on Desktop and Bottom Sheet on Mobile)
-  const renderAdvancedFiltersFields = (includeMobileOnlyFields: boolean) => (
-    <div className="space-y-4">
-      <label className="flex items-center gap-2.5 text-xs font-medium text-foreground cursor-pointer select-none">
-        <input
-          type="checkbox"
-          checked={filterState.usePreferences}
-          onChange={(e) =>
-            applyFilterUpdate((prev) => ({
-              ...prev,
-              usePreferences: e.target.checked,
-            }))
-          }
-          className="h-4 w-4 rounded border-[var(--border)] accent-primary cursor-pointer"
-        />
-        <span>Use my preferences</span>
-      </label>
-
-      {includeMobileOnlyFields && (
-        <div>
-          <div className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-            Type
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            {ATSU_TYPE_OPTIONS.map((t) => {
-              const active = filterState.types.includes(t.id);
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => toggleBinaryItem("types", t.id)}
-                  className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                    active
-                      ? "border-primary bg-primary/18 text-foreground font-semibold"
-                      : "border-[var(--border)] bg-[var(--surface-2)]/60 text-[var(--text-secondary)] hover:text-foreground"
-                  }`}
-                >
-                  {t.label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      <div>
-        <div className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-          Format
-        </div>
-        <div className="flex flex-wrap gap-1.5">
-          {ATSU_FORMAT_OPTIONS.map((f) => {
-            const active = filterState.mediums.includes(f.id);
-            return (
-              <button
-                key={f.id}
-                type="button"
-                aria-pressed={active}
-                onClick={() => toggleBinaryItem("mediums", f.id)}
-                className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                  active
-                    ? "border-primary bg-primary/18 text-foreground font-semibold"
-                    : "border-[var(--border)] bg-[var(--surface-2)]/60 text-[var(--text-secondary)] hover:text-foreground"
-                }`}
-              >
-                {f.label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      <div>
-        <div className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-          Publishing Status
-        </div>
-        <div className="flex flex-wrap gap-1.5">
-          {ATSU_STATUS_OPTIONS.map((st) => {
-            const active = filterState.statuses.includes(st.id);
-            return (
-              <button
-                key={st.id}
-                type="button"
-                aria-pressed={active}
-                onClick={() => toggleBinaryItem("statuses", st.id)}
-                className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                  active
-                    ? "border-primary bg-primary/18 text-foreground font-semibold"
-                    : "border-[var(--border)] bg-[var(--surface-2)]/60 text-[var(--text-secondary)] hover:text-foreground"
-                }`}
-              >
-                {st.label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {includeMobileOnlyFields && (
-        <div>
-          <div className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-            Tags (20 Categories · 6,249 Tags)
-          </div>
-          <button
-            type="button"
-            onClick={() => setMobileTagsExpanded((v) => !v)}
-            aria-expanded={mobileTagsExpanded}
-            className="flex h-10 w-full items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/65 px-3 text-xs font-medium text-foreground cursor-pointer"
-          >
-            <span>
-              {filterState.includeTags.length + filterState.excludeTags.length > 0
-                ? `Tags (+${filterState.includeTags.length} / -${filterState.excludeTags.length})`
-                : "Tags"}
-            </span>
-            <ChevronDown
-              className={`h-4 w-4 text-[var(--text-muted)] transition-transform ${
-                mobileTagsExpanded ? "rotate-180" : ""
-              }`}
-            />
-          </button>
-          {mobileTagsExpanded && (
-            <div className="mt-2 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] p-3">
-              <CategorizedTagsPicker
-                categories={mergedCategories}
-                isLoading={taxonomyQuery.isLoading}
-                showAdult={filterState.showAdult}
-                includeSet={includeTagSet}
-                excludeSet={excludeTagSet}
-                localTagCounts={localTagCounts}
-                onCycleTag={cycleTag}
-              />
-            </div>
-          )}
-        </div>
-      )}
-
-      <div>
-        <div className="mb-1.5 flex items-center justify-between">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-            Year
-          </span>
-          {(filterState.minYear > EXPLORE_MIN_YEAR ||
-            filterState.maxYear < EXPLORE_MAX_YEAR) && (
-            <button
-              type="button"
-              onClick={() =>
-                applyFilterUpdate((prev) => ({
-                  ...prev,
-                  minYear: EXPLORE_MIN_YEAR,
-                  maxYear: EXPLORE_MAX_YEAR,
-                }))
-              }
-              className="text-[11px] text-primary hover:underline cursor-pointer"
-            >
-              Reset
-            </button>
-          )}
-        </div>
-        <DualYearRangeSlider
-          minYear={filterState.minYear}
-          maxYear={filterState.maxYear}
-          onChange={(nextMin, nextMax) =>
-            applyFilterUpdate((prev) => ({
-              ...prev,
-              minYear: nextMin,
-              maxYear: nextMax,
-            }))
-          }
-        />
-      </div>
-
-      <div>
-        <div className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-          Chapters
-        </div>
-        <div className="grid grid-cols-2 gap-2">
-          <input
-            type="number"
-            min={0}
-            inputMode="numeric"
-            placeholder="Min"
-            aria-label="Minimum chapters"
-            value={filterState.minChapters ?? ""}
-            onChange={(e) => {
-              const raw = e.target.value.trim();
-              applyFilterUpdate((prev) => ({
-                ...prev,
-                minChapters: raw === "" ? null : Math.max(0, Number(raw)),
-              }));
-            }}
-            className="h-9 rounded-lg border border-[var(--border)] bg-[var(--surface-2)]/65 px-3 text-xs text-foreground placeholder:text-[var(--text-muted)] focus:border-primary focus:outline-none tabular-nums"
-          />
-          <input
-            type="number"
-            min={0}
-            inputMode="numeric"
-            placeholder="Max"
-            aria-label="Maximum chapters"
-            value={filterState.maxChapters ?? ""}
-            onChange={(e) => {
-              const raw = e.target.value.trim();
-              applyFilterUpdate((prev) => ({
-                ...prev,
-                maxChapters: raw === "" ? null : Math.max(0, Number(raw)),
-              }));
-            }}
-            className="h-9 rounded-lg border border-[var(--border)] bg-[var(--surface-2)]/65 px-3 text-xs text-foreground placeholder:text-[var(--text-muted)] focus:border-primary focus:outline-none tabular-nums"
-          />
-        </div>
-      </div>
-
-      <div className="space-y-2.5 border-t border-[var(--border)]/50 pt-3">
-        <label className="flex items-center gap-2.5 text-xs font-medium text-foreground cursor-pointer select-none">
-          <input
-            type="checkbox"
-            checked={filterState.showAdult}
-            onChange={(e) =>
-              applyFilterUpdate((prev) => ({
-                ...prev,
-                showAdult: e.target.checked,
-              }))
-            }
-            className="h-4 w-4 rounded border-[var(--border)] accent-primary cursor-pointer"
-          />
-          <span>Show Adult Content</span>
-        </label>
-
-        <label className="flex items-center gap-2.5 text-xs font-medium text-foreground cursor-pointer select-none">
-          <input
-            type="checkbox"
-            checked={filterState.hideBookmarked}
-            onChange={(e) =>
-              applyFilterUpdate((prev) => ({
-                ...prev,
-                hideBookmarked: e.target.checked,
-              }))
-            }
-            className="h-4 w-4 rounded border-[var(--border)] accent-primary cursor-pointer"
-          />
-          <span>Hide Bookmarked</span>
-        </label>
-      </div>
-    </div>
-  );
 
   const genresTriggerLabel = useMemo(() => {
     const inc = filterState.includeGenres.length;
@@ -1808,16 +1639,267 @@ function BrowsePageContent({ initialData }: { initialData?: BrowseInitialData })
     return `Statuses (${filterState.statuses.length})`;
   }, [filterState.statuses]);
 
+  const renderAdvancedFiltersFields = (isMobileSheet: boolean) => (
+    <div className="space-y-4">
+      <button
+        type="button"
+        onClick={() =>
+          applyFilterUpdate((prev) => ({
+            ...prev,
+            usePreferences: !prev.usePreferences,
+          }))
+        }
+        className="group flex w-full items-center gap-2.5 text-left text-sm font-medium text-foreground cursor-pointer"
+      >
+        <AtsuCheckboxBox
+          state={filterState.usePreferences ? "include" : "neutral"}
+          mobile={isMobileSheet}
+        />
+        <span>Use my preferences</span>
+      </button>
+
+      {isMobileSheet && (
+        <div>
+          <div className="mb-1.5 text-xs font-semibold uppercase text-[var(--text-secondary)]">
+            Type
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {ATSU_TYPE_OPTIONS.map((t) => {
+              const active = filterState.types.includes(t.id);
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => toggleBinaryItem("types", t.id)}
+                  className={`rounded-[8px] border px-3 py-2 text-sm font-medium transition-colors cursor-pointer ${
+                    active
+                      ? "border-primary bg-primary/22 text-foreground font-semibold"
+                      : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-secondary)] hover:text-foreground"
+                  }`}
+                >
+                  {t.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      <div>
+        <div className="mb-1.5 text-xs font-semibold uppercase text-[var(--text-secondary)]">
+          Format
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {ATSU_FORMAT_OPTIONS.map((f) => {
+            const active = filterState.mediums.includes(f.id);
+            return (
+              <button
+                key={f.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => toggleBinaryItem("mediums", f.id)}
+                className={`rounded-[8px] border transition-colors cursor-pointer ${
+                  isMobileSheet ? "px-3 py-2 text-sm" : "px-2.5 py-1.5 text-xs"
+                } font-medium ${
+                  active
+                    ? "border-primary bg-primary/22 text-foreground font-semibold"
+                    : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-secondary)] hover:text-foreground"
+                }`}
+              >
+                {f.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {isMobileSheet && (
+        <div>
+          <div className="mb-1.5 text-xs font-semibold uppercase text-[var(--text-secondary)]">
+            Publishing Status
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {ATSU_STATUS_OPTIONS.map((st) => {
+              const active = filterState.statuses.includes(st.id);
+              return (
+                <button
+                  key={st.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => toggleBinaryItem("statuses", st.id)}
+                  className={`rounded-[8px] border px-3 py-2 text-sm font-medium transition-colors cursor-pointer ${
+                    active
+                      ? "border-primary bg-primary/22 text-foreground font-semibold"
+                      : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-secondary)] hover:text-foreground"
+                  }`}
+                >
+                  {st.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {isMobileSheet && (
+        <div>
+          <div className="mb-1.5 text-xs font-semibold uppercase text-[var(--text-secondary)]">
+            Tags
+          </div>
+          <button
+            type="button"
+            onClick={() => setMobileTagsSheetOpen(true)}
+            data-testid="explore-mobile-tags-trigger"
+            className="flex h-[38px] w-full items-center justify-between rounded-[8px] border border-[var(--border)] bg-[var(--surface-2)] px-3 text-sm text-foreground cursor-pointer"
+          >
+            <span
+              className={`truncate ${
+                filterState.includeTags.length + filterState.excludeTags.length === 0
+                  ? "text-[var(--text-secondary)]"
+                  : "font-medium text-foreground"
+              }`}
+            >
+              {tagsTriggerLabel}
+            </span>
+            <ChevronDown className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
+          </button>
+        </div>
+      )}
+
+      <div>
+        <div className="mb-1.5 flex items-center justify-between">
+          <span className="text-xs font-semibold uppercase text-[var(--text-secondary)]">
+            Year
+          </span>
+          {(filterState.minYear > EXPLORE_MIN_YEAR ||
+            filterState.maxYear < EXPLORE_MAX_YEAR) && (
+            <button
+              type="button"
+              onClick={() =>
+                applyFilterUpdate((prev) => ({
+                  ...prev,
+                  minYear: EXPLORE_MIN_YEAR,
+                  maxYear: EXPLORE_MAX_YEAR,
+                }))
+              }
+              className="text-xs text-primary hover:underline cursor-pointer"
+            >
+              Reset
+            </button>
+          )}
+        </div>
+        <DualYearRangeSlider
+          minYear={filterState.minYear}
+          maxYear={filterState.maxYear}
+          onChange={(nextMin, nextMax) =>
+            applyFilterUpdate((prev) => ({
+              ...prev,
+              minYear: nextMin,
+              maxYear: nextMax,
+            }))
+          }
+        />
+      </div>
+
+      <div>
+        <div className="mb-1.5 text-xs font-semibold uppercase text-[var(--text-secondary)]">
+          Chapters
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <input
+            type="number"
+            min={0}
+            inputMode="numeric"
+            placeholder="Min"
+            aria-label="Minimum chapters"
+            value={filterState.minChapters ?? ""}
+            onChange={(e) => {
+              const raw = e.target.value.trim();
+              applyFilterUpdate((prev) => ({
+                ...prev,
+                minChapters: raw === "" ? null : Math.max(0, Number(raw)),
+              }));
+            }}
+            className="h-[38px] rounded-[8px] border border-[var(--border)] bg-[var(--surface-2)] px-3 text-sm text-foreground placeholder:text-[var(--text-muted)] focus:border-primary focus:outline-none tabular-nums"
+          />
+          <input
+            type="number"
+            min={0}
+            inputMode="numeric"
+            placeholder="Max"
+            aria-label="Maximum chapters"
+            value={filterState.maxChapters ?? ""}
+            onChange={(e) => {
+              const raw = e.target.value.trim();
+              applyFilterUpdate((prev) => ({
+                ...prev,
+                maxChapters: raw === "" ? null : Math.max(0, Number(raw)),
+              }));
+            }}
+            className="h-[38px] rounded-[8px] border border-[var(--border)] bg-[var(--surface-2)] px-3 text-sm text-foreground placeholder:text-[var(--text-muted)] focus:border-primary focus:outline-none tabular-nums"
+          />
+        </div>
+      </div>
+
+      <div className="space-y-3 border-t border-[var(--border)]/50 pt-3.5">
+        <button
+          type="button"
+          onClick={() =>
+            applyFilterUpdate((prev) => ({
+              ...prev,
+              showAdult: !prev.showAdult,
+            }))
+          }
+          className="group flex w-full items-center gap-2.5 text-left text-sm font-medium text-foreground cursor-pointer"
+        >
+          <AtsuCheckboxBox
+            state={filterState.showAdult ? "include" : "neutral"}
+            mobile={isMobileSheet}
+          />
+          <span>Show Adult Content</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() =>
+            applyFilterUpdate((prev) => ({
+              ...prev,
+              hideBookmarked: !prev.hideBookmarked,
+            }))
+          }
+          className="group flex w-full items-center gap-2.5 text-left text-sm font-medium text-foreground cursor-pointer"
+        >
+          <AtsuCheckboxBox
+            state={filterState.hideBookmarked ? "include" : "neutral"}
+            mobile={isMobileSheet}
+          />
+          <span>Hide Bookmarked</span>
+        </button>
+      </div>
+    </div>
+  );
+
+  // Shared 38px atsu.moe input/trigger surface style
+  const triggerBtnCls =
+    "group knit-patch-btn-secondary flex h-[38px] w-full min-w-0 items-center justify-between gap-2 rounded-[8px] border border-[var(--border)] bg-[var(--surface-2)] px-3 text-sm text-foreground hover:border-[var(--border-strong)] transition-colors cursor-pointer";
+  const labelCls =
+    "mb-1 block truncate text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]";
+
   return (
     <div className="min-h-screen bg-background">
-      {/*Scoped dual-range thumb rules ensuring both overlaid thumbs remain interactive & keyboard accessible */}
+      {/* Non-blocking URL query observer (keeps SSR 100% instant with zero loader skeleton) */}
+      <Suspense fallback={null}>
+        <ExploreUrlObserver onExternalSearchChange={handleExternalSearchChange} />
+      </Suspense>
+
       <style>{`
         .explore-dual-range-thumb::-webkit-slider-thumb {
           -webkit-appearance: none;
           appearance: none;
           pointer-events: auto;
-          width: 16px;
-          height: 16px;
+          width: 18px;
+          height: 18px;
           border-radius: 9999px;
           background: var(--primary);
           border: 2px solid var(--surface-1);
@@ -1826,8 +1908,8 @@ function BrowsePageContent({ initialData }: { initialData?: BrowseInitialData })
         }
         .explore-dual-range-thumb::-moz-range-thumb {
           pointer-events: auto;
-          width: 16px;
-          height: 16px;
+          width: 18px;
+          height: 18px;
           border-radius: 9999px;
           background: var(--primary);
           border: 2px solid var(--surface-1);
@@ -1844,17 +1926,17 @@ function BrowsePageContent({ initialData }: { initialData?: BrowseInitialData })
         }
       `}</style>
 
-      <div className="container mx-auto px-4 py-6 sm:px-6 md:px-8 lg:px-10 xl:px-12">
-        {/* ── 1. atsu.moe Explore 2-Row Filter Bar ──────────────────────────── */}
-        <section aria-label="Explore catalog filters" className="mb-4 space-y-3">
-          {/* Row 1: SEARCH | GENRES | TAGS (Desktop 3 cols; Mobile: Search full-width + [Genres | Advanced]) */}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            {/* SEARCH */}
-            <search className="block">
-              <label
-                htmlFor="explore-search-input"
-                className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]"
-              >
+      {/* Exact atsu.moe 1200px wrapper (`--wrapper: 1200px`, `--padding: 20px` desktop / `16px` mobile) */}
+      <div className="mx-auto w-full max-w-[1200px] px-4 py-5 sm:px-5">
+        {/* ── 1. Exact atsu.moe Single-Line PC Filter Bar (`lg:flex-row` on PC, `sm:grid-cols-3` tablet, compact 2-row mobile) ── */}
+        <section aria-label="Explore catalog filters">
+          <div
+            data-testid="explore-filter-bar"
+            className="flex flex-col gap-3 sm:max-lg:grid sm:max-lg:grid-cols-3 lg:flex-row lg:items-end lg:gap-3"
+          >
+            {/* 1. SEARCH */}
+            <search className="min-w-0 lg:flex-1">
+              <label htmlFor="explore-search-input" className={labelCls}>
                 Search
               </label>
               <div className="relative">
@@ -1865,7 +1947,7 @@ function BrowsePageContent({ initialData }: { initialData?: BrowseInitialData })
                   onChange={(e) => setSearchInput(e.target.value)}
                   placeholder="Search series..."
                   aria-label="Search series"
-                  className="h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-1)] pl-3.5 pr-9 text-sm text-foreground placeholder:text-[var(--text-muted)] focus:border-primary focus:outline-none transition-colors"
+                  className="h-[38px] w-full rounded-[8px] border border-[var(--border)] bg-[var(--surface-2)] pl-3 pr-9 text-sm text-foreground placeholder:text-[var(--text-secondary)]/80 hover:border-[var(--border-strong)] focus:border-primary focus:outline-none transition-colors [&::-webkit-search-cancel-button]:appearance-none"
                 />
                 {searchInput ? (
                   <button
@@ -1885,85 +1967,92 @@ function BrowsePageContent({ initialData }: { initialData?: BrowseInitialData })
               </div>
             </search>
 
-            {/* GENRES (21 Canonical atsu.moe Genres, Tri-State 3-Column Grid) */}
-            <div className="flex items-end gap-2 sm:block">
+            {/* 2. GENRES (+ Mobile Advanced Filters icon button side-by-side on < 640px) */}
+            <div className="flex min-w-0 items-end gap-2 sm:block lg:flex-1">
               <div className="min-w-0 flex-1">
-                <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                  Genres
-                </span>
-                <Popover>
-                  <PopoverTrigger asChild>
-                    <button
-                      type="button"
-                      data-testid="explore-genres-trigger"
-                      className="flex h-10 w-full items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-3.5 text-sm text-foreground hover:bg-[var(--surface-2)] transition-colors cursor-pointer"
-                    >
-                      <span
-                        className={`truncate ${
-                          filterState.includeGenres.length + filterState.excludeGenres.length === 0
-                            ? "text-[var(--text-muted)]"
-                            : "font-medium text-foreground"
-                        }`}
-                      >
-                        {genresTriggerLabel}
-                      </span>
-                      <ChevronDown className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
-                    </button>
-                  </PopoverTrigger>
-                  <PopoverContent
-                    align="start"
-                    className="w-[min(520px,calc(100vw-1.5rem))] rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] p-3.5 shadow-2xl"
+                <span className={labelCls}>Genres</span>
+
+                {/* Mobile (<640px): opens dedicated touch-friendly Genres Bottom Sheet */}
+                <button
+                  type="button"
+                  onClick={() => setMobileGenresOpen(true)}
+                  data-testid="explore-mobile-genres-trigger"
+                  className={`${triggerBtnCls} sm:hidden`}
+                >
+                  <span
+                    className={`truncate ${
+                      filterState.includeGenres.length + filterState.excludeGenres.length === 0
+                        ? "text-[var(--text-secondary)]/85"
+                        : "font-medium text-foreground"
+                    }`}
                   >
-                    <div className="mb-2 flex items-center justify-between text-[11px] text-[var(--text-muted)]">
-                      <span>
-                        21 canonical genres · <strong className="text-foreground">+</strong> include
-                        / <strong className="text-rose-300">−</strong> exclude
-                      </span>
-                      {filterState.includeGenres.length + filterState.excludeGenres.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            applyFilterUpdate((prev) => ({
-                              ...prev,
-                              includeGenres: [],
-                              excludeGenres: [],
-                            }))
-                          }
-                          className="text-primary hover:underline cursor-pointer"
+                    {genresTriggerLabel}
+                  </span>
+                  <ChevronDown
+                    className={`h-4 w-4 shrink-0 text-[var(--text-muted)] transition-transform duration-150 ${
+                      mobileGenresOpen ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
+
+                {/* Desktop/Tablet (sm+): centered 438px 3-column Popover */}
+                <div className="hidden sm:block">
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <button
+                        type="button"
+                        data-testid="explore-genres-trigger"
+                        className={triggerBtnCls}
+                      >
+                        <span
+                          className={`truncate ${
+                            filterState.includeGenres.length + filterState.excludeGenres.length ===
+                            0
+                              ? "text-[var(--text-secondary)]/85"
+                              : "font-medium text-foreground"
+                          }`}
                         >
-                          Reset genres
-                        </button>
-                      )}
-                    </div>
-                    <div className="grid grid-cols-2 gap-1 sm:grid-cols-3">
-                      {visibleGenres.map((g) => {
-                        const st: TriState = includeGenreSet.has(g.slug)
-                          ? "include"
-                          : excludeGenreSet.has(g.slug)
-                            ? "exclude"
-                            : "neutral";
-                        return (
-                          <TriStateOptionButton
-                            key={g.slug}
-                            label={g.name}
-                            state={st}
-                            localCount={localGenreCounts.get(g.slug) || 0}
-                            onCycle={() => cycleGenre(g.slug)}
-                          />
-                        );
-                      })}
-                    </div>
-                  </PopoverContent>
-                </Popover>
+                          {genresTriggerLabel}
+                        </span>
+                        <ChevronDown className="h-4 w-4 shrink-0 text-[var(--text-muted)] transition-transform duration-150 group-data-[state=open]:rotate-180" />
+                      </button>
+                    </PopoverTrigger>
+                    <PopoverContent
+                      align="center"
+                      sideOffset={10}
+                      collisionPadding={16}
+                      className="w-[min(438px,calc(100vw-1.5rem))] rounded-[12px] border border-[var(--border-strong)] bg-[var(--surface-2)] p-2.5 shadow-[0_8px_28px_rgba(0,0,0,0.5)]"
+                    >
+                      <div className="grid grid-cols-3 gap-0.5">
+                        {visibleGenres.map((g) => {
+                          const st: TriState = includeGenreSet.has(g.slug)
+                            ? "include"
+                            : excludeGenreSet.has(g.slug)
+                              ? "exclude"
+                              : "neutral";
+                          return (
+                            <TriStateOptionButton
+                              key={g.slug}
+                              label={g.name}
+                              state={st}
+                              localCount={localGenreCounts.get(g.slug) || 0}
+                              onCycle={() => cycleGenre(g.slug)}
+                            />
+                          );
+                        })}
+                      </div>
+                    </PopoverContent>
+                  </Popover>
+                </div>
               </div>
 
-              {/* Mobile-only (<640px) Advanced Filters Trigger beside Genres */}
+              {/* Mobile-only (<640px) 38x38 Advanced Filters Slider Button */}
               <button
                 type="button"
                 onClick={() => setMobileDrawerOpen(true)}
                 aria-label="Open Advanced Filters"
                 data-testid="explore-mobile-advanced-trigger"
-                className="relative grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-[var(--border)] bg-[var(--surface-1)] text-foreground hover:bg-[var(--surface-2)] sm:hidden cursor-pointer"
+                className="knit-patch-btn-secondary relative grid h-[38px] w-[38px] shrink-0 place-items-center rounded-[8px] border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-secondary)] hover:text-foreground sm:hidden cursor-pointer"
               >
                 <SlidersHorizontal className="h-4 w-4" />
                 {(hasAdvancedActive ||
@@ -1975,33 +2064,34 @@ function BrowsePageContent({ initialData }: { initialData?: BrowseInitialData })
               </button>
             </div>
 
-            {/* TAGS (Desktop sm+: 20 Categories · 6,249 Tags Searchable Tri-State Popover) */}
-            <div className="hidden sm:block">
-              <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                Tags
-              </span>
+            {/* 3. TAGS (Desktop/Tablet sm+) */}
+            <div className="hidden min-w-0 sm:block lg:flex-1">
+              <span className={labelCls}>Tags</span>
               <Popover>
                 <PopoverTrigger asChild>
                   <button
                     type="button"
                     data-testid="explore-tags-trigger"
-                    className="flex h-10 w-full items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-3.5 text-sm text-foreground hover:bg-[var(--surface-2)] transition-colors cursor-pointer"
+                    className={triggerBtnCls}
                   >
                     <span
                       className={`truncate ${
                         filterState.includeTags.length + filterState.excludeTags.length === 0
-                          ? "text-[var(--text-muted)]"
+                          ? "text-[var(--text-secondary)]/85"
                           : "font-medium text-foreground"
                       }`}
                     >
                       {tagsTriggerLabel}
                     </span>
-                    <ChevronDown className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
+                    <ChevronDown className="h-4 w-4 shrink-0 text-[var(--text-muted)] transition-transform duration-150 group-data-[state=open]:rotate-180" />
                   </button>
                 </PopoverTrigger>
                 <PopoverContent
-                  align="end"
-                  className="w-[min(960px,calc(100vw-2rem))] rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] p-4 shadow-2xl"
+                  align="center"
+                  sideOffset={10}
+                  collisionPadding={16}
+                  onOpenAutoFocus={(e) => e.preventDefault()}
+                  className="h-auto w-[min(760px,calc(100vw-2rem))] xl:w-[min(920px,calc(100vw-3rem))] rounded-[12px] border border-[var(--border-strong)] bg-[var(--surface-2)] p-3.5 shadow-[0_8px_30px_rgba(0,0,0,0.55)]"
                 >
                   <CategorizedTagsPicker
                     categories={mergedCategories}
@@ -2015,39 +2105,36 @@ function BrowsePageContent({ initialData }: { initialData?: BrowseInitialData })
                 </PopoverContent>
               </Popover>
             </div>
-          </div>
 
-          {/* Row 2 (Desktop sm+): TYPE | PUBLISHING STATUS | [Advanced Filters Popover] */}
-          <div className="hidden sm:grid sm:grid-cols-[1fr_1fr_auto] sm:items-end sm:gap-3">
-            {/* TYPE */}
-            <div>
-              <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                Type
-              </span>
+            {/* 4. TYPE (Desktop/Tablet sm+: fit-to-trigger single-column dropdown matching atsu.moe) */}
+            <div className="hidden min-w-0 sm:block lg:flex-1">
+              <span className={labelCls}>Type</span>
               <Popover>
                 <PopoverTrigger asChild>
                   <button
                     type="button"
                     data-testid="explore-types-trigger"
-                    className="flex h-10 w-full items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-3.5 text-sm text-foreground hover:bg-[var(--surface-2)] transition-colors cursor-pointer"
+                    className={triggerBtnCls}
                   >
                     <span
                       className={`truncate ${
                         filterState.types.length === 0
-                          ? "text-[var(--text-muted)]"
+                          ? "text-[var(--text-secondary)]/85"
                           : "font-medium text-foreground"
                       }`}
                     >
                       {typesTriggerLabel}
                     </span>
-                    <ChevronDown className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
+                    <ChevronDown className="h-4 w-4 shrink-0 text-[var(--text-muted)] transition-transform duration-150 group-data-[state=open]:rotate-180" />
                   </button>
                 </PopoverTrigger>
                 <PopoverContent
                   align="start"
-                  className="w-[260px] rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] p-2.5 shadow-xl"
+                  sideOffset={10}
+                  collisionPadding={16}
+                  className="w-[max(200px,var(--radix-popover-trigger-width))] rounded-[12px] border border-[var(--border-strong)] bg-[var(--surface-2)] p-1.5 shadow-[0_8px_24px_rgba(0,0,0,0.5)]"
                 >
-                  <div className="grid grid-cols-2 gap-1">
+                  <div className="flex flex-col gap-0.5">
                     {ATSU_TYPE_OPTIONS.map((t) => {
                       const active = filterState.types.includes(t.id);
                       return (
@@ -2055,21 +2142,13 @@ function BrowsePageContent({ initialData }: { initialData?: BrowseInitialData })
                           key={t.id}
                           type="button"
                           onClick={() => toggleBinaryItem("types", t.id)}
-                          className={`flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium transition-colors cursor-pointer ${
+                          className={`group flex w-full items-center gap-2.5 rounded-[6px] px-2.5 py-1.5 text-[13px] transition-colors cursor-pointer ${
                             active
-                              ? "bg-primary/15 text-foreground font-semibold"
-                              : "text-[var(--text-secondary)] hover:bg-[var(--surface-2)] hover:text-foreground"
+                              ? "text-foreground font-medium hover:bg-black/20"
+                              : "text-[var(--text-secondary)] hover:bg-black/20 hover:text-foreground"
                           }`}
                         >
-                          <span
-                            className={`grid h-4 w-4 shrink-0 place-items-center rounded-[4px] border ${
-                              active
-                                ? "border-primary bg-primary text-primary-foreground"
-                                : "border-[var(--border)] bg-[var(--surface-2)]/60"
-                            }`}
-                          >
-                            {active && <Check className="h-3 w-3 stroke-[2.75]" />}
-                          </span>
+                          <AtsuCheckboxBox state={active ? "include" : "neutral"} />
                           <span>{t.label}</span>
                         </button>
                       );
@@ -2079,358 +2158,426 @@ function BrowsePageContent({ initialData }: { initialData?: BrowseInitialData })
               </Popover>
             </div>
 
-            {/* PUBLISHING STATUS */}
-            <div>
-              <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                Publishing Status
-              </span>
+            {/* 5. PUBLISHING STATUS (+ Desktop/Tablet 38x38 Advanced Filters button side-by-side on sm..lg tablet and inline on lg+ PC!) */}
+            <div className="hidden min-w-0 sm:col-span-2 sm:flex sm:items-end sm:gap-3 lg:col-span-1 lg:contents">
+              <div className="min-w-0 flex-1">
+                <span className={labelCls}>Publishing Status</span>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <button
+                      type="button"
+                      data-testid="explore-status-trigger"
+                      className={triggerBtnCls}
+                    >
+                      <span
+                        className={`truncate ${
+                          filterState.statuses.length === 0
+                            ? "text-[var(--text-secondary)]/85"
+                            : "font-medium text-foreground"
+                        }`}
+                      >
+                        {statusesTriggerLabel}
+                      </span>
+                      <ChevronDown className="h-4 w-4 shrink-0 text-[var(--text-muted)] transition-transform duration-150 group-data-[state=open]:rotate-180" />
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent
+                    align="start"
+                    sideOffset={10}
+                    collisionPadding={16}
+                    className="w-[max(200px,var(--radix-popover-trigger-width))] rounded-[12px] border border-[var(--border-strong)] bg-[var(--surface-2)] p-1.5 shadow-[0_8px_24px_rgba(0,0,0,0.5)]"
+                  >
+                    <div className="flex flex-col gap-0.5">
+                      {ATSU_STATUS_OPTIONS.map((st) => {
+                        const active = filterState.statuses.includes(st.id);
+                        return (
+                          <button
+                            key={st.id}
+                            type="button"
+                            onClick={() => toggleBinaryItem("statuses", st.id)}
+                            className={`group flex w-full items-center gap-2.5 rounded-[6px] px-2.5 py-1.5 text-[13px] transition-colors cursor-pointer ${
+                              active
+                                ? "text-foreground font-medium hover:bg-black/20"
+                                : "text-[var(--text-secondary)] hover:bg-black/20 hover:text-foreground"
+                            }`}
+                          >
+                            <AtsuCheckboxBox state={active ? "include" : "neutral"} />
+                            <span>{st.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </PopoverContent>
+                </Popover>
+              </div>
+
+              {/* 6. Desktop/Tablet 38x38 Advanced Filters Popover Trigger */}
               <Popover>
                 <PopoverTrigger asChild>
                   <button
                     type="button"
-                    data-testid="explore-status-trigger"
-                    className="flex h-10 w-full items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-3.5 text-sm text-foreground hover:bg-[var(--surface-2)] transition-colors cursor-pointer"
+                    aria-label="Advanced Filters"
+                    title="Advanced Filters"
+                    data-testid="explore-advanced-trigger"
+                    className="knit-patch-btn-secondary relative grid h-[38px] w-[38px] shrink-0 place-items-center rounded-[8px] border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-foreground transition-colors cursor-pointer"
                   >
-                    <span
-                      className={`truncate ${
-                        filterState.statuses.length === 0
-                          ? "text-[var(--text-muted)]"
-                          : "font-medium text-foreground"
-                      }`}
-                    >
-                      {statusesTriggerLabel}
-                    </span>
-                    <ChevronDown className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
+                    <SlidersHorizontal className="h-4 w-4" />
+                    {hasAdvancedActive && (
+                      <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-primary ring-2 ring-[var(--surface-1)]" />
+                    )}
                   </button>
                 </PopoverTrigger>
                 <PopoverContent
-                  align="start"
-                  className="w-[240px] rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] p-2.5 shadow-xl"
+                  align="end"
+                  sideOffset={10}
+                  collisionPadding={16}
+                  className="w-[min(360px,calc(100vw-1.5rem))] rounded-[12px] border border-[var(--border-strong)] bg-[var(--surface-1)] p-3.5 shadow-[0_8px_28px_rgba(0,0,0,0.55)]"
                 >
-                  <div className="space-y-1">
-                    {ATSU_STATUS_OPTIONS.map((st) => {
-                      const active = filterState.statuses.includes(st.id);
-                      return (
-                        <button
-                          key={st.id}
-                          type="button"
-                          onClick={() => toggleBinaryItem("statuses", st.id)}
-                          className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium transition-colors cursor-pointer ${
-                            active
-                              ? "bg-primary/15 text-foreground font-semibold"
-                              : "text-[var(--text-secondary)] hover:bg-[var(--surface-2)] hover:text-foreground"
-                          }`}
-                        >
-                          <span
-                            className={`grid h-4 w-4 shrink-0 place-items-center rounded-[4px] border ${
-                              active
-                                ? "border-primary bg-primary text-primary-foreground"
-                                : "border-[var(--border)] bg-[var(--surface-2)]/60"
-                            }`}
-                          >
-                            {active && <Check className="h-3 w-3 stroke-[2.75]" />}
-                          </span>
-                          <span>{st.label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
+                  {renderAdvancedFiltersFields(false)}
                 </PopoverContent>
               </Popover>
             </div>
-
-            {/* Desktop Advanced Filters Popover Button */}
-            <Popover>
-              <PopoverTrigger asChild>
-                <button
-                  type="button"
-                  aria-label="Advanced Filters"
-                  title="Advanced Filters"
-                  data-testid="explore-advanced-trigger"
-                  className="relative grid h-10 w-10 place-items-center rounded-xl border border-[var(--border)] bg-[var(--surface-1)] text-foreground hover:bg-[var(--surface-2)] transition-colors cursor-pointer"
-                >
-                  <SlidersHorizontal className="h-4 w-4" />
-                  {hasAdvancedActive && (
-                    <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-primary ring-2 ring-[var(--surface-1)]" />
-                  )}
-                </button>
-              </PopoverTrigger>
-              <PopoverContent
-                align="end"
-                className="w-[360px] rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] p-4 shadow-2xl"
-              >
-                {renderAdvancedFiltersFields(false)}
-              </PopoverContent>
-            </Popover>
           </div>
         </section>
 
-        {/* Mobile (<640px) Bottom-Sheet Advanced Filters Drawer */}
+        {/* ── Mobile (<640px) Bottom Sheets (Silk-inspired: Genres, Advanced Filters, & Nested Tags) ── */}
+        {/* 1. Mobile Genres Bottom Sheet */}
+        <Dialog open={mobileGenresOpen} onOpenChange={setMobileGenresOpen}>
+          <DialogContent
+            onOpenAutoFocus={(e) => e.preventDefault()}
+            className="fixed inset-x-2 bottom-2 top-auto flex max-h-[84dvh] w-auto max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-2xl border border-[var(--border-strong)] bg-[var(--surface-1)] p-0 shadow-2xl sm:hidden [&>button.top-4]:hidden"
+          >
+            <DialogTitle className="sr-only">Select Genres</DialogTitle>
+            <div className="flex justify-center pt-2.5 pb-1">
+              <span className="h-1 w-8 rounded-full bg-[var(--text-muted)]/40" />
+            </div>
+            <div className="max-h-[calc(84dvh-28px)] overflow-y-auto overscroll-contain px-5 pb-16">
+              {visibleGenres.map((g) => {
+                const st: TriState = includeGenreSet.has(g.slug)
+                  ? "include"
+                  : excludeGenreSet.has(g.slug)
+                    ? "exclude"
+                    : "neutral";
+                return (
+                  <TriStateOptionButton
+                    key={g.slug}
+                    label={g.name}
+                    state={st}
+                    localCount={localGenreCounts.get(g.slug) || 0}
+                    mobileRow
+                    onCycle={() => cycleGenre(g.slug)}
+                  />
+                );
+              })}
+            </div>
+            <button
+              type="button"
+              onClick={() => setMobileGenresOpen(false)}
+              aria-label="Done selecting genres"
+              className="absolute bottom-4 right-4 grid h-11 w-11 place-items-center rounded-full border border-[var(--border-strong)] bg-[var(--surface-2)] text-foreground shadow-lg cursor-pointer"
+            >
+              <Check className="h-5 w-5" />
+            </button>
+          </DialogContent>
+        </Dialog>
+
+        {/* 2. Mobile Advanced Filters Bottom Sheet */}
         <Dialog open={mobileDrawerOpen} onOpenChange={setMobileDrawerOpen}>
-          <DialogContent className="fixed inset-x-0 bottom-0 top-auto max-h-[86vh] w-full max-w-none translate-x-0 translate-y-0 overflow-y-auto rounded-t-3xl rounded-b-none border-t border-[var(--border)] bg-[var(--surface-1)] p-5 sm:hidden">
-            <DialogHeader className="pb-2 text-left">
-              <DialogTitle className="text-base font-bold text-foreground">
+          <DialogContent
+            onOpenAutoFocus={(e) => e.preventDefault()}
+            className="fixed inset-x-0 bottom-0 top-auto flex max-h-[88dvh] w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-y-auto overscroll-contain rounded-t-3xl rounded-b-none border-t border-[var(--border-strong)] bg-[var(--surface-1)] px-5 pb-7 pt-3 sm:hidden [&>button.top-4]:hidden"
+          >
+            <div className="mx-auto mb-2 h-1 w-9 rounded-full bg-[var(--text-muted)]/40" />
+            <div className="mb-3 flex items-center justify-between">
+              <DialogTitle className="text-lg font-bold text-foreground">
                 Advanced Filters
               </DialogTitle>
-            </DialogHeader>
+              <button
+                type="button"
+                onClick={() => setMobileDrawerOpen(false)}
+                aria-label="Close Advanced Filters"
+                className="grid h-8 w-8 place-items-center rounded-full border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-secondary)] hover:text-foreground cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
             {renderAdvancedFiltersFields(true)}
           </DialogContent>
         </Dialog>
 
-        {/* ── 2. Active Filter Chips + Clear Filters Bar ───────────────────── */}
-        {hasAnyActiveFilter && (
-          <div
-            data-testid="explore-active-chips"
-            className="mb-4 flex flex-wrap items-center gap-1.5"
+        {/* 3. Mobile Nested Tags Bottom Sheet (0px horizontal overflow, fit to viewport) */}
+        <Dialog open={mobileTagsSheetOpen} onOpenChange={setMobileTagsSheetOpen}>
+          <DialogContent
+            onOpenAutoFocus={(e) => e.preventDefault()}
+            className="fixed inset-x-2 bottom-2 top-auto flex max-h-[calc(100dvh-16px)] w-auto max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-2xl border border-[var(--border-strong)] bg-[var(--surface-1)] p-3.5 shadow-2xl sm:hidden [&>button.top-4]:hidden"
           >
-            {filterState.groupFilter && (
-              <button
-                type="button"
-                onClick={() => applyFilterUpdate((prev) => ({ ...prev, groupFilter: "" }))}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-primary/30 bg-primary/12 px-2.5 py-1 text-xs font-medium text-foreground hover:bg-primary/20 cursor-pointer"
-              >
-                <span>Group: {canonicalScanlationGroup(filterState.groupFilter)}</span>
-                <X className="h-3 w-3" />
-              </button>
-            )}
-
-            {filterState.includeGenres.map((slug) => {
-              const label =
-                ATSU_CANONICAL_GENRES.find((g) => g.slug === slug)?.name || slug;
-              return (
-                <button
-                  key={`inc-g-${slug}`}
-                  type="button"
-                  aria-label={`Remove ${label}`}
-                  onClick={() =>
-                    applyFilterUpdate((prev) => ({
-                      ...prev,
-                      includeGenres: prev.includeGenres.filter((x) => x !== slug),
-                    }))
-                  }
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-primary/35 bg-primary/14 px-2.5 py-1 text-xs font-medium text-foreground hover:bg-primary/22 cursor-pointer"
-                >
-                  <span>+ {label}</span>
-                  <X className="h-3 w-3" />
-                </button>
-              );
-            })}
-
-            {filterState.excludeGenres.map((slug) => {
-              const label =
-                ATSU_CANONICAL_GENRES.find((g) => g.slug === slug)?.name || slug;
-              return (
-                <button
-                  key={`exc-g-${slug}`}
-                  type="button"
-                  aria-label={`Remove excluded ${label}`}
-                  onClick={() =>
-                    applyFilterUpdate((prev) => ({
-                      ...prev,
-                      excludeGenres: prev.excludeGenres.filter((x) => x !== slug),
-                    }))
-                  }
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-500/14 px-2.5 py-1 text-xs font-medium text-rose-200 hover:bg-rose-500/22 cursor-pointer"
-                >
-                  <span>− {label}</span>
-                  <X className="h-3 w-3" />
-                </button>
-              );
-            })}
-
-            {filterState.includeTags.map((slug) => {
-              const label = atsuIdMaps.tagSlugToName.get(slug) || slug;
-              return (
-                <button
-                  key={`inc-t-${slug}`}
-                  type="button"
-                  aria-label={`Remove ${label}`}
-                  onClick={() =>
-                    applyFilterUpdate((prev) => ({
-                      ...prev,
-                      includeTags: prev.includeTags.filter((x) => x !== slug),
-                    }))
-                  }
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-primary/35 bg-primary/14 px-2.5 py-1 text-xs font-medium text-foreground hover:bg-primary/22 cursor-pointer"
-                >
-                  <span>+ {label}</span>
-                  <X className="h-3 w-3" />
-                </button>
-              );
-            })}
-
-            {filterState.excludeTags.map((slug) => {
-              const label = atsuIdMaps.tagSlugToName.get(slug) || slug;
-              return (
-                <button
-                  key={`exc-t-${slug}`}
-                  type="button"
-                  aria-label={`Remove excluded ${label}`}
-                  onClick={() =>
-                    applyFilterUpdate((prev) => ({
-                      ...prev,
-                      excludeTags: prev.excludeTags.filter((x) => x !== slug),
-                    }))
-                  }
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-500/14 px-2.5 py-1 text-xs font-medium text-rose-200 hover:bg-rose-500/22 cursor-pointer"
-                >
-                  <span>− {label}</span>
-                  <X className="h-3 w-3" />
-                </button>
-              );
-            })}
-
-            {filterState.types.map((id) => {
-              const label = ATSU_TYPE_OPTIONS.find((t) => t.id === id)?.label || id;
-              return (
-                <button
-                  key={`type-${id}`}
-                  type="button"
-                  onClick={() => toggleBinaryItem("types", id)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1 text-xs font-medium text-foreground cursor-pointer"
-                >
-                  <span>{label}</span>
-                  <X className="h-3 w-3" />
-                </button>
-              );
-            })}
-
-            {filterState.mediums.map((id) => {
-              const label = ATSU_FORMAT_OPTIONS.find((f) => f.id === id)?.label || id;
-              return (
-                <button
-                  key={`med-${id}`}
-                  type="button"
-                  onClick={() => toggleBinaryItem("mediums", id)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1 text-xs font-medium text-foreground cursor-pointer"
-                >
-                  <span>{label}</span>
-                  <X className="h-3 w-3" />
-                </button>
-              );
-            })}
-
-            {filterState.statuses.map((id) => {
-              const label = ATSU_STATUS_OPTIONS.find((s) => s.id === id)?.label || id;
-              return (
-                <button
-                  key={`stat-${id}`}
-                  type="button"
-                  onClick={() => toggleBinaryItem("statuses", id)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1 text-xs font-medium text-foreground cursor-pointer"
-                >
-                  <span>{label}</span>
-                  <X className="h-3 w-3" />
-                </button>
-              );
-            })}
-
-            {(filterState.minYear > EXPLORE_MIN_YEAR ||
-              filterState.maxYear < EXPLORE_MAX_YEAR) && (
-              <button
-                type="button"
-                onClick={() =>
-                  applyFilterUpdate((prev) => ({
-                    ...prev,
-                    minYear: EXPLORE_MIN_YEAR,
-                    maxYear: EXPLORE_MAX_YEAR,
-                  }))
-                }
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1 text-xs font-mono font-medium text-foreground tabular-nums cursor-pointer"
-              >
-                <span>
-                  {filterState.minYear}–{filterState.maxYear}
-                </span>
-                <X className="h-3 w-3" />
-              </button>
-            )}
-
-            {(filterState.minChapters != null || filterState.maxChapters != null) && (
-              <button
-                type="button"
-                onClick={() =>
-                  applyFilterUpdate((prev) => ({
-                    ...prev,
-                    minChapters: null,
-                    maxChapters: null,
-                  }))
-                }
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1 text-xs font-mono font-medium text-foreground tabular-nums cursor-pointer"
-              >
-                <span>
-                  Ch. {filterState.minChapters ?? 0}–{filterState.maxChapters ?? "∞"}
-                </span>
-                <X className="h-3 w-3" />
-              </button>
-            )}
-
-            {filterState.usePreferences && (
-              <button
-                type="button"
-                onClick={() =>
-                  applyFilterUpdate((prev) => ({ ...prev, usePreferences: false }))
-                }
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1 text-xs font-medium text-foreground cursor-pointer"
-              >
-                <span>My preferences</span>
-                <X className="h-3 w-3" />
-              </button>
-            )}
-
-            {filterState.showAdult && (
-              <button
-                type="button"
-                onClick={() => applyFilterUpdate((prev) => ({ ...prev, showAdult: false }))}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-500/14 px-2.5 py-1 text-xs font-medium text-rose-200 cursor-pointer"
-              >
-                <span>18+ Adult</span>
-                <X className="h-3 w-3" />
-              </button>
-            )}
-
-            {filterState.hideBookmarked && (
-              <button
-                type="button"
-                onClick={() =>
-                  applyFilterUpdate((prev) => ({ ...prev, hideBookmarked: false }))
-                }
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1 text-xs font-medium text-foreground cursor-pointer"
-              >
-                <span>Hide bookmarked</span>
-                <X className="h-3 w-3" />
-              </button>
-            )}
-
+            <DialogTitle className="sr-only">Select Tags</DialogTitle>
+            <CategorizedTagsPicker
+              categories={mergedCategories}
+              isLoading={taxonomyQuery.isLoading}
+              showAdult={filterState.showAdult}
+              includeSet={includeTagSet}
+              excludeSet={excludeTagSet}
+              localTagCounts={localTagCounts}
+              onCycleTag={cycleTag}
+              mobileSheet
+            />
             <button
               type="button"
-              onClick={clearAllFilters}
-              className="ml-1 rounded-lg px-2.5 py-1 text-xs font-semibold text-[var(--text-secondary)] hover:bg-[var(--surface-2)] hover:text-foreground transition-colors cursor-pointer"
+              onClick={() => setMobileTagsSheetOpen(false)}
+              aria-label="Done selecting tags"
+              className="absolute bottom-4 right-4 z-20 grid h-11 w-11 place-items-center rounded-full border border-[var(--border-strong)] bg-[var(--surface-2)] text-foreground shadow-lg cursor-pointer"
             >
-              Clear filters
+              <Check className="h-5 w-5" />
             </button>
-          </div>
-        )}
+          </DialogContent>
+        </Dialog>
 
-        {/* ── 3. Toolbar Row: Result Count | Timeframe / Shuffle / 17 Sorts / View Modes ── */}
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-xs text-[var(--text-secondary)] tabular-nums">
-            <strong className="font-semibold text-foreground">{totalItems}</strong>
-            <span>{totalItems === 1 ? "series" : "series"}</span>
-            {taxonomyQuery.data && (
-              <span className="hidden md:inline text-[var(--text-muted)]">
-                · {ATSU_CANONICAL_GENRES.length} genres ·{" "}
-                {taxonomyQuery.data.totalTags.toLocaleString()} tags ({taxonomyQuery.data.totalCategories} categories)
-              </span>
-            )}
-          </div>
+        {/* ── 2. Exact atsu.moe Toolbar Row: Active Filter Pills (left) | Timeframe + Sort + View (right) ── */}
+        <div className="mb-4 flex min-h-[46px] flex-wrap items-center justify-between gap-x-3 gap-y-2 pt-3">
+          {/* Left: Active Filter Pills + Clear filters (only rendered when filters are active, matching atsu.moe) */}
+          {hasAnyActiveFilter ? (
+            <div
+              data-testid="explore-active-chips"
+              className="flex flex-wrap items-center gap-1.5"
+            >
+              {filterState.groupFilter && (
+                <button
+                  type="button"
+                  onClick={() => applyFilterUpdate((prev) => ({ ...prev, groupFilter: "" }))}
+                  className="inline-flex items-center gap-1.5 rounded-[7px] border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1 text-xs font-medium text-foreground cursor-pointer"
+                >
+                  <span>Group: {canonicalScanlationGroup(filterState.groupFilter)}</span>
+                  <X className="h-3 w-3" />
+                </button>
+              )}
 
-          <div className="flex flex-wrap items-center gap-2 ml-auto">
-            {/* Conditional Timeframe Segmented Bar (Popularity, Most Bookmarked, Most Talked About) */}
+              {filterState.includeGenres.map((slug) => {
+                const label =
+                  ATSU_CANONICAL_GENRES.find((g) => g.slug === slug)?.name || slug;
+                return (
+                  <button
+                    key={`inc-g-${slug}`}
+                    type="button"
+                    aria-label={`Remove ${label}`}
+                    onClick={() =>
+                      applyFilterUpdate((prev) => ({
+                        ...prev,
+                        includeGenres: prev.includeGenres.filter((x) => x !== slug),
+                      }))
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-[7px] border border-emerald-500/40 bg-emerald-500/14 px-2.5 py-1 text-xs font-medium text-emerald-200 hover:bg-emerald-500/22 cursor-pointer"
+                  >
+                    <span>+ {label}</span>
+                    <X className="h-3 w-3" />
+                  </button>
+                );
+              })}
+
+              {filterState.excludeGenres.map((slug) => {
+                const label =
+                  ATSU_CANONICAL_GENRES.find((g) => g.slug === slug)?.name || slug;
+                return (
+                  <button
+                    key={`exc-g-${slug}`}
+                    type="button"
+                    aria-label={`Remove excluded ${label}`}
+                    onClick={() =>
+                      applyFilterUpdate((prev) => ({
+                        ...prev,
+                        excludeGenres: prev.excludeGenres.filter((x) => x !== slug),
+                      }))
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-[7px] border border-rose-500/40 bg-rose-500/14 px-2.5 py-1 text-xs font-medium text-rose-200 hover:bg-rose-500/22 cursor-pointer"
+                  >
+                    <span>− {label}</span>
+                    <X className="h-3 w-3" />
+                  </button>
+                );
+              })}
+
+              {filterState.includeTags.map((slug) => {
+                const label = atsuIdMaps.tagSlugToName.get(slug) || slug;
+                return (
+                  <button
+                    key={`inc-t-${slug}`}
+                    type="button"
+                    aria-label={`Remove ${label}`}
+                    onClick={() =>
+                      applyFilterUpdate((prev) => ({
+                        ...prev,
+                        includeTags: prev.includeTags.filter((x) => x !== slug),
+                      }))
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-[7px] border border-emerald-500/40 bg-emerald-500/14 px-2.5 py-1 text-xs font-medium text-emerald-200 hover:bg-emerald-500/22 cursor-pointer"
+                  >
+                    <span>+ {label}</span>
+                    <X className="h-3 w-3" />
+                  </button>
+                );
+              })}
+
+              {filterState.excludeTags.map((slug) => {
+                const label = atsuIdMaps.tagSlugToName.get(slug) || slug;
+                return (
+                  <button
+                    key={`exc-t-${slug}`}
+                    type="button"
+                    aria-label={`Remove excluded ${label}`}
+                    onClick={() =>
+                      applyFilterUpdate((prev) => ({
+                        ...prev,
+                        excludeTags: prev.excludeTags.filter((x) => x !== slug),
+                      }))
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-[7px] border border-rose-500/40 bg-rose-500/14 px-2.5 py-1 text-xs font-medium text-rose-200 hover:bg-rose-500/22 cursor-pointer"
+                  >
+                    <span>− {label}</span>
+                    <X className="h-3 w-3" />
+                  </button>
+                );
+              })}
+
+              {filterState.types.map((id) => {
+                const label = ATSU_TYPE_OPTIONS.find((t) => t.id === id)?.label || id;
+                return (
+                  <button
+                    key={`type-${id}`}
+                    type="button"
+                    onClick={() => toggleBinaryItem("types", id)}
+                    className="inline-flex items-center gap-1.5 rounded-[7px] border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1 text-xs font-medium text-foreground cursor-pointer"
+                  >
+                    <span>{label}</span>
+                    <X className="h-3 w-3" />
+                  </button>
+                );
+              })}
+
+              {filterState.mediums.map((id) => {
+                const label = ATSU_FORMAT_OPTIONS.find((f) => f.id === id)?.label || id;
+                return (
+                  <button
+                    key={`med-${id}`}
+                    type="button"
+                    onClick={() => toggleBinaryItem("mediums", id)}
+                    className="inline-flex items-center gap-1.5 rounded-[7px] border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1 text-xs font-medium text-foreground cursor-pointer"
+                  >
+                    <span>{label}</span>
+                    <X className="h-3 w-3" />
+                  </button>
+                );
+              })}
+
+              {filterState.statuses.map((id) => {
+                const label = ATSU_STATUS_OPTIONS.find((s) => s.id === id)?.label || id;
+                return (
+                  <button
+                    key={`stat-${id}`}
+                    type="button"
+                    onClick={() => toggleBinaryItem("statuses", id)}
+                    className="inline-flex items-center gap-1.5 rounded-[7px] border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1 text-xs font-medium text-foreground cursor-pointer"
+                  >
+                    <span>{label}</span>
+                    <X className="h-3 w-3" />
+                  </button>
+                );
+              })}
+
+              {(filterState.minYear > EXPLORE_MIN_YEAR ||
+                filterState.maxYear < EXPLORE_MAX_YEAR) && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    applyFilterUpdate((prev) => ({
+                      ...prev,
+                      minYear: EXPLORE_MIN_YEAR,
+                      maxYear: EXPLORE_MAX_YEAR,
+                    }))
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-[7px] border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1 text-xs font-mono font-medium text-foreground tabular-nums cursor-pointer"
+                >
+                  <span>
+                    {filterState.minYear}–{filterState.maxYear}
+                  </span>
+                  <X className="h-3 w-3" />
+                </button>
+              )}
+
+              {(filterState.minChapters != null || filterState.maxChapters != null) && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    applyFilterUpdate((prev) => ({
+                      ...prev,
+                      minChapters: null,
+                      maxChapters: null,
+                    }))
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-[7px] border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1 text-xs font-mono font-medium text-foreground tabular-nums cursor-pointer"
+                >
+                  <span>
+                    Ch. {filterState.minChapters ?? 0}–{filterState.maxChapters ?? "∞"}
+                  </span>
+                  <X className="h-3 w-3" />
+                </button>
+              )}
+
+              {filterState.usePreferences && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    applyFilterUpdate((prev) => ({ ...prev, usePreferences: false }))
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-[7px] border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1 text-xs font-medium text-foreground cursor-pointer"
+                >
+                  <span>My preferences</span>
+                  <X className="h-3 w-3" />
+                </button>
+              )}
+
+              {filterState.showAdult && (
+                <button
+                  type="button"
+                  onClick={() => applyFilterUpdate((prev) => ({ ...prev, showAdult: false }))}
+                  className="inline-flex items-center gap-1.5 rounded-[7px] border border-rose-500/40 bg-rose-500/14 px-2.5 py-1 text-xs font-medium text-rose-200 cursor-pointer"
+                >
+                  <span>18+ Adult</span>
+                  <X className="h-3 w-3" />
+                </button>
+              )}
+
+              {filterState.hideBookmarked && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    applyFilterUpdate((prev) => ({ ...prev, hideBookmarked: false }))
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-[7px] border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1 text-xs font-medium text-foreground cursor-pointer"
+                >
+                  <span>Hide bookmarked</span>
+                  <X className="h-3 w-3" />
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={clearAllFilters}
+                className="rounded-[7px] px-2 py-1 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-2)] hover:text-foreground transition-colors cursor-pointer"
+              >
+                Clear filters
+              </button>
+            </div>
+          ) : (
+            <div />
+          )}
+
+          {/* Right: Borderless atsu.moe Timeframe Segmented Control + Sort Label/Select + Subtle View Toggle */}
+          <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
             {activeSortMeta.supportsTimeframe && (
               <div
                 role="group"
                 aria-label="Popularity timeframe"
-                className="inline-flex items-center rounded-xl border border-[var(--border)] bg-[var(--surface-1)] p-0.5"
+                className="inline-flex h-[38px] items-center gap-0.5 sm:gap-1"
               >
                 {ATSU_TIMEFRAME_OPTIONS.map((tf) => {
                   const active = filterState.timeframe === tf.id;
@@ -2442,10 +2589,10 @@ function BrowsePageContent({ initialData }: { initialData?: BrowseInitialData })
                       onClick={() =>
                         applyFilterUpdate((prev) => ({ ...prev, timeframe: tf.id }))
                       }
-                      className={`rounded-lg px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
+                      className={`h-[34px] rounded-[6px] px-2.5 text-xs sm:text-sm transition-colors cursor-pointer ${
                         active
-                          ? "bg-[var(--surface-2)] text-foreground font-semibold shadow-sm"
-                          : "text-[var(--text-muted)] hover:text-foreground"
+                          ? "bg-[var(--surface-2)] font-medium text-foreground shadow-sm"
+                          : "text-[var(--text-secondary)] hover:text-foreground"
                       }`}
                     >
                       <span className="hidden sm:inline">{tf.desktopLabel}</span>
@@ -2456,7 +2603,6 @@ function BrowsePageContent({ initialData }: { initialData?: BrowseInitialData })
               </div>
             )}
 
-            {/* Conditional Random Shuffle Button */}
             {activeSortMeta.supportsSeed && (
               <button
                 type="button"
@@ -2466,7 +2612,7 @@ function BrowsePageContent({ initialData }: { initialData?: BrowseInitialData })
                     randomSeed: Math.floor(100_000 + Math.random() * 900_000),
                   }))
                 }
-                className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-3 text-xs font-semibold text-foreground hover:bg-[var(--surface-2)] cursor-pointer"
+                className="inline-flex h-[34px] items-center gap-1.5 rounded-[6px] bg-[var(--surface-2)] px-2.5 text-xs sm:text-sm font-medium text-foreground hover:opacity-90 cursor-pointer"
                 title="Shuffle random seed"
               >
                 <Shuffle className="h-3.5 w-3.5 text-primary" />
@@ -2474,99 +2620,59 @@ function BrowsePageContent({ initialData }: { initialData?: BrowseInitialData })
               </button>
             )}
 
-            {/* All 17 atsu.moe Sort Options */}
-            <select
-              aria-label="Sort series by"
-              data-testid="explore-sort-select"
-              value={filterState.sortBy}
-              onChange={(e) =>
-                applyFilterUpdate((prev) => ({
-                  ...prev,
-                  sortBy: e.target.value as AtsuSortKey,
-                }))
-              }
-              className="h-8 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-3 text-xs font-semibold text-foreground focus:border-primary focus:outline-none cursor-pointer"
-            >
-              <optgroup label="Search &amp; Catalog Sorts">
-                {ATSU_SORT_OPTIONS.filter((o) => o.group === "search").map((opt) => (
-                  <option key={opt.id} value={opt.id}>
-                    {opt.label}
-                  </option>
-                ))}
-              </optgroup>
-              <optgroup label="Discovery &amp; Curated Feeds">
-                {ATSU_SORT_OPTIONS.filter((o) => o.group === "curated").map((opt) => (
-                  <option key={opt.id} value={opt.id}>
-                    {opt.label}
-                  </option>
-                ))}
-              </optgroup>
-            </select>
-
-            {/* Infinite vs Paged Switcher */}
-            <div
-              role="group"
-              aria-label="Pagination mode"
-              className="hidden sm:inline-flex items-center rounded-xl border border-[var(--border)] bg-[var(--surface-1)] p-0.5"
-            >
-              <button
-                type="button"
-                aria-pressed={browseMode === "infinite"}
-                onClick={() => {
-                  setBrowseMode("infinite");
-                  try {
-                    localStorage.setItem("vnr_browse_mode", "infinite");
-                  } catch {}
-                }}
-                title="Infinite scroll (atsu.moe default)"
-                className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium transition-colors cursor-pointer ${
-                  browseMode === "infinite"
-                    ? "bg-primary text-primary-foreground font-semibold"
-                    : "text-[var(--text-muted)] hover:text-foreground"
-                }`}
+            {/* Exact atsu.moe Sort Label + Overlaid Native <select> (17 Sorts) */}
+            <label className="group relative inline-flex h-[34px] items-center gap-2 rounded-[6px] px-2 text-xs sm:text-sm font-medium text-[var(--text-secondary)] hover:text-foreground transition-colors cursor-pointer">
+              <span>{activeSortMeta.label}</span>
+              <AtsuBarsSortIcon className="h-3.5 w-3.5 opacity-85 group-hover:opacity-100" />
+              <select
+                aria-label="Sort series by"
+                data-testid="explore-sort-select"
+                value={filterState.sortBy}
+                onChange={(e) =>
+                  applyFilterUpdate((prev) => ({
+                    ...prev,
+                    sortBy: e.target.value as AtsuSortKey,
+                  }))
+                }
+                className="absolute inset-0 h-full w-full cursor-pointer opacity-0 bg-[var(--surface-1)] text-foreground"
               >
-                <InfinityIcon className="h-3.5 w-3.5" />
-              </button>
-              <button
-                type="button"
-                aria-pressed={browseMode === "paged"}
-                onClick={() => {
-                  setBrowseMode("paged");
-                  try {
-                    localStorage.setItem("vnr_browse_mode", "paged");
-                  } catch {}
-                }}
-                title="Numbered pages"
-                className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium transition-colors cursor-pointer ${
-                  browseMode === "paged"
-                    ? "bg-primary text-primary-foreground font-semibold"
-                    : "text-[var(--text-muted)] hover:text-foreground"
-                }`}
-              >
-                <Layers className="h-3.5 w-3.5" />
-              </button>
-            </div>
+                <optgroup label="Search &amp; Catalog Sorts">
+                  {ATSU_SORT_OPTIONS.filter((o) => o.group === "search").map((opt) => (
+                    <option key={opt.id} value={opt.id}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="Discovery &amp; Curated Feeds">
+                  {ATSU_SORT_OPTIONS.filter((o) => o.group === "curated").map((opt) => (
+                    <option key={opt.id} value={opt.id}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </optgroup>
+              </select>
+            </label>
 
-            {/* 3-Mode View Switcher: Poster Cover Grid (atsu.moe) | Classic Cards | Detailed List */}
+            {/* Compact View & Pagination Switcher (hidden on narrow mobile to keep 1D/1W/1M/All + Popularity on 1 clean line) */}
             <div
               role="group"
               aria-label="Display view mode"
-              className="inline-flex items-center rounded-xl border border-[var(--border)] bg-[var(--surface-1)] p-0.5"
+              className="hidden md:inline-flex items-center rounded-[8px] border border-[var(--border)]/70 bg-[var(--surface-2)]/60 p-0.5"
             >
               <button
                 type="button"
                 aria-label="Cover Poster Grid"
                 aria-pressed={viewMode === "poster"}
-                title="atsu.moe Poster Cover Grid"
+                title="Poster Cover Grid"
                 onClick={() => {
                   setViewMode("poster");
                   try {
                     localStorage.setItem("vnr_browse_view", "poster");
                   } catch {}
                 }}
-                className={`grid h-7 w-7 place-items-center rounded-lg transition-colors cursor-pointer ${
+                className={`grid h-7 w-7 place-items-center rounded-[6px] transition-colors cursor-pointer ${
                   viewMode === "poster"
-                    ? "bg-primary text-primary-foreground"
+                    ? "bg-[var(--surface-1)] text-foreground shadow-sm"
                     : "text-[var(--text-muted)] hover:text-foreground"
                 }`}
               >
@@ -2583,9 +2689,9 @@ function BrowsePageContent({ initialData }: { initialData?: BrowseInitialData })
                     localStorage.setItem("vnr_browse_view", "classic");
                   } catch {}
                 }}
-                className={`grid h-7 w-7 place-items-center rounded-lg transition-colors cursor-pointer ${
+                className={`grid h-7 w-7 place-items-center rounded-[6px] transition-colors cursor-pointer ${
                   viewMode === "classic"
-                    ? "bg-primary text-primary-foreground"
+                    ? "bg-[var(--surface-1)] text-foreground shadow-sm"
                     : "text-[var(--text-muted)] hover:text-foreground"
                 }`}
               >
@@ -2602,19 +2708,52 @@ function BrowsePageContent({ initialData }: { initialData?: BrowseInitialData })
                     localStorage.setItem("vnr_browse_view", "list");
                   } catch {}
                 }}
-                className={`grid h-7 w-7 place-items-center rounded-lg transition-colors cursor-pointer ${
+                className={`grid h-7 w-7 place-items-center rounded-[6px] transition-colors cursor-pointer ${
                   viewMode === "list"
-                    ? "bg-primary text-primary-foreground"
+                    ? "bg-[var(--surface-1)] text-foreground shadow-sm"
                     : "text-[var(--text-muted)] hover:text-foreground"
                 }`}
               >
                 <List className="h-3.5 w-3.5" />
               </button>
+              <span
+                role="separator"
+                aria-orientation="vertical"
+                className="mx-0.5 h-4 w-px bg-[var(--border)]"
+              />
+              <button
+                type="button"
+                aria-label={
+                  browseMode === "infinite"
+                    ? "Switch to numbered pages"
+                    : "Switch to infinite scroll"
+                }
+                aria-pressed={browseMode === "paged"}
+                title={
+                  browseMode === "infinite"
+                    ? "Infinite scroll active (click for pages)"
+                    : "Numbered pages active (click for infinite scroll)"
+                }
+                onClick={() => {
+                  const next = browseMode === "infinite" ? "paged" : "infinite";
+                  setBrowseMode(next);
+                  try {
+                    localStorage.setItem("vnr_browse_mode", next);
+                  } catch {}
+                }}
+                className="grid h-7 w-7 place-items-center rounded-[6px] text-[var(--text-muted)] hover:text-foreground transition-colors cursor-pointer"
+              >
+                {browseMode === "infinite" ? (
+                  <InfinityIcon className="h-3.5 w-3.5 text-primary" />
+                ) : (
+                  <Layers className="h-3.5 w-3.5 text-primary" />
+                )}
+              </button>
             </div>
           </div>
         </div>
 
-        {/* ── 4. Results Grid / List / Empty & Error States ─────────────────── */}
+        {/* ── 3. Results Grid / List / Empty & Error States ─────────────────── */}
         {catalogQuery.isError ? (
           <div
             role="alert"
@@ -2669,10 +2808,10 @@ function BrowsePageContent({ initialData }: { initialData?: BrowseInitialData })
           </div>
         ) : viewMode === "poster" ? (
           catalogQuery.isLoading ? (
-            <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 sm:gap-4">
+            <div className="grid grid-cols-2 min-[390px]:grid-cols-3 gap-2.5 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 sm:gap-4">
               {Array.from({ length: 18 }).map((_, i) => (
                 <div key={i} className="space-y-2">
-                  <div className="aspect-[215/323] w-full rounded-lg shimmer-dark" />
+                  <div className="aspect-[215/323] w-full rounded-[8px] shimmer-dark" />
                   <div className="h-3.5 w-3/4 rounded shimmer-dark" />
                 </div>
               ))}
@@ -2680,7 +2819,7 @@ function BrowsePageContent({ initialData }: { initialData?: BrowseInitialData })
           ) : (
             <div
               data-testid="explore-poster-grid"
-              className="grid grid-cols-2 gap-3.5 sm:grid-cols-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 sm:gap-4"
+              className="grid grid-cols-2 min-[390px]:grid-cols-3 gap-2.5 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 sm:gap-4"
             >
               {visibleSeries.map((s: any) => (
                 <AtsuExplorePosterCard
@@ -2711,7 +2850,7 @@ function BrowsePageContent({ initialData }: { initialData?: BrowseInitialData })
           />
         )}
 
-        {/* ── 5. Pagination / Infinite Scroll Sentinel ──────────────────────── */}
+        {/* ── 4. Pagination / Infinite Scroll Sentinel ──────────────────────── */}
         {!catalogQuery.isLoading && !catalogQuery.isError && totalItems > 0 && (
           browseMode === "paged" ? (
             <SectionPagination
@@ -2720,7 +2859,7 @@ function BrowsePageContent({ initialData }: { initialData?: BrowseInitialData })
               pageSize={pageSize}
               onPageChange={(p) => {
                 setCurrentPage(p);
-                const params = new URLSearchParams(searchParams.toString());
+                const params = new URLSearchParams(window.location.search);
                 params.set("page", String(p));
                 router.push(`${pathname}?${params.toString()}`, { scroll: false });
                 window.scrollTo({ top: 0, behavior: "smooth" });
@@ -2769,10 +2908,12 @@ function BrowsePageContent({ initialData }: { initialData?: BrowseInitialData })
   );
 }
 
-export default function BrowsePage({ initialData }: { initialData?: BrowseInitialData }) {
-  return (
-    <Suspense fallback={<PageKineticLoader />}>
-      <BrowsePageContent initialData={initialData} />
-    </Suspense>
-  );
+export default function BrowsePage({
+  initialData,
+  initialQuery,
+}: {
+  initialData?: BrowseInitialData;
+  initialQuery?: Record<string, string>;
+}) {
+  return <BrowsePageContent initialData={initialData} initialQuery={initialQuery} />;
 }

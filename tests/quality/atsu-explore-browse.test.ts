@@ -171,3 +171,40 @@ test("filterAndSortExploreSeries enforces tri-state include/exclude intersection
     r2.map((s) => s.id)
   );
 });
+
+test("BrowseClient enforces single-line PC filter bar, progressive tag caps, mobile bottom sheets, and non-stale SSR caching", () => {
+  const browseClient = fs.readFileSync(
+    path.join(ROOT, "src", "app", "browse", "BrowseClient.tsx"),
+    "utf8"
+  );
+  const browsePage = fs.readFileSync(
+    path.join(ROOT, "src", "app", "browse", "page.tsx"),
+    "utf8"
+  );
+  const middlewareSrc = fs.readFileSync(
+    path.join(ROOT, "src", "middleware.ts"),
+    "utf8"
+  );
+
+  assert.ok(
+    browseClient.includes("lg:flex-row lg:items-end"),
+    "Expected single-line PC filter bar on lg+ screens"
+  );
+  assert.ok(
+    browseClient.includes("INITIAL_TAGS_PER_CATEGORY = 6"),
+    "Expected progressive 6-tags-per-category cap so all tags never render at once"
+  );
+  assert.ok(
+    browseClient.includes("explore-mobile-tags-trigger") &&
+      browseClient.includes("explore-mobile-genres-trigger"),
+    "Expected dedicated mobile Genres and nested Tags bottom sheets"
+  );
+  assert.ok(
+    browsePage.includes('export const dynamic = "force-dynamic"'),
+    "Expected dynamic SSR on /browse to prevent 1-year stale-while-revalidate HTML"
+  );
+  assert.ok(
+    middlewareSrc.includes("s-maxage=10, stale-while-revalidate=20"),
+    "Expected bounded edge cache window on /browse in middleware"
+  );
+});
