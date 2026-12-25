@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
-export const revalidate = 120;
+export const dynamic = "force-dynamic";
 
 /**
  * Aggregated public series engagement metrics powering atsu.moe/explore curated sorts:

@@ -161,7 +161,29 @@ export function middleware(req: NextRequest) {
     return applyAdminSecurityHeaders(res);
   }
 
-  if (pathname === "/browse") {
+  const isSafePublicRead =
+    (req.method === "GET" || req.method === "HEAD") &&
+    !req.headers.has("authorization");
+
+  if (isSafePublicRead && pathname === "/") {
+    const res = NextResponse.next();
+    res.headers.set(
+      "Cache-Control",
+      "public, max-age=0, s-maxage=30, stale-while-revalidate=60"
+    );
+    return res;
+  }
+
+  if (isSafePublicRead && pathname === "/home") {
+    const res = NextResponse.next();
+    res.headers.set(
+      "Cache-Control",
+      "public, max-age=0, s-maxage=10, stale-while-revalidate=30"
+    );
+    return res;
+  }
+
+  if (isSafePublicRead && pathname === "/browse") {
     const res = NextResponse.next();
     res.headers.set(
       "Cache-Control",
@@ -170,11 +192,27 @@ export function middleware(req: NextRequest) {
     return res;
   }
 
-  if (pathname.startsWith("/title/")) {
+  if (isSafePublicRead && pathname.startsWith("/title/")) {
     const res = NextResponse.next();
     res.headers.set(
       "Cache-Control",
       "public, max-age=0, s-maxage=15, stale-while-revalidate=30"
+    );
+    return res;
+  }
+
+  if (
+    isSafePublicRead &&
+    (pathname === "/novels" ||
+      pathname === "/articles" ||
+      pathname.startsWith("/articles/") ||
+      pathname === "/tags" ||
+      pathname.startsWith("/tags/"))
+  ) {
+    const res = NextResponse.next();
+    res.headers.set(
+      "Cache-Control",
+      "public, max-age=0, s-maxage=60, stale-while-revalidate=120"
     );
     return res;
   }

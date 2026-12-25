@@ -6,20 +6,11 @@ import { TEMPLATE_CONFIG } from "@/config/template";
 import { getCleanChapterSlug } from "@/lib/chapter-utils";
 import { getChapterFullDataCached } from "@/lib/catalog-cache";
 
-export const revalidate = 120; // Edge cached for 2 minutes — fast instant loading
+export const dynamic = "force-dynamic";
 
 type PageProps = {
   params: Promise<{ slug: string; chapterSlug: string }>;
 };
-
-// Required for ISR on this dynamic route. Chapter combinations are unbounded,
-// so none are pre-rendered at build time: the first request for a chapter
-// renders and caches it, and later requests are served from the ISR cache.
-export async function generateStaticParams(): Promise<
-  { slug: string; chapterSlug: string }[]
-> {
-  return [];
-}
 
 // Request-level dedup between generateMetadata and Page. The underlying data
 // is cached across requests with tags in src/lib/catalog-cache.ts.

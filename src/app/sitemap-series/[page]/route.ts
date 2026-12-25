@@ -5,7 +5,6 @@ import { createClient } from "@supabase/supabase-js";
  * Series sitemap (paginated).
  * Served dynamically via rewrites at /sitemap-series-0.xml, /sitemap-series-1.xml, ...
  */
-export const revalidate = 3600;
 export const dynamic = "force-dynamic";
 
 const BASE_URL = "https://www.vnrscans.com";

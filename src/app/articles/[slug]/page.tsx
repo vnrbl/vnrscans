@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { ARTICLES, getArticle, type Article } from "@/lib/articles";
+import { getArticle, type Article } from "@/lib/articles";
 import {
   buildArticleLd,
   buildArticlesBreadcrumbLd,
@@ -10,14 +10,10 @@ import { safeJsonLd } from "@/lib/security";
 import { supabase, isSupabaseConfigured } from "@/integrations/supabase/client";
 import ArticleBody from "./ArticleBody";
 
-export const revalidate = 120;
+export const dynamic = "force-dynamic";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
-}
-
-export function generateStaticParams() {
-  return ARTICLES.map((a) => ({ slug: a.slug }));
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {

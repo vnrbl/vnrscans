@@ -15,7 +15,7 @@ import { getDemoHomeInitialData } from "@/data/demo-catalog";
 import { getLatestUpdates, INITIAL_LATEST_UPDATES_LIMIT } from "@/lib/home-latest";
 import { fetchHomeCommunityData } from "@/lib/home-community";
 
-export const revalidate = 10; // ISR cache for 10s — ultra fast fresh edge delivery
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: `${TEMPLATE_CONFIG.tagline} — ${TEMPLATE_CONFIG.siteName}`,

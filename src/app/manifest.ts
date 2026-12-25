@@ -1,6 +1,8 @@
 import type { MetadataRoute } from "next";
 import { TEMPLATE_CONFIG, getDefaultAccentPreset } from "@/config/template";
 
+export const dynamic = "force-dynamic";
+
 export default function manifest(): MetadataRoute.Manifest {
   const accent = getDefaultAccentPreset();
   return {

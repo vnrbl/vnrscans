@@ -27,7 +27,6 @@ function createAdminClient() {
   return createClient(url, key, { auth: { persistSession: false } });
 }
 
-export const revalidate = 3600; // refresh hourly
 export const dynamic = "force-dynamic";
 
 export async function GET() {

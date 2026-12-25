@@ -6,7 +6,7 @@ import { safeJsonLd } from "@/lib/security";
 import { supabase, isSupabaseConfigured } from "@/integrations/supabase/client";
 import ArticlesDirectory from "./ArticlesDirectory";
 
-export const revalidate = 120;
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Editorial Guides, Reading Lists & Platform Notes — MommyScans",

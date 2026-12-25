@@ -6,6 +6,11 @@ import "@/styles/fonts.css";
 import "@/styles.css";
 import "@/styles/knit-theme.css";
 
+// Force per-request SSR in Cloudflare Workers (workerd) so Next.js never
+// shares cross-request I/O promises in its module-scope ResponseCache batcher.
+// Public edge caching is managed explicitly via Cache-Control in middleware.ts.
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   metadataBase: new URL(TEMPLATE_CONFIG.siteUrl),
   title: `${TEMPLATE_CONFIG.siteName} - ${TEMPLATE_CONFIG.tagline}`,

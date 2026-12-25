@@ -6,25 +6,17 @@ import TitleDetailPageContent from "./TitleDetailPageContent";
 import { TEMPLATE_CONFIG } from "@/config/template";
 
 import { getCleanChapterSlug } from "@/lib/chapter-utils";
-import { getPopularSeriesSlugs } from "@/lib/catalog-params";
 import {
   getSeriesBySlugCached,
   getChaptersBySeriesCached,
 } from "@/lib/catalog-cache";
 
-export const revalidate = 60; // ISR edge caching for 60s
+export const dynamic = "force-dynamic";
 export const maxDuration = 300; // Allow server actions up to 5 minutes for chapter imports
 
 type PageProps = {
   params: Promise<{ slug: string }>;
 };
-
-// Required for ISR on a dynamic route. Warm the most-viewed series at build
-// time; every other slug is generated on first request and cached.
-export async function generateStaticParams() {
-  const slugs = await getPopularSeriesSlugs(50);
-  return slugs.map((slug) => ({ slug }));
-}
 
 /* ------------------------------------------------------------------ */
 /*  Single server-side prefetch wrapped in React.cache to guarantee   */

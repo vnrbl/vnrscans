@@ -30,7 +30,7 @@ const LandingFaq = nextDynamic(
   { ssr: true }
 );
 
-export const revalidate = 60;
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: `${TEMPLATE_CONFIG.siteName} — ${TEMPLATE_CONFIG.tagline}`,

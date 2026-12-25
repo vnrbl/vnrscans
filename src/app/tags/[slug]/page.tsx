@@ -1,20 +1,12 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { getPopularTagSlugs } from "@/lib/catalog-params";
 import { getTagBySlugCached } from "@/lib/catalog-cache";
 
-export const revalidate = 120; // Edge ISR caching for 2 minutes
+export const dynamic = "force-dynamic";
 
 type PageProps = {
   params: Promise<{ slug: string }>;
 };
-
-// Required for ISR on a dynamic route. Warms popular tags; any other tag is
-// generated on first request and cached.
-export async function generateStaticParams() {
-  const slugs = await getPopularTagSlugs(100);
-  return slugs.map((slug) => ({ slug }));
-}
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;

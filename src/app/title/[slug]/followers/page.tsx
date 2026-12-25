@@ -5,20 +5,14 @@ import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { Users, Crown, Flame, Trophy } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatAppDate } from "@/lib/date";
-import { getPopularSeriesSlugs } from "@/lib/catalog-params";
 import { getSeriesBySlugCached } from "@/lib/catalog-cache";
 import { TEMPLATE_CONFIG } from "@/config/template";
 
-export const revalidate = 30;
+export const dynamic = "force-dynamic";
 
 type PageProps = {
   params: Promise<{ slug: string }>;
 };
-
-export async function generateStaticParams() {
-  const slugs = await getPopularSeriesSlugs(20);
-  return slugs.map((slug) => ({ slug }));
-}
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;

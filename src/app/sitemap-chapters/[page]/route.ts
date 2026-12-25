@@ -8,7 +8,6 @@ import { getCleanChapterSlug } from "@/lib/chapter-utils";
  * Only includes chapters belonging to PUBLIC (non-hidden) series and
  * excludes future-scheduled chapters.
  */
-export const revalidate = 3600;
 export const dynamic = "force-dynamic";
 
 const BASE_URL = "https://www.vnrscans.com";

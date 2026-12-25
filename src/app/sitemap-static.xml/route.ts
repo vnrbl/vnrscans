@@ -11,7 +11,6 @@ import { ARTICLES } from "@/lib/articles";
  * Articles (/articles/*) are included even though they're not linked in the
  * navbar menu — sitemap presence drives discovery for hidden pages.
  */
-export const revalidate = 3600;
 export const dynamic = "force-dynamic";
 
 const BASE_URL = "https://www.vnrscans.com";

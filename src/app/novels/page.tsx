@@ -3,7 +3,7 @@ import NovelsClient from "./NovelsClient";
 import { supabase, isSupabaseConfigured } from "@/integrations/supabase/client";
 import { TEMPLATE_CONFIG } from "@/config/template";
 
-export const revalidate = 120; // ISR cache for 2 minutes — instant edge response
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: `Read Light Novels & Web Novels Online — ${TEMPLATE_CONFIG.siteName}`,
