@@ -180,7 +180,9 @@ html[data-admin-workspace="true"] h6 {
   letter-spacing: -0.02em;
 }
 
-/* Enterprise Typography Utilities */
+/* Enterprise Typography Utilities & Component Primitives
+   Placed in @layer components so Tailwind v4 @layer utilities (hidden, sm:inline-flex, pl-8, py-1, w-auto, etc.) compose cleanly. */
+@layer components {
 .adm-page-title {
   font-size: var(--adm-text-page-title);
   font-weight: 650;
@@ -535,4 +537,5 @@ html[data-admin-workspace="true"] h6 {
     border-color: Highlight;
     forced-color-adjust: none;
   }
+}
 }

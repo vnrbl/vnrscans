@@ -1041,10 +1041,10 @@ export default function DomainMailWorkspacePage() {
           </div>
         </div>
 
-        {/* Global Search */}
-        <div className="flex-1 max-w-md mx-2">
+        {/* Global Search (Desktop & Tablet) */}
+        <div className="hidden sm:block flex-1 max-w-md mx-2">
           <div className="relative">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[var(--adm-text-muted)]" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[var(--adm-text-muted)]" />
             <input
               ref={searchInputRef}
               type="search"
@@ -1052,7 +1052,7 @@ export default function DomainMailWorkspacePage() {
               onChange={(e) => setSearchInput(e.target.value)}
               placeholder="Search subject, sender, or @vnrscans.com thread… (/)"
               aria-label="Search mail threads"
-              className="adm-input h-9 w-full pl-8 pr-7 text-[13px]"
+              className="adm-input h-9 w-full pl-9 pr-7 text-[13px]"
             />
             {searchInput && (
               <button
@@ -1154,6 +1154,31 @@ export default function DomainMailWorkspacePage() {
             selectedThreadId ? "hidden md:flex" : "flex"
           } w-full md:w-[360px] xl:w-[400px] shrink-0 flex-col border-r border-[var(--adm-border-subtle)] bg-[var(--adm-bg-surface)]`}
         >
+          {/* Mobile Search Bar */}
+          <div className="sm:hidden border-b border-[var(--adm-border-subtle)] px-3.5 py-2">
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[var(--adm-text-muted)]" />
+              <input
+                type="search"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                placeholder="Search @vnrscans.com mail…"
+                aria-label="Search mail threads"
+                className="adm-input h-9 w-full pl-9 pr-7 text-[13.5px]"
+              />
+              {searchInput && (
+                <button
+                  type="button"
+                  onClick={() => setSearchInput("")}
+                  aria-label="Clear search"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--adm-text-muted)] hover:text-[var(--adm-text-primary)] cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+          </div>
+
           {/* Thread List Toolbar */}
           <div className="flex items-center justify-between gap-2 border-b border-[var(--adm-border-subtle)] px-3.5 py-2.5">
             <div className="flex items-center gap-1.5 min-w-0">
@@ -1554,7 +1579,7 @@ export default function DomainMailWorkspacePage() {
                           </div>
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                           {msg.spf_result && (
                             <span
                               className={`adm-badge adm-mono text-[10.5px] ${
@@ -1734,7 +1759,7 @@ export default function DomainMailWorkspacePage() {
                             if (tpl) setQuickReplyBody(tpl.body_text);
                             e.target.value = "";
                           }}
-                          className="adm-input h-7 px-2 text-[11.5px]"
+                          className="adm-input h-8 w-auto py-1 px-2.5 text-[12px] leading-tight"
                         >
                           <option value="">Insert template…</option>
                           {(overview?.templates || []).map((t) => (
