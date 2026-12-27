@@ -436,11 +436,11 @@ function SettingsConsoleInner() {
 
         <div className="grid gap-6 lg:grid-cols-[256px_1fr] items-start">
           {/* Left Categorized Navigation */}
-          <aside className="lg:sticky lg:top-20 editorial-card rounded-2xl border border-white/10 bg-[var(--surface-1)]/95 p-3 space-y-4 overflow-x-auto no-scrollbar">
+          <aside className="lg:sticky lg:top-20 editorial-card rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] p-3 space-y-4 overflow-x-auto no-scrollbar">
             <div className="flex lg:flex-col gap-4 min-w-max lg:min-w-0">
               {SIDEBAR_GROUPS.map((g) => (
                 <div key={g.title} className="space-y-1">
-                  <div className="px-2.5 pb-1 type-meta font-semibold text-neutral-400">
+                  <div className="px-2.5 pb-1 type-meta font-semibold text-[var(--muted-foreground)]">
                     {g.title}
                   </div>
                   <div className="flex lg:flex-col gap-1">
@@ -451,10 +451,10 @@ function SettingsConsoleInner() {
                           key={item.id}
                           type="button"
                           onClick={() => setActiveTab(item.id)}
-                          className={`flex items-center gap-2.5 rounded-xl px-3 py-2 type-control font-medium cursor-pointer whitespace-nowrap transition-all ${
+                          className={`flex items-center gap-2.5 rounded-xl px-3 py-2 type-control font-medium cursor-pointer whitespace-nowrap transition-colors ${
                             active
-                              ? "bg-white/10 text-white border border-white/15"
-                              : "text-neutral-400 hover:bg-white/[0.04] hover:text-white border border-transparent"
+                              ? "bg-[var(--surface-2)] text-foreground border border-[var(--border-strong)]"
+                              : "text-[var(--text-secondary)] hover:bg-[var(--surface-2)]/60 hover:text-foreground border border-transparent"
                           }`}
                         >
                           <item.icon className="h-4 w-4 shrink-0" />
@@ -1064,35 +1064,52 @@ function SettingsConsoleInner() {
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-4 pt-4 border-t border-[var(--border)]">
-                  <div className="flex items-center gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 pt-4 border-t border-[var(--border)]">
+                  <label className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/50 px-3.5 py-2.5 cursor-pointer">
+                    <span className="type-meta font-medium text-foreground">Animated Hero Scenes</span>
                     <Switch
-                      checked={settings.animatedBackgrounds !== false}
+                      aria-label="Animated Hero Scenes"
+                      checked={settings.animatedBackgrounds !== false && !settings.lowPowerMode}
                       onCheckedChange={(v) => updateSettings({ animatedBackgrounds: v })}
                     />
-                    <span className="text-xs text-foreground">Animated Hero Backgrounds</span>
-                  </div>
-                  <div className="flex items-center gap-3">
+                  </label>
+                  <label className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/50 px-3.5 py-2.5 cursor-pointer">
+                    <span className="type-meta font-medium text-foreground">Smooth Scrolling</span>
                     <Switch
+                      aria-label="Smooth Scrolling"
                       checked={settings.smoothScroll}
                       onCheckedChange={(v) => updateSettings({ smoothScroll: v })}
                     />
-                    <span className="text-xs text-foreground">Smooth Scrolling</span>
-                  </div>
-                  <div className="flex items-center gap-3">
+                  </label>
+                  <label className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/50 px-3.5 py-2.5 cursor-pointer">
+                    <span className="type-meta font-medium text-foreground">Christmas Snowfall</span>
                     <Switch
-                      checked={settings.snowfallEnabled !== false}
+                      aria-label="Christmas Snowfall"
+                      checked={settings.snowfallEnabled !== false && !settings.lowPowerMode}
                       onCheckedChange={(v) => updateSettings({ snowfallEnabled: v })}
                     />
-                    <span className="text-xs text-foreground">Christmas Snowfall</span>
-                  </div>
-                  <div className="flex items-center gap-3">
+                  </label>
+                  <label className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/50 px-3.5 py-2.5 cursor-pointer">
+                    <span className="type-meta font-medium text-foreground">Reduced Motion</span>
                     <Switch
+                      aria-label="Reduced Motion"
                       checked={settings.reducedMotion}
                       onCheckedChange={(v) => updateSettings({ reducedMotion: v })}
                     />
-                    <span className="text-xs text-foreground">Reduced Motion</span>
-                  </div>
+                  </label>
+                  <label className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/50 px-3.5 py-2.5 cursor-pointer sm:col-span-2">
+                    <div className="min-w-0">
+                      <span className="block type-meta font-semibold text-foreground">Low-Power Mode</span>
+                      <span className="block type-meta text-[var(--muted-foreground)]">
+                        Pauses ambient 3D/video scenes, snowfall, foil sheens, and background prefetching to save battery.
+                      </span>
+                    </div>
+                    <Switch
+                      aria-label="Low-Power Mode"
+                      checked={Boolean(settings.lowPowerMode)}
+                      onCheckedChange={(v) => updateSettings({ lowPowerMode: v })}
+                    />
+                  </label>
                 </div>
               </div>
             )}

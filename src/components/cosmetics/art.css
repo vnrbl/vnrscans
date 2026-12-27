@@ -23,8 +23,9 @@
   height: 148%;
   max-width: none;
   z-index: 2;
-  /* The portrait fills 100 / 148 of the halo. Keep its center clear. */
-  mask-image: radial-gradient(closest-side, transparent 66%, #000 68%);
+  /* Consistent 67% inner avatar safe area so portraits stay clear across 32px–160px sizes. */
+  -webkit-mask-image: radial-gradient(closest-side, transparent 67%, #000 70%);
+  mask-image: radial-gradient(closest-side, transparent 67%, #000 70%);
 }
 .folio-shell {
   position: relative;
@@ -426,7 +427,8 @@ html[data-theme-mode="light"] .folio-letter[data-font] {
   font-size: min(1em, 15px);
 }
 .folio-byline > .folio-tag {
-  font-size: 9px;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
 }
 .folio-mask > img {
   background: center / cover url(/cosmetics/fox.svg);
@@ -758,27 +760,27 @@ html[data-theme-mode="light"] .folio-letter[data-finish="divine"][data-live="tru
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  html:not([data-reduced-motion="true"]) .folio-frame-sheen::after {
+  html:not([data-reduced-motion="true"]):not([data-low-power="true"]) .folio-frame-sheen::after {
     animation: metallic-frame-sweep 5.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
   }
-  html:not([data-reduced-motion="true"]) .folio-halo-sheen::after {
+  html:not([data-reduced-motion="true"]):not([data-low-power="true"]) .folio-halo-sheen::after {
     animation: metallic-halo-sweep 4.6s cubic-bezier(0.22, 1, 0.36, 1) 0.4s infinite;
   }
-  html:not([data-reduced-motion="true"]) .folio-plate[data-finish][data-live="true"]::after {
+  html:not([data-reduced-motion="true"]):not([data-low-power="true"]) .folio-plate[data-finish][data-live="true"]::after {
     animation: metallic-plate-sweep 5.4s cubic-bezier(0.22, 1, 0.36, 1) 0.9s infinite;
   }
-  html:not([data-reduced-motion="true"]) .folio-letter[data-finish="gold"][data-live="true"] bdi,
-  html:not([data-reduced-motion="true"]) .folio-letter[data-finish="divine"][data-live="true"] bdi {
+  html:not([data-reduced-motion="true"]):not([data-low-power="true"]) .folio-letter[data-finish="gold"][data-live="true"] bdi,
+  html:not([data-reduced-motion="true"]):not([data-low-power="true"]) .folio-letter[data-finish="divine"][data-live="true"] bdi {
     animation: metallic-text-foil 4.8s ease-in-out infinite;
   }
-  html:not([data-reduced-motion="true"]) .folio-tag[data-finish][data-live="true"]::after,
-  html:not([data-reduced-motion="true"]) .folio-medal-wrap[data-finish][data-live="true"]::after {
+  html:not([data-reduced-motion="true"]):not([data-low-power="true"]) .folio-tag[data-finish][data-live="true"]::after,
+  html:not([data-reduced-motion="true"]):not([data-low-power="true"]) .folio-medal-wrap[data-finish][data-live="true"]::after {
     animation: metallic-plate-sweep 6s cubic-bezier(0.22, 1, 0.36, 1) 1.4s infinite;
   }
-  html:not([data-reduced-motion="true"]) .folio-title[data-finish][data-live="true"] img:first-child {
+  html:not([data-reduced-motion="true"]):not([data-low-power="true"]) .folio-title[data-finish][data-live="true"] img:first-child {
     animation: filigree-pulse-left 4.2s ease-in-out infinite;
   }
-  html:not([data-reduced-motion="true"]) .folio-title[data-finish][data-live="true"] img:last-child {
+  html:not([data-reduced-motion="true"]):not([data-low-power="true"]) .folio-title[data-finish][data-live="true"] img:last-child {
     animation: filigree-pulse-right 4.2s ease-in-out infinite;
   }
 }

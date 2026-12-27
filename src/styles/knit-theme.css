@@ -274,6 +274,20 @@ html:not([data-admin-workspace="true"])[data-knit-theme="true"][data-knit-textur
   }
 }
 
+/* Content-First Reader Mode: never show patterned sweater backgrounds behind manga/manhwa panels */
+html[data-knit-theme="true"][data-reader-route="true"]::before,
+html[data-knit-theme="true"][data-reader-route="true"] .knit-woven-trim {
+  display: none !important;
+  background-image: none !important;
+}
+
+html[data-knit-theme="true"][data-reader-route="true"],
+html[data-knit-theme="true"][data-reader-route="true"] body,
+html[data-knit-theme="true"][data-reader-route="true"] [data-app-shell-root="true"] {
+  background-color: var(--reader-canvas-bg, #0b0c0f) !important;
+  background-image: none !important;
+}
+
 /* ── 5. Continuous Woven Header & Footer Trim Bars ───────────────────────── */
 
 .knit-woven-trim {

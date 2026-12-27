@@ -211,35 +211,45 @@ export const ChapterList = React.memo(function ChapterList({
     setCurrentPage(1);
   }, [sortOrder, searchQuery, readFilter, viewMode]);
 
-  const chaptersQ = useQuery({
+  const chaptersQ = useQuery<any[]>({
     queryKey: ["chapters", slug, sortOrder],
-    queryFn: async () => {
+    queryFn: async (): Promise<any[]> => {
       if (!isSupabaseConfigured() || isDemoSeriesId(seriesId)) {
         const list = getDemoChaptersForSeries(seriesId);
         return sortOrder === "asc" ? [...list].reverse() : list;
       }
-      const query = supabase
-        .from("chapters")
-        .select("id,slug,chapter_number,title,chapter_type,created_at,status,scheduled_at,source_url")
+      const query = (supabase.from("chapters") as any)
+        .select("id,slug,chapter_number,title,chapter_type,created_at,status,scheduled_at,source_url,is_sample,manifest_status")
         .eq("series_id", seriesId)
         .in("status", ["published", "scheduled"])
         .order("chapter_number", { ascending: sortOrder === "asc" });
 
       let { data, error } = await query;
-      if (error && (error.code === "42703" || error.message?.includes("source_url"))) {
+      if (
+        error &&
+        (error.code === "42703" ||
+          error.message?.includes("source_url") ||
+          error.message?.includes("is_sample") ||
+          error.message?.includes("manifest_status"))
+      ) {
         const fallbackRes = await supabase
           .from("chapters")
           .select("id,slug,chapter_number,title,chapter_type,created_at,status,scheduled_at")
           .eq("series_id", seriesId)
           .in("status", ["published", "scheduled"])
           .order("chapter_number", { ascending: sortOrder === "asc" });
-        data = (fallbackRes.data ?? []).map((c: any) => ({ ...c, source_url: null }));
+        data = (fallbackRes.data ?? []).map((c: any) => ({
+          ...c,
+          source_url: null,
+          is_sample: false,
+          manifest_status: null,
+        }));
         error = fallbackRes.error;
       }
       if (error) throw error;
-      return (data ?? []).filter((c) => c.chapter_number != null);
+      return ((data ?? []) as any[]).filter((c) => c.chapter_number != null);
     },
-    placeholderData: sortOrder === "desc" ? initialChaptersData : undefined,
+    initialData: sortOrder === "desc" ? initialChaptersData : undefined,
     staleTime: 1000 * 60 * 2,
     gcTime: 1000 * 60 * 10,
   });
@@ -346,6 +356,25 @@ export const ChapterList = React.memo(function ChapterList({
       chaptersQ.data.map((ch) => Math.floor(ch.chapter_number))
     );
     return uniqueChapters.size;
+  }, [chaptersQ.data]);
+
+  const chapterAvailabilitySummary = React.useMemo(() => {
+    const list = chaptersQ.data ?? [];
+    if (list.length === 0) {
+      return { minNum: null as number | null, maxNum: null as number | null, sampleCount: 0 };
+    }
+    const nums = list
+      .map((ch: any) => Number(ch.chapter_number))
+      .filter((n) => Number.isFinite(n));
+    const minNum = nums.length > 0 ? Math.min(...nums) : null;
+    const maxNum = nums.length > 0 ? Math.max(...nums) : null;
+    const sampleCount = list.filter(
+      (ch: any) =>
+        ch?.is_sample === true ||
+        ch?.manifest_status === "sample_preview" ||
+        ch?.manifest_status === "incomplete"
+    ).length;
+    return { minNum, maxNum, sampleCount };
   }, [chaptersQ.data]);
 
   // Latest published chapter — used to hint at the catch-up / series-complete
@@ -555,14 +584,24 @@ export const ChapterList = React.memo(function ChapterList({
       <div data-no-snow className="mb-4 flex flex-col gap-3.5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2.5 flex-wrap">
-            <h2 className="text-xl font-bold tracking-tight">
-              Chapters{" "}
-              {uniqueChapterCount > 0 && (
-                <span className="text-muted-foreground font-mono text-base tabular-nums">
-                  ({uniqueChapterCount})
-                </span>
-              )}
+            <h2 className="type-section text-foreground">
+              Chapters
             </h2>
+            {uniqueChapterCount > 0 && (
+              <span className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-1)] px-2.5 py-1 type-meta font-mono text-[var(--text-secondary)] tabular-nums">
+                <strong className="font-semibold text-foreground">{uniqueChapterCount}</strong>
+                <span>available</span>
+                {chapterAvailabilitySummary.minNum != null &&
+                  chapterAvailabilitySummary.maxNum != null && (
+                    <span className="text-[var(--text-muted)]">
+                      · Ch.{" "}
+                      {chapterAvailabilitySummary.minNum === chapterAvailabilitySummary.maxNum
+                        ? chapterAvailabilitySummary.minNum
+                        : `${chapterAvailabilitySummary.minNum}–${chapterAvailabilitySummary.maxNum}`}
+                    </span>
+                  )}
+              </span>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -685,6 +724,28 @@ export const ChapterList = React.memo(function ChapterList({
             className="pl-10 h-10 rounded-xl bg-[var(--surface-1)] border border-[var(--border)] focus:border-primary focus:ring-1 focus:ring-primary/30 text-foreground placeholder:text-muted-foreground type-control transition-all"
           />
         </div>
+
+        {((chapterAvailabilitySummary.minNum != null && chapterAvailabilitySummary.minNum > 1) ||
+          chapterAvailabilitySummary.sampleCount > 0) && (
+          <div
+            role="status"
+            data-testid="chapter-availability-notice"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-3.5 py-2.5 type-meta text-[var(--text-secondary)]"
+          >
+            <span className="tabular-nums">
+              {chapterAvailabilitySummary.minNum != null && chapterAvailabilitySummary.minNum > 1 ? (
+                <>
+                  Chapters 1–{Math.max(1, Math.floor(chapterAvailabilitySummary.minNum) - 1)} are not hosted in this archive.{" "}
+                </>
+              ) : null}
+              {chapterAvailabilitySummary.sampleCount > 0 ? (
+                <>
+                  Chapters marked <strong className="font-semibold text-amber-400">Sample Preview</strong> contain preview panels and do not award progression Qi.
+                </>
+              ) : null}
+            </span>
+          </div>
+        )}
       </div>
 
       {chaptersQ.isLoading ? (
@@ -795,11 +856,19 @@ export const ChapterList = React.memo(function ChapterList({
                               <Link
                                 href={`/title/${slug}/${getCleanChapterSlug(c)}`}
                                 className={`type-chapter tabular-nums transition-colors flex items-center gap-1.5 py-0.5 ${
-                                  isRead ? "text-neutral-500 font-medium hover:text-neutral-300" : "text-white font-semibold hover:text-purple-400"
+                                  isRead ? "text-[var(--muted-foreground)] font-medium hover:text-foreground" : "text-foreground font-semibold hover:text-[var(--accent-text)]"
                                 }`}
                                 title={c.title ? `Chapter ${c.chapter_number}: ${c.title}` : `Chapter ${c.chapter_number}`}
                               >
                                 <span>Chapter {c.chapter_number}</span>
+                                {(c.is_sample === true || c.manifest_status === "sample_preview") && (
+                                  <span
+                                    title="Sample preview panels (excluded from verified progression)"
+                                    className="shrink-0 rounded border border-amber-500/35 bg-amber-500/12 px-1.5 py-0.5 type-meta font-medium text-amber-400"
+                                  >
+                                    Sample Preview
+                                  </span>
+                                )}
                                 {isRead && (
                                   <span
                                     className="inline-flex items-center justify-center h-5 w-5 rounded-full bg-emerald-500/25 border border-emerald-400/80 text-emerald-300 shadow-[0_0_12px_rgba(16,185,129,0.5)] shrink-0 transition-transform duration-200 group-hover:scale-125 ml-1"
@@ -959,7 +1028,7 @@ export const ChapterList = React.memo(function ChapterList({
                                 >
                                   <span
                                     className={`type-chapter tabular-nums whitespace-nowrap transition-colors ${
-                                      isRead ? "text-neutral-500 font-medium group-hover:text-neutral-300" : "text-white font-semibold group-hover:text-purple-400"
+                                      isRead ? "text-[var(--muted-foreground)] font-medium group-hover:text-foreground" : "text-foreground font-semibold group-hover:text-[var(--accent-text)]"
                                     }`}
                                   >
                                     Chapter {c.chapter_number}
@@ -967,6 +1036,14 @@ export const ChapterList = React.memo(function ChapterList({
                                   {c.title && !/^chapter\s+\d+(?:\.\d+)?$/i.test(c.title.trim()) && (
                                     <span className="hidden sm:inline truncate type-meta text-muted-foreground max-w-[260px]">
                                       — {c.title}
+                                    </span>
+                                  )}
+                                  {(c.is_sample === true || c.manifest_status === "sample_preview") && (
+                                    <span
+                                      title="Sample preview panels (excluded from verified progression)"
+                                      className="shrink-0 rounded border border-amber-500/35 bg-amber-500/12 px-1.5 py-0.5 type-meta font-medium text-amber-400"
+                                    >
+                                      Sample Preview
                                     </span>
                                   )}
                                   {isRead && (

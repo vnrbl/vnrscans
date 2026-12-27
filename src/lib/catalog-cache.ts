@@ -70,16 +70,21 @@ export async function getChaptersBySeriesCached(
     if (!isSupabaseConfigured() || isDemoSeriesId(seriesId)) {
       return getDemoChaptersForSeries(seriesId);
     }
-    let { data, error } = await supabase
-      .from("chapters")
+    let { data, error } = await (supabase.from("chapters") as any)
       .select(
-        "id,slug,chapter_number,title,chapter_type,created_at,status,scheduled_at,uploaded_by,scanlation_group,source_url"
+        "id,slug,chapter_number,title,chapter_type,created_at,status,scheduled_at,uploaded_by,scanlation_group,source_url,is_sample,manifest_status"
       )
       .eq("series_id", seriesId)
       .in("status", ["published", "scheduled"])
       .order("chapter_number", { ascending: false });
 
-    if (error && (error.code === "42703" || error.message?.includes("source_url"))) {
+    if (
+      error &&
+      (error.code === "42703" ||
+        error.message?.includes("source_url") ||
+        error.message?.includes("is_sample") ||
+        error.message?.includes("manifest_status"))
+    ) {
       const fallback = await supabase
         .from("chapters")
         .select(
@@ -88,10 +93,15 @@ export async function getChaptersBySeriesCached(
         .eq("series_id", seriesId)
         .in("status", ["published", "scheduled"])
         .order("chapter_number", { ascending: false });
-      data = (fallback.data ?? []).map((c: any) => ({ ...c, source_url: null }));
+      data = (fallback.data ?? []).map((c: any) => ({
+        ...c,
+        source_url: null,
+        is_sample: false,
+        manifest_status: null,
+      }));
     }
 
-    return (data ?? []).filter((c) => c.chapter_number != null);
+    return ((data ?? []) as any[]).filter((c) => c.chapter_number != null);
   };
 
   const cached = unstable_cache(load, ["catalog-series-chapters", seriesId], {

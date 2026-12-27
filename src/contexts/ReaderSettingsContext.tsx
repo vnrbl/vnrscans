@@ -61,6 +61,7 @@ export interface ReaderSettings {
   enable30MinHold: boolean;
   smoothScroll: boolean;
   reducedMotion: boolean;
+  lowPowerMode: boolean;
   accentPreset: AccentPresetKey;
   themeMode: "system" | "custom";
   colorTheme: SiteColorThemeKey;
@@ -128,6 +129,7 @@ const defaultSettings: ReaderSettings = {
   enable30MinHold: true,
   smoothScroll: true,
   reducedMotion: false,
+  lowPowerMode: false,
   accentPreset: TEMPLATE_CONFIG.defaultAccent,
   themeMode: "custom",
   colorTheme: TEMPLATE_CONFIG.defaultColorTheme,
@@ -603,6 +605,15 @@ function applyGlobalAppearance(settings: ReaderSettings) {
     root.setAttribute("data-reduced-motion", "true");
   } else {
     root.removeAttribute("data-reduced-motion");
+  }
+
+  const saveDataEnabled =
+    typeof navigator !== "undefined" &&
+    Boolean((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData);
+  if (settings.lowPowerMode || saveDataEnabled) {
+    root.setAttribute("data-low-power", "true");
+  } else {
+    root.removeAttribute("data-low-power");
   }
 
   if (settings.focusMode) {

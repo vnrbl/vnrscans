@@ -122,11 +122,29 @@ export function middleware(req: NextRequest) {
     return applyAdminSecurityHeaders(res);
   }
 
-  // 2. Pass through static assets & API endpoints untouched
+  // 2. Pass through static assets & API endpoints, enforcing strict private cache isolation on authenticated or privileged API calls
   if (
     PASSTHROUGH_EXACT.has(pathname) ||
     PASSTHROUGH_PREFIXES.some((prefix) => pathname.startsWith(prefix))
   ) {
+    if (
+      pathname.startsWith("/api/") &&
+      (req.headers.has("authorization") ||
+        adminHost ||
+        mailHost ||
+        pathname.startsWith("/api/admin/") ||
+        pathname.startsWith("/api/mail/") ||
+        pathname.startsWith("/api/vip/") ||
+        pathname.startsWith("/api/cosmetics/me"))
+    ) {
+      const res = NextResponse.next();
+      res.headers.set(
+        "Cache-Control",
+        "private, no-store, no-cache, must-revalidate"
+      );
+      res.headers.set("Vary", "Host, Authorization, Cookie");
+      return res;
+    }
     return NextResponse.next();
   }
 

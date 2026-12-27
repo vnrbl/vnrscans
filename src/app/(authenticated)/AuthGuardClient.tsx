@@ -6,7 +6,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { isSupabaseConfigured } from "@/integrations/supabase/client";
 import { isDemoAdminSession } from "@/lib/demo-auth";
 
-const GUEST_ACCESSIBLE_PREFIXES = ["/library", "/reading-history", "/followed"];
+const GUEST_ACCESSIBLE_PREFIXES = ["/library", "/reading-history", "/followed", "/settings"];
 
 function isGuestAccessiblePath(pathname: string | null | undefined): boolean {
   if (!pathname) return false;

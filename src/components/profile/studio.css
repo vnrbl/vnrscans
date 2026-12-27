@@ -208,8 +208,13 @@ html[data-theme-mode="light"] .atelier {
   height: clamp(154px, 16cqw, 197px);
   background:
     radial-gradient(
+      ellipse at 50% 16%,
+      rgba(255, 255, 255, 0.065),
+      transparent 58%
+    ),
+    radial-gradient(
       ellipse at 50% 65%,
-      color-mix(in srgb, var(--dye) 21%, transparent),
+      color-mix(in srgb, var(--dye) 24%, transparent),
       transparent 75%
     ),
     var(--folio);
@@ -239,14 +244,14 @@ html[data-theme-mode="light"] .atelier {
   transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
 }
 @media (prefers-reduced-motion: no-preference) {
-  html:not([data-reduced-motion="true"]) .exhibit:is(:hover, :focus-visible) .exhibit-art[data-finish]::after {
+  html:not([data-reduced-motion="true"]):not([data-low-power="true"]) .exhibit:is(:hover, :focus-visible) .exhibit-art[data-finish]::after {
     opacity: 0.9;
     transform: translate3d(85%, 0, 0);
   }
-  html:not([data-reduced-motion="true"]) .exhibit:is(:hover, :focus-visible) .exhibit-art > * {
+  html:not([data-reduced-motion="true"]):not([data-low-power="true"]) .exhibit:is(:hover, :focus-visible) .exhibit-art > * {
     transform: translateY(-2px) scale(1.035);
   }
-  html:not([data-reduced-motion="true"]) .exhibit[data-selected="true"] .exhibit-art[data-finish]::after {
+  html:not([data-reduced-motion="true"]):not([data-low-power="true"]) .exhibit[data-selected="true"] .exhibit-art[data-finish]::after {
     animation: metallic-plate-sweep 5.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
   }
 }
@@ -484,7 +489,8 @@ body:has(.atelier, .folio-cover) [data-holiday-art] {
     font-size: 13px;
   }
   .exhibit-copy > span {
-    font-size: 11px;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
   }
   .exhibit-art {
     height: 140px;

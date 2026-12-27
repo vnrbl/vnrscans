@@ -31,7 +31,11 @@ const ChristmasLibraryBanner = dynamic(
 import { OptimizedImage } from "@/components/OptimizedImage";
 import { useReaderSettings } from "@/contexts/ReaderSettingsContext";
 import { BrandLogo } from "@/components/BrandLogo";
-import { HiveEditorialHero, type HiveHeroSlide } from "@/components/home/HiveEditorialHero";
+import {
+  HiveEditorialHero,
+  HomeSecondaryDiscoveryBand,
+  type HiveHeroSlide,
+} from "@/components/home/HiveEditorialHero";
 import { EDITORIAL_DECK_COPY, mapRecordToHeroSlide } from "@/lib/editorial-deck-copy";
 import {
   LatestCommentsSection,
@@ -596,16 +600,11 @@ function HomeContent({ initialData }: { initialData?: HomeInitialData }) {
           )
         );
 
-        return (
-          <>
-            <HiveEditorialHero slides={heroSlides} />
-            <ChristmasLibraryBanner />
-          </>
-        );
+        return <HiveEditorialHero slides={heroSlides} />;
       })()}
 
       <div data-knit-home-sheet="true">
-      {/* One-Click Continue Reading (Signed-In Cloud Sync & Guest Local Device Resume) */}
+      {/* 1. Primary Reading Actions First: One-Click Continue Reading & Followed Releases */}
       {!isSectionHidden('reading-history') && (
         <ContinueReadingStrip onHide={() => toggleSection('reading-history')} />
       )}
@@ -622,7 +621,7 @@ function HomeContent({ initialData }: { initialData?: HomeInitialData }) {
         />
       )}
 
-      {/* Latest Updates Section */}
+      {/* 2. Latest Releases & Catalog Discovery */}
       {liveSettings.showLatestSection && !isSectionHidden('latest-updates') && (
         <div className="pt-2">
           <div className="container mx-auto px-4 sm:px-6 md:px-8 lg:px-12 xl:px-16">
@@ -644,10 +643,10 @@ function HomeContent({ initialData }: { initialData?: HomeInitialData }) {
         </div>
       )}
 
-      {/* Popular Manhwa Section */}
+      {/* Popular Series Section */}
       {liveSettings.showTrendingSection && !isSectionHidden('popular') && (
         <LazyMount minHeight={420}>
-          <div className="pt-2 border-t border-white/[0.06]">
+          <div className="pt-2 border-t border-[var(--border-subtle)]">
             <div className="container mx-auto px-4 sm:px-6 md:px-8 lg:px-12 xl:px-16 pt-6">
               <div className="flex items-center gap-2.5">
                 <span className="h-[2px] w-8 rounded-full bg-primary" />
@@ -657,8 +656,8 @@ function HomeContent({ initialData }: { initialData?: HomeInitialData }) {
             <SeriesCarouselSection
               sectionId="popular"
               onHide={() => toggleSection('popular')}
-              title="Popular Manhwa"
-              description="Discover the most read manhwa series ranked by our community"
+              title="Popular Series"
+              description="Most-read series across the archive"
               series={popular.data ?? []}
               loading={popular.isLoading}
             />
@@ -666,10 +665,10 @@ function HomeContent({ initialData }: { initialData?: HomeInitialData }) {
         </LazyMount>
       )}
 
-      {/* High Score Manhwa Section */}
+      {/* High Score Series Section */}
       {!isSectionHidden('high-score') && (
         <LazyMount minHeight={420}>
-          <div className="pt-2 border-t border-white/[0.06]">
+          <div className="pt-2 border-t border-[var(--border-subtle)]">
             <div className="container mx-auto px-4 sm:px-6 md:px-8 lg:px-12 xl:px-16 pt-6">
               <div className="flex items-center gap-2.5">
                 <span className="h-[2px] w-8 rounded-full bg-primary" />
@@ -679,14 +678,18 @@ function HomeContent({ initialData }: { initialData?: HomeInitialData }) {
             <SeriesCarouselSection
               sectionId="high-score"
               onHide={() => toggleSection('high-score')}
-              title="High Score Manhwa"
-              description="Discover the highest rated manhwa series"
+              title="Highest Rated"
+              description="Top-scored series rated by readers"
               series={highScore.data ?? []}
               loading={highScore.isLoading}
             />
           </div>
         </LazyMount>
       )}
+
+      {/* 3. Optional Seasonal Campaign, Gamification & Promotional Cards (below reading actions) */}
+      <ChristmasLibraryBanner />
+      <HomeSecondaryDiscoveryBand />
 
       {/* Latest Comments + Top Members (HiveToon-style community footer band) */}
       <LazyMount minHeight={360}>
@@ -800,12 +803,12 @@ function ChapterCarouselSection({
   const { scrollRef, scrollBy, dragHandlers } = useDragScroll<HTMLDivElement>();
 
   return (
-    <section className="container mx-auto px-4 sm:px-6 md:px-8 lg:px-12 xl:px-16 py-6 border-b border-border/20">
+    <section className="container mx-auto px-4 sm:px-6 md:px-8 lg:px-12 xl:px-16 py-6 border-b border-[var(--border-subtle)]">
       <div className="mb-4 sm:mb-5 flex items-center justify-between gap-2 sm:gap-4">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="h-2 w-2 rounded-full bg-purple-400 shadow-[0_0_8px_var(--accent-glow)] animate-pulse shrink-0" />
-            {icon && <span className="text-purple-400 shrink-0">{icon}</span>}
+            <span className="h-2 w-2 rounded-full bg-primary shrink-0" />
+            {icon && <span className="text-[var(--accent-text)] shrink-0">{icon}</span>}
             <h2 className="type-section text-foreground truncate" title={title}>
               {title}
             </h2>
@@ -923,11 +926,10 @@ function FollowedUpdatesCarouselSection({
   const { scrollRef, scrollBy, dragHandlers } = useDragScroll<HTMLDivElement>();
 
   return (
-    <section className="container mx-auto px-4 sm:px-6 md:px-8 lg:px-12 xl:px-16 py-6 border-b border-border/20">
+    <section className="container mx-auto px-4 sm:px-6 md:px-8 lg:px-12 xl:px-16 py-6 border-b border-[var(--border-subtle)]">
       <div className="mb-4 sm:mb-5 flex items-center justify-between gap-2 sm:gap-4">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="h-2 w-2 rounded-full bg-purple-400 shadow-[0_0_8px_var(--accent-glow)] animate-pulse shrink-0" />
             <h2 className="type-section text-foreground truncate" title={title}>
               {title}
             </h2>
@@ -1046,11 +1048,10 @@ function SeriesCarouselSection({
   const { scrollRef, scrollBy, dragHandlers } = useDragScroll<HTMLDivElement>();
 
   return (
-    <section className="container mx-auto px-4 sm:px-6 md:px-8 lg:px-12 xl:px-16 py-6 border-b border-border/20">
+    <section className="container mx-auto px-4 sm:px-6 md:px-8 lg:px-12 xl:px-16 py-6 border-b border-[var(--border-subtle)]">
       <div className="mb-4 sm:mb-5 flex items-center justify-between gap-2 sm:gap-4">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="h-2 w-2 rounded-full bg-purple-400 shadow-[0_0_8px_var(--accent-glow)] animate-pulse shrink-0" />
             <h2 className="type-section text-foreground truncate" title={title}>
               {title}
             </h2>
@@ -1150,15 +1151,22 @@ function SeriesCarouselSection({
                     {item.type}
                   </Badge>
                 </div>
-                {item.rating_average && Number(item.rating_average) > 0 ? (
-                  <div className="absolute right-2.5 bottom-2.5 flex items-center gap-1 rounded-md border border-white/10 bg-black/75 px-1.5 py-0.5 text-xs backdrop-blur-md text-amber-300 font-bold">
-                    <Star className="h-3 w-3 fill-amber-400 text-amber-400 stroke-[1.5]" />
-                    {Number(item.rating_average).toFixed(1)}
-                  </div>
-                ) : null}
+                {item.rating_average && Number(item.rating_average) > 0 ? (() => {
+                  const rawScore = Number(item.rating_average);
+                  const normalizedScore = (rawScore <= 5 ? rawScore * 2 : rawScore).toFixed(1);
+                  return (
+                    <div
+                      aria-label={`Rating ${normalizedScore} out of 10`}
+                      className="absolute right-2.5 bottom-2.5 flex items-center gap-1 rounded-md border border-white/15 bg-black/80 px-1.5 py-0.5 type-meta tabular-nums text-amber-300 font-semibold"
+                    >
+                      <Star className="h-3 w-3 fill-amber-400 text-amber-400 stroke-[1.5]" aria-hidden="true" />
+                      <span>{normalizedScore}</span>
+                    </div>
+                  );
+                })() : null}
               </div>
-              <div className="p-3 bg-surface-1/90 flex flex-col justify-between flex-1 min-w-0 rounded-b-xl">
-                <h3 className="truncate text-sm font-semibold leading-snug text-white group-hover:text-purple-400 transition-colors">
+              <div className="p-3 bg-[var(--surface-1)] flex flex-col justify-between flex-1 min-w-0 rounded-b-xl">
+                <h3 className="truncate type-card-title font-semibold leading-snug text-foreground group-hover:text-[var(--accent-text)] transition-colors">
                   {item.title}
                 </h3>
               </div>
@@ -1286,11 +1294,10 @@ function LatestUpdatesSection({
   };
 
   return (
-    <section className="container mx-auto px-4 sm:px-6 md:px-8 lg:px-12 xl:px-16 py-6 border-b border-border/20">
+    <section className="container mx-auto px-4 sm:px-6 md:px-8 lg:px-12 xl:px-16 py-6 border-b border-[var(--border-subtle)]">
       <div className="mb-4 sm:mb-5 flex items-center justify-between gap-2 sm:gap-4">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="h-2 w-2 rounded-full bg-purple-400 shadow-[0_0_8px_var(--accent-glow)] animate-pulse shrink-0" />
             <h2 className="type-section text-foreground truncate" title={title}>
               {title}
             </h2>
@@ -1331,11 +1338,11 @@ function LatestUpdatesSection({
       </div>
 
       {loading ? (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,292px),1fr))]">
           {[...Array(8)].map((_, i) => (
             <div key={i} className="glass-card rounded-lg p-3 overflow-hidden">
               <div className="flex gap-3 items-stretch">
-                <div className="w-[125px] sm:w-[130px] md:w-[135px] self-stretch min-h-[160px] shrink-0 rounded shimmer-dark" />
+                <div className="w-[100px] sm:w-[108px] self-stretch min-h-[150px] shrink-0 rounded shimmer-dark" />
                 <div className="flex-1 space-y-2 py-1">
                   <div className="h-4 w-3/4 shimmer-dark rounded" />
                   <div className="h-6 w-full shimmer-dark rounded mt-3" />
@@ -1348,7 +1355,7 @@ function LatestUpdatesSection({
         </div>
       ) : series.length > 0 ? (
         <>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,292px),1fr))]">
             {visibleSeries.map((item) => (
               <div
                 key={item.id}
@@ -1361,7 +1368,7 @@ function LatestUpdatesSection({
                     aria-label={item.title}
                     className="shrink-0 self-stretch block"
                   >
-                    <div className="relative h-full w-[125px] sm:w-[130px] md:w-[135px] min-h-[160px] overflow-hidden rounded-lg bg-neutral-950">
+                    <div className="relative h-full w-[100px] sm:w-[108px] min-h-[150px] overflow-hidden rounded-lg bg-neutral-950">
                       <OptimizedImage
                         src={item.cover_url}
                         alt={item.title}
@@ -1399,7 +1406,7 @@ function LatestUpdatesSection({
                         to="/title/$slug"
                         params={{ slug: item.slug }}
                         title={item.title}
-                        className="type-card-title text-foreground hover:text-[var(--accent-text)] transition-colors line-clamp-2"
+                        className="type-card-title hyphens-none break-normal text-foreground hover:text-[var(--accent-text)] transition-colors line-clamp-2"
                       >
                         {item.title}
                       </Link>
@@ -1434,28 +1441,28 @@ function LatestUpdatesSection({
                               }
                               className={`type-chapter flex items-center justify-between px-2.5 py-1.5 rounded-md border transition-colors ${
                                 isScheduledLock
-                                  ? 'border-amber-500/40 bg-amber-950/25 hover:bg-amber-900/35 text-amber-200 shadow-sm'
+                                  ? 'border-amber-500/40 bg-amber-950/25 hover:bg-amber-900/35 text-amber-200'
                                   : isRead
-                                  ? 'border-white/10 bg-surface-1/60 hover:bg-surface-2 text-neutral-500 opacity-75'
-                                  : 'border-white/10 bg-surface-1/60 hover:bg-surface-2 text-neutral-200 hover:text-white'
+                                  ? 'border-[var(--border-subtle)] bg-[var(--surface-2)]/40 hover:bg-[var(--surface-2)] text-[var(--muted-foreground)] opacity-80'
+                                  : 'border-[var(--border-subtle)] bg-[var(--surface-2)]/65 hover:bg-[var(--surface-2)] text-foreground hover:border-[var(--border)]'
                               }`}
                             >
                               <div className="flex items-center gap-1.5 shrink-0 min-w-0">
                                 {isScheduledLock ? (
                                   <Lock className="h-3.5 w-3.5 shrink-0 text-amber-400" />
                                 ) : (
-                                  <BookOpen className={`h-3.5 w-3.5 shrink-0 ${isRead ? 'text-neutral-500' : 'text-purple-400'}`} />
+                                  <BookOpen className={`h-3.5 w-3.5 shrink-0 ${isRead ? 'text-[var(--muted-foreground)]' : 'text-[var(--accent-text)]'}`} />
                                 )}
                                 <span className={`whitespace-nowrap tabular-nums ${isScheduledLock ? "font-semibold text-amber-300" : "font-medium"}`}>
                                   Ch. {chapter.chapter_number}
                                 </span>
                                 {isNew && !isRead && !isScheduledLock && (
-                                  <span className="shrink-0 rounded-[3px] bg-purple-600 px-1.5 py-0.5 text-[9px] font-bold text-white uppercase tracking-wide shadow-[0_0_8px_var(--accent-glow)]">
-                                    NEW
+                                  <span className="shrink-0 rounded-[4px] bg-primary px-1.5 py-0.5 type-meta font-semibold text-primary-foreground uppercase tracking-wide">
+                                    New
                                   </span>
                                 )}
                               </div>
-                              <span className={`ml-1 shrink-0 text-[11px] ${isScheduledLock ? "text-amber-400 font-medium font-mono" : "text-neutral-400"}`}>
+                              <span className={`ml-1 shrink-0 type-meta tabular-nums ${isScheduledLock ? "text-amber-400 font-medium font-mono" : "text-[var(--muted-foreground)]"}`}>
                                 {isScheduledLock && formattedRemaining ? formattedRemaining : formatTimeAgo(chapter.created_at)}
                               </span>
                             </Link>
@@ -1478,21 +1485,21 @@ function LatestUpdatesSection({
             <Button
               variant="outline"
               disabled={visibleCount <= LATEST_UPDATES_BATCH_SIZE}
-              className="min-w-36 gap-2 border-white/10 bg-surface-1/80 hover:bg-surface-2 text-neutral-300 hover:text-white transition-all disabled:opacity-40 disabled:disabled:cursor-not-allowed"
+              className="min-w-36 gap-2 border-[var(--border)] bg-[var(--surface-1)] hover:bg-[var(--surface-2)] text-[var(--text-secondary)] hover:text-foreground transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
               onClick={() => setVisibleCount((count) => Math.max(LATEST_UPDATES_BATCH_SIZE, count - LATEST_UPDATES_BATCH_SIZE))}
             >
-              <ChevronUp className="h-4 w-4 text-neutral-400" />
+              <ChevronUp className="h-4 w-4 text-[var(--muted-foreground)]" />
               Show Less
             </Button>
             {(hasMoreSeries || hasCatalogMore) && (
               <Button
                 variant="outline"
                 disabled={loadingMore}
-                className="min-w-40 gap-2 border-white/10 bg-surface-1/80 hover:bg-surface-2 text-white transition-all cursor-pointer disabled:opacity-60 disabled:cursor-wait"
+                className="min-w-40 gap-2 border-[var(--border)] bg-[var(--surface-1)] hover:bg-[var(--surface-2)] text-foreground transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-wait"
                 onClick={handleLoadMore}
               >
                 {loadingMore ? "Loading..." : "Load More"}
-                <span className="text-xs text-neutral-400">
+                <span className="type-meta tabular-nums text-[var(--muted-foreground)]">
                   {hasCatalogMore
                     ? `${Math.min(visibleCount, allSeries.length)} loaded`
                     : `${Math.min(visibleCount, allSeries.length)}/${allSeries.length}`}

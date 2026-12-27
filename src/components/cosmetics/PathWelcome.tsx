@@ -16,13 +16,15 @@ export function PathWelcome() {
     } catch {}
   }
   useEffect(() => {
-    if (loading) return;
-    try {
-      if (pathname === "/cultivation") localStorage.setItem(key, "seen");
-      setOpen(["/", "/home", "/browse"].includes(pathname) && !localStorage.getItem(key));
-    } catch {
-      setOpen(false);
+    // No forced welcome overlays obstructing the catalog; open only via explicit user action.
+    const onOpenGuide = () => setOpen(true);
+    window.addEventListener("open-path-guide", onOpenGuide);
+    if (!loading && pathname === "/cultivation") {
+      try {
+        localStorage.setItem(key, "seen");
+      } catch {}
     }
+    return () => window.removeEventListener("open-path-guide", onOpenGuide);
   }, [pathname, key, loading]);
   if (!open) return null;
   return (

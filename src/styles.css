@@ -130,13 +130,19 @@
 
 /* ─── BASE TOKENS ──────────────────────────────────────────────────────────── */
 :root {
-  --font-novel-lora: 'Lora', 'Lora Fallback', Georgia, 'Times New Roman', serif;
-  --font-theme-display: 'Barlow Condensed', 'Barlow Condensed Fallback', 'Arial Narrow', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans KR', 'Noto Sans JP', sans-serif;
-  --font-theme-body: 'Inter', 'Inter Fallback', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Hiragino Sans', 'Noto Sans KR', 'Noto Sans JP', 'Noto Sans SC', sans-serif;
+  --font-novel-lora: 'Lora', 'Lora Fallback', 'Noto Serif KR', 'Noto Serif JP', 'Noto Serif SC', Georgia, 'Times New Roman', serif;
+  --font-theme-display: 'Barlow Condensed', 'Barlow Condensed Fallback', 'Arial Narrow', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Hiragino Kaku Gothic ProN', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans KR', 'Noto Sans JP', 'Noto Sans SC', sans-serif;
+  --font-theme-body: 'Inter', 'Inter Fallback', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans KR', 'Noto Sans JP', 'Noto Sans SC', sans-serif;
   --font-theme-prose: var(--font-theme-body);
   --font-theme-mono: 'JetBrains Mono', 'JetBrains Mono Fallback', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  --theme-display-scale: 1.04;
+  /* ── 4 SEPARATE SEMANTIC TYPOGRAPHY ROLE TOKENS (Display · UI · Numeric · Reading) ── */
+  --font-type-display: var(--font-theme-display);
+  --font-type-ui: var(--font-theme-body);
+  --font-type-numeric: 'Inter', 'Inter Fallback', 'JetBrains Mono', 'JetBrains Mono Fallback', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-type-reading: var(--font-theme-prose);
+
+  --theme-display-scale: 1.02;
   --theme-hero-weight: 700;
   --theme-heading-weight: 600;
   --theme-subheading-weight: 600;
@@ -144,18 +150,18 @@
   --theme-body-tracking: -0.006em;
 
   /* ── 12 REUSABLE SEMANTIC FLUID TYPOGRAPHY TOKENS (rem + clamp(), WCAG 1.4.4 <= 2.5x) ── */
-  --type-hero: clamp(2.25rem, 1.55rem + 2.65vw, 4.375rem);
-  --type-page-title: clamp(1.8125rem, 1.48rem + 1.25vw, 2.75rem);
-  --type-series-title: clamp(1.75rem, 1.38rem + 1.45vw, 2.875rem);
-  --type-section: clamp(1.375rem, 1.18rem + 0.78vw, 2rem);
-  --type-subheading: clamp(1.125rem, 1.03rem + 0.38vw, 1.4375rem);
-  --type-card-title: clamp(0.9375rem, 0.89rem + 0.18vw, 1.0625rem);
-  --type-body: clamp(1rem, 0.98rem + 0.08vw, 1.0625rem);
-  --type-control: clamp(0.875rem, 0.855rem + 0.08vw, 0.9375rem);
-  --type-chapter: clamp(0.84375rem, 0.82rem + 0.09vw, 0.9375rem);
-  --type-meta: clamp(0.75rem, 0.735rem + 0.08vw, 0.84375rem);
-  --type-novel: clamp(1.0625rem, 1rem + 0.28vw, 1.25rem);
-  --type-stat: clamp(1.375rem, 1.15rem + 0.9vw, 2.125rem);
+  --type-hero: clamp(2rem, 1.35rem + 2.6vw, 4rem);             /* 32px -> 64px */
+  --type-page-title: clamp(1.75rem, 1.45rem + 1.25vw, 2.625rem); /* 28px -> 42px */
+  --type-series-title: clamp(1.6875rem, 1.35rem + 1.4vw, 2.75rem); /* 27px -> 44px */
+  --type-section: clamp(1.375rem, 1.14rem + 0.95vw, 2.125rem);  /* 22px -> 34px */
+  --type-subheading: clamp(1.125rem, 1.03rem + 0.38vw, 1.4375rem); /* 18px -> 23px */
+  --type-card-title: clamp(0.9375rem, 0.89rem + 0.18vw, 1.0625rem); /* 15px -> 17px */
+  --type-body: clamp(0.9375rem, 0.91rem + 0.12vw, 1.0625rem);   /* 15px -> 17px */
+  --type-control: clamp(0.875rem, 0.84rem + 0.14vw, 1rem);      /* 14px -> 16px */
+  --type-chapter: clamp(0.875rem, 0.84rem + 0.11vw, 0.96875rem); /* 14px -> 15.5px */
+  --type-meta: clamp(0.75rem, 0.72rem + 0.12vw, 0.875rem);      /* 12px -> 14px */
+  --type-novel: clamp(1.0625rem, 1rem + 0.28vw, 1.25rem);       /* 17px -> 20px */
+  --type-stat: clamp(1.375rem, 1.15rem + 0.9vw, 2.125rem);      /* 22px -> 34px */
 
   --leading-display: 1.08;
   --leading-heading: 1.16;
@@ -448,8 +454,8 @@
     max-width: 100%;
   }
 
-  input, button, textarea, select {
-    font: inherit;
+  input, button, textarea, select, nav {
+    font-family: var(--font-type-ui);
   }
 
 
@@ -689,22 +695,22 @@
      for floating chrome only (modals, drawers, navbar). */
   .liquid-glass {
     position: relative;
-    background-color: var(--glass-1);
-    border: 1px solid var(--glass-border);
-    box-shadow: 0 4px 30px rgba(0, 0, 0, 0.5);
+    background-color: var(--surface-1, var(--glass-1));
+    border: 1px solid var(--border, var(--glass-border));
+    box-shadow: none;
   }
 
   .liquid-glass-card {
     position: relative;
-    background-color: var(--glass-1);
-    border: 1px solid var(--glass-border);
+    background-color: var(--surface-1, var(--glass-1));
+    border: 1px solid var(--border, var(--glass-border));
     border-radius: 0.75rem;
-    box-shadow: 0 4px 30px rgba(0, 0, 0, 0.5);
-    transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.25s ease, box-shadow 0.25s ease;
+    box-shadow: none;
+    transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.22s ease, background-color 0.22s ease;
   }
 
   .liquid-glass-card:hover {
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.55);
+    border-color: var(--border-strong, var(--glass-border-hover));
   }
 
   /* Mini window / Modal / Dialog floating liquid glass — Tier 2 */
@@ -796,28 +802,26 @@
 
   /* Glassmorphism Panels - Tier 1 */
   .glass-panel {
-    background-color: var(--glass-1);
-    border: 1px solid var(--glass-border);
-    transition: border-color 0.25s ease, box-shadow 0.25s ease;
-  }
-  .glass-panel:hover {
+    background-color: var(--surface-1, var(--glass-1));
+    border: 1px solid var(--border, var(--glass-border));
+    transition: border-color 0.2s ease, background-color 0.2s ease;
   }
 
   .glass-card {
-    background-color: var(--glass-1);
-    border: 1px solid var(--glass-border);
-    transition: border-color 0.2s ease, box-shadow 0.25s ease, transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    background-color: var(--surface-1, var(--glass-1));
+    border: 1px solid var(--border, var(--glass-border));
+    transition: border-color 0.2s ease, background-color 0.2s ease, transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
   }
   .glass-card:hover {
-    box-shadow: 0 8px 28px -10px rgba(0, 0, 0, 0.65);
+    border-color: var(--border-strong, var(--glass-border-hover));
   }
 
-  /* GPU-Accelerated Micro Interactions — only promote layer on active hover to eliminate VRAM exhaustion */
+  /* GPU-Accelerated Micro Interactions — composite-only transform (zero box-shadow repaint) */
   .hover-lift {
-    transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s ease;
+    transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
   }
   .hover-lift:hover {
-    transform: translateY(-3px);
+    transform: translateY(-2px);
   }
 
   .hover-scale {
@@ -2214,80 +2218,98 @@ html[data-reduced-motion="true"] *::after {
  *  face while keeping Inter UI/body & JetBrains Mono tabular numerals consistent.
  * ─────────────────────────────────────────────────────────────────────────── */
 
-/* Reusable Semantic Type Classes */
+/* Reusable Semantic Type Classes (4-Role Separation: Display · UI · Numeric · Reading) */
 .type-hero {
-  font-family: var(--font-theme-display);
-  font-size: calc(var(--type-hero) * var(--theme-display-scale, 1));
+  font-family: var(--font-type-display);
+  font-size: clamp(2rem, calc(var(--type-hero) * var(--theme-display-scale, 1)), 4rem);
   font-weight: var(--theme-hero-weight, 700);
   line-height: var(--leading-display, 1.06);
   letter-spacing: var(--theme-heading-tracking, -0.01em);
+  hyphens: none;
+  word-break: normal;
+  overflow-wrap: normal;
+  text-wrap: balance;
 }
 .type-page-title {
-  font-family: var(--font-theme-display);
+  font-family: var(--font-type-display);
   font-size: calc(var(--type-page-title) * var(--theme-display-scale, 1));
   font-weight: var(--theme-hero-weight, 700);
   line-height: 1.12;
   letter-spacing: var(--theme-heading-tracking, -0.01em);
+  hyphens: none;
+  text-wrap: balance;
 }
 .type-series-title {
-  font-family: var(--font-theme-display);
+  font-family: var(--font-type-display);
   font-size: calc(var(--type-series-title) * var(--theme-display-scale, 1));
   font-weight: var(--theme-hero-weight, 700);
-  line-height: 1.12;
+  line-height: 1.14;
   letter-spacing: var(--theme-heading-tracking, -0.01em);
+  hyphens: none;
 }
 .type-section {
-  font-family: var(--font-theme-display);
-  font-size: calc(var(--type-section) * var(--theme-display-scale, 1));
+  font-family: var(--font-type-display);
+  font-size: clamp(1.375rem, calc(var(--type-section) * var(--theme-display-scale, 1)), 2.125rem);
   font-weight: var(--theme-heading-weight, 600);
   line-height: var(--leading-heading, 1.18);
   letter-spacing: var(--theme-heading-tracking, -0.005em);
+  hyphens: none;
 }
 .type-subheading {
-  font-family: var(--font-theme-body);
+  font-family: var(--font-type-ui);
   font-size: var(--type-subheading);
   font-weight: var(--theme-subheading-weight, 600);
   line-height: var(--leading-subheading, 1.28);
   letter-spacing: -0.012em;
 }
 .type-card-title {
-  font-family: var(--font-theme-body);
+  font-family: var(--font-type-ui);
   font-size: var(--type-card-title);
   font-weight: 600;
   line-height: 1.35;
   letter-spacing: -0.008em;
 }
 .type-body {
-  font-family: var(--font-theme-body);
+  font-family: var(--font-type-ui);
   font-size: var(--type-body);
   font-weight: 400;
   line-height: var(--leading-body, 1.6);
 }
+.type-reading {
+  font-family: var(--font-type-reading);
+  font-size: var(--type-body);
+  font-weight: 400;
+  line-height: 1.68;
+}
 .type-control {
-  font-family: var(--font-theme-body);
+  font-family: var(--font-type-ui);
   font-size: var(--type-control);
   font-weight: 500;
   line-height: var(--leading-ui, 1.4);
 }
 .type-chapter {
-  font-family: var(--font-theme-body);
+  font-family: var(--font-type-ui);
   font-size: var(--type-chapter);
   font-weight: 500;
   line-height: 1.4;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: tabular-nums lining-nums;
 }
 .type-meta {
-  font-family: var(--font-theme-body);
+  font-family: var(--font-type-ui);
   font-size: var(--type-meta);
   font-weight: 500;
   line-height: 1.42;
 }
+.type-numeric {
+  font-family: var(--font-type-numeric);
+  font-variant-numeric: tabular-nums lining-nums;
+}
 .type-stat {
-  font-family: var(--font-theme-mono);
+  font-family: var(--font-type-numeric);
   font-size: var(--type-stat);
   font-weight: 700;
   line-height: 1.15;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: tabular-nums lining-nums;
 }
 
 /* 1. Default Editorial Condensed: obsidian & atsu-default (Barlow Condensed + Inter) */
@@ -2458,22 +2480,30 @@ html[data-display-font="fraunces"] .hero-display-headline {
     cursor: var(--cursor-theme-pointer, pointer) !important;
   }
 
-  html[data-custom-cursor="on"][data-theme-style],
-  html[data-custom-cursor="on"][data-theme-style] body {
+  html[data-custom-cursor="on"]:not([data-reader-route="true"])[data-theme-style],
+  html[data-custom-cursor="on"]:not([data-reader-route="true"])[data-theme-style] body {
     cursor: var(--cursor-theme-default, auto);
   }
 
-  html[data-custom-cursor="on"][data-theme-style] a[href],
-  html[data-custom-cursor="on"][data-theme-style] button:not(:disabled),
-  html[data-custom-cursor="on"][data-theme-style] [role="button"]:not([aria-disabled="true"]),
-  html[data-custom-cursor="on"][data-theme-style] summary,
-  html[data-custom-cursor="on"][data-theme-style] label[for],
-  html[data-custom-cursor="on"][data-theme-style] select:not(:disabled),
-  html[data-custom-cursor="on"][data-theme-style] input[type="checkbox"]:not(:disabled),
-  html[data-custom-cursor="on"][data-theme-style] input[type="radio"]:not(:disabled),
-  html[data-custom-cursor="on"][data-theme-style] input[type="color"]:not(:disabled),
-  html[data-custom-cursor="on"][data-theme-style] .cursor-pointer {
+  html[data-custom-cursor="on"]:not([data-reader-route="true"])[data-theme-style] a[href],
+  html[data-custom-cursor="on"]:not([data-reader-route="true"])[data-theme-style] button:not(:disabled),
+  html[data-custom-cursor="on"]:not([data-reader-route="true"])[data-theme-style] [role="button"]:not([aria-disabled="true"]),
+  html[data-custom-cursor="on"]:not([data-reader-route="true"])[data-theme-style] summary,
+  html[data-custom-cursor="on"]:not([data-reader-route="true"])[data-theme-style] label[for],
+  html[data-custom-cursor="on"]:not([data-reader-route="true"])[data-theme-style] select:not(:disabled),
+  html[data-custom-cursor="on"]:not([data-reader-route="true"])[data-theme-style] input[type="checkbox"]:not(:disabled),
+  html[data-custom-cursor="on"]:not([data-reader-route="true"])[data-theme-style] input[type="radio"]:not(:disabled),
+  html[data-custom-cursor="on"]:not([data-reader-route="true"])[data-theme-style] input[type="color"]:not(:disabled),
+  html[data-custom-cursor="on"]:not([data-reader-route="true"])[data-theme-style] .cursor-pointer {
     cursor: var(--cursor-theme-pointer, pointer);
+  }
+
+  /* Content-first Reader: never display decorative themed cursors over comic panels */
+  html[data-reader-route="true"] .reader-page-container,
+  html[data-reader-route="true"] .reader-page-container img,
+  html[data-reader-route="true"] [data-stream-page="true"],
+  html[data-reader-route="true"] img[data-page-id] {
+    cursor: auto !important;
   }
 
   html[data-custom-cursor="on"][data-theme-style] input:not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not(:disabled),

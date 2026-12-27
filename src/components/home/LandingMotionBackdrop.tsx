@@ -52,7 +52,7 @@ export function LandingMotionToggle() {
     return () => mqReduced.removeEventListener("change", sync);
   }, []);
 
-  if (isSaveData) return null;
+  if (isSaveData || settings.lowPowerMode) return null;
 
   const animatedEnabled = settings.animatedBackgrounds !== false;
   const reducedMotionActive = Boolean(settings.reducedMotion) || osReducedMotion;
@@ -186,13 +186,17 @@ export function LandingMotionBackdrop() {
 
   const animatedEnabled = settings.animatedBackgrounds !== false;
   const reducedMotionActive = Boolean(settings.reducedMotion) || osReducedMotion;
-  const isPlaying =
+  const lowPowerActive = Boolean(settings.lowPowerMode);
+  const shouldMountStage =
     animatedEnabled &&
     !reducedMotionActive &&
+    !lowPowerActive &&
     !isSaveData &&
-    isInViewport &&
-    isTabVisible &&
     !stageFailed;
+  const isPlaying =
+    shouldMountStage &&
+    isInViewport &&
+    isTabVisible;
 
   return (
     <div
@@ -216,7 +220,7 @@ export function LandingMotionBackdrop() {
       />
 
       {/* Interactive Three.js 3D Silk Wave + Crystal Sculpture OR Live Spline.design Scene */}
-      {!stageFailed && (
+      {shouldMountStage && (
         <div
           className={`absolute inset-0 transition-opacity duration-500 ${
             stageReady ? "opacity-100" : "opacity-0"

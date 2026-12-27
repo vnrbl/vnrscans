@@ -2,7 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { authenticateBearerUser } from "@/lib/cosmetics/server";
-import { NO_STORE_HEADERS, createRateLimiter, getClientIp } from "@/lib/security";
+import {
+  NO_STORE_HEADERS,
+  createRateLimiter,
+  getClientIp,
+  readBoundedJson,
+} from "@/lib/security";
 
 export const dynamic = "force-dynamic";
 
@@ -322,17 +327,15 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    let body: unknown;
-    try {
-      body = await req.json();
-    } catch {
+    const bodyRes = await readBoundedJson(req, 8 * 1024);
+    if (!bodyRes.ok) {
       return NextResponse.json(
-        { error: "Invalid JSON" },
-        { status: 400, headers: NO_STORE_HEADERS },
+        { error: bodyRes.error },
+        { status: bodyRes.status, headers: NO_STORE_HEADERS },
       );
     }
 
-    const parsed = ClaimSchema.safeParse(body);
+    const parsed = ClaimSchema.safeParse(bodyRes.data);
     if (!parsed.success) {
       return NextResponse.json(
         { error: "Unknown mission" },

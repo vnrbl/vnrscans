@@ -24,25 +24,25 @@ interface SnowflakeSpec {
 
 const DRIFT_PATHS: DriftPath[] = ["a", "b", "c", "d"];
 
-const SNOWFLAKES: SnowflakeSpec[] = Array.from({ length: 36 }, (_, i) => {
+const SNOWFLAKES: SnowflakeSpec[] = Array.from({ length: 21 }, (_, i) => {
   const tier: "near" | "mid" | "far" =
     i % 3 === 0 ? "near" : i % 3 === 1 ? "mid" : "far";
   const kind: FlakeKind =
     tier === "near" ? "dendrite" : tier === "mid" ? "star" : "mote";
   const path = DRIFT_PATHS[(i * 3 + Math.floor(i / 4)) % DRIFT_PATHS.length];
-  const leftPct = Number((1.8 + ((i * 29 + (i % 5) * 7) % 96) + (i % 3) * 0.4).toFixed(1));
+  const leftPct = Number((2.2 + ((i * 31 + (i % 5) * 7) % 95) + (i % 3) * 0.4).toFixed(1));
   const sizePx =
     tier === "near"
-      ? 18 + (i % 4) * 2.4
+      ? 18 + (i % 4) * 2.2
       : tier === "mid"
-        ? 12 + (i % 4) * 1.5
+        ? 12 + (i % 4) * 1.4
         : 5 + (i % 4) * 1.1;
   const durationSec =
     tier === "near"
-      ? 12 + (i % 5) * 1.15
+      ? 12.6 + (i % 5) * 1.2
       : tier === "mid"
-        ? 15.6 + (i % 5) * 1.4
-        : 21 + (i % 5) * 1.65;
+        ? 16.2 + (i % 5) * 1.4
+        : 21.5 + (i % 5) * 1.65;
   const delaySec = -Number((((i * 7.3) % durationSec) + 0.35).toFixed(2));
 
   return {
@@ -80,46 +80,9 @@ const FAIRY_LIGHTS = Array.from({ length: 18 }, (_, i) => {
   };
 });
 
-function DendriteCrystalSvg() {
-  return (
-    <svg viewBox="0 0 32 32" fill="none" aria-hidden="true" className="christmas-flake-svg">
-      <g stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
-        <line x1="16" y1="2.2" x2="16" y2="29.8" strokeWidth="1.35" />
-        <line x1="4.05" y1="9.1" x2="27.95" y2="22.9" strokeWidth="1.35" />
-        <line x1="27.95" y1="9.1" x2="4.05" y2="22.9" strokeWidth="1.35" />
-        <path d="M13.3 5.8L16 8.4L18.7 5.8 M13.3 26.2L16 23.6L18.7 26.2" strokeWidth="1.15" />
-        <path d="M6.3 12.6L9.9 12.5L8.9 9.0 M25.7 19.4L22.1 19.5L23.1 23.0" strokeWidth="1.15" />
-        <path d="M23.1 9.0L22.1 12.5L25.7 12.6 M8.9 23.0L9.9 19.5L6.3 19.4" strokeWidth="1.15" />
-        <polygon
-          points="16,11.6 19.8,13.8 19.8,18.2 16,20.4 12.2,18.2 12.2,13.8"
-          strokeWidth="1.05"
-          fill="currentColor"
-          fillOpacity="0.16"
-        />
-      </g>
-      <circle cx="16" cy="16" r="1.6" fill="var(--snow-core, #ffffff)" />
-    </svg>
-  );
-}
-
-function StarCrystalSvg() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className="christmas-flake-svg">
-      <g stroke="currentColor" strokeLinecap="round">
-        <line x1="12" y1="2.2" x2="12" y2="21.8" strokeWidth="1.35" />
-        <line x1="3.5" y1="7.1" x2="20.5" y2="16.9" strokeWidth="1.35" />
-        <line x1="20.5" y1="7.1" x2="3.5" y2="16.9" strokeWidth="1.35" />
-        <path d="M9.8 5.2L12 7.3L14.2 5.2 M9.8 18.8L12 16.7L14.2 18.8" strokeWidth="1.05" />
-        <path d="M5.6 10.1L8.4 9.9L7.6 7.2 M18.4 13.9L15.6 14.1L16.4 16.8" strokeWidth="1.05" />
-        <path d="M16.4 7.2L15.6 9.9L18.4 10.1 M7.6 16.8L8.4 14.1L5.6 13.9" strokeWidth="1.05" />
-      </g>
-      <circle cx="12" cy="12" r="1.8" fill="var(--snow-core, #ffffff)" />
-    </svg>
-  );
-}
-
-function HangingBellSvg({ cordHeight }: { cordHeight: number }) {
+function HangingBellSvg({ bellId, cordHeight }: { bellId: number; cordHeight: number }) {
   const totalH = cordHeight + 30;
+  const gradId = `xmasBellBrass-${bellId}`;
   return (
     <svg
       viewBox={`0 0 36 ${totalH}`}
@@ -130,7 +93,7 @@ function HangingBellSvg({ cordHeight }: { cordHeight: number }) {
       className="christmas-bell-svg"
     >
       <defs>
-        <linearGradient id="xmasBellBrass" x1="0" y1="0" x2="1" y2="1">
+        <linearGradient id={gradId} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0%" stopColor="#FFF3CE" />
           <stop offset="38%" stopColor="#D9B674" />
           <stop offset="75%" stopColor="#9E7632" />
@@ -173,7 +136,7 @@ function HangingBellSvg({ cordHeight }: { cordHeight: number }) {
         {/* Sculpted antique brass bell body */}
         <path
           d="M-4.5 4.5 C-5.5 4.5 -7 7.5 -7.5 12.5 C-8 16 -10.5 18.2 -11 19.5 L11 19.5 C10.5 18.2 8 16 7.5 12.5 C7 7.5 5.5 4.5 4.5 4.5 Z"
-          fill="url(#xmasBellBrass)"
+          fill={`url(#${gradId})`}
           stroke="#6E4F1D"
           strokeWidth="0.75"
         />
@@ -295,7 +258,8 @@ export function ChristmasThemeOverlay({ snowfall = true }: { snowfall?: boolean 
     enabled &&
     snowfall &&
     settings.snowfallEnabled !== false &&
-    !settings.reducedMotion;
+    !settings.reducedMotion &&
+    !settings.lowPowerMode;
 
   useEffect(() => {
     if (!enabled || !rootRef.current) return;
@@ -376,18 +340,19 @@ export function ChristmasThemeOverlay({ snowfall = true }: { snowfall?: boolean 
               transform: `scale(${bell.scale})`,
             }}
           >
-            <HangingBellSvg cordHeight={bell.cord} />
+            <HangingBellSvg bellId={bell.id} cordHeight={bell.cord} />
           </span>
         ))}
       </div>
 
-      {/* Compositor-driven 3-depth crystalline snowfall (transform + opacity only) */}
+      {/* Compositor-driven 3-depth crystalline snowfall (single DOM node per flake, transform + opacity only) */}
       {showEffects && (
         <div className="christmas-snowfall" data-christmas-variant={effectiveTheme}>
           {SNOWFLAKES.map((flake) => (
             <span
               key={flake.id}
               className="christmas-flake"
+              data-kind={flake.kind}
               data-tier={flake.tier}
               data-path={flake.path}
               data-gold={flake.goldTint ? "true" : undefined}
@@ -398,15 +363,7 @@ export function ChristmasThemeOverlay({ snowfall = true }: { snowfall?: boolean 
                 animationDuration: `${flake.durationSec}s`,
                 animationDelay: `${flake.delaySec}s`,
               }}
-            >
-              {flake.kind === "dendrite" ? (
-                <DendriteCrystalSvg />
-              ) : flake.kind === "star" ? (
-                <StarCrystalSvg />
-              ) : (
-                <span className="christmas-flake-mote" />
-              )}
-            </span>
+            />
           ))}
         </div>
       )}

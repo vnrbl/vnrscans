@@ -51,9 +51,19 @@ export const SeriesHeader = React.memo(function SeriesHeader({
   ratingsCount,
   followersCount,
   uniqueChapterCount,
+  earliestChapterNumber,
+  latestChapterNumber,
 }: SeriesHeaderProps) {
   const [showMobileMetadata, setShowMobileMetadata] = React.useState(false);
   const [showOtherNames, setShowOtherNames] = React.useState(false);
+
+  const chapterRangeLabel = React.useMemo(() => {
+    if (earliestChapterNumber == null || latestChapterNumber == null) return null;
+    if (earliestChapterNumber === latestChapterNumber) {
+      return `Ch. ${earliestChapterNumber}`;
+    }
+    return `Ch. ${earliestChapterNumber}–${latestChapterNumber}`;
+  }, [earliestChapterNumber, latestChapterNumber]);
 
   const CORE_GENRES_SET = React.useMemo(
     () =>
@@ -195,7 +205,7 @@ export const SeriesHeader = React.memo(function SeriesHeader({
             <span className="text-[var(--text-muted)]">/10</span>
           </span>
           <span className="text-[var(--text-muted)]">
-            average rating{ratingsCount > 0 ? ` (${ratingsCount.toLocaleString()})` : ""}
+            rating{ratingsCount > 0 ? ` (${ratingsCount.toLocaleString()})` : ""}
           </span>
         </span>
 
@@ -243,8 +253,13 @@ export const SeriesHeader = React.memo(function SeriesHeader({
                 {uniqueChapterCount}
               </strong>
               <span className="text-[var(--text-muted)]">
-                {uniqueChapterCount === 1 ? "chapter" : "chapters"}
+                {uniqueChapterCount === 1 ? "ch" : "chs"}
               </span>
+              {chapterRangeLabel && (
+                <span className="font-mono text-xs text-[var(--text-secondary)] tabular-nums">
+                  ({chapterRangeLabel.replace("Ch. ", "")})
+                </span>
+              )}
             </button>
           </>
         )}
@@ -272,7 +287,7 @@ export const SeriesHeader = React.memo(function SeriesHeader({
       >
         <div className="grid grid-cols-3 lg:grid-cols-6 gap-4 text-left">
           <div className="min-w-0">
-            <div className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
+            <div className="type-meta font-mono uppercase tracking-wider text-[var(--text-muted)]">
               Origin
             </div>
             <div className="mt-1 flex items-center">
@@ -285,7 +300,7 @@ export const SeriesHeader = React.memo(function SeriesHeader({
           </div>
 
           <div className="min-w-0">
-            <div className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
+            <div className="type-meta font-mono uppercase tracking-wider text-[var(--text-muted)]">
               Status
             </div>
             <div className="mt-0.5 text-[13px] font-medium text-foreground truncate">
@@ -294,7 +309,7 @@ export const SeriesHeader = React.memo(function SeriesHeader({
           </div>
 
           <div className="min-w-0">
-            <div className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
+            <div className="type-meta font-mono uppercase tracking-wider text-[var(--text-muted)]">
               Year
             </div>
             <div className="mt-0.5 text-[13px] font-medium text-foreground tabular-nums truncate">
@@ -303,7 +318,7 @@ export const SeriesHeader = React.memo(function SeriesHeader({
           </div>
 
           <div className="min-w-0">
-            <div className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
+            <div className="type-meta font-mono uppercase tracking-wider text-[var(--text-muted)]">
               Author
             </div>
             <div className="mt-0.5 text-[13px] font-medium text-foreground truncate" title={authors.join(", ")}>
@@ -316,7 +331,7 @@ export const SeriesHeader = React.memo(function SeriesHeader({
           </div>
 
           <div className="min-w-0">
-            <div className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
+            <div className="type-meta font-mono uppercase tracking-wider text-[var(--text-muted)]">
               Artist
             </div>
             <div className="mt-0.5 text-[13px] font-medium text-foreground truncate" title={artists.join(", ")}>
@@ -329,7 +344,7 @@ export const SeriesHeader = React.memo(function SeriesHeader({
           </div>
 
           <div className="min-w-0">
-            <div className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
+            <div className="type-meta font-mono uppercase tracking-wider text-[var(--text-muted)]">
               Other Names
             </div>
             {altNamesList.length > 0 ? (

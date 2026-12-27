@@ -283,7 +283,11 @@ function AdventGiftBoxSvg({
   );
 }
 
-export function WinterEventClient() {
+export function WinterEventClient({
+  initialData,
+}: {
+  initialData?: WinterEventResponse | null;
+} = {}) {
   const { user } = useAuth();
   const { settings, updateSettings } = useReaderSettings();
   const queryClient = useQueryClient();
@@ -299,10 +303,13 @@ export function WinterEventClient() {
   const [claimingSlug, setClaimingSlug] = useState<string | null>(null);
   const [justOpenedSlug, setJustOpenedSlug] = useState<string | null>(null);
   const [clockOffsetMs, setClockOffsetMs] = useState(0);
-  const [nowTick, setNowTick] = useState(() => Date.now());
+  const [clientMounted, setClientMounted] = useState(false);
+  const [nowTick, setNowTick] = useState(() => initialData?.serverNow ?? 0);
 
   const eventQuery = useQuery<WinterEventResponse>({
     queryKey: ["christmas-event-hub", user?.id ?? "anon"],
+    initialData: !user && initialData ? initialData : undefined,
+    placeholderData: initialData ?? undefined,
     queryFn: async () => {
       const headers = await getAuthHeaders();
       const res = await fetch("/api/christmas/event", { headers });
@@ -311,16 +318,19 @@ export function WinterEventClient() {
       setClockOffsetMs(json.serverNow - Date.now());
       return json;
     },
+    staleTime: 15_000,
     refetchInterval: 60_000,
   });
 
   useEffect(() => {
+    setClientMounted(true);
+    setNowTick(Date.now());
     const id = window.setInterval(() => setNowTick(Date.now()), 1000);
     return () => window.clearInterval(id);
   }, []);
 
   const data = eventQuery.data;
-  const syncedNow = nowTick + clockOffsetMs;
+  const syncedNow = (nowTick || data?.serverNow || 0) + clockOffsetMs;
 
   const eventTiming = useMemo(() => {
     const ev = data?.event;
@@ -329,42 +339,47 @@ export function WinterEventClient() {
     }
     const startsMs = Date.parse(ev.starts);
     const endsMs = Date.parse(ev.ends);
-    const fmt = new Intl.DateTimeFormat(undefined, {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-      hour: "numeric",
-      minute: "2-digit",
-      timeZoneName: "short",
-    });
+    const formatTs = (ms: number, withUtc = true) => {
+      const utc = new Date(ms).toUTCString();
+      if (!clientMounted) return utc;
+      const fmt = new Intl.DateTimeFormat(undefined, {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+        timeZoneName: "short",
+      });
+      return withUtc ? `${fmt.format(new Date(ms))} · ${utc}` : fmt.format(new Date(ms));
+    };
 
     if (!ev.enabled) {
       return {
         state: "paused" as const,
         remainingMs: 0,
-        localEndLabel: fmt.format(new Date(endsMs))+" · "+new Date(endsMs).toUTCString(),
+        localEndLabel: formatTs(endsMs),
       };
     }
     if (syncedNow < startsMs) {
       return {
         state: "upcoming" as const,
         remainingMs: startsMs - syncedNow,
-        localEndLabel: fmt.format(new Date(startsMs)),
+        localEndLabel: formatTs(startsMs, false),
       };
     }
     if (syncedNow >= endsMs) {
       return {
         state: "ended" as const,
         remainingMs: 0,
-        localEndLabel: fmt.format(new Date(endsMs))+" · "+new Date(endsMs).toUTCString(),
+        localEndLabel: formatTs(endsMs),
       };
     }
     return {
       state: "active" as const,
       remainingMs: endsMs - syncedNow,
-      localEndLabel: fmt.format(new Date(endsMs))+" · "+new Date(endsMs).toUTCString(),
+      localEndLabel: formatTs(endsMs),
     };
-  }, [data?.event, syncedNow]);
+  }, [clientMounted, data?.event, syncedNow]);
 
   const countdown = formatRemaining(eventTiming.remainingMs);
 
@@ -372,28 +387,33 @@ export function WinterEventClient() {
     const ev=data?.newYearEvent;
     if(!ev?.enabled||!ev.starts||!ev.ends)return {phase:"closed",remainingMs:0,label:"Unscheduled"};
     const starts=Date.parse(ev.starts),dbEndMs=Date.parse(ev.ends);
-    const fmt = new Intl.DateTimeFormat(undefined, {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-      hour: "numeric",
-      minute: "2-digit",
-      timeZoneName: "short",
-    });
+    const formatTs = (ms: number) => {
+      const utc = new Date(ms).toUTCString();
+      if (!clientMounted) return utc;
+      const fmt = new Intl.DateTimeFormat(undefined, {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+        timeZoneName: "short",
+      });
+      return `${fmt.format(new Date(ms))} · ${utc}`;
+    };
 
     if (syncedNow < starts) {
       return {
         phase: "countdown" as const,
         remainingMs: starts - syncedNow,
-        label: fmt.format(new Date(starts))+" · "+new Date(starts).toUTCString(),
+        label: formatTs(starts),
       };
     }
     return {
       phase: syncedNow<dbEndMs?"live":"closed",
       remainingMs: Math.max(0, dbEndMs - syncedNow),
-      label: fmt.format(new Date(dbEndMs))+" · "+new Date(dbEndMs).toUTCString(),
+      label: formatTs(dbEndMs),
     };
-  }, [data?.newYearEvent, syncedNow]);
+  }, [clientMounted, data?.newYearEvent, syncedNow]);
 
   const nyCountdown = formatRemaining(newYearTiming.remainingMs);
   const firstDawnCollection = data?.collections.find((c) => c.edition === "first-dawn-2027");

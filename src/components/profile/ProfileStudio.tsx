@@ -71,6 +71,71 @@ interface StudioApiPayload {
 
 const PAGE_SIZE = 6;
 
+type CollectionFamily =
+  | ""
+  | "cultivation"
+  | "christmas"
+  | "winter"
+  | "vip"
+  | "archive";
+
+function classifyCosmeticFamily(item: CosmeticItem): Exclude<CollectionFamily, ""> {
+  const hay = `${item.collection} ${item.edition ?? ""} ${item.name}`.toLowerCase();
+  if (
+    hay.includes("christmas") ||
+    hay.includes("holly") ||
+    hay.includes("noel") ||
+    hay.includes("noël") ||
+    hay.includes("yule") ||
+    hay.includes("advent") ||
+    hay.includes("santa")
+  ) {
+    return "christmas";
+  }
+  if (
+    hay.includes("winter") ||
+    hay.includes("knit") ||
+    hay.includes("frost") ||
+    hay.includes("nordic") ||
+    hay.includes("first dawn")
+  ) {
+    return "winter";
+  }
+  if (
+    item.eligibilityType === "vip" ||
+    hay.includes("insignia") ||
+    hay.includes("regent") ||
+    hay.includes("vip")
+  ) {
+    return "vip";
+  }
+  if (
+    pathSteps.some((p) => p.id === item.edition) ||
+    hay.includes("realm") ||
+    hay.includes("dao") ||
+    hay.includes("qi ") ||
+    hay.includes("sparrow") ||
+    hay.includes("crane") ||
+    hay.includes("tiger") ||
+    hay.includes("viper") ||
+    hay.includes("phoenix") ||
+    hay.includes("dragon") ||
+    hay.includes("immortal") ||
+    hay.includes("sovereign")
+  ) {
+    return "cultivation";
+  }
+  return "archive";
+}
+
+const FAMILY_LABELS: Record<Exclude<CollectionFamily, "">, string> = {
+  cultivation: "Cultivation",
+  christmas: "Christmas Festive",
+  winter: "Winter & Seasonal",
+  vip: "VIP Regalia",
+  archive: "Archive & Badges",
+};
+
 const sections = {
   avatar_decoration: "Avatars",
   profile_frame: "Frames",
@@ -155,6 +220,7 @@ export function ProfileStudio({
   const [tab, setTab] = useState<Tab>(initialTab);
   const [search, setSearch] = useState("");
   const [collection, setCollection] = useState("");
+  const [family, setFamily] = useState<CollectionFamily>("");
   const [order, setOrder] = useState("collection");
   const [filter, setFilter] = useState("");
   const [rarity, setRarity] = useState("");
@@ -180,7 +246,7 @@ export function ProfileStudio({
   }, []);
   useEffect(() => {
     setVisibleCount(PAGE_SIZE);
-  }, [tab, search, collection, filter, rarity, order]);
+  }, [tab, search, collection, family, filter, rarity, order]);
   const loadState = React.useCallback(async () => {
     setLoading(true);
     try {
@@ -346,6 +412,7 @@ export function ProfileStudio({
     .filter(
       (i) =>
         (tab === "all" || i.slot === tab) &&
+        (!family || classifyCosmeticFamily(i) === family) &&
         (!collection || i.collection === collection) &&
         (!rarity || i.rarity === rarity) &&
         (!filter ||
@@ -427,12 +494,13 @@ export function ProfileStudio({
     (a) => a.definition.slug === selected?.requiredAchievementSlug,
   );
   const close = () => sheet.current?.close();
-  const activeFilters = [collection, filter, rarity].filter(Boolean).length;
+  const activeFilters = [collection, family, filter, rarity].filter(Boolean).length;
   function clear() {
     setSearch("");
     setFilter("");
     setRarity("");
     setCollection("");
+    setFamily("");
     setTab("all");
   }
   return (
@@ -569,6 +637,41 @@ export function ProfileStudio({
               </button>
             ))}
           </nav>
+          <div
+            role="group"
+            aria-label="Collection themes"
+            className="flex items-center gap-1.5 overflow-x-auto py-2.5 scrollbar-hide"
+          >
+            {(
+              [
+                ["", "All Themes"],
+                ["cultivation", "Cultivation"],
+                ["christmas", "Christmas Festive"],
+                ["winter", "Winter & Seasonal"],
+                ["vip", "VIP Regalia"],
+                ["archive", "Archive & Badges"],
+              ] as Array<[CollectionFamily, string]>
+            ).map(([key, label]) => (
+              <button
+                key={key || "all"}
+                type="button"
+                aria-pressed={family === key}
+                onClick={() => setFamily(family === key ? "" : key)}
+                className="shrink-0 rounded-full border border-[var(--border)] px-3 py-1 text-xs font-medium transition-colors"
+                style={
+                  family === key
+                    ? {
+                        borderColor: "var(--gilt)",
+                        color: "var(--gilt)",
+                        background: "color-mix(in srgb, var(--gilt) 12%, var(--board))",
+                      }
+                    : undefined
+                }
+              >
+                {label}
+              </button>
+            ))}
+          </div>
           <div className="atelier-tools">
             <label>
               <Search size={16} />
@@ -661,9 +764,9 @@ export function ProfileStudio({
                 </span>
                 <span className="exhibit-copy">
                   <strong>{i.rank && (data.equipped.rankLabels?.[i.rank] || "Podium #"+i.rank)+" · "}{i.name}</strong>
-                  <span>
+                  <span className="tabular-nums">
                     <i style={{ background: RARITY_META[i.rarity].color }} />
-                    {RARITY_META[i.rarity].label} · {status(i)}
+                    {RARITY_META[i.rarity].label} · {FAMILY_LABELS[classifyCosmeticFamily(i)]} · {status(i)}
                   </span>
                 </span>
                 <span className="exhibit-mark">

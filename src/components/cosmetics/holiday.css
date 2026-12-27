@@ -192,16 +192,29 @@ html[data-color-theme="christmas-ivory"] .christmas-snowfall,
   color: var(--snow-crystal-gold);
 }
 
-.christmas-flake-svg {
-  display: block;
-  width: 100%;
-  height: 100%;
+.christmas-flake[data-kind="dendrite"],
+.christmas-flake[data-kind="star"] {
+  background-color: currentColor;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-position: center;
+  mask-position: center;
 }
 
+.christmas-flake[data-kind="dendrite"] {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none'%3E%3Cg stroke='%23000' stroke-linecap='round' stroke-linejoin='round'%3E%3Cline x1='16' y1='2.2' x2='16' y2='29.8' stroke-width='1.5'/%3E%3Cline x1='4.05' y1='9.1' x2='27.95' y2='22.9' stroke-width='1.5'/%3E%3Cline x1='27.95' y1='9.1' x2='4.05' y2='22.9' stroke-width='1.5'/%3E%3Cpath d='M13.3 5.8L16 8.4L18.7 5.8M13.3 26.2L16 23.6L18.7 26.2M6.3 12.6L9.9 12.5L8.9 9M25.7 19.4L22.1 19.5L23.1 23M23.1 9L22.1 12.5L25.7 12.6M8.9 23L9.9 19.5L6.3 19.4' stroke-width='1.25'/%3E%3Cpolygon points='16,11.6 19.8,13.8 19.8,18.2 16,20.4 12.2,18.2 12.2,13.8' stroke-width='1.15' fill='%23000' fill-opacity='.22'/%3E%3C/g%3E%3Ccircle cx='16' cy='16' r='1.7' fill='%23000'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none'%3E%3Cg stroke='%23000' stroke-linecap='round' stroke-linejoin='round'%3E%3Cline x1='16' y1='2.2' x2='16' y2='29.8' stroke-width='1.5'/%3E%3Cline x1='4.05' y1='9.1' x2='27.95' y2='22.9' stroke-width='1.5'/%3E%3Cline x1='27.95' y1='9.1' x2='4.05' y2='22.9' stroke-width='1.5'/%3E%3Cpath d='M13.3 5.8L16 8.4L18.7 5.8M13.3 26.2L16 23.6L18.7 26.2M6.3 12.6L9.9 12.5L8.9 9M25.7 19.4L22.1 19.5L23.1 23M23.1 9L22.1 12.5L25.7 12.6M8.9 23L9.9 19.5L6.3 19.4' stroke-width='1.25'/%3E%3Cpolygon points='16,11.6 19.8,13.8 19.8,18.2 16,20.4 12.2,18.2 12.2,13.8' stroke-width='1.15' fill='%23000' fill-opacity='.22'/%3E%3C/g%3E%3Ccircle cx='16' cy='16' r='1.7' fill='%23000'/%3E%3C/svg%3E");
+}
+
+.christmas-flake[data-kind="star"] {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Cg stroke='%23000' stroke-linecap='round'%3E%3Cline x1='12' y1='2.2' x2='12' y2='21.8' stroke-width='1.5'/%3E%3Cline x1='3.5' y1='7.1' x2='20.5' y2='16.9' stroke-width='1.5'/%3E%3Cline x1='20.5' y1='7.1' x2='3.5' y2='16.9' stroke-width='1.5'/%3E%3Cpath d='M9.8 5.2L12 7.3L14.2 5.2M9.8 18.8L12 16.7L14.2 18.8M5.6 10.1L8.4 9.9L7.6 7.2M18.4 13.9L15.6 14.1L16.4 16.8M16.4 7.2L15.6 9.9L18.4 10.1M7.6 16.8L8.4 14.1L5.6 13.9' stroke-width='1.15'/%3E%3C/g%3E%3Ccircle cx='12' cy='12' r='1.8' fill='%23000'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Cg stroke='%23000' stroke-linecap='round'%3E%3Cline x1='12' y1='2.2' x2='12' y2='21.8' stroke-width='1.5'/%3E%3Cline x1='3.5' y1='7.1' x2='20.5' y2='16.9' stroke-width='1.5'/%3E%3Cline x1='20.5' y1='7.1' x2='3.5' y2='16.9' stroke-width='1.5'/%3E%3Cpath d='M9.8 5.2L12 7.3L14.2 5.2M9.8 18.8L12 16.7L14.2 18.8M5.6 10.1L8.4 9.9L7.6 7.2M18.4 13.9L15.6 14.1L16.4 16.8M16.4 7.2L15.6 9.9L18.4 10.1M7.6 16.8L8.4 14.1L5.6 13.9' stroke-width='1.15'/%3E%3C/g%3E%3Ccircle cx='12' cy='12' r='1.8' fill='%23000'/%3E%3C/svg%3E");
+}
+
+.christmas-flake[data-kind="mote"],
 .christmas-flake-mote {
-  display: block;
-  width: 100%;
-  height: 100%;
   border-radius: 9999px;
   background: var(--snow-mote-bg);
 }
@@ -217,8 +230,16 @@ html[data-color-theme="christmas-ivory"] .christmas-snowfall,
     display: none;
   }
 }
-html[data-reduced-motion="true"] .christmas-snowfall {
+html[data-reduced-motion="true"] .christmas-snowfall,
+html[data-low-power="true"] .christmas-snowfall {
   display: none;
+}
+html[data-low-power="true"] .christmas-fairy-bulb,
+html[data-low-power="true"] .christmas-bell-svg,
+html[data-low-power="true"] .snow-trace,
+html[data-low-power="true"] .bough-flurries,
+html[data-low-power="true"] .solstice::after {
+  animation: none !important;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -558,7 +579,7 @@ html[data-color-theme^="christmas-"]:not([data-button-snow]) .solstice::after {
   85% { opacity:0; transform:translate(-2px,22px); }
 }
 
-/* ─── Dim-Only Surface & Card Borders (Never Bright or Glowing) ─── */
+/* ─── Intentionally Differentiated Surface & Card Borders (Restrained, Never Neon) ─── */
 html[data-color-theme="christmas-noir"]
   :is(
     .editorial-card,
@@ -571,7 +592,7 @@ html[data-color-theme="christmas-noir"]
     [role="listbox"],
     .series-christmas-card
   ) {
-  border-color: rgba(217, 182, 116, 0.08) !important;
+  border-color: rgba(217, 182, 116, 0.16);
   background-color: var(--surface-1);
 }
 
@@ -587,18 +608,18 @@ html[data-color-theme="christmas-ivory"]
     [role="listbox"],
     .series-christmas-card
   ) {
-  border-color: rgba(16, 60, 47, 0.09) !important;
+  border-color: rgba(16, 60, 47, 0.15);
   background-color: var(--surface-1);
 }
 
 html[data-color-theme="christmas-noir"]
   :is(.editorial-card, .bento-surface, .glass-card, .series-christmas-card):hover {
-  border-color: rgba(217, 182, 116, 0.12) !important;
+  border-color: rgba(217, 182, 116, 0.28);
 }
 
 html[data-color-theme="christmas-ivory"]
   :is(.editorial-card, .bento-surface, .glass-card, .series-christmas-card):hover {
-  border-color: rgba(16, 60, 47, 0.13) !important;
+  border-color: rgba(16, 60, 47, 0.24);
 }
 
 html[data-color-theme^="christmas-"] :is(input, select, textarea, [role="tooltip"]) {

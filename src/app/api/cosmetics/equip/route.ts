@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { NO_STORE_HEADERS } from "@/lib/security";
+import { NO_STORE_HEADERS, readBoundedJson } from "@/lib/security";
 import { authenticateBearerUser, saveEquippedCosmetics } from "@/lib/cosmetics/server";
 
 export const dynamic = "force-dynamic";
@@ -24,14 +24,15 @@ export async function PUT(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: NO_STORE_HEADERS });
   }
 
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON" }, { status: 400, headers: NO_STORE_HEADERS });
+  const bodyRes = await readBoundedJson(req, 16 * 1024);
+  if (!bodyRes.ok) {
+    return NextResponse.json(
+      { error: bodyRes.error },
+      { status: bodyRes.status, headers: NO_STORE_HEADERS }
+    );
   }
 
-  const parsed = EquipSchema.safeParse(body);
+  const parsed = EquipSchema.safeParse(bodyRes.data);
   if (!parsed.success) {
     return NextResponse.json(
       { error: "Invalid equip payload", details: parsed.error.flatten() },

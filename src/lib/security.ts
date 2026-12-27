@@ -5,7 +5,32 @@
 
 export const NO_STORE_HEADERS: Record<string, string> = {
   "Cache-Control": "no-store, private",
+  Vary: "Authorization, Cookie",
 };
+
+/**
+ * Reads and parses a JSON request body with a strict byte ceiling, rejecting
+ * oversized payloads (HTTP 413) before JSON.parse or Zod constrained-collection
+ * validation allocates unbounded memory (mitigates GHSA-mrhx-c7xc-m3w5).
+ */
+export async function readBoundedJson<T = unknown>(
+  req: Request,
+  maxBytes = 32 * 1024
+): Promise<{ ok: true; data: T } | { ok: false; status: 400 | 413; error: string }> {
+  const declaredLen = Number(req.headers.get("content-length") || "0");
+  if (Number.isFinite(declaredLen) && declaredLen > maxBytes) {
+    return { ok: false, status: 413, error: "Payload too large" };
+  }
+  try {
+    const raw = await req.text();
+    if (Buffer.byteLength(raw, "utf8") > maxBytes) {
+      return { ok: false, status: 413, error: "Payload too large" };
+    }
+    return { ok: true, data: JSON.parse(raw) as T };
+  } catch {
+    return { ok: false, status: 400, error: "Invalid JSON" };
+  }
+}
 
 const DEFAULT_PRODUCTION_SITE_URL = "https://vnrscans.com";
 const DEFAULT_ALLOWED_ORIGINS = [

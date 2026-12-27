@@ -18,6 +18,10 @@ interface ScheduleResponseData {
 const scheduleCache = new Map<string, { timestamp: number; data: ScheduleResponseData }>();
 const CACHE_TTL = 15 * 60 * 1000;
 
+const PUBLIC_SCHEDULE_HEADERS = {
+  "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600",
+};
+
 const USER_AGENT =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
 
@@ -47,7 +51,10 @@ export async function GET(req: NextRequest) {
         resData.isSourceAhead = false;
         resData.aheadBy = 0;
       }
-      return NextResponse.json({ success: true, data: resData, cached: true });
+      return NextResponse.json(
+        { success: true, data: resData, cached: true },
+        { headers: PUBLIC_SCHEDULE_HEADERS }
+      );
     }
 
     // 1. Try searching Comick API
@@ -143,7 +150,10 @@ export async function GET(req: NextRequest) {
         if (oldestKey) scheduleCache.delete(oldestKey);
       }
       scheduleCache.set(cacheKey, { timestamp: Date.now(), data: scheduleData });
-      return NextResponse.json({ success: true, data: scheduleData });
+      return NextResponse.json(
+        { success: true, data: scheduleData },
+        { headers: PUBLIC_SCHEDULE_HEADERS }
+      );
     }
 
     // 2. Fallback: Query MangaDex
@@ -205,7 +215,10 @@ export async function GET(req: NextRequest) {
             if (oldestKey) scheduleCache.delete(oldestKey);
           }
           scheduleCache.set(cacheKey, { timestamp: Date.now(), data: scheduleData });
-          return NextResponse.json({ success: true, data: scheduleData });
+          return NextResponse.json(
+        { success: true, data: scheduleData },
+        { headers: PUBLIC_SCHEDULE_HEADERS }
+      );
         }
       }
     } catch {

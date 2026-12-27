@@ -588,8 +588,15 @@ function AtsuExplorePosterCard({
 }) {
   const badge = getTypeBadgeColor(series.type);
   const rawScore = Number(series.rating_average || 0);
-  const displayScore = rawScore > 0 ? Number(rawScore.toFixed(1)).toString() : null;
+  const normalizedScore = rawScore > 0 && rawScore <= 5 ? rawScore * 2 : rawScore;
+  const displayScore = normalizedScore > 0 ? Number(normalizedScore.toFixed(1)).toString() : null;
+  const chapterCount = Number(series.chapter_count || 0);
   const viewsText = formatCompactCount(series.view_count);
+  const countText = chapterCount > 0 ? `${chapterCount} ch` : viewsText;
+  const countAriaLabel =
+    chapterCount > 0
+      ? `${chapterCount} ${chapterCount === 1 ? "chapter" : "chapters"} available`
+      : `${viewsText} views`;
 
   return (
     <article className="group relative flex flex-col">
@@ -648,13 +655,16 @@ function AtsuExplorePosterCard({
           </IntentLink>
         </div>
 
-        {/* Bottom-Left Segmented atsu.moe Pill Strip: [Type | ★ Score | 👁 Views] */}
+        {/* Bottom-Left Segmented Poster Metric Strip: [Type | ★ Rating | Chapters/Views] */}
         <div
           data-dark-overlay
-          className="pointer-events-none absolute bottom-1.5 left-1.5 z-10 inline-flex max-w-[calc(100%-0.75rem)] items-center overflow-hidden rounded-[5px] shadow-[0_1px_4px_rgba(0,0,0,0.55)] text-xs font-semibold leading-none text-white tabular-nums"
+          role="group"
+          aria-label={`${badge.label}${displayScore ? `, rated ${displayScore} out of 10` : ""}, ${countAriaLabel}`}
+          className="pointer-events-none absolute bottom-1.5 left-1.5 z-10 inline-flex max-w-[calc(100%-0.75rem)] items-center overflow-hidden rounded-[5px] shadow-[0_1px_3px_rgba(0,0,0,0.45)] text-xs font-semibold leading-none text-white tabular-nums"
         >
           <span
-            className="shrink-0 px-1 py-0.5 sm:px-1.5 sm:py-1 tracking-tight text-white"
+            aria-label={`Format: ${badge.label}`}
+            className="shrink-0 px-1.5 py-1 tracking-tight text-white"
             style={{ backgroundColor: badge.bg }}
           >
             {badge.label}
@@ -662,29 +672,36 @@ function AtsuExplorePosterCard({
 
           {displayScore && (
             <span
-              className="inline-flex shrink-0 items-center gap-0.5 px-1 py-0.5 sm:px-1.5 sm:py-1 text-amber-100"
+              aria-label={`Rating ${displayScore} out of 10`}
+              className="inline-flex shrink-0 items-center gap-0.5 px-1.5 py-1 text-amber-100"
               style={{ backgroundColor: "rgba(128, 94, 3, 0.94)" }}
             >
-              <Star className="h-3 w-3 shrink-0 fill-amber-300 text-amber-300" />
+              <Star className="h-3 w-3 shrink-0 fill-amber-300 text-amber-300" aria-hidden="true" />
               <span>{displayScore}</span>
             </span>
           )}
 
           <span
+            aria-label={countAriaLabel}
             className={`${
               displayScore ? "hidden sm:inline-flex" : "inline-flex"
-            } shrink-0 items-center gap-0.5 px-1 py-0.5 sm:px-1.5 sm:py-1 text-slate-100`}
+            } shrink-0 items-center gap-0.5 px-1.5 py-1 text-slate-100`}
             style={{ backgroundColor: "rgba(30, 41, 59, 0.92)" }}
           >
-            <Eye className="h-3 w-3 shrink-0 opacity-85" />
-            <span>{viewsText}</span>
+            {chapterCount > 0 ? (
+              <BookOpen className="h-3 w-3 shrink-0 opacity-85" aria-hidden="true" />
+            ) : (
+              <Eye className="h-3 w-3 shrink-0 opacity-85" aria-hidden="true" />
+            )}
+            <span>{countText}</span>
           </span>
         </div>
       </div>
 
       <IntentLink
         href={`/title/${series.slug}`}
-        className="mt-1.5 line-clamp-2 text-xs sm:text-[13px] font-medium leading-snug text-foreground transition-colors group-hover:text-primary"
+        title={series.title}
+        className="mt-1.5 line-clamp-2 type-card-title font-medium leading-snug text-foreground transition-colors group-hover:text-primary"
       >
         {series.title}
       </IntentLink>
@@ -759,12 +776,19 @@ function SeriesList({
                     </p>
                   )}
                 </div>
-                {s.rating_average && Number(s.rating_average) > 0 && (
-                  <div className="flex items-center gap-1 rounded-md border border-amber-500/30 bg-amber-500/15 px-2 py-0.5 text-xs text-amber-300 font-bold tabular-nums">
-                    <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
-                    <span>{Number(s.rating_average).toFixed(1)}</span>
-                  </div>
-                )}
+                {s.rating_average && Number(s.rating_average) > 0 && (() => {
+                  const raw = Number(s.rating_average);
+                  const norm = (raw <= 5 ? raw * 2 : raw).toFixed(1);
+                  return (
+                    <div
+                      aria-label={`Rating ${norm} out of 10`}
+                      className="flex items-center gap-1 rounded-md border border-amber-500/30 bg-amber-500/15 px-2 py-0.5 text-xs text-amber-300 font-bold tabular-nums"
+                    >
+                      <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" aria-hidden="true" />
+                      <span>{norm}</span>
+                    </div>
+                  );
+                })()}
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5">
@@ -1029,7 +1053,10 @@ function BrowsePageContent({
     [resolveGenreTokens, resolveTagTokens]
   );
 
-  // Hydrate persisted view/scroll mode preferences
+  // Hydrate persisted view/scroll mode preferences + "/" keyboard search shortcut + back-navigation scroll restoration
+  const searchInputElRef = useRef<HTMLInputElement | null>(null);
+  const restoredScrollKeyRef = useRef<string | null>(null);
+
   useEffect(() => {
     try {
       const savedMode = localStorage.getItem("vnr_browse_mode");
@@ -1041,7 +1068,53 @@ function BrowsePageContent({
         setViewMode(savedView);
       }
     } catch {}
+
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key !== "/" || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+      const active = document.activeElement as HTMLElement | null;
+      const tag = active?.tagName?.toLowerCase();
+      if (tag === "input" || tag === "textarea" || tag === "select" || active?.isContentEditable) {
+        return;
+      }
+      ev.preventDefault();
+      searchInputElRef.current?.focus();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
+
+  const persistBrowseScrollState = useCallback(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const key = `vnr_browse_scroll:${window.location.pathname}${window.location.search}`;
+      sessionStorage.setItem(
+        key,
+        JSON.stringify({
+          scrollY: Math.round(window.scrollY),
+          infiniteCount,
+          currentPage,
+          ts: Date.now(),
+        })
+      );
+    } catch {}
+  }, [currentPage, infiniteCount]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    let raf = 0;
+    const onScroll = () => {
+      if (raf) return;
+      raf = window.requestAnimationFrame(() => {
+        raf = 0;
+        persistBrowseScrollState();
+      });
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      if (raf) window.cancelAnimationFrame(raf);
+      window.removeEventListener("scroll", onScroll);
+    };
+  }, [persistBrowseScrollState]);
 
   // Real-time catalog invalidation
   useEffect(() => {
@@ -1517,6 +1590,43 @@ function BrowsePageContent({
 
   const rankOffset = browseMode === "paged" ? (activePage - 1) * pageSize : 0;
 
+  // Restore scroll position & expanded batch count when returning to /browse via Back navigation
+  useEffect(() => {
+    if (typeof window === "undefined" || catalogQuery.isLoading || totalItems === 0) return;
+    const key = `vnr_browse_scroll:${window.location.pathname}${window.location.search}`;
+    if (restoredScrollKeyRef.current === key) return;
+    restoredScrollKeyRef.current = key;
+    try {
+      const raw = sessionStorage.getItem(key);
+      if (!raw) return;
+      const saved = JSON.parse(raw) as {
+        scrollY?: number;
+        infiniteCount?: number;
+        currentPage?: number;
+      };
+      if (
+        browseMode === "infinite" &&
+        typeof saved.infiniteCount === "number" &&
+        saved.infiniteCount > infiniteCount
+      ) {
+        setInfiniteCount(Math.min(saved.infiniteCount, totalItems));
+      } else if (
+        browseMode === "paged" &&
+        typeof saved.currentPage === "number" &&
+        saved.currentPage >= 1
+      ) {
+        setCurrentPage(saved.currentPage);
+      }
+      if (typeof saved.scrollY === "number" && saved.scrollY > 40) {
+        const targetY = saved.scrollY;
+        const applyScroll = () => window.scrollTo({ top: targetY, behavior: "auto" });
+        window.requestAnimationFrame(applyScroll);
+        window.setTimeout(applyScroll, 90);
+        window.setTimeout(applyScroll, 240);
+      }
+    } catch {}
+  }, [browseMode, catalogQuery.isLoading, infiniteCount, totalItems]);
+
   useEffect(() => {
     if (browseMode !== "infinite") return;
     if (infiniteCount >= totalItems) return;
@@ -1937,20 +2047,26 @@ function BrowsePageContent({
             data-testid="explore-filter-bar"
             className="flex flex-col gap-3 sm:max-lg:grid sm:max-lg:grid-cols-3 lg:flex-row lg:items-end lg:gap-3"
           >
-            {/* 1. SEARCH */}
-            <search className="min-w-0 lg:flex-1">
+            {/* 1. PRIMARY SEARCH */}
+            <search className="min-w-0 lg:flex-[1.55]">
               <label htmlFor="explore-search-input" className={labelCls}>
-                Search
+                Search Catalog
               </label>
               <div className="relative">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-secondary)]" />
                 <input
+                  ref={searchInputElRef}
                   id="explore-search-input"
                   type="search"
                   value={searchInput}
                   onChange={(e) => setSearchInput(e.target.value)}
-                  placeholder="Search series..."
+                  placeholder="Search title, alternate title, author, or genre…"
                   aria-label="Search series"
-                  className="h-[38px] w-full rounded-[8px] border border-[var(--border)] bg-[var(--surface-2)] pl-3 pr-9 text-sm text-foreground placeholder:text-[var(--text-secondary)]/80 hover:border-[var(--border-strong)] focus:border-primary focus:outline-none transition-colors [&::-webkit-search-cancel-button]:appearance-none"
+                  className={`h-[40px] w-full rounded-[8px] border pl-9 pr-10 text-sm text-foreground placeholder:text-[var(--text-secondary)]/85 hover:border-[var(--border-strong)] focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 transition-colors [&::-webkit-search-cancel-button]:appearance-none ${
+                    searchInput.trim()
+                      ? "border-primary/60 bg-[var(--surface-1)]"
+                      : "border-[var(--border-strong)] bg-[var(--surface-1)]"
+                  }`}
                 />
                 {searchInput ? (
                   <button
@@ -1965,7 +2081,12 @@ function BrowsePageContent({
                     <X className="h-4 w-4" />
                   </button>
                 ) : (
-                  <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
+                  <kbd
+                    aria-hidden="true"
+                    className="pointer-events-none hidden sm:inline-flex absolute right-2.5 top-1/2 -translate-y-1/2 h-5 min-w-5 items-center justify-center rounded border border-[var(--border)] bg-[var(--surface-2)] px-1.5 font-mono text-xs text-[var(--text-muted)]"
+                  >
+                    /
+                  </kbd>
                 )}
               </div>
             </search>
@@ -2811,7 +2932,7 @@ function BrowsePageContent({
           </div>
         ) : viewMode === "poster" ? (
           catalogQuery.isLoading ? (
-            <div className="grid grid-cols-2 min-[390px]:grid-cols-3 gap-2.5 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 sm:gap-4">
+            <div className="grid gap-3 sm:gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,138px),1fr))] sm:[grid-template-columns:repeat(auto-fill,minmax(164px,1fr))]">
               {Array.from({ length: 18 }).map((_, i) => (
                 <div key={i} className="space-y-2">
                   <div className="aspect-[215/323] w-full rounded-[8px] shimmer-dark" />
@@ -2822,7 +2943,8 @@ function BrowsePageContent({
           ) : (
             <div
               data-testid="explore-poster-grid"
-              className="grid grid-cols-2 min-[390px]:grid-cols-3 gap-2.5 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 sm:gap-4"
+              onClickCapture={persistBrowseScrollState}
+              className="grid gap-3 sm:gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,138px),1fr))] sm:[grid-template-columns:repeat(auto-fill,minmax(164px,1fr))]"
             >
               {visibleSeries.map((s: any) => (
                 <AtsuExplorePosterCard

@@ -375,6 +375,15 @@ export default function Reader({
     return false;
   });
 
+  // Mark document root as an active content-first reader route across SPA transitions
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    document.documentElement.setAttribute("data-reader-route", "true");
+    return () => {
+      document.documentElement.removeAttribute("data-reader-route");
+    };
+  }, []);
+
   const handleViewAsAdmin = useCallback((chapterId: string, chapterNumber: number) => {
     if (typeof window !== "undefined" && chapterId) {
       sessionStorage.setItem(`admin-view-${chapterId}`, "true");
@@ -401,9 +410,8 @@ export default function Reader({
 
       let data: any = null;
 
-      // 2. If series is resolved, look up chapter within that series
+      // 2. Look up chapter strictly within the resolved series (never partial ilike or cross-series)
       if (seriesData) {
-        // 2a. Match exact series_id and chapter slug (use limit(1) to avoid PGRST116)
         const resExact = await supabase
           .from("chapters")
           .select("*, series:series_id(id,slug,title,type)")
@@ -414,23 +422,12 @@ export default function Reader({
         if (resExact.data && resExact.data.length > 0) {
           data = resExact.data[0];
         } else {
-          // 2b. Try partial slug match within series
-          const resPartial = await supabase
-            .from("chapters")
-            .select("*, series:series_id(id,slug,title,type)")
-            .eq("series_id", seriesData.id)
-            .ilike("slug", `%${chapterSlug}%`)
-            .limit(1);
-
-          if (resPartial.data && resPartial.data.length > 0) {
-            data = resPartial.data[0];
-          } else {
-            // 2c. Try chapter number match within series
-            const match =
-              chapterSlug.match(/chapter[_-]?([0-9]+(?:\.[0-9]+)?)/i) ||
-              chapterSlug.match(/^([0-9]+(?:\.[0-9]+)?)$/);
-            if (match) {
-              const num = parseFloat(match[1]);
+          const match =
+            chapterSlug.match(/chapter[_-]?([0-9]+(?:\.[0-9]+)?)/i) ||
+            chapterSlug.match(/^([0-9]+(?:\.[0-9]+)?)$/);
+          if (match) {
+            const num = parseFloat(match[1]);
+            if (!Number.isNaN(num)) {
               const resNum = await supabase
                 .from("chapters")
                 .select("*, series:series_id(id,slug,title,type)")
@@ -444,19 +441,6 @@ export default function Reader({
               }
             }
           }
-        }
-      }
-
-      // 3. Global fallback if series was not found or chapter wasn't found in series
-      if (!data) {
-        const resGlobal = await supabase
-          .from("chapters")
-          .select("*, series:series_id(id,slug,title,type)")
-          .eq("slug", chapterSlug)
-          .limit(1);
-
-        if (resGlobal.data && resGlobal.data.length > 0) {
-          data = resGlobal.data[0];
         }
       }
 
@@ -1139,6 +1123,8 @@ export default function Reader({
                     ? (navigator as unknown as { connection?: { saveData?: boolean; effectiveType?: string } }).connection
                     : undefined;
                 const skipImgPrefetch =
+                  Boolean(settings.lowPowerMode) ||
+                  settings.preloadMode === "none" ||
                   Boolean(conn?.saveData) ||
                   conn?.effectiveType === "slow-2g" ||
                   conn?.effectiveType === "2g" ||
@@ -3109,9 +3095,9 @@ export const ChapterPageItem = memo(function ChapterPageItem({
       ? page.height
       : measuredDims?.h ?? 0;
   const hasDims = w > 0 && h > 0;
-  const imgLoading: "eager" | "lazy" = isPriority || index <= 2 ? "eager" : "lazy";
+  const imgLoading: "eager" | "lazy" = isPriority || index <= 1 ? "eager" : "lazy";
   const imgFetchPriority: "high" | "auto" | "low" =
-    index === 0 ? "high" : isPriority || index <= 2 ? "auto" : "low";
+    index === 0 ? "high" : isPriority || index === 1 ? "auto" : "low";
 
   return (
     <div
@@ -3181,9 +3167,10 @@ export const ChapterPageItem = memo(function ChapterPageItem({
       ) : (
         <>
           {isLoading && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center bg-secondary/40 animate-pulse select-none pointer-events-none">
-              <div className="h-7 w-7 animate-spin rounded-full border-2 border-primary border-t-transparent mb-2" />
-              <span className="text-[11px] font-medium text-neutral-400">Page {page.page_number}</span>
+            <div className="absolute inset-0 flex flex-col items-center justify-center bg-[var(--surface-2)]/35 select-none pointer-events-none">
+              <span className="type-meta font-mono tabular-nums text-[var(--muted-foreground)]">
+                Page {page.page_number}
+              </span>
             </div>
           )}
           {isVideo ? (

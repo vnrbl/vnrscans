@@ -51,12 +51,13 @@ export interface ThemeTypographyProfile {
 }
 
 const CJK_SANS_FALLBACK =
-  "-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Hiragino Sans', 'Noto Sans KR', 'Noto Sans JP', 'Noto Sans SC', sans-serif";
+  "-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans KR', 'Noto Sans JP', 'Noto Sans SC', sans-serif";
 
 const CJK_SERIF_FALLBACK =
-  "'Noto Serif KR', 'Noto Serif JP', 'Noto Serif SC', 'Source Han Serif K', 'Yu Mincho', 'Batang', Georgia, 'Times New Roman', serif";
+  "'Noto Serif KR', 'Noto Serif JP', 'Noto Serif SC', 'Source Han Serif K', 'Hiragino Mincho ProN', 'Yu Mincho', 'Batang', 'Songti SC', Georgia, 'Times New Roman', serif";
 
 export const CORE_BODY_STACK = `'Inter', 'Inter Fallback', ${CJK_SANS_FALLBACK}`;
+export const CORE_NUMERIC_STACK = `'Inter', 'Inter Fallback', 'JetBrains Mono', 'JetBrains Mono Fallback', ${CJK_SANS_FALLBACK}`;
 export const CORE_MONO_STACK =
   "'JetBrains Mono', 'JetBrains Mono Fallback', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
 
@@ -134,7 +135,7 @@ function makeProfile(
     monoLabel: "JetBrains Mono",
     displayStack: disp.stack,
     bodyStack: CORE_BODY_STACK,
-    proseStack: opts.useSerifProse ? disp.stack : CORE_BODY_STACK,
+    proseStack: opts.useSerifProse ? DISPLAY_STACKS.lora.stack : CORE_BODY_STACK,
     monoStack: CORE_MONO_STACK,
     displayScale: opts.displayScale,
     heroWeight: opts.heroWeight,
@@ -212,6 +213,7 @@ export const THEME_TYPOGRAPHY_PROFILES: Record<
     heroWeight: 700,
     headingWeight: 600,
     headingTracking: "-0.008em",
+    useSerifProse: true,
     rationale:
       "Luxurious candlelit Cormorant Garamond bookplate display tailored to the Midnight Pine Winter Library.",
   }),
@@ -220,6 +222,7 @@ export const THEME_TYPOGRAPHY_PROFILES: Record<
     heroWeight: 700,
     headingWeight: 600,
     headingTracking: "-0.008em",
+    useSerifProse: true,
     rationale:
       "Warm ivory holiday anthology edition using Cormorant Garamond display over crisp Inter controls.",
   }),
@@ -377,38 +380,38 @@ export const SEMANTIC_TYPE_SCALE: SemanticTypeTokenSpec[] = [
   {
     id: "hero",
     cssVar: "--type-hero",
-    clampCss: "clamp(2.25rem, 1.55rem + 2.65vw, 4.375rem)",
-    minRem: 2.25, // 36px
-    maxRem: 4.375, // 70px (ratio 1.94x <= 2.5x)
+    clampCss: "clamp(2rem, 1.35rem + 2.6vw, 4rem)",
+    minRem: 2.0, // 32px
+    maxRem: 4.0, // 64px (ratio 2.0x <= 2.5x)
     lineHeight: 1.06,
-    roleDescription: "Hero primary display headline (36–42px mobile / 60–70px desktop)",
+    roleDescription: "Hero primary display headline (32–40px mobile / 52–64px desktop)",
   },
   {
     id: "page-title",
     cssVar: "--type-page-title",
-    clampCss: "clamp(1.8125rem, 1.48rem + 1.25vw, 2.75rem)",
-    minRem: 1.8125, // 29px
-    maxRem: 2.75, // 44px (ratio 1.52x)
+    clampCss: "clamp(1.75rem, 1.45rem + 1.25vw, 2.625rem)",
+    minRem: 1.75, // 28px
+    maxRem: 2.625, // 42px (ratio 1.5x)
     lineHeight: 1.12,
-    roleDescription: "Main route H1 title (29–33px mobile / 40–44px desktop)",
+    roleDescription: "Main route H1 title (28–32px mobile / 38–42px desktop)",
   },
   {
     id: "series-title",
     cssVar: "--type-series-title",
-    clampCss: "clamp(1.75rem, 1.38rem + 1.45vw, 2.875rem)",
-    minRem: 1.75, // 28px
-    maxRem: 2.875, // 46px (ratio 1.64x)
-    lineHeight: 1.12,
-    roleDescription: "Series detail H1 title (28–34px mobile / 40–46px desktop)",
+    clampCss: "clamp(1.6875rem, 1.35rem + 1.4vw, 2.75rem)",
+    minRem: 1.6875, // 27px
+    maxRem: 2.75, // 44px (ratio 1.63x)
+    lineHeight: 1.14,
+    roleDescription: "Series detail H1 title (27–33px mobile / 38–44px desktop)",
   },
   {
     id: "section",
     cssVar: "--type-section",
-    clampCss: "clamp(1.375rem, 1.18rem + 0.78vw, 2rem)",
+    clampCss: "clamp(1.375rem, 1.14rem + 0.95vw, 2.125rem)",
     minRem: 1.375, // 22px
-    maxRem: 2.0, // 32px (ratio 1.45x)
+    maxRem: 2.125, // 34px (ratio 1.55x)
     lineHeight: 1.18,
-    roleDescription: "Major section H2 heading (22–25px mobile / 28–32px desktop)",
+    roleDescription: "Major section H2 heading (22–26px mobile / 28–34px desktop)",
   },
   {
     id: "subheading",
@@ -431,38 +434,38 @@ export const SEMANTIC_TYPE_SCALE: SemanticTypeTokenSpec[] = [
   {
     id: "body",
     cssVar: "--type-body",
-    clampCss: "clamp(1rem, 0.98rem + 0.08vw, 1.0625rem)",
-    minRem: 1.0, // 16px
+    clampCss: "clamp(0.9375rem, 0.91rem + 0.12vw, 1.0625rem)",
+    minRem: 0.9375, // 15px
     maxRem: 1.0625, // 17px
     lineHeight: 1.6,
-    roleDescription: "Standard reading & description body copy (16px mobile / 16.5–17px desktop)",
+    roleDescription: "Standard reading & description body copy (15–17px)",
   },
   {
     id: "control",
     cssVar: "--type-control",
-    clampCss: "clamp(0.875rem, 0.855rem + 0.08vw, 0.9375rem)",
+    clampCss: "clamp(0.875rem, 0.84rem + 0.14vw, 1rem)",
     minRem: 0.875, // 14px
-    maxRem: 0.9375, // 15px
+    maxRem: 1.0, // 16px
     lineHeight: 1.4,
-    roleDescription: "Navigation links, buttons, tabs, inputs & reader controls (14–15px)",
+    roleDescription: "Navigation links, buttons, tabs, inputs & reader controls (14–16px)",
   },
   {
     id: "chapter",
     cssVar: "--type-chapter",
-    clampCss: "clamp(0.84375rem, 0.82rem + 0.09vw, 0.9375rem)",
-    minRem: 0.84375, // 13.5px
+    clampCss: "clamp(0.8125rem, 0.79rem + 0.1vw, 0.9375rem)",
+    minRem: 0.8125, // 13px
     maxRem: 0.9375, // 15px
     lineHeight: 1.4,
-    roleDescription: "Chapter rows, feed links & release numbers (13.5–15px)",
+    roleDescription: "Chapter rows, feed links & release numbers (13–15px tabular-nums)",
   },
   {
     id: "meta",
     cssVar: "--type-meta",
-    clampCss: "clamp(0.75rem, 0.735rem + 0.08vw, 0.84375rem)",
+    clampCss: "clamp(0.75rem, 0.72rem + 0.12vw, 0.875rem)",
     minRem: 0.75, // 12px
-    maxRem: 0.84375, // 13.5px
+    maxRem: 0.875, // 14px
     lineHeight: 1.42,
-    roleDescription: "Metadata, timestamps, genre chips & status badges (12–13.5px, never <12px)",
+    roleDescription: "Metadata, timestamps, genre chips & status badges (12–14px, never <12px)",
   },
   {
     id: "novel",
@@ -510,6 +513,10 @@ export function applyThemeTypographyToRoot(
   root.style.setProperty("--font-theme-body", profile.bodyStack);
   root.style.setProperty("--font-theme-prose", profile.proseStack);
   root.style.setProperty("--font-theme-mono", profile.monoStack);
+  root.style.setProperty("--font-type-display", profile.displayStack);
+  root.style.setProperty("--font-type-ui", profile.bodyStack);
+  root.style.setProperty("--font-type-numeric", CORE_NUMERIC_STACK);
+  root.style.setProperty("--font-type-reading", profile.proseStack);
   root.style.setProperty("--theme-display-scale", String(profile.displayScale));
   root.style.setProperty("--theme-hero-weight", String(profile.heroWeight));
   root.style.setProperty("--theme-heading-weight", String(profile.headingWeight));

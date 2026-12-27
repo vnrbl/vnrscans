@@ -6,6 +6,7 @@ import TitleDetailPageContent from "./TitleDetailPageContent";
 import { TEMPLATE_CONFIG } from "@/config/template";
 
 import { getCleanChapterSlug } from "@/lib/chapter-utils";
+import { safeJsonLd } from "@/lib/security";
 import {
   getSeriesBySlugCached,
   getChaptersBySeriesCached,
@@ -162,7 +163,7 @@ export default async function Page({ params }: PageProps) {
       {jsonLd && (
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+          dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
         />
       )}
       <TitleDetailPageContent

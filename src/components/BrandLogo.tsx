@@ -40,6 +40,10 @@ const SIZE_PX: Record<LogoSize, number> = {
 };
 
 export function LogoSantaCapSvg({ className }: { className?: string }) {
+  const rawUid = React.useId().replace(/[^a-zA-Z0-9_-]/g, "");
+  const velvetId = `msSantaVelvet-${rawUid}`;
+  const furId = `msSantaFur-${rawUid}`;
+
   return (
     <svg
       viewBox="0 0 44 38"
@@ -52,12 +56,12 @@ export function LogoSantaCapSvg({ className }: { className?: string }) {
       )}
     >
       <defs>
-        <linearGradient id="msSantaVelvet" x1="6" y1="5" x2="34" y2="26" gradientUnits="userSpaceOnUse">
+        <linearGradient id={velvetId} x1="6" y1="5" x2="34" y2="26" gradientUnits="userSpaceOnUse">
           <stop offset="0" stopColor="#DF344B" />
           <stop offset="0.52" stopColor="#B41F35" />
           <stop offset="1" stopColor="#7A1121" />
         </linearGradient>
-        <linearGradient id="msSantaFur" x1="3" y1="21" x2="31" y2="30" gradientUnits="userSpaceOnUse">
+        <linearGradient id={furId} x1="3" y1="21" x2="31" y2="30" gradientUnits="userSpaceOnUse">
           <stop offset="0" stopColor="#FFFDF9" />
           <stop offset="0.65" stopColor="#F5ECDC" />
           <stop offset="1" stopColor="#E4D3B5" />
@@ -68,7 +72,7 @@ export function LogoSantaCapSvg({ className }: { className?: string }) {
       {/* Draped cranberry-velvet Santa cone curving right with natural fold */}
       <path
         d="M5.8 25.2 C7.2 11.8, 16.8 3.6, 28.4 6.2 C34.6 7.6, 38.5 12.8, 37.2 18.8 C34.1 15.6, 29.8 14.8, 26.2 17.6 L30.2 24.4 Z"
-        fill="url(#msSantaVelvet)"
+        fill={`url(#${velvetId})`}
         stroke="#5E0D19"
         strokeWidth="1"
         strokeLinejoin="round"
@@ -99,7 +103,7 @@ export function LogoSantaCapSvg({ className }: { className?: string }) {
       <path
         d="M3.6 25.4 C3.2 22.8, 5.6 21.2, 8.4 21.5 C10.6 20.4, 13.8 20.3, 16.4 21.1 C19.2 20.1, 22.6 20.2, 25.1 21.2 C27.8 20.8, 30.6 22.2, 30.5 24.8 C30.4 27.3, 27.8 28.6, 24.8 28.2 C22.0 29.0, 18.6 29.0, 15.8 28.3 C12.9 29.1, 9.6 29.1, 7.1 28.3 C4.8 28.4, 3.8 27.1, 3.6 25.4 Z"
         transform="rotate(-9 17 24.5)"
-        fill="url(#msSantaFur)"
+        fill={`url(#${furId})`}
         stroke="#D9B674"
         strokeWidth="0.85"
       />
@@ -108,7 +112,7 @@ export function LogoSantaCapSvg({ className }: { className?: string }) {
         cx="37.4"
         cy="19.4"
         r="4.3"
-        fill="url(#msSantaFur)"
+        fill={`url(#${furId})`}
         stroke="#D9B674"
         strokeWidth="0.85"
       />

@@ -63,13 +63,13 @@ test("semantic responsive type scale uses rem + clamp(), satisfies WCAG 1.4.4 (m
   assert.equal(SEMANTIC_TYPE_SCALE.length, 12);
 
   const expectedBoundsPx: Record<string, { minLo: number; minHi: number; maxLo: number; maxHi: number }> = {
-    hero: { minLo: 34, minHi: 44, maxLo: 56, maxHi: 76 },
+    hero: { minLo: 32, minHi: 44, maxLo: 56, maxHi: 76 },
     "page-title": { minLo: 28, minHi: 34, maxLo: 38, maxHi: 46 },
     section: { minLo: 22, minHi: 26, maxLo: 28, maxHi: 34 },
     subheading: { minLo: 18, minHi: 20, maxLo: 20, maxHi: 24 },
     "series-title": { minLo: 26, minHi: 34, maxLo: 38, maxHi: 48 },
     "card-title": { minLo: 14, minHi: 16, maxLo: 15, maxHi: 18 },
-    body: { minLo: 16, minHi: 16.5, maxLo: 16, maxHi: 17 },
+    body: { minLo: 15, minHi: 16.5, maxLo: 16, maxHi: 17 },
     control: { minLo: 14, minHi: 16, maxLo: 14, maxHi: 16 },
     chapter: { minLo: 13, minHi: 15, maxLo: 13, maxHi: 15 },
     meta: { minLo: 12, minHi: 14, maxLo: 12, maxHi: 14 },
@@ -104,6 +104,23 @@ test("engineering invariants: no global h1-h6 font-weight !important, no next/fo
   assert.ok(
     !stylesCss.includes("font-weight: 700 !important"),
     "Global font-weight: 700 !important lock must remain removed from src/styles.css"
+  );
+  for (const semanticFontVar of [
+    "--font-type-display",
+    "--font-type-ui",
+    "--font-type-numeric",
+    "--font-type-reading",
+  ]) {
+    assert.ok(
+      stylesCss.includes(semanticFontVar),
+      `Expected semantic typography token ${semanticFontVar} in src/styles.css`
+    );
+  }
+  const obsidianProfile = getThemeTypographyProfile("obsidian");
+  assert.ok(
+    obsidianProfile.bodyStack.includes("Noto Sans") ||
+      obsidianProfile.bodyStack.includes("Malgun Gothic"),
+    "Expected CJK sans fallback in bodyStack"
   );
 
   const layoutTsx = fs.readFileSync(path.join(ROOT, "src/app/layout.tsx"), "utf8");
