@@ -715,13 +715,13 @@ export const ChapterList = React.memo(function ChapterList({
         </div>
 
         <div className="relative">
-          <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground stroke-[1.8]" />
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground stroke-[1.8]" />
           <Input
             type="text"
             placeholder="Search chapters by number or title..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-10 h-10 rounded-xl bg-[var(--surface-1)] border border-[var(--border)] focus:border-primary focus:ring-1 focus:ring-primary/30 text-foreground placeholder:text-muted-foreground type-control transition-all"
+            className="input-recessed pl-10 h-10 rounded-xl border focus-visible:ring-0 text-foreground placeholder:text-muted-foreground type-control"
           />
         </div>
 

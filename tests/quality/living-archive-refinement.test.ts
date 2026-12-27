@@ -56,6 +56,19 @@ test("Hero & Home hierarchy: single unified DOM tree, complete subtitles, pause 
     !heroSrc.includes("desktopDeckRef") && !heroSrc.includes("mobileDeckRef"),
     "Duplicate desktop/mobile hero deck DOM trees must remain consolidated"
   );
+  assert.ok(
+    !/className=\{?`?[^`"]*knit-surface/.test(heroSrc),
+    "Hero copy column and deck must not wrap headline in an opaque .knit-surface className"
+  );
+
+  const continueSrc = fs.readFileSync(
+    path.join(ROOT, "src/components/home/ContinueReadingStrip.tsx"),
+    "utf8"
+  );
+  assert.ok(
+    continueSrc.includes("TITLE_CARD_WIDTH") && continueSrc.includes("TITLE_COVER_CLASS"),
+    "ContinueReadingStrip must render vertical 2:3 portrait cover cards matching catalog rows"
+  );
 
   const homeSrc = fs.readFileSync(
     path.join(ROOT, "src/app/home/HomeClient.tsx"),
@@ -93,6 +106,22 @@ test("Browse & Title: width-adaptive poster grid, back-nav scroll restoration, s
   assert.ok(
     browseSrc.includes("vnr_browse_scroll:"),
     "Expected sessionStorage scroll & batch restoration on back navigation"
+  );
+  const searchRowIdx = browseSrc.indexOf('id="explore-search-input"');
+  const genresRowIdx = browseSrc.indexOf('data-testid="explore-genres-trigger"');
+  assert.ok(
+    searchRowIdx > 0 && genresRowIdx > searchRowIdx && browseSrc.includes("input-recessed"),
+    "Browse Search bar must sit above Genres/Tags/Type/Status row with recessed typing depth"
+  );
+
+  const seriesActionsSrc = fs.readFileSync(
+    path.join(ROOT, "src/app/title/[slug]/SeriesActions.tsx"),
+    "utf8"
+  );
+  assert.ok(
+    seriesActionsSrc.includes('data-inline-input="true"') &&
+      seriesActionsSrc.includes("input-recessed"),
+    "Series Score row must use seamless recessed bar with borderless data-inline-input"
   );
 
   const titlePageSrc = fs.readFileSync(

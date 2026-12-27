@@ -1194,11 +1194,16 @@ export const SeriesActions = React.memo(function SeriesActions({
           </div>
         </div>
 
-        {/* 3. Pure Typeable Numeric Score Input (0–10, zero dropdowns, zero spinner arrows, zero preset number grid!) */}
+        {/* 3. Pure Typeable Numeric Score Bar (Seamless recessed well — zero nested inner rectangle box!) */}
         <form
           data-no-snow
           onSubmit={handleCommitRate}
-          className="flex h-[42px] w-full items-center justify-between gap-1.5 rounded-xl border border-[var(--border-default)] focus-within:border-[var(--accent-border)] bg-[var(--surface-1)] px-3.5 transition-colors"
+          onClick={(e) => {
+            if ((e.target as HTMLElement).closest("button")) return;
+            const el = document.getElementById(scoreInputId) as HTMLInputElement | null;
+            el?.focus();
+          }}
+          className="input-recessed flex h-[42px] w-full items-center justify-between gap-2 rounded-xl border px-3.5 cursor-text"
         >
           <label
             htmlFor={scoreInputId}
@@ -1209,6 +1214,7 @@ export const SeriesActions = React.memo(function SeriesActions({
           <div className="flex items-center justify-end gap-1 min-w-0 flex-1">
             <input
               id={scoreInputId}
+              data-inline-input="true"
               name="series_score"
               type="text"
               inputMode="decimal"
@@ -1240,7 +1246,7 @@ export const SeriesActions = React.memo(function SeriesActions({
                 }
               }}
               placeholder="—"
-              className="w-[58px] bg-transparent text-right text-xs font-mono font-semibold text-foreground placeholder:text-[var(--text-muted)] placeholder:font-normal focus:outline-none tabular-nums"
+              className="w-[44px] border-0 bg-transparent p-0 text-right text-xs font-mono font-semibold text-foreground placeholder:text-[var(--text-muted)] placeholder:font-normal focus:outline-none focus:ring-0 tabular-nums"
             />
             <span className="text-xs font-mono text-[var(--text-muted)] select-none shrink-0">
               /10

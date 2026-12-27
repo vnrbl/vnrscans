@@ -2523,5 +2523,50 @@ html[data-display-font="fraunces"] .hero-display-headline {
   }
 }
 
+/* ── Tactile Carved / Recessed Input Well ("inside" typing depth) ─────────── */
+.input-recessed {
+  background-color: color-mix(in oklab, var(--bg-canvas, #050507) 62%, var(--surface-1, #0f1115));
+  border-color: color-mix(in oklab, var(--border-strong, rgba(255, 255, 255, 0.16)) 75%, #000000);
+  box-shadow:
+    inset 0 2.5px 6px rgba(0, 0, 0, 0.56),
+    inset 0 1px 2px rgba(0, 0, 0, 0.42),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.04),
+    0 1px 0 rgba(255, 255, 255, 0.06);
+  transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+}
+
+.input-recessed:hover:not(:focus):not(:focus-within) {
+  border-color: var(--border-strong, rgba(255, 255, 255, 0.22));
+}
+
+.input-recessed:focus,
+.input-recessed:focus-within {
+  background-color: color-mix(in oklab, var(--bg-canvas, #050507) 74%, var(--surface-1, #0f1115));
+  border-color: var(--primary);
+  box-shadow:
+    inset 0 2.5px 6px rgba(0, 0, 0, 0.64),
+    inset 0 1px 2px rgba(0, 0, 0, 0.46),
+    0 0 0 2px color-mix(in oklab, var(--primary) 24%, transparent);
+}
+
+html.light .input-recessed {
+  background-color: color-mix(in oklab, var(--surface-2, #eae5dc) 68%, var(--surface-1, #ffffff));
+  border-color: color-mix(in oklab, var(--foreground, #1c1917) 18%, transparent);
+  box-shadow:
+    inset 0 2px 5px rgba(15, 23, 42, 0.14),
+    inset 0 1px 2px rgba(15, 23, 42, 0.09),
+    0 1px 0 rgba(255, 255, 255, 0.88);
+}
+
+html.light .input-recessed:focus,
+html.light .input-recessed:focus-within {
+  background-color: color-mix(in oklab, var(--surface-2, #eae5dc) 32%, var(--surface-1, #ffffff));
+  border-color: var(--primary);
+  box-shadow:
+    inset 0 2px 4px rgba(15, 23, 42, 0.11),
+    0 0 0 2px color-mix(in oklab, var(--primary) 20%, transparent);
+}
+
+
 
 

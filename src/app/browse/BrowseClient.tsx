@@ -419,7 +419,7 @@ function CategorizedTagsPicker({
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search…"
           aria-label="Search tags"
-          className="h-[34px] w-full rounded-[6px] border border-[var(--border-strong)] bg-black/20 pl-8 pr-8 text-sm text-foreground placeholder:text-[var(--text-muted)] focus:border-primary focus:outline-none [&::-webkit-search-cancel-button]:appearance-none"
+          className="input-recessed h-[34px] w-full rounded-[7px] border pl-8 pr-8 text-sm text-foreground placeholder:text-[var(--text-muted)] focus:outline-none [&::-webkit-search-cancel-button]:appearance-none"
         />
         {query && (
           <button
@@ -1933,7 +1933,7 @@ function BrowsePageContent({
                 minChapters: raw === "" ? null : Math.max(0, Number(raw)),
               }));
             }}
-            className="h-[38px] rounded-[8px] border border-[var(--border)] bg-[var(--surface-2)] px-3 text-sm text-foreground placeholder:text-[var(--text-muted)] focus:border-primary focus:outline-none tabular-nums"
+            className="input-recessed h-[38px] rounded-[8px] border px-3 text-sm text-foreground placeholder:text-[var(--text-muted)] focus:outline-none tabular-nums"
           />
           <input
             type="number"
@@ -1949,7 +1949,7 @@ function BrowsePageContent({
                 maxChapters: raw === "" ? null : Math.max(0, Number(raw)),
               }));
             }}
-            className="h-[38px] rounded-[8px] border border-[var(--border)] bg-[var(--surface-2)] px-3 text-sm text-foreground placeholder:text-[var(--text-muted)] focus:border-primary focus:outline-none tabular-nums"
+            className="input-recessed h-[38px] rounded-[8px] border px-3 text-sm text-foreground placeholder:text-[var(--text-muted)] focus:outline-none tabular-nums"
           />
         </div>
       </div>
@@ -2041,31 +2041,29 @@ function BrowsePageContent({
       {/* Exact atsu.moe 1200px wrapper (`--wrapper: 1200px`, `--padding: 20px` desktop / `16px` mobile) */}
       <div className="mx-auto w-full max-w-[1200px] px-4 py-5 sm:px-5">
         <h1 className="sr-only">Explore Manga, Manhwa, Manhua &amp; Novels</h1>
-        {/* ── 1. Exact atsu.moe Single-Line PC Filter Bar (`lg:flex-row` on PC, `sm:grid-cols-3` tablet, compact 2-row mobile) ── */}
+        {/* ── 1. Two-Tier Filter Bar: Full-Width Recessed Top Search + Genres/Tags/Type/Status Row Below ── */}
         <section aria-label="Explore catalog filters">
           <div
             data-testid="explore-filter-bar"
-            className="flex flex-col gap-3 sm:max-lg:grid sm:max-lg:grid-cols-3 lg:flex-row lg:items-end lg:gap-3"
+            className="flex flex-col gap-3"
           >
-            {/* 1. PRIMARY SEARCH */}
-            <search className="min-w-0 lg:flex-[1.55]">
+            {/* ROW 1: FULL-WIDTH PRIMARY SEARCH BAR (Recessed "Inside" Depth) */}
+            <search className="w-full min-w-0">
               <label htmlFor="explore-search-input" className={labelCls}>
                 Search Catalog
               </label>
               <div className="relative">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-secondary)]" />
+                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-secondary)]" />
                 <input
                   ref={searchInputElRef}
                   id="explore-search-input"
                   type="search"
                   value={searchInput}
                   onChange={(e) => setSearchInput(e.target.value)}
-                  placeholder="Search title, alternate title, author, or genre…"
+                  placeholder="Search series by title, alternate title, author, or genre…"
                   aria-label="Search series"
-                  className={`h-[40px] w-full rounded-[8px] border pl-9 pr-10 text-sm text-foreground placeholder:text-[var(--text-secondary)]/85 hover:border-[var(--border-strong)] focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 transition-colors [&::-webkit-search-cancel-button]:appearance-none ${
-                    searchInput.trim()
-                      ? "border-primary/60 bg-[var(--surface-1)]"
-                      : "border-[var(--border-strong)] bg-[var(--surface-1)]"
+                  className={`input-recessed h-[44px] w-full rounded-[10px] border pl-10 pr-11 text-sm text-foreground placeholder:text-[var(--text-secondary)]/85 focus:outline-none [&::-webkit-search-cancel-button]:appearance-none ${
+                    searchInput.trim() ? "border-primary/65" : ""
                   }`}
                 />
                 {searchInput ? (
@@ -2083,7 +2081,7 @@ function BrowsePageContent({
                 ) : (
                   <kbd
                     aria-hidden="true"
-                    className="pointer-events-none hidden sm:inline-flex absolute right-2.5 top-1/2 -translate-y-1/2 h-5 min-w-5 items-center justify-center rounded border border-[var(--border)] bg-[var(--surface-2)] px-1.5 font-mono text-xs text-[var(--text-muted)]"
+                    className="pointer-events-none hidden sm:inline-flex absolute right-3 top-1/2 -translate-y-1/2 h-5 min-w-5 items-center justify-center rounded border border-[var(--border)] bg-[var(--surface-2)]/90 px-1.5 font-mono text-xs text-[var(--text-muted)] shadow-xs"
                   >
                     /
                   </kbd>
@@ -2091,8 +2089,10 @@ function BrowsePageContent({
               </div>
             </search>
 
-            {/* 2. GENRES (+ Mobile Advanced Filters icon button side-by-side on < 640px) */}
-            <div className="flex min-w-0 items-end gap-2 sm:block lg:flex-1">
+            {/* ROW 2: GENRES, TAGS, TYPE, PUBLISHING STATUS & ADVANCED FILTERS BELOW SEARCH */}
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-end lg:gap-3">
+              {/* 2. GENRES (+ Mobile Advanced Filters icon button side-by-side on < 640px) */}
+              <div className="flex min-w-0 items-end gap-2 sm:block">
               <div className="min-w-0 flex-1">
                 <span className={labelCls}>Genres</span>
 
@@ -2188,8 +2188,8 @@ function BrowsePageContent({
               </button>
             </div>
 
-            {/* 3. TAGS (Desktop/Tablet sm+) */}
-            <div className="hidden min-w-0 sm:block lg:flex-1">
+              {/* 3. TAGS (Desktop/Tablet sm+) */}
+              <div className="hidden min-w-0 sm:block">
               <span className={labelCls}>Tags</span>
               <Popover>
                 <PopoverTrigger asChild>
@@ -2230,8 +2230,8 @@ function BrowsePageContent({
               </Popover>
             </div>
 
-            {/* 4. TYPE (Desktop/Tablet sm+: fit-to-trigger single-column dropdown matching atsu.moe) */}
-            <div className="hidden min-w-0 sm:block lg:flex-1">
+              {/* 4. TYPE (Desktop/Tablet sm+: fit-to-trigger single-column dropdown matching atsu.moe) */}
+              <div className="hidden min-w-0 sm:block">
               <span className={labelCls}>Type</span>
               <Popover>
                 <PopoverTrigger asChild>
@@ -2282,8 +2282,8 @@ function BrowsePageContent({
               </Popover>
             </div>
 
-            {/* 5. PUBLISHING STATUS (+ Desktop/Tablet 38x38 Advanced Filters button side-by-side on sm..lg tablet and inline on lg+ PC!) */}
-            <div className="hidden min-w-0 sm:col-span-2 sm:flex sm:items-end sm:gap-3 lg:col-span-1 lg:contents">
+              {/* 5. PUBLISHING STATUS (+ Desktop/Tablet 38x38 Advanced Filters button side-by-side on sm..lg tablet and inline on lg+ PC!) */}
+              <div className="hidden min-w-0 sm:flex sm:items-end sm:gap-2.5 lg:contents">
               <div className="min-w-0 flex-1">
                 <span className={labelCls}>Publishing Status</span>
                 <Popover>
@@ -2360,6 +2360,7 @@ function BrowsePageContent({
                   {renderAdvancedFiltersFields(false)}
                 </PopoverContent>
               </Popover>
+              </div>
             </div>
           </div>
         </section>

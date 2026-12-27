@@ -1609,25 +1609,33 @@ function FollowedChapterCard({ chapter }: { chapter: RecentChapter }) {
           />
 
           {isMassUpdate && (
-            <div className="absolute top-2 right-2 z-10">
-              <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded shadow-lg uppercase tracking-wider text-white ${
-                massUpdateCount >= 5
-                  ? "bg-gradient-to-r from-red-600 via-orange-500 to-amber-500 shadow-red-500/30"
-                  : "bg-purple-600/95 shadow-purple-500/20"
-              }`}>
-                🔥 +{massUpdateCount} Chs
+            <div data-dark-overlay className="absolute top-2 right-2 z-10 pointer-events-none">
+              <span
+                className={`inline-flex items-center rounded-[4px] px-1.5 py-[2px] font-mono text-[9.5px] font-semibold leading-none tracking-tight text-white shadow-sm tabular-nums ${
+                  massUpdateCount >= 5
+                    ? "bg-rose-600/90 border border-white/15"
+                    : "bg-[var(--primary)]/90 border border-white/15"
+                }`}
+              >
+                +{massUpdateCount} ch
               </span>
             </div>
           )}
 
           {chapter.scheduled_at && new Date(chapter.scheduled_at) > new Date() ? (
-            <div className="absolute bottom-2 left-2 flex items-center gap-1.5 rounded bg-amber-950/80 border border-amber-500/40 px-2 py-0.5 text-xs font-bold text-amber-300 shadow-md backdrop-blur-md transition-opacity group-hover:opacity-0 animate-pulse">
-              <Lock className="h-3 w-3 text-amber-400" />
+            <div
+              data-dark-overlay
+              className="absolute bottom-2 left-2 flex items-center gap-1 rounded-[5px] bg-amber-950/85 border border-amber-500/40 px-1.5 py-[3px] text-[10.5px] font-semibold leading-none text-amber-200 shadow-sm backdrop-blur-sm transition-opacity group-hover:opacity-0 tabular-nums"
+            >
+              <Lock className="h-2.5 w-2.5 text-amber-400 shrink-0" />
               <span>Ch. {chapter.chapter_number}</span>
             </div>
           ) : (
-            <div className="absolute bottom-2 left-2 flex items-center gap-1.5 rounded bg-black/80 border border-white/20 px-2 py-0.5 text-xs font-semibold text-white shadow-md backdrop-blur-md transition-opacity group-hover:opacity-0">
-              <BookOpen className="h-3.5 w-3.5 text-purple-400" />
+            <div
+              data-dark-overlay
+              className="absolute bottom-2 left-2 flex items-center gap-1 rounded-[5px] bg-black/80 border border-white/15 px-1.5 py-[3px] text-[10.5px] font-semibold leading-none text-white shadow-sm backdrop-blur-sm transition-opacity group-hover:opacity-0 tabular-nums"
+            >
+              <BookOpen className="h-2.5 w-2.5 text-[var(--accent-text)] shrink-0" />
               <span>Ch. {chapter.chapter_number}</span>
             </div>
           )}

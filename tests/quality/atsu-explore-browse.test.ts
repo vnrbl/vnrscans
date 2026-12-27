@@ -192,8 +192,10 @@ test("BrowseClient enforces single-line PC filter bar, progressive tag caps, mob
   );
 
   assert.ok(
-    browseClient.includes("lg:flex-row lg:items-end"),
-    "Expected single-line PC filter bar on lg+ screens"
+    browseClient.includes(
+      "lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-end"
+    ),
+    "Expected full-width top Search bar with single-line PC filter row below on lg+ screens"
   );
   assert.ok(
     browseClient.includes("INITIAL_TAGS_PER_CATEGORY = 6"),

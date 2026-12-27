@@ -17,6 +17,7 @@ import { getConfiguredSocialUrl, useLiveSiteSettings } from "@/lib/site-settings
 import { useReaderSettings } from "@/contexts/ReaderSettingsContext";
 import { SITE_COLOR_THEMES, isKnitThemeKey, migrateThemeKey } from "@/config/template";
 import { HERO_THEME_SCENES } from "@/config/hero-scenes";
+import { CURATED_WIDE_HERO_BANNERS } from "@/lib/editorial-deck-copy";
 import { IsometricDiceIcon } from "@/components/IsometricDiceIcon";
 
 export interface HiveHeroSlide {
@@ -97,7 +98,7 @@ export function HiveEditorialHero({
   const visitedSlidesRef = useRef<Set<number>>(new Set([0]));
   visitedSlidesRef.current.add(activeIdx);
 
-  const safeSlides = slides.slice(0, 12);
+  const safeSlides = slides.slice(0, 20);
   const count = safeSlides.length;
 
   const shouldRenderSlideImg = (idx: number): boolean => {
@@ -153,7 +154,8 @@ export function HiveEditorialHero({
       if (
         host === "vnrscans.com" ||
         host.endsWith(".vnrscans.com") ||
-        host.endsWith(".supabase.co")
+        host.endsWith(".supabase.co") ||
+        host.endsWith(".anilist.co")
       ) {
         return rawUrl;
       }
@@ -166,15 +168,13 @@ export function HiveEditorialHero({
   const resolveHeroSrc = useCallback(
     (slide: HiveHeroSlide): string => {
       const stage = bannerFallbackStage[slide.id] ?? 0;
-      const rawBanner = slide.bannerUrl || "";
-      const isBlockedWallpaperHost = /4kwallpapers\.com/i.test(rawBanner);
+      const curated = CURATED_WIDE_HERO_BANNERS[slide.slug] || "";
       const primary =
-        (!isBlockedWallpaperHost && rawBanner) ||
-        slide.coverUrl ||
-        "/brand/mommyscans-hero.jpg?v=manhwa2k";
+        slide.bannerUrl || curated || slide.coverUrl || "/brand/mommyscans-hero.jpg?v=manhwa2k";
       const cover = slide.coverUrl || "/brand/mommyscans-hero.jpg?v=manhwa2k";
       if (stage === 0) return toSafeImageUrl(primary);
-      if (stage === 1) return toSafeImageUrl(cover);
+      if (stage === 1 && curated && curated !== primary) return toSafeImageUrl(curated);
+      if (stage <= 2) return toSafeImageUrl(cover);
       return "/brand/mommyscans-hero.jpg?v=manhwa2k";
     },
     [bannerFallbackStage, toSafeImageUrl]
@@ -183,7 +183,7 @@ export function HiveEditorialHero({
   const handleHeroImgError = useCallback((slideId: string) => {
     setBannerFallbackStage((prev) => {
       const cur = prev[slideId] ?? 0;
-      if (cur >= 2) return prev;
+      if (cur >= 3) return prev;
       return { ...prev, [slideId]: cur + 1 };
     });
   }, []);
@@ -236,7 +236,11 @@ export function HiveEditorialHero({
   return (
     <section
       aria-label="Featured series showcase"
-      className="w-full pb-3 space-y-3.5"
+      className={`w-full ${
+        isKnit
+          ? "bg-[var(--knit-surface-solid)] border-b border-[var(--knit-edge)]"
+          : "pb-3 space-y-3.5"
+      }`}
       onMouseEnter={() => setHoverPaused(true)}
       onMouseLeave={() => setHoverPaused(false)}
       onFocusCapture={() => setHoverPaused(true)}
@@ -246,13 +250,13 @@ export function HiveEditorialHero({
       <div
         className={`${
           isLight ? "" : "theme-preserve-white "
-        }relative flex w-full flex-col lg:min-h-[416px] xl:min-h-[448px] lg:flex-row lg:items-center overflow-hidden ${
+        }relative flex w-full flex-col lg:min-h-[468px] xl:min-h-[512px] lg:flex-row lg:items-center overflow-hidden border-b ${
           isKnit
-            ? "lg:bg-[var(--knit-surface-solid)] lg:border-b lg:border-[var(--knit-edge)]"
-            : "border-b border-[var(--border-subtle)] bg-transparent"
+            ? "bg-[var(--knit-surface-solid)] border-[var(--knit-edge)]/60"
+            : "border-[var(--border-subtle)] bg-transparent"
         }`}
       >
-        {/* Cozy Winter Knit Scene Layer (Desktop) */}
+        {/* Cozy Winter Knit Scene Layer (Subtle atmospheric depth without muddy seams) */}
         {isKnit && knitHeroScene && (
           <img
             src={knitHeroScene.desktop.posterWebp}
@@ -262,18 +266,18 @@ export function HiveEditorialHero({
             height={640}
             loading="lazy"
             decoding="async"
-            className="hidden lg:block pointer-events-none select-none absolute inset-0 h-full w-full object-cover object-right opacity-50"
+            className="hidden lg:block pointer-events-none select-none absolute inset-0 h-full w-full object-cover object-right opacity-25"
           />
         )}
 
         {/* Single Unified Showcase Artwork Stage (Mobile framed banner -> Desktop right-anchored canvas) */}
         <div
-          className="order-2 lg:order-none relative w-full h-[236px] sm:h-[280px] lg:h-auto lg:absolute lg:inset-y-0 lg:left-[36%] lg:right-0 xl:left-[40%] overflow-hidden select-none"
+          className="order-2 lg:order-none relative w-full h-[252px] sm:h-[296px] lg:h-auto lg:absolute lg:inset-y-0 lg:left-[34%] lg:right-0 xl:left-[38%] overflow-hidden select-none"
           style={{
             WebkitMaskImage:
-              "linear-gradient(to bottom, transparent 0%, black 10%, black 86%, transparent 100%)",
+              "linear-gradient(to bottom, transparent 0%, black 8%, black 88%, transparent 100%)",
             maskImage:
-              "linear-gradient(to bottom, transparent 0%, black 10%, black 86%, transparent 100%)",
+              "linear-gradient(to bottom, transparent 0%, black 8%, black 88%, transparent 100%)",
           }}
         >
           <div className="absolute inset-0 pointer-events-none lg:[mask-image:linear-gradient(90deg,transparent_0%,rgba(0,0,0,0.45)_18%,black_34%,black_90%,transparent_100%)]">
@@ -291,24 +295,41 @@ export function HiveEditorialHero({
                   } ${isActiveSlide ? "opacity-100" : "opacity-0 pointer-events-none"}`}
                 >
                   {renderImg && (
-                    <img
-                      src={src}
-                      alt={isActiveSlide ? s.title : ""}
-                      width={isWide ? 1600 : 600}
-                      height={isWide ? 900 : 900}
-                      sizes="(max-width: 1024px) 100vw, 62vw"
-                      referrerPolicy="no-referrer"
-                      onLoad={(e) => handleHeroImgLoad(s.id, e)}
-                      onError={() => handleHeroImgError(s.id)}
-                      loading={idx === 0 ? "eager" : "lazy"}
-                      decoding="async"
-                      fetchPriority={idx === 0 ? "high" : "low"}
-                      className={
-                        isWide
-                          ? "relative h-full w-full object-cover object-center"
-                          : "relative h-full w-auto max-w-full mx-auto object-contain object-center"
-                      }
-                    />
+                    <>
+                      {!isWide && (
+                        <img
+                          src={src}
+                          alt=""
+                          aria-hidden="true"
+                          width={600}
+                          height={900}
+                          sizes="66vw"
+                          referrerPolicy="no-referrer"
+                          loading="lazy"
+                          decoding="async"
+                          fetchPriority="low"
+                          className="absolute inset-0 h-full w-full object-cover object-center opacity-35 blur-2xl scale-110"
+                        />
+                      )}
+                      <img
+                        src={src}
+                        alt={isActiveSlide ? s.title : ""}
+                        width={isWide ? 1600 : 600}
+                        height={isWide ? 900 : 900}
+                        sizes="(max-width: 1024px) 100vw, 62vw"
+                        referrerPolicy="no-referrer"
+                        onLoad={(e) => handleHeroImgLoad(s.id, e)}
+                        onError={() => handleHeroImgError(s.id)}
+                        loading={isActiveSlide || idx === 0 ? "eager" : "lazy"}
+                        decoding="async"
+                        fetchPriority={isActiveSlide ? "high" : "low"}
+                        className={
+                          isWide
+                            ? "relative h-full w-full object-cover object-center"
+                            : "relative h-full w-auto max-w-full mx-auto object-contain object-center"
+                        }
+                      />
+                    </>
                   )}
                 </div>
               );
@@ -316,26 +337,21 @@ export function HiveEditorialHero({
           </div>
         </div>
 
-        {/* Desktop Left readability fade strictly synced to active page canvas */}
+        {/* Desktop Left readability fade strictly synced to the exact hero surface (no two-tone Knit seam!) */}
         <div
           aria-hidden="true"
           className="hidden lg:block pointer-events-none absolute inset-0"
           style={{
-            background:
-              "linear-gradient(90deg, var(--bg-canvas) 0%, var(--bg-canvas) 30%, color-mix(in srgb, var(--bg-canvas) 74%, transparent) 46%, transparent 66%)",
+            background: isKnit
+              ? "linear-gradient(90deg, var(--knit-surface-solid) 0%, var(--knit-surface-solid) 30%, color-mix(in srgb, var(--knit-surface-solid) 76%, transparent) 46%, transparent 66%)"
+              : "linear-gradient(90deg, var(--bg-canvas) 0%, var(--bg-canvas) 30%, color-mix(in srgb, var(--bg-canvas) 74%, transparent) 46%, transparent 66%)",
           }}
         />
 
         {/* Copy + Single Unified Featured Series Card */}
-        <div className="order-1 lg:order-none relative z-10 w-full max-w-[1680px] mx-auto lg:px-10 lg:py-9 flex flex-col lg:flex-row lg:items-end lg:justify-between lg:gap-10">
-          {/* Stable Copy & CTA Column (controlled line length, zero hyphenation, stable button y-position) */}
-          <div
-            className={`${
-              isKnit
-                ? "mx-3 mt-3 mb-1.5 rounded-2xl knit-surface px-4 py-3.5 space-y-2.5 lg:mx-0 lg:my-0 lg:rounded-none lg:p-0 lg:[background:none!important] lg:[border:none!important] lg:[box-shadow:none!important]"
-                : "px-4 sm:px-6 pt-4 pb-2.5 space-y-2.5 lg:p-0"
-            } lg:w-full lg:max-w-[56%] lg:min-h-[244px] lg:flex lg:flex-col lg:justify-between lg:self-center`}
-          >
+        <div className="order-1 lg:order-none relative z-10 w-full max-w-[1680px] mx-auto lg:px-10 lg:py-10 flex flex-col lg:flex-row lg:items-end lg:justify-between lg:gap-10">
+          {/* Stable Copy & CTA Column — NEVER wrapped in .knit-surface so headline floats cleanly across all 24 themes */}
+          <div className="px-4 sm:px-6 pt-4 pb-2.5 space-y-2.5 lg:p-0 lg:w-full lg:max-w-[56%] lg:min-h-[244px] lg:flex lg:flex-col lg:justify-between lg:self-center">
             <div className="space-y-2">
               <div className="flex items-center gap-2 type-meta font-semibold uppercase tracking-[0.1em] text-[var(--muted-foreground)]">
                 <span
@@ -468,16 +484,16 @@ export function HiveEditorialHero({
       </div>
 
       {/* ─── SINGLE UNIFIED FEATURED DECK + PAUSEABLE ROTATION CONTROLS ─── */}
-      <div className="w-full max-w-[1680px] mx-auto px-3 sm:px-6 lg:px-8">
-        <div
-          className={`flex flex-col gap-2.5 ${
-            isKnit ? "knit-surface rounded-2xl p-3.5" : "pt-1"
-          }`}
-        >
+      <div
+        className={`w-full max-w-[1680px] mx-auto px-3 sm:px-6 lg:px-10 ${
+          isKnit ? "py-3.5" : ""
+        }`}
+      >
+        <div className="flex flex-col gap-2.5 pt-0.5">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <span className="type-meta font-semibold text-muted-foreground">
-                Curated Spotlight
+                Find Your Next Story
               </span>
               <span className="h-px w-6 bg-[var(--border)]" />
               <span className="font-mono type-meta text-muted-foreground tabular-nums">
@@ -529,13 +545,14 @@ export function HiveEditorialHero({
 
           <div
             ref={deckRef}
-            className="flex flex-nowrap items-stretch gap-2.5 overflow-x-auto scrollbar-hide py-1 snap-x snap-mandatory"
+            className="flex flex-nowrap items-stretch gap-3 overflow-x-auto scrollbar-hide py-1 snap-x snap-mandatory"
           >
             {safeSlides.map((slide, idx) => {
               const isActive = idx === activeIdx;
               return (
                 <button
                   key={slide.id}
+                  data-deck-card="true"
                   ref={(el) => {
                     cardRefs.current[idx] = el;
                   }}
@@ -543,30 +560,47 @@ export function HiveEditorialHero({
                   aria-pressed={isActive}
                   aria-label={`Select featured series: ${slide.title}`}
                   onClick={() => setActiveIdx(idx)}
-                  className={`group w-[172px] sm:w-[204px] lg:w-[236px] shrink-0 snap-start rounded-xl border overflow-hidden flex items-stretch gap-2.5 text-left cursor-pointer transition-colors bg-[var(--surface-1)] ${
+                  style={
                     isActive
-                      ? "border-[var(--accent-primary)] opacity-100"
-                      : "border-[var(--border-subtle)] opacity-80 hover:opacity-100 hover:border-[var(--border)]"
+                      ? {
+                          borderColor: "var(--accent-primary)",
+                          boxShadow: "inset 0 0 0 1px var(--accent-primary)",
+                        }
+                      : undefined
+                  }
+                  className={`group w-[224px] sm:w-[244px] lg:w-[264px] min-h-[86px] shrink-0 snap-start rounded-xl border overflow-hidden flex items-stretch gap-3 text-left cursor-pointer transition-all ${
+                    isKnit
+                      ? "bg-[var(--knit-surface)] border-[var(--knit-edge)]"
+                      : "bg-[var(--surface-1)]"
+                  } ${
+                    isActive
+                      ? "border-[var(--accent-primary)] shadow-[inset_0_0_0_1px_var(--accent-primary)] opacity-100"
+                      : "border-[var(--border-subtle)] opacity-85 hover:opacity-100 hover:border-[var(--border)]"
                   }`}
                 >
-                  <img
-                    src={resolveDeckCoverSrc(slide)}
-                    alt=""
-                    aria-hidden="true"
-                    width={52}
-                    height={70}
-                    referrerPolicy="no-referrer"
-                    loading={idx < 2 ? "eager" : "lazy"}
-                    decoding="async"
-                    onError={() => handleDeckCoverError(slide.id)}
-                    className="w-[50px] sm:w-[54px] h-[68px] sm:h-[72px] shrink-0 object-cover object-top bg-[var(--surface-2)]"
-                  />
-                  <div className="flex-1 min-w-0 py-2 pr-2.5 flex flex-col justify-between">
-                    <div className="type-meta font-semibold text-foreground line-clamp-2 leading-snug">
+                  <div
+                    data-series-cover="true"
+                    className="relative w-[64px] sm:w-[68px] self-stretch shrink-0 overflow-hidden bg-neutral-950 border-r border-black/10 dark:border-white/[0.06]"
+                  >
+                    <img
+                      src={resolveDeckCoverSrc(slide)}
+                      alt=""
+                      aria-hidden="true"
+                      width={68}
+                      height={96}
+                      referrerPolicy="no-referrer"
+                      loading={idx < 4 ? "eager" : "lazy"}
+                      decoding="async"
+                      onError={() => handleDeckCoverError(slide.id)}
+                      className="absolute inset-0 h-full w-full object-cover object-top transition-transform duration-300 group-hover:scale-105"
+                    />
+                  </div>
+                  <div className="flex-1 min-w-0 py-2.5 pr-3 flex flex-col justify-between">
+                    <div className="text-[13.5px] font-semibold text-foreground line-clamp-2 leading-snug">
                       {slide.title}
                     </div>
-                    <div className="flex items-center justify-between gap-1.5 type-meta text-muted-foreground tabular-nums">
-                      <span className="truncate">{slide.chapterCount > 0 ? `${slide.chapterCount} chs` : slide.type || "Series"}</span>
+                    <div className="flex items-center justify-between gap-1.5 text-[11.5px] text-muted-foreground tabular-nums">
+                      <span className="truncate">Read on {liveSettings.siteName}</span>
                       <ArrowRight className="h-3 w-3 shrink-0 transition-transform group-hover:translate-x-0.5" />
                     </div>
                   </div>
@@ -576,6 +610,7 @@ export function HiveEditorialHero({
           </div>
         </div>
       </div>
+      {isKnit && <div className="knit-woven-trim" aria-hidden="true" />}
     </section>
   );
 }
