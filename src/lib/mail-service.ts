@@ -54,9 +54,31 @@ export interface SendDomainMailParams {
   labels?: string[];
 }
 
-function getMailEdgeConfig() {
-  const url = (process.env.MAIL_EDGE_URL || DEFAULT_MAIL_EDGE_URL).replace(/\/+$/, "");
-  const secret = (process.env.MAIL_WORKER_SECRET || "").trim();
+export function sanitizeEnvSecret(
+  raw: string | undefined | null,
+  fallback = ""
+): string {
+  const cleaned = (raw ?? "")
+    .replace(/^[\uFEFF\u200B-\u200D\s"']+|[\uFEFF\u200B-\u200D\s"']+$/g, "");
+  return cleaned || fallback;
+}
+
+export function getMailEdgeConfig() {
+  const rawUrl = sanitizeEnvSecret(process.env.MAIL_EDGE_URL, DEFAULT_MAIL_EDGE_URL).replace(
+    /\/+$/,
+    ""
+  );
+  // Guarantee valid URL even if an environment string was malformed
+  let url = DEFAULT_MAIL_EDGE_URL;
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+      url = `${parsed.origin}${parsed.pathname}`.replace(/\/+$/, "");
+    }
+  } catch {
+    url = DEFAULT_MAIL_EDGE_URL;
+  }
+  const secret = sanitizeEnvSecret(process.env.MAIL_WORKER_SECRET);
   return { url, secret };
 }
 
@@ -177,6 +199,8 @@ export async function sendDomainEmail(params: SendDomainMailParams): Promise<{
   threadId?: string;
   messageId?: string;
   providerMessageId?: string | null;
+  thread?: any;
+  message?: any;
   error?: string;
 }> {
   const normalizedFrom = (params.fromAddress || "support@vnrscans.com").trim().toLowerCase();
@@ -213,8 +237,14 @@ export async function sendDomainEmail(params: SendDomainMailParams): Promise<{
     if (mailbox.signature_text && !finalText.includes(mailbox.signature_text.trim())) {
       finalText = `${finalText}\n\n${mailbox.signature_text}`;
     }
+    const brandHeaderBadge = `<div style="margin-top:20px;padding-top:14px;border-top:1px solid #e5e7eb;display:flex;align-items:center;gap:10px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,sans-serif;"><img src="https://vnrscans.com/brand/opt/favicon-48.png" alt="MommyScans Mail" width="24" height="24" style="width:24px;height:24px;border-radius:6px;display:inline-block;vertical-align:middle;" /><span style="font-size:12px;font-weight:600;color:#4b5563;vertical-align:middle;">${escapeMailHtml(mailbox.display_name || "MommyScans")} &middot; <a href="https://vnrscans.com" style="color:#b82d42;text-decoration:none;">vnrscans.com</a></span></div>`;
     if (mailbox.signature_html) {
       finalHtml = `${finalHtml}${mailbox.signature_html}`;
+      if (!finalHtml.includes("favicon-48.png") && !finalHtml.includes("bimi-logo.svg")) {
+        finalHtml = `${finalHtml}${brandHeaderBadge}`;
+      }
+    } else {
+      finalHtml = `${finalHtml}${brandHeaderBadge}`;
     }
   }
 
@@ -352,13 +382,20 @@ export async function sendDomainEmail(params: SendDomainMailParams): Promise<{
   let inReplyToRfc: string | null = null;
   let referencesRfc: string | null = null;
 
-  if (params.inReplyToMessageId || params.threadId) {
-    const { data: prevMsgs } = await (supabaseAdmin as any)
+  if (params.threadId || params.inReplyToMessageId) {
+    let prevQuery = (supabaseAdmin as any)
       .from("mail_messages")
       .select("id, rfc_message_id, references_header")
-      .eq("thread_id", params.threadId)
       .order("created_at", { ascending: false })
       .limit(5);
+
+    if (params.threadId) {
+      prevQuery = prevQuery.eq("thread_id", params.threadId);
+    } else if (params.inReplyToMessageId) {
+      prevQuery = prevQuery.eq("id", params.inReplyToMessageId);
+    }
+
+    const { data: prevMsgs } = await prevQuery;
 
     const targetPrev =
       (params.inReplyToMessageId &&
@@ -376,7 +413,7 @@ export async function sendDomainEmail(params: SendDomainMailParams): Promise<{
     }
   }
 
-  // Upload attachments to R2 (for persistent thread viewing) & prepare base64 attachments for Edge Relay
+  // Upload attachments to R2 in parallel (for persistent thread viewing) & prepare base64 attachments for Edge Relay
   const { url: edgeUrl, secret: edgeSecret } = getMailEdgeConfig();
   if (!edgeSecret) {
     return { ok: false, error: "MAIL_WORKER_SECRET is not configured on server" };
@@ -389,35 +426,48 @@ export async function sendDomainEmail(params: SendDomainMailParams): Promise<{
     storageKey: string;
   }> = [];
 
-  for (const att of params.attachments || []) {
-    const uploadRes = await fetch(`${edgeUrl}/internal/upload-attachment`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Mail-Worker-Secret": edgeSecret,
-      },
-      body: JSON.stringify({
-        filename: att.filename,
-        mimeType: att.mimeType,
-        base64: att.base64,
-      }),
-      signal: AbortSignal.timeout(15000),
-    });
-    if (uploadRes.ok) {
-      const uploaded = (await uploadRes.json()) as any;
-      if (uploaded?.ok) {
-        storedAttachmentsMeta.push({
-          filename: uploaded.filename,
-          mimeType: att.mimeType,
-          size: uploaded.size,
-          storageKey: uploaded.storageKey,
-        });
-      }
+  if (params.attachments && params.attachments.length > 0) {
+    const uploadedResults = await Promise.all(
+      params.attachments.map(async (att) => {
+        try {
+          const uploadRes = await fetch(`${edgeUrl}/internal/upload-attachment`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "X-Mail-Worker-Secret": edgeSecret,
+            },
+            body: JSON.stringify({
+              filename: att.filename,
+              mimeType: att.mimeType,
+              base64: att.base64,
+            }),
+            signal: AbortSignal.timeout(15000),
+          });
+          if (!uploadRes.ok) return null;
+          const uploaded = (await uploadRes.json().catch(() => null)) as any;
+          if (uploaded?.ok) {
+            return {
+              filename: String(uploaded.filename || att.filename),
+              mimeType: att.mimeType,
+              size: Number(uploaded.size || 0),
+              storageKey: String(uploaded.storageKey),
+            };
+          }
+        } catch (err) {
+          console.warn("[mail-service] R2 attachment archive warning:", err);
+        }
+        return null;
+      })
+    );
+    for (const item of uploadedResults) {
+      if (item) storedAttachmentsMeta.push(item);
     }
   }
 
   // Dispatch via Cloudflare Email Service Edge Worker (`vnrscans-mail-edge`)
-  const relayRes = await fetch(`${edgeUrl}/internal/send`, {
+  let relayRes: Response;
+  try {
+    relayRes = await fetch(`${edgeUrl}/internal/send`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -452,7 +502,13 @@ export async function sendDomainEmail(params: SendDomainMailParams): Promise<{
         : {}),
     }),
     signal: AbortSignal.timeout(15000),
-  });
+    });
+  } catch (err: any) {
+    return {
+      ok: false,
+      error: `Mail relay connection error: ${err?.message || "Unable to reach smtp-edge.vnrscans.com"}`,
+    };
+  }
 
   const relayData = (await relayRes.json().catch(() => ({}))) as {
     ok?: boolean;
@@ -480,10 +536,11 @@ export async function sendDomainEmail(params: SendDomainMailParams): Promise<{
 
   // Persist thread & outbound message in canonical database
   let activeThreadId = params.threadId || null;
+  let persistedThread: any = null;
   if (activeThreadId) {
     const { data: currThread } = await (supabaseAdmin as any)
       .from("mail_threads")
-      .select("id, folder, message_count, has_attachments")
+      .select("*")
       .eq("id", activeThreadId)
       .maybeSingle();
 
@@ -496,7 +553,7 @@ export async function sendDomainEmail(params: SendDomainMailParams): Promise<{
         .eq("direction", "draft");
 
       const nextFolder = currThread.folder === "drafts" ? "sent" : currThread.folder;
-      await (supabaseAdmin as any)
+      const { data: updatedThread } = await (supabaseAdmin as any)
         .from("mail_threads")
         .update({
           folder: nextFolder,
@@ -510,7 +567,10 @@ export async function sendDomainEmail(params: SendDomainMailParams): Promise<{
           last_message_at: nowIso,
           updated_at: nowIso,
         })
-        .eq("id", activeThreadId);
+        .eq("id", activeThreadId)
+        .select("*")
+        .single();
+      persistedThread = updatedThread || currThread;
     } else {
       activeThreadId = null;
     }
@@ -536,9 +596,10 @@ export async function sendDomainEmail(params: SendDomainMailParams): Promise<{
         security_verdict: "verified",
         last_message_at: nowIso,
       })
-      .select("id")
+      .select("*")
       .single();
     activeThreadId = newThread?.id || null;
+    persistedThread = newThread || null;
   }
 
   const providerMsgId = relayData.messageId || null;
@@ -549,6 +610,7 @@ export async function sendDomainEmail(params: SendDomainMailParams): Promise<{
     : null;
 
   let savedMessageId: string | undefined;
+  let persistedMessage: any = null;
   if (activeThreadId) {
     const { data: savedMsg } = await (supabaseAdmin as any)
       .from("mail_messages")
@@ -577,9 +639,10 @@ export async function sendDomainEmail(params: SendDomainMailParams): Promise<{
         size_bytes: new TextEncoder().encode(finalHtml + finalText).byteLength,
         sent_by: params.sentByUserId || null,
       })
-      .select("id")
+      .select("*")
       .single();
     savedMessageId = savedMsg?.id;
+    persistedMessage = savedMsg || null;
   }
 
   return {
@@ -587,6 +650,8 @@ export async function sendDomainEmail(params: SendDomainMailParams): Promise<{
     threadId: activeThreadId || undefined,
     messageId: savedMessageId,
     providerMessageId: relayData.messageId || null,
+    thread: persistedThread,
+    message: persistedMessage,
   };
 }
 

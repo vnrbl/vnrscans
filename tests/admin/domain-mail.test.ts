@@ -160,3 +160,47 @@ test("Domain Mail UI: SandboxedEmailFrame strips active XSS, blocks remote track
   const darkPalette = getAvatarPalette("creator@vnrscans.com", true);
   assert.notEqual(lightPalette.backgroundColor, darkPalette.backgroundColor);
 });
+
+test("Domain Mail: BOM-safe getMailEdgeConfig, BIMI Tiny-PS SVG crest, SenderAvatar logos, and Gmail/Proton workflow", async () => {
+  const fs = await import("node:fs");
+  const path = await import("node:path");
+  const { getMailEdgeConfig, sanitizeEnvSecret } = await import(
+    "../../src/lib/mail-service"
+  );
+
+  // Regression guard for Windows PowerShell UTF-8 BOM (\uFEFF) in MAIL_EDGE_URL
+  assert.equal(
+    sanitizeEnvSecret("\uFEFFhttps://smtp-edge.vnrscans.com\r\n"),
+    "https://smtp-edge.vnrscans.com"
+  );
+  const prevUrl = process.env.MAIL_EDGE_URL;
+  process.env.MAIL_EDGE_URL = "\uFEFFhttps://smtp-edge.vnrscans.com/";
+  try {
+    const cfg = getMailEdgeConfig();
+    assert.equal(cfg.url, "https://smtp-edge.vnrscans.com");
+    assert.doesNotThrow(() => new URL(`${cfg.url}/internal/send`));
+  } finally {
+    if (prevUrl === undefined) delete process.env.MAIL_EDGE_URL;
+    else process.env.MAIL_EDGE_URL = prevUrl;
+  }
+
+  // Verify BIMI SVG Tiny-PS 1.2 logo invariants
+  const bimiSvg = fs.readFileSync(
+    path.join(process.cwd(), "public/brand/bimi-logo.svg"),
+    "utf8"
+  );
+  assert.match(bimiSvg, /baseProfile="tiny-ps"/);
+  assert.match(bimiSvg, /<title>MommyScans<\/title>/);
+  assert.doesNotMatch(bimiSvg, /<script/i);
+
+  // Verify Mail workspace mounts MailBrandMark, SenderAvatar, Undo Send, Move-to-Folder & Labels
+  const mailPageSrc = fs.readFileSync(
+    path.join(process.cwd(), "src/app/(authenticated)/mail/page.tsx"),
+    "utf8"
+  );
+  assert.ok(mailPageSrc.includes("<MailBrandMark"));
+  assert.ok(mailPageSrc.includes("<SenderAvatar"));
+  assert.ok(mailPageSrc.includes("UNDO_SEND_DELAY_MS"));
+  assert.ok(mailPageSrc.includes("handleToggleLabelOnThreads"));
+  assert.ok(mailPageSrc.includes("prefetchThreadDetail"));
+});

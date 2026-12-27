@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { adminJson, requireAdminApiAuth } from "@/lib/admin/server-service";
+import { getMailEdgeConfig } from "@/lib/mail-service";
 import { NO_STORE_HEADERS } from "@/lib/security";
 
 export const dynamic = "force-dynamic";
@@ -14,22 +15,27 @@ export async function GET(req: Request) {
     return adminJson({ error: "Invalid attachment storage key" }, 400);
   }
 
-  const edgeUrl = (process.env.MAIL_EDGE_URL || "https://smtp-edge.vnrscans.com").replace(
-    /\/+$/,
-    ""
-  );
-  const secret = (process.env.MAIL_WORKER_SECRET || "").trim();
+  const { url: edgeUrl, secret } = getMailEdgeConfig();
   if (!secret) {
     return adminJson({ error: "Mail attachment storage secret unavailable" }, 503);
   }
 
-  const upstream = await fetch(
-    `${edgeUrl}/internal/attachment?key=${encodeURIComponent(key)}`,
-    {
-      headers: { "X-Mail-Worker-Secret": secret },
-      cache: "no-store",
-    }
-  );
+  let upstream: Response;
+  try {
+    upstream = await fetch(
+      `${edgeUrl}/internal/attachment?key=${encodeURIComponent(key)}`,
+      {
+        headers: { "X-Mail-Worker-Secret": secret },
+        cache: "no-store",
+        signal: AbortSignal.timeout(15000),
+      }
+    );
+  } catch (err: any) {
+    return adminJson(
+      { error: err?.message || "Attachment storage relay unreachable" },
+      502
+    );
+  }
 
   if (!upstream.ok) {
     return adminJson({ error: "Attachment not found" }, upstream.status);

@@ -6,6 +6,7 @@ import {
   ArrowLeft,
   AtSign,
   Ban,
+  Check,
   CheckSquare,
   ChevronDown,
   ChevronLeft,
@@ -16,6 +17,7 @@ import {
   Download,
   ExternalLink,
   FileText,
+  FolderInput,
   Forward,
   Inbox,
   Keyboard,
@@ -52,13 +54,14 @@ import {
   Square,
   Star,
   Sun,
+  Tag,
   Trash2,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { adminApiFetch, getAdminAuthHeaders } from "@/lib/admin/api-client";
-import { BrandLogo } from "@/components/BrandLogo";
+import { MailBrandMark, SenderAvatar } from "@/components/mail/SenderAvatar";
 import { useAdminTheme } from "@/components/admin/enterprise/AdminThemeContext";
 import { formatUserDateTime } from "@/lib/date";
 import { ADMIN_PRODUCTION_HOST, publicReaderHref } from "@/lib/admin-routing";
@@ -96,6 +99,46 @@ const STORAGE_DENSITY_KEY = "vnr_mail_density_mode_v1";
 const STORAGE_RAIL_KEY = "vnr_mail_rail_collapsed_v1";
 const STORAGE_SPLIT_WIDTH_KEY = "vnr_mail_split_width_v1";
 const STORAGE_READER_WIDE_KEY = "vnr_mail_reader_wide_v1";
+const STORAGE_BOOT_CACHE_KEY = "vnr_mail_boot_cache_v2";
+const UNDO_SEND_DELAY_MS = 3200;
+
+const PRESET_MAIL_LABELS = [
+  "Urgent",
+  "Support",
+  "Creator",
+  "DMCA",
+  "VIP",
+  "Billing",
+  "Follow-up",
+  "Resolved",
+] as const;
+
+function getLabelToneStyle(label: string, isDark: boolean): React.CSSProperties {
+  const lower = label.toLowerCase();
+  if (lower.includes("urgent") || lower.includes("dmca")) {
+    return isDark
+      ? { backgroundColor: "rgba(239, 68, 68, 0.18)", color: "#fca5a5", borderColor: "rgba(239, 68, 68, 0.35)" }
+      : { backgroundColor: "#fee2e2", color: "#b91c1c", borderColor: "#fca5a5" };
+  }
+  if (lower.includes("resolved") || lower.includes("verified")) {
+    return isDark
+      ? { backgroundColor: "rgba(16, 185, 129, 0.18)", color: "#6ee7b7", borderColor: "rgba(16, 185, 129, 0.35)" }
+      : { backgroundColor: "#d1fae5", color: "#047857", borderColor: "#6ee7b7" };
+  }
+  if (lower.includes("vip") || lower.includes("creator")) {
+    return isDark
+      ? { backgroundColor: "rgba(168, 85, 247, 0.18)", color: "#d8b4fe", borderColor: "rgba(168, 85, 247, 0.35)" }
+      : { backgroundColor: "#f3e8ff", color: "#7e22ce", borderColor: "#d8b4fe" };
+  }
+  if (lower.includes("follow") || lower.includes("billing")) {
+    return isDark
+      ? { backgroundColor: "rgba(245, 158, 11, 0.18)", color: "#fcd34d", borderColor: "rgba(245, 158, 11, 0.35)" }
+      : { backgroundColor: "#fef3c7", color: "#b45309", borderColor: "#fcd34d" };
+  }
+  return isDark
+    ? { backgroundColor: "rgba(59, 130, 246, 0.16)", color: "#93c5fd", borderColor: "rgba(59, 130, 246, 0.32)" }
+    : { backgroundColor: "#dbeafe", color: "#1d4ed8", borderColor: "#93c5fd" };
+}
 
 export default function DomainMailWorkspacePage() {
   const { preference, resolvedTheme, setPreference } = useAdminTheme();
@@ -115,6 +158,7 @@ export default function DomainMailWorkspacePage() {
 
   const [activeFolder, setActiveFolder] = useState<MailFolder>("inbox");
   const [activeMailbox, setActiveMailbox] = useState<string>("all");
+  const [activeLabel, setActiveLabel] = useState<string>("");
   const [searchInput, setSearchInput] = useState("");
   const [appliedSearch, setAppliedSearch] = useState("");
   const [unreadFilter, setUnreadFilter] = useState(false);
@@ -122,6 +166,7 @@ export default function DomainMailWorkspacePage() {
 
   const [threads, setThreads] = useState<MailThread[]>([]);
   const [threadsLoading, setThreadsLoading] = useState(true);
+  const [threadsSyncing, setThreadsSyncing] = useState(false);
   const [selectedThreadIds, setSelectedThreadIds] = useState<Set<string>>(
     () => new Set()
   );
@@ -131,6 +176,21 @@ export default function DomainMailWorkspacePage() {
     messages: MailMessage[];
   } | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
+
+  // Instant SWR in-memory caches for 0ms folder switches & 0ms thread opens
+  const threadsCacheRef = useRef<Map<string, MailThread[]>>(new Map());
+  const detailCacheRef = useRef<
+    Map<string, { thread: MailThread; messages: MailMessage[] }>
+  >(new Map());
+  const prefetchingIdsRef = useRef<Set<string>>(new Set());
+  const initialBootDoneRef = useRef(false);
+  const pendingSendTimersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
+
+  // Popover Menus for Gmail/Proton Move-to-Folder & Labels Management
+  const [moveMenuOpenFor, setMoveMenuOpenFor] = useState<"bulk" | "reader" | null>(null);
+  const [labelMenuOpenFor, setLabelMenuOpenFor] = useState<"bulk" | "reader" | null>(null);
+  const [customLabelInput, setCustomLabelInput] = useState("");
+  const [draftStatusText, setDraftStatusText] = useState<string | null>(null);
 
   // Drawers & Modals
   const [mobileRailOpen, setMobileRailOpen] = useState(false);
@@ -282,17 +342,141 @@ export default function DomainMailWorkspacePage() {
     window.addEventListener("mouseup", onUp);
   };
 
+  const buildThreadsQueryKey = useCallback(
+    (opts?: {
+      folder?: MailFolder;
+      mailbox?: string;
+      label?: string;
+      q?: string;
+      unread?: boolean;
+      att?: boolean;
+    }) => {
+      const f = opts?.folder ?? activeFolder;
+      const mb = opts?.mailbox ?? activeMailbox;
+      const lbl = opts?.label ?? activeLabel;
+      const sq = opts?.q ?? appliedSearch;
+      const ur = opts?.unread ?? unreadFilter;
+      const at = opts?.att ?? attachmentFilter;
+      return `${f}|${mb}|${lbl}|${sq}|${ur ? 1 : 0}|${at ? 1 : 0}`;
+    },
+    [
+      activeFolder,
+      activeLabel,
+      activeMailbox,
+      appliedSearch,
+      attachmentFilter,
+      unreadFilter,
+    ]
+  );
+
+  const persistBootCache = useCallback(
+    (nextOverview: MailOverviewResponse | null, inboxThreads?: MailThread[]) => {
+      if (typeof window === "undefined" || !nextOverview) return;
+      try {
+        const currentRaw = sessionStorage.getItem(STORAGE_BOOT_CACHE_KEY);
+        const prev = currentRaw ? JSON.parse(currentRaw) : {};
+        sessionStorage.setItem(
+          STORAGE_BOOT_CACHE_KEY,
+          JSON.stringify({
+            overview: nextOverview,
+            inboxThreads: inboxThreads ?? prev.inboxThreads ?? [],
+            ts: Date.now(),
+          })
+        );
+      } catch {}
+    },
+    []
+  );
+
+  // Instant 0ms hydration from sessionStorage + dedicated Mail favicon
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem(STORAGE_BOOT_CACHE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as {
+          overview?: MailOverviewResponse;
+          inboxThreads?: MailThread[];
+          ts?: number;
+        };
+        if (parsed?.overview) {
+          setOverview(parsed.overview);
+          setOverviewLoading(false);
+        }
+        if (Array.isArray(parsed?.inboxThreads) && parsed.inboxThreads.length > 0) {
+          threadsCacheRef.current.set("inbox|all|||0|0", parsed.inboxThreads);
+          setThreads(parsed.inboxThreads);
+          setThreadsLoading(false);
+        }
+      }
+    } catch {}
+
+    // Set dedicated MommyScans Mail vector crest favicon on mail.vnrscans.com
+    try {
+      let iconEl = document.querySelector<HTMLLinkElement>('link[data-mail-favicon="true"]');
+      if (!iconEl) {
+        iconEl = document.createElement("link");
+        iconEl.rel = "icon";
+        iconEl.type = "image/svg+xml";
+        iconEl.setAttribute("data-mail-favicon", "true");
+        document.head.appendChild(iconEl);
+      }
+      iconEl.href = "/brand/bimi-logo.svg";
+    } catch {}
+
+    return () => {
+      pendingSendTimersRef.current.forEach((t) => clearTimeout(t));
+      pendingSendTimersRef.current.clear();
+    };
+  }, []);
+
+  // Live unread count in browser tab title (Gmail / Proton Mail tab indicator)
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const unread = overview?.folderCounts?.inboxUnread || 0;
+    const folderTitle = activeFolder.charAt(0).toUpperCase() + activeFolder.slice(1);
+    document.title =
+      unread > 0
+        ? `(${unread}) ${folderTitle} · MommyScans Mail`
+        : `${folderTitle} · MommyScans Mail`;
+  }, [activeFolder, overview?.folderCounts?.inboxUnread]);
+
   const loadOverview = useCallback(
-    async (opts?: { skipHealth?: boolean; forceHealth?: boolean }) => {
+    async (opts?: {
+      skipHealth?: boolean;
+      forceHealth?: boolean;
+      includeBootThreads?: boolean;
+    }) => {
       try {
         const qs = new URLSearchParams();
         if (opts?.skipHealth) qs.set("skipHealth", "1");
         if (opts?.forceHealth) qs.set("forceHealth", "1");
+        if (opts?.includeBootThreads) {
+          qs.set("includeThreads", "1");
+          qs.set("folder", "inbox");
+          qs.set("mailbox", "all");
+        }
         const suffix = qs.toString() ? `?${qs.toString()}` : "";
         const data = await adminApiFetch<MailOverviewResponse>(
           `/api/mail/overview${suffix}`
         );
         setOverview(data);
+        if (Array.isArray(data.initialThreads)) {
+          threadsCacheRef.current.set("inbox|all|||0|0", data.initialThreads);
+          setThreads((prev) =>
+            activeFolder === "inbox" &&
+            activeMailbox === "all" &&
+            !activeLabel &&
+            !appliedSearch &&
+            !unreadFilter &&
+            !attachmentFilter
+              ? data.initialThreads!
+              : prev
+          );
+          setThreadsLoading(false);
+          persistBootCache(data, data.initialThreads);
+        } else {
+          persistBootCache(data);
+        }
         if (data.mailboxes.length > 0) {
           setCompFrom((prev) =>
             data.mailboxes.some((m) => m.address === prev && m.is_active)
@@ -307,16 +491,34 @@ export default function DomainMailWorkspacePage() {
         setOverviewLoading(false);
       }
     },
-    []
+    [
+      activeFolder,
+      activeLabel,
+      activeMailbox,
+      appliedSearch,
+      attachmentFilter,
+      persistBootCache,
+      unreadFilter,
+    ]
   );
 
   const loadThreads = useCallback(async () => {
-    setThreadsLoading(true);
+    const queryKey = buildThreadsQueryKey();
+    const cachedList = threadsCacheRef.current.get(queryKey);
+    if (cachedList) {
+      setThreads(cachedList);
+      setThreadsLoading(false);
+      setThreadsSyncing(true);
+    } else {
+      setThreadsLoading(true);
+    }
+
     try {
       const qs = new URLSearchParams({
         folder: activeFolder,
         mailbox: activeMailbox,
       });
+      if (activeLabel) qs.set("label", activeLabel);
       if (appliedSearch) qs.set("q", appliedSearch);
       if (unreadFilter) qs.set("unread", "1");
       if (attachmentFilter) qs.set("attachments", "1");
@@ -324,10 +526,15 @@ export default function DomainMailWorkspacePage() {
       const data = await adminApiFetch<{ threads: MailThread[] }>(
         `/api/mail/threads?${qs.toString()}`
       );
-      setThreads(data.threads || []);
+      const list = data.threads || [];
+      threadsCacheRef.current.set(queryKey, list);
+      if (queryKey === "inbox|all|||0|0" && overview) {
+        persistBootCache(overview, list);
+      }
+      setThreads(list);
       setSelectedThreadIds((prev) => {
         if (prev.size === 0) return prev;
-        const valid = new Set((data.threads || []).map((t) => t.id));
+        const valid = new Set(list.map((t) => t.id));
         const next = new Set<string>();
         prev.forEach((id) => {
           if (valid.has(id)) next.add(id);
@@ -338,13 +545,18 @@ export default function DomainMailWorkspacePage() {
       toast.error(err?.message || "Could not load mail threads");
     } finally {
       setThreadsLoading(false);
+      setThreadsSyncing(false);
     }
   }, [
     activeFolder,
+    activeLabel,
     activeMailbox,
     appliedSearch,
-    unreadFilter,
     attachmentFilter,
+    buildThreadsQueryKey,
+    overview,
+    persistBootCache,
+    unreadFilter,
   ]);
 
   const applyDefaultMessageCollapsing = (messages: MailMessage[]) => {
@@ -359,22 +571,74 @@ export default function DomainMailWorkspacePage() {
     setDetailsOpenByMsg({});
   };
 
+  const prefetchThreadDetail = useCallback((id: string) => {
+    if (
+      !id ||
+      detailCacheRef.current.has(id) ||
+      prefetchingIdsRef.current.has(id)
+    ) {
+      return;
+    }
+    prefetchingIdsRef.current.add(id);
+    void adminApiFetch<{ thread: MailThread; messages: MailMessage[] }>(
+      `/api/mail/threads/${id}?markRead=0`
+    )
+      .then((data) => {
+        if (data?.thread) {
+          detailCacheRef.current.set(id, data);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        prefetchingIdsRef.current.delete(id);
+      });
+  }, []);
+
+  // Preload top 4 visible threads during browser idle time for 0ms instant open
+  useEffect(() => {
+    if (threads.length === 0) return;
+    const topIds = threads
+      .filter((t) => t.folder !== "drafts")
+      .slice(0, 4)
+      .map((t) => t.id);
+    const timer = setTimeout(() => {
+      topIds.forEach((id) => prefetchThreadDetail(id));
+    }, 120);
+    return () => clearTimeout(timer);
+  }, [threads, prefetchThreadDetail]);
+
   const loadThreadDetail = useCallback(
     async (id: string) => {
-      setDetailLoading(true);
+      const cached = detailCacheRef.current.get(id);
+      if (cached) {
+        const readThread = { ...cached.thread, is_unread: false };
+        setThreadDetail({ thread: readThread, messages: cached.messages });
+        applyDefaultMessageCollapsing(cached.messages || []);
+        setDetailLoading(false);
+      } else {
+        setDetailLoading(true);
+      }
+
       try {
         const data = await adminApiFetch<{
           thread: MailThread;
           messages: MailMessage[];
         }>(`/api/mail/threads/${id}`);
+        detailCacheRef.current.set(id, data);
         setThreadDetail(data);
-        applyDefaultMessageCollapsing(data.messages || []);
+        if (!cached) {
+          applyDefaultMessageCollapsing(data.messages || []);
+        }
         setThreads((prev) =>
           prev.map((t) => (t.id === id ? { ...t, is_unread: false } : t))
         );
-        void loadOverview({ skipHealth: true });
+        if (cached?.thread.is_unread || !cached) {
+          void loadOverview({ skipHealth: true });
+        }
       } catch (err: any) {
-        toast.error(err?.message || "Could not open conversation");
+        if (!cached) {
+          toast.error(err?.message || "Could not open conversation");
+        }
       } finally {
         setDetailLoading(false);
       }
@@ -382,16 +646,32 @@ export default function DomainMailWorkspacePage() {
     [loadOverview]
   );
 
+  // Single-Request Combined Cold Bootstrap (eliminates double initial API waterfall)
   useEffect(() => {
-    void loadOverview();
+    if (initialBootDoneRef.current) return;
+    initialBootDoneRef.current = true;
+    void loadOverview({ skipHealth: true, includeBootThreads: true });
   }, [loadOverview]);
 
+  const isDefaultInboxView =
+    activeFolder === "inbox" &&
+    activeMailbox === "all" &&
+    !activeLabel &&
+    !appliedSearch &&
+    !unreadFilter &&
+    !attachmentFilter;
+
+  const skippedInitialThreadsFetchRef = useRef(false);
   useEffect(() => {
+    if (!skippedInitialThreadsFetchRef.current && isDefaultInboxView) {
+      skippedInitialThreadsFetchRef.current = true;
+      return;
+    }
     void loadThreads();
-  }, [loadThreads]);
+  }, [isDefaultInboxView, loadThreads]);
 
   useEffect(() => {
-    const t = setTimeout(() => setAppliedSearch(searchInput.trim()), 200);
+    const t = setTimeout(() => setAppliedSearch(searchInput.trim()), 160);
     return () => clearTimeout(t);
   }, [searchInput]);
 
@@ -587,32 +867,78 @@ export default function DomainMailWorkspacePage() {
         isUnread?: boolean;
         isStarred?: boolean;
         folder?: MailThread["folder"];
+        labels?: string[];
       },
-      toastMsg?: string
+      toastMsg?: string,
+      opts?: { skipUndo?: boolean }
     ) => {
       if (ids.length === 0) return;
       const idSet = new Set(ids);
 
+      // Snapshot previous folders so Gmail/Proton 1-click Undo restores immediately
+      const prevFolderById = new Map<string, MailThread["folder"]>();
+      for (const t of threads) {
+        if (idSet.has(t.id)) prevFolderById.set(t.id, t.folder);
+      }
+      if (threadDetail && idSet.has(threadDetail.thread.id)) {
+        prevFolderById.set(threadDetail.thread.id, threadDetail.thread.folder);
+      }
+
       // Optimistic state update for Superhuman-grade zero-latency feel
       setThreads((prev) => {
-        if (
-          patch.folder &&
-          patch.folder !== activeFolder &&
-          activeFolder !== "starred"
-        ) {
-          return prev.filter((t) => !idSet.has(t.id));
+        const updated = prev
+          .map((t) => {
+            if (!idSet.has(t.id)) return t;
+            return {
+              ...t,
+              ...(patch.isUnread !== undefined ? { is_unread: patch.isUnread } : {}),
+              ...(patch.isStarred !== undefined
+                ? { is_starred: patch.isStarred }
+                : {}),
+              ...(patch.folder !== undefined ? { folder: patch.folder } : {}),
+              ...(patch.labels !== undefined ? { labels: patch.labels } : {}),
+            };
+          })
+          .filter((t) => {
+            if (
+              patch.folder &&
+              patch.folder !== activeFolder &&
+              activeFolder !== "starred" &&
+              idSet.has(t.id)
+            ) {
+              return false;
+            }
+            if (
+              activeLabel &&
+              patch.labels &&
+              !patch.labels.includes(activeLabel) &&
+              idSet.has(t.id)
+            ) {
+              return false;
+            }
+            return true;
+          });
+        threadsCacheRef.current.set(buildThreadsQueryKey(), updated);
+        return updated;
+      });
+
+      // Keep detail cache synchronized optimistically
+      ids.forEach((id) => {
+        const cached = detailCacheRef.current.get(id);
+        if (cached) {
+          detailCacheRef.current.set(id, {
+            ...cached,
+            thread: {
+              ...cached.thread,
+              ...(patch.isUnread !== undefined ? { is_unread: patch.isUnread } : {}),
+              ...(patch.isStarred !== undefined
+                ? { is_starred: patch.isStarred }
+                : {}),
+              ...(patch.folder !== undefined ? { folder: patch.folder } : {}),
+              ...(patch.labels !== undefined ? { labels: patch.labels } : {}),
+            },
+          });
         }
-        return prev.map((t) => {
-          if (!idSet.has(t.id)) return t;
-          return {
-            ...t,
-            ...(patch.isUnread !== undefined ? { is_unread: patch.isUnread } : {}),
-            ...(patch.isStarred !== undefined
-              ? { is_starred: patch.isStarred }
-              : {}),
-            ...(patch.folder !== undefined ? { folder: patch.folder } : {}),
-          };
-        });
       });
 
       setSelectedThreadIds((prev) => {
@@ -622,42 +948,123 @@ export default function DomainMailWorkspacePage() {
         return next;
       });
 
+      if (selectedThreadId && idSet.has(selectedThreadId)) {
+        if (
+          patch.folder &&
+          patch.folder !== activeFolder &&
+          activeFolder !== "starred"
+        ) {
+          setSelectedThreadId(null);
+          setThreadDetail(null);
+        } else if (threadDetail) {
+          setThreadDetail({
+            ...threadDetail,
+            thread: {
+              ...threadDetail.thread,
+              ...(patch.isUnread !== undefined
+                ? { is_unread: patch.isUnread }
+                : {}),
+              ...(patch.isStarred !== undefined
+                ? { is_starred: patch.isStarred }
+                : {}),
+              ...(patch.folder !== undefined ? { folder: patch.folder } : {}),
+              ...(patch.labels !== undefined ? { labels: patch.labels } : {}),
+            },
+          });
+        }
+      }
+
       try {
         await adminApiFetch("/api/mail/threads", {
           method: "PATCH",
           body: JSON.stringify({ threadIds: ids, ...patch }),
         });
-        if (toastMsg) toast.success(toastMsg);
-        if (selectedThreadId && idSet.has(selectedThreadId)) {
-          if (
-            patch.folder &&
-            patch.folder !== activeFolder &&
-            activeFolder !== "starred"
-          ) {
-            setSelectedThreadId(null);
-            setThreadDetail(null);
-          } else if (threadDetail) {
-            setThreadDetail({
-              ...threadDetail,
-              thread: {
-                ...threadDetail.thread,
-                ...(patch.isUnread !== undefined
-                  ? { is_unread: patch.isUnread }
-                  : {}),
-                ...(patch.isStarred !== undefined
-                  ? { is_starred: patch.isStarred }
-                  : {}),
+
+        // Clear stale folder caches when moving folders
+        if (patch.folder) {
+          threadsCacheRef.current.clear();
+        }
+
+        if (toastMsg) {
+          const singlePrevFolder =
+            patch.folder && !opts?.skipUndo && prevFolderById.size > 0
+              ? Array.from(new Set(prevFolderById.values()))
+              : [];
+          if (singlePrevFolder.length === 1 && singlePrevFolder[0] !== patch.folder) {
+            const restoreFolder = singlePrevFolder[0];
+            toast.success(toastMsg, {
+              action: {
+                label: "Undo",
+                onClick: () => {
+                  void handleThreadPatch(
+                    ids,
+                    { folder: restoreFolder },
+                    `Restored to ${restoreFolder}`,
+                    { skipUndo: true }
+                  );
+                },
               },
             });
+          } else {
+            toast.success(toastMsg);
           }
         }
         void loadOverview({ skipHealth: true });
       } catch (err: any) {
         toast.error(err?.message || "Action failed");
+        threadsCacheRef.current.clear();
         void loadThreads();
       }
     },
-    [activeFolder, loadOverview, loadThreads, selectedThreadId, threadDetail]
+    [
+      activeFolder,
+      activeLabel,
+      buildThreadsQueryKey,
+      loadOverview,
+      loadThreads,
+      selectedThreadId,
+      threadDetail,
+      threads,
+    ]
+  );
+
+  const handleToggleLabelOnThreads = useCallback(
+    (targetThreads: MailThread[], label: string) => {
+      const clean = label.trim().slice(0, 32);
+      if (!clean || targetThreads.length === 0) return;
+      const allHaveLabel = targetThreads.every((t) =>
+        (t.labels || []).includes(clean)
+      );
+      if (targetThreads.length === 1) {
+        const curr = targetThreads[0].labels || [];
+        const nextLabels = allHaveLabel
+          ? curr.filter((l) => l !== clean)
+          : Array.from(new Set([...curr, clean])).slice(0, 12);
+        void handleThreadPatch(
+          [targetThreads[0].id],
+          { labels: nextLabels },
+          allHaveLabel ? `Removed label "${clean}"` : `Added label "${clean}"`,
+          { skipUndo: true }
+        );
+      } else {
+        // Batch apply/remove per thread
+        for (const t of targetThreads) {
+          const curr = t.labels || [];
+          const nextLabels = allHaveLabel
+            ? curr.filter((l) => l !== clean)
+            : Array.from(new Set([...curr, clean])).slice(0, 12);
+          void handleThreadPatch([t.id], { labels: nextLabels }, undefined, {
+            skipUndo: true,
+          });
+        }
+        toast.success(
+          allHaveLabel
+            ? `Removed "${clean}" from ${targetThreads.length} conversations`
+            : `Labeled ${targetThreads.length} conversations "${clean}"`
+        );
+      }
+    },
+    [handleThreadPatch]
   );
 
   // Full Gmail / Superhuman Keyboard Shortcuts
@@ -780,6 +1187,93 @@ export default function DomainMailWorkspacePage() {
       .map((s) => s.trim())
       .filter(Boolean);
 
+  // Background Auto-Save Drafts (Gmail / Proton Mail automatic draft persistence)
+  useEffect(() => {
+    if (!composerOpen || compSending) return;
+    const hasContent =
+      compSubject.trim().length > 0 ||
+      compBody.trim().length > 0 ||
+      compTo.trim().length > 0;
+    if (!hasContent) {
+      setDraftStatusText(null);
+      return;
+    }
+
+    setDraftStatusText("Saving…");
+    const timer = setTimeout(() => {
+      void adminApiFetch<{
+        ok: boolean;
+        threadId?: string;
+      }>("/api/mail/send", {
+        method: "POST",
+        body: JSON.stringify({
+          fromAddress: compFrom,
+          to: parseCommaEmails(compTo),
+          cc: parseCommaEmails(compCc),
+          bcc: parseCommaEmails(compBcc),
+          replyTo: compReplyTo.trim() || null,
+          subject: compSubject.trim() || "(no subject)",
+          textBody: compBody,
+          appendSignature: compAppendSig,
+          threadId: compThreadId,
+          draftThreadId: compDraftThreadId,
+          inReplyToMessageId: compInReplyToId,
+          saveAsDraft: true,
+        }),
+      })
+        .then((res) => {
+          if (res?.threadId && !compDraftThreadId && !compThreadId) {
+            setCompDraftThreadId(res.threadId);
+          }
+          setDraftStatusText("Draft saved");
+        })
+        .catch(() => {
+          setDraftStatusText(null);
+        });
+    }, 2400);
+
+    return () => clearTimeout(timer);
+  }, [
+    compAppendSig,
+    compBcc,
+    compBody,
+    compCc,
+    compDraftThreadId,
+    compFrom,
+    compInReplyToId,
+    compReplyTo,
+    compSending,
+    compSubject,
+    compThreadId,
+    compTo,
+    composerOpen,
+  ]);
+
+  const handleDiscardDraft = async () => {
+    const targetDraftId = compDraftThreadId;
+    setComposerOpen(false);
+    setCompDraftThreadId(null);
+    setCompSubject("");
+    setCompBody("");
+    setCompTo("");
+    setCompCc("");
+    setCompBcc("");
+    setCompAttachments([]);
+    setDraftStatusText(null);
+    if (targetDraftId) {
+      try {
+        await adminApiFetch(
+          `/api/mail/threads?id=${encodeURIComponent(targetDraftId)}`,
+          { method: "DELETE" }
+        );
+        threadsCacheRef.current.clear();
+        void loadOverview({ skipHealth: true });
+        if (activeFolder === "drafts") void loadThreads();
+        toast.info("Draft discarded");
+      } catch {}
+    }
+  };
+
   const handleSendOrDraft = async (saveAsDraft: boolean) => {
     const toArr = parseCommaEmails(compTo);
     const ccArr = parseCommaEmails(compCc);
@@ -799,57 +1293,147 @@ export default function DomainMailWorkspacePage() {
       return;
     }
 
-    setCompSending(true);
-    try {
-      const res = await adminApiFetch<{
-        ok: boolean;
-        threadId?: string;
-        providerMessageId?: string | null;
-      }>("/api/mail/send", {
-        method: "POST",
-        body: JSON.stringify({
-          fromAddress: compFrom,
-          to: toArr,
-          cc: ccArr,
-          bcc: bccArr,
-          replyTo: compReplyTo.trim() || null,
-          subject: compSubject.trim() || "(no subject)",
-          textBody: compBody,
-          appendSignature: compAppendSig,
-          threadId: compThreadId,
-          draftThreadId: compDraftThreadId,
-          inReplyToMessageId: compInReplyToId,
-          saveAsDraft,
-          attachments: compAttachments.map((a) => ({
-            filename: a.filename,
-            mimeType: a.mimeType,
-            base64: a.base64,
-          })),
-        }),
-      });
+    const payloadSnapshot = {
+      fromAddress: compFrom,
+      to: toArr,
+      cc: ccArr,
+      bcc: bccArr,
+      replyTo: compReplyTo.trim() || null,
+      subject: compSubject.trim() || "(no subject)",
+      textBody: compBody,
+      appendSignature: compAppendSig,
+      threadId: compThreadId || compDraftThreadId,
+      draftThreadId: compDraftThreadId,
+      inReplyToMessageId: compInReplyToId,
+      saveAsDraft,
+      attachments: compAttachments.map((a) => ({
+        filename: a.filename,
+        mimeType: a.mimeType,
+        base64: a.base64,
+      })),
+    };
 
-      if (saveAsDraft) {
+    if (saveAsDraft) {
+      setCompSending(true);
+      try {
+        const res = await adminApiFetch<{
+          ok: boolean;
+          threadId?: string;
+        }>("/api/mail/send", {
+          method: "POST",
+          body: JSON.stringify(payloadSnapshot),
+        });
+        if (res.threadId) setCompDraftThreadId(res.threadId);
         toast.success("Draft saved");
-      } else {
-        toast.success(
-          `Sent from ${compFrom}${
-            res.providerMessageId
-              ? ` (${res.providerMessageId.slice(0, 12)}…)`
-              : ""
-          }`
-        );
+        setComposerOpen(false);
+        threadsCacheRef.current.clear();
+        void loadOverview({ skipHealth: true });
+        if (activeFolder === "drafts") void loadThreads();
+      } catch (err: any) {
+        toast.error(err?.message || "Failed to save draft");
+      } finally {
+        setCompSending(false);
       }
-      setComposerOpen(false);
-      await Promise.all([loadOverview({ skipHealth: true }), loadThreads()]);
-      if (res.threadId && !saveAsDraft) {
-        setSelectedThreadId(res.threadId);
-        void loadThreadDetail(res.threadId);
-      }
-    } catch (err: any) {
-      toast.error(err?.message || "Failed to send email");
-    } finally {
-      setCompSending(false);
+      return;
     }
+
+    // Gmail / Proton Instant Close + 3.2s "Undo Send" Window!
+    const restoreSnapshot = {
+      from: compFrom,
+      to: compTo,
+      cc: compCc,
+      bcc: compBcc,
+      replyTo: compReplyTo,
+      showCcBcc,
+      subject: compSubject,
+      body: compBody,
+      appendSig: compAppendSig,
+      threadId: compThreadId,
+      draftThreadId: compDraftThreadId,
+      inReplyToId: compInReplyToId,
+      attachments: [...compAttachments],
+    };
+
+    setComposerOpen(false);
+    setDraftStatusText(null);
+
+    let cancelled = false;
+    const sendTimer = setTimeout(() => {
+      pendingSendTimersRef.current.delete(sendTimer);
+      if (cancelled) return;
+      void (async () => {
+        try {
+          const res = await adminApiFetch<{
+            ok: boolean;
+            threadId?: string;
+            providerMessageId?: string | null;
+            thread?: MailThread | null;
+            message?: MailMessage | null;
+          }>("/api/mail/send", {
+            method: "POST",
+            body: JSON.stringify(payloadSnapshot),
+          });
+          toast.success(`Sent from ${payloadSnapshot.fromAddress}`);
+          threadsCacheRef.current.clear();
+          if (res.thread && res.message) {
+            const existingCached = detailCacheRef.current.get(res.thread.id);
+            detailCacheRef.current.set(res.thread.id, {
+              thread: res.thread,
+              messages: existingCached
+                ? [...existingCached.messages, res.message]
+                : [res.message],
+            });
+          }
+          void loadOverview({ skipHealth: true });
+          void loadThreads();
+        } catch (err: any) {
+          toast.error(err?.message || "Failed to send email — draft restored");
+          setCompFrom(restoreSnapshot.from);
+          setCompTo(restoreSnapshot.to);
+          setCompCc(restoreSnapshot.cc);
+          setCompBcc(restoreSnapshot.bcc);
+          setCompReplyTo(restoreSnapshot.replyTo);
+          setShowCcBcc(restoreSnapshot.showCcBcc);
+          setCompSubject(restoreSnapshot.subject);
+          setCompBody(restoreSnapshot.body);
+          setCompAppendSig(restoreSnapshot.appendSig);
+          setCompThreadId(restoreSnapshot.threadId);
+          setCompDraftThreadId(restoreSnapshot.draftThreadId);
+          setCompInReplyToId(restoreSnapshot.inReplyToId);
+          setCompAttachments(restoreSnapshot.attachments);
+          setComposerOpen(true);
+        }
+      })();
+    }, UNDO_SEND_DELAY_MS);
+
+    pendingSendTimersRef.current.add(sendTimer);
+
+    toast(`Sending from ${compFrom}…`, {
+      duration: UNDO_SEND_DELAY_MS,
+      action: {
+        label: "Undo",
+        onClick: () => {
+          cancelled = true;
+          clearTimeout(sendTimer);
+          pendingSendTimersRef.current.delete(sendTimer);
+          setCompFrom(restoreSnapshot.from);
+          setCompTo(restoreSnapshot.to);
+          setCompCc(restoreSnapshot.cc);
+          setCompBcc(restoreSnapshot.bcc);
+          setCompReplyTo(restoreSnapshot.replyTo);
+          setShowCcBcc(restoreSnapshot.showCcBcc);
+          setCompSubject(restoreSnapshot.subject);
+          setCompBody(restoreSnapshot.body);
+          setCompAppendSig(restoreSnapshot.appendSig);
+          setCompThreadId(restoreSnapshot.threadId);
+          setCompDraftThreadId(restoreSnapshot.draftThreadId);
+          setCompInReplyToId(restoreSnapshot.inReplyToId);
+          setCompAttachments(restoreSnapshot.attachments);
+          setComposerOpen(true);
+          toast.info("Send cancelled — message reopened");
+        },
+      },
+    });
   };
 
   const handleQuickReply = async () => {
@@ -865,40 +1449,145 @@ export default function DomainMailWorkspacePage() {
       ? thread.subject
       : `Re: ${thread.subject}`;
 
-    setQuickReplySending(true);
-    try {
-      await adminApiFetch("/api/mail/send", {
-        method: "POST",
-        body: JSON.stringify({
-          fromAddress: thread.mailbox_address,
-          to: parseCommaEmails(replyTarget),
-          cc: parseCommaEmails(inlineReplyCc),
-          subject: replySubj,
-          textBody: quickReplyBody,
-          appendSignature: true,
-          threadId: thread.id,
-          inReplyToMessageId: lastMsg?.id || null,
-          attachments: quickReplyAttachments.map((a) => ({
-            filename: a.filename,
-            mimeType: a.mimeType,
-            base64: a.base64,
-          })),
-        }),
-      });
-      toast.success(`Reply sent from ${thread.mailbox_address}`);
-      setQuickReplyBody("");
-      setQuickReplyAttachments([]);
-      setInlineReplyOpen(false);
-      await Promise.all([
-        loadOverview({ skipHealth: true }),
-        loadThreads(),
-        loadThreadDetail(thread.id),
-      ]);
-    } catch (err: any) {
-      toast.error(err?.message || "Failed to send reply");
-    } finally {
-      setQuickReplySending(false);
-    }
+    const bodySnapshot = quickReplyBody;
+    const attSnapshot = [...quickReplyAttachments];
+    const toListParsed = parseCommaEmails(replyTarget);
+    const ccListParsed = parseCommaEmails(inlineReplyCc);
+    const mbInfo = mailboxByAddress.get(thread.mailbox_address);
+
+    // 0ms Instant Optimistic Reply Bubble in Conversation Stream!
+    const optimisticId = `optimistic-${Date.now()}`;
+    const nowIso = new Date().toISOString();
+    const optimisticMsg: MailMessage = {
+      id: optimisticId,
+      thread_id: thread.id,
+      direction: "outbound",
+      from_address: thread.mailbox_address,
+      from_name: mbInfo?.display_name || "MommyScans",
+      to_addresses: toListParsed.map((email) => ({ email, name: null })),
+      cc_addresses: ccListParsed.map((email) => ({ email, name: null })),
+      bcc_addresses: [],
+      reply_to: thread.mailbox_address,
+      subject: replySubj,
+      text_body: bodySnapshot,
+      html_body: "",
+      rfc_message_id: null,
+      in_reply_to: lastMsg?.rfc_message_id || null,
+      provider_message_id: null,
+      delivery_status: "sending",
+      spf_result: "pass",
+      dkim_result: "pass",
+      dmarc_result: "pass",
+      raw_headers: {},
+      attachments: [],
+      size_bytes: bodySnapshot.length,
+      created_at: nowIso,
+    };
+
+    setQuickReplyBody("");
+    setQuickReplyAttachments([]);
+    setInlineReplyOpen(false);
+    setThreadDetail((prev) =>
+      prev && prev.thread.id === thread.id
+        ? {
+            thread: {
+              ...prev.thread,
+              snippet: bodySnapshot.slice(0, 200),
+              message_count: prev.messages.length + 1,
+              last_message_at: nowIso,
+            },
+            messages: [...prev.messages, optimisticMsg],
+          }
+        : prev
+    );
+
+    let cancelled = false;
+    const sendTimer = setTimeout(() => {
+      pendingSendTimersRef.current.delete(sendTimer);
+      if (cancelled) return;
+      void (async () => {
+        try {
+          const res = await adminApiFetch<{
+            ok: boolean;
+            thread?: MailThread | null;
+            message?: MailMessage | null;
+          }>("/api/mail/send", {
+            method: "POST",
+            body: JSON.stringify({
+              fromAddress: thread.mailbox_address,
+              to: toListParsed,
+              cc: ccListParsed,
+              subject: replySubj,
+              textBody: bodySnapshot,
+              appendSignature: true,
+              threadId: thread.id,
+              inReplyToMessageId: lastMsg?.id || null,
+              attachments: attSnapshot.map((a) => ({
+                filename: a.filename,
+                mimeType: a.mimeType,
+                base64: a.base64,
+              })),
+            }),
+          });
+
+          setThreadDetail((prev) => {
+            if (!prev || prev.thread.id !== thread.id) return prev;
+            const nextMsgs = prev.messages.map((m) =>
+              m.id === optimisticId && res.message ? res.message : m
+            );
+            const updated = {
+              thread: res.thread || prev.thread,
+              messages: nextMsgs,
+            };
+            detailCacheRef.current.set(thread.id, updated);
+            return updated;
+          });
+          threadsCacheRef.current.clear();
+          toast.success(`Reply sent from ${thread.mailbox_address}`);
+          void loadOverview({ skipHealth: true });
+          void loadThreads();
+        } catch (err: any) {
+          toast.error(err?.message || "Reply failed — restored editor");
+          setThreadDetail((prev) =>
+            prev && prev.thread.id === thread.id
+              ? {
+                  ...prev,
+                  messages: prev.messages.filter((m) => m.id !== optimisticId),
+                }
+              : prev
+          );
+          setQuickReplyBody(bodySnapshot);
+          setQuickReplyAttachments(attSnapshot);
+          setInlineReplyOpen(true);
+        }
+      })();
+    }, UNDO_SEND_DELAY_MS);
+
+    pendingSendTimersRef.current.add(sendTimer);
+
+    toast(`Sending reply from ${thread.mailbox_address}…`, {
+      duration: UNDO_SEND_DELAY_MS,
+      action: {
+        label: "Undo",
+        onClick: () => {
+          cancelled = true;
+          clearTimeout(sendTimer);
+          pendingSendTimersRef.current.delete(sendTimer);
+          setThreadDetail((prev) =>
+            prev && prev.thread.id === thread.id
+              ? {
+                  ...prev,
+                  messages: prev.messages.filter((m) => m.id !== optimisticId),
+                }
+              : prev
+          );
+          setQuickReplyBody(bodySnapshot);
+          setQuickReplyAttachments(attSnapshot);
+          setInlineReplyOpen(true);
+          toast.info("Reply cancelled");
+        },
+      },
+    });
   };
 
   const handlePermanentDelete = async (ids: string[]) => {
@@ -1413,6 +2102,63 @@ export default function DomainMailWorkspacePage() {
             );
           })}
         </div>
+
+        {/* Proton Mail / Gmail Custom Labels Filter Section */}
+        {!compact && (
+          <div className="space-y-1 border-t border-[var(--adm-border-subtle)] pt-3">
+            <div className="flex items-center justify-between px-2.5 pb-0.5">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--adm-text-muted)]">
+                Labels
+              </span>
+              {activeLabel && (
+                <button
+                  type="button"
+                  onClick={() => setActiveLabel("")}
+                  className="text-[11px] font-medium text-[var(--adm-accent)] hover:underline cursor-pointer"
+                >
+                  Clear
+                </button>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-1 px-2">
+              {Array.from(
+                new Set([
+                  ...Object.keys(overview?.labelCounts || {}),
+                  ...PRESET_MAIL_LABELS.slice(0, 5),
+                ])
+              ).map((lbl) => {
+                const isSelectedLbl = activeLabel === lbl;
+                const count = overview?.labelCounts?.[lbl] || 0;
+                return (
+                  <button
+                    key={lbl}
+                    type="button"
+                    onClick={() => {
+                      setActiveLabel(isSelectedLbl ? "" : lbl);
+                      setMobileRailOpen(false);
+                    }}
+                    style={
+                      isSelectedLbl ? getLabelToneStyle(lbl, isDark) : undefined
+                    }
+                    className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11.5px] font-medium transition-colors cursor-pointer ${
+                      isSelectedLbl
+                        ? "font-semibold"
+                        : "border-[var(--adm-border-subtle)] bg-[var(--adm-bg-elevated)] text-[var(--adm-text-secondary)] hover:text-[var(--adm-text-primary)]"
+                    }`}
+                  >
+                    <Tag className="h-2.5 w-2.5 shrink-0" />
+                    <span>{lbl}</span>
+                    {count > 0 && (
+                      <span className="adm-mono text-[10px] opacity-75">
+                        {count}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Security Posture & Session Footer */}
@@ -1526,8 +2272,8 @@ export default function DomainMailWorkspacePage() {
             )}
           </button>
 
-          <div className="flex items-center gap-2 min-w-0">
-            <BrandLogo size="sm" />
+          <div className="flex items-center gap-2.5 min-w-0">
+            <MailBrandMark size={30} />
             <div className="flex items-center gap-2 min-w-0">
               <span className="text-[14.5px] font-semibold tracking-tight truncate">
                 MommyScans Mail
@@ -1548,7 +2294,7 @@ export default function DomainMailWorkspacePage() {
               type="search"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="Search subject, sender, or @vnrscans.com conversation…"
+              placeholder="Search mail or use from:, to:, label:, is:unread, has:attachment…"
               aria-label="Search mail threads"
               className="adm-input h-9 w-full rounded-xl pl-9 pr-14 text-[13.5px] bg-[var(--adm-bg-canvas)]/60 focus:bg-[var(--adm-bg-input)]"
             />
@@ -1862,6 +2608,23 @@ export default function DomainMailWorkspacePage() {
                     <MailOpen className="h-3.5 w-3.5" />
                     <span className="hidden sm:inline">Unread</span>
                   </button>
+                  {activeFolder !== "inbox" && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void handleThreadPatch(
+                          selectedIdsArray,
+                          { folder: "inbox" },
+                          `Moved ${selectedIdsArray.length} to Inbox`
+                        )
+                      }
+                      title="Move selected to Inbox"
+                      className="adm-btn adm-btn-secondary adm-btn-sm h-7 px-2"
+                    >
+                      <Inbox className="h-3.5 w-3.5" />
+                      <span className="hidden sm:inline">To Inbox</span>
+                    </button>
+                  )}
                   {activeFolder !== "archive" && (
                     <button
                       type="button"
@@ -1879,6 +2642,72 @@ export default function DomainMailWorkspacePage() {
                       <span className="hidden sm:inline">Archive</span>
                     </button>
                   )}
+
+                  {/* Bulk Labels Manager Popover */}
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setLabelMenuOpenFor((v) =>
+                          v === "bulk" ? null : "bulk"
+                        )
+                      }
+                      title="Apply or remove labels"
+                      className="adm-btn adm-btn-secondary adm-btn-sm h-7 px-2"
+                    >
+                      <Tag className="h-3.5 w-3.5" />
+                      <span className="hidden sm:inline">Labels</span>
+                    </button>
+                    {labelMenuOpenFor === "bulk" && (
+                      <>
+                        <div
+                          className="fixed inset-0 z-40"
+                          onClick={() => setLabelMenuOpenFor(null)}
+                        />
+                        <div className="absolute right-0 top-8 z-50 w-52 rounded-xl border border-[var(--adm-border-default)] bg-[var(--adm-bg-elevated)] p-2 shadow-xl text-[12.5px] space-y-1.5">
+                          <div className="px-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--adm-text-muted)]">
+                            Toggle Label
+                          </div>
+                          <div className="max-h-48 overflow-y-auto mail-scrollbar space-y-0.5">
+                            {Array.from(
+                              new Set([
+                                ...PRESET_MAIL_LABELS,
+                                ...Object.keys(overview?.labelCounts || {}),
+                              ])
+                            ).map((lbl) => {
+                              const selectedObjs = threads.filter((t) =>
+                                selectedThreadIds.has(t.id)
+                              );
+                              const activeAll =
+                                selectedObjs.length > 0 &&
+                                selectedObjs.every((t) =>
+                                  (t.labels || []).includes(lbl)
+                                );
+                              return (
+                                <button
+                                  key={lbl}
+                                  type="button"
+                                  onClick={() => {
+                                    handleToggleLabelOnThreads(
+                                      selectedObjs,
+                                      lbl
+                                    );
+                                    setLabelMenuOpenFor(null);
+                                  }}
+                                  className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-left hover:bg-[var(--adm-bg-hover)] cursor-pointer"
+                                >
+                                  <span>{lbl}</span>
+                                  {activeAll && (
+                                    <Check className="h-3.5 w-3.5 text-[var(--adm-accent)]" />
+                                  )}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      </>
+                    )}
+                  </div>
                   {activeFolder === "trash" ? (
                     <button
                       type="button"
@@ -1950,6 +2779,25 @@ export default function DomainMailWorkspacePage() {
                       </button>
                     </span>
                   )}
+                  {activeLabel && (
+                    <span
+                      style={getLabelToneStyle(activeLabel, isDark)}
+                      className="inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-semibold"
+                    >
+                      <Tag className="h-2.5 w-2.5" />
+                      <span className="truncate max-w-[110px]">
+                        {activeLabel}
+                      </span>
+                      <button
+                        type="button"
+                        aria-label="Clear label filter"
+                        onClick={() => setActiveLabel("")}
+                        className="hover:opacity-75 cursor-pointer"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </span>
+                  )}
                 </div>
 
                 <div className="flex items-center gap-1 shrink-0">
@@ -2002,7 +2850,7 @@ export default function DomainMailWorkspacePage() {
                   >
                     <RefreshCw
                       className={`h-3.5 w-3.5 ${
-                        threadsLoading ? "animate-spin" : ""
+                        threadsLoading || threadsSyncing ? "animate-spin" : ""
                       }`}
                     />
                   </button>
@@ -2013,7 +2861,7 @@ export default function DomainMailWorkspacePage() {
 
           {/* Thread List Items */}
           <div className="flex-1 overflow-y-auto mail-scrollbar divide-y divide-[var(--adm-border-subtle)]">
-            {threadsLoading || overviewLoading ? (
+            {threads.length === 0 && (threadsLoading || overviewLoading) ? (
               <div className="p-4 space-y-3">
                 {[0, 1, 2, 3, 4, 5].map((idx) => (
                   <div key={idx} className="flex items-center gap-3 py-1.5">
@@ -2086,6 +2934,7 @@ export default function DomainMailWorkspacePage() {
                     <div
                       key={thread.id}
                       data-testid={`mail-thread-row-${thread.id}`}
+                      onMouseEnter={() => prefetchThreadDetail(thread.id)}
                       onClick={() => handleSelectThread(thread)}
                       className={`group relative flex items-center gap-3 px-3.5 ${
                         isCompactDensity ? "py-2" : "py-2.5"
@@ -2132,14 +2981,15 @@ export default function DomainMailWorkspacePage() {
                         </button>
                       </div>
 
-                      {/* Avatar + Sender Column */}
-                      <div className="flex items-center gap-2.5 w-[150px] sm:w-[200px] shrink-0 min-w-0">
-                        <span
-                          style={avatarColors}
-                          className="hidden sm:grid h-7 w-7 place-items-center rounded-full text-[11px] font-bold shrink-0"
-                        >
-                          {initials}
-                        </span>
+                      {/* Sender Logo / Avatar + Sender Column */}
+                      <div className="flex items-center gap-2.5 w-[154px] sm:w-[206px] shrink-0 min-w-0">
+                        <SenderAvatar
+                          name={thread.participant_name}
+                          email={thread.participant_email}
+                          isDark={isDark}
+                          size="sm"
+                          className="hidden sm:inline-block"
+                        />
                         <span
                           className={`text-[13.5px] truncate ${
                             thread.is_unread
@@ -2267,6 +3117,7 @@ export default function DomainMailWorkspacePage() {
                   <div
                     key={thread.id}
                     data-testid={`mail-thread-row-${thread.id}`}
+                    onMouseEnter={() => prefetchThreadDetail(thread.id)}
                     onClick={() => handleSelectThread(thread)}
                     className={`group relative flex items-start gap-3 px-3.5 ${
                       isCompactDensity ? "py-2.5" : "py-3"
@@ -2278,29 +3129,20 @@ export default function DomainMailWorkspacePage() {
                           : "bg-[var(--adm-bg-canvas)]/30 hover:bg-[var(--adm-bg-hover)] border-l-transparent"
                     }`}
                   >
-                    {/* Sender Initials Avatar / Hover Checkbox */}
-                    <button
-                      type="button"
-                      onClick={(e) => toggleThreadSelection(thread.id, e)}
-                      aria-label={`Select conversation with ${
+                    {/* Sender Brand Logo / Gravatar / Hover Checkbox */}
+                    <SenderAvatar
+                      name={thread.participant_name}
+                      email={thread.participant_email}
+                      isDark={isDark}
+                      size="md"
+                      selectable
+                      checked={isChecked}
+                      onToggleSelect={(e) => toggleThreadSelection(thread.id, e)}
+                      ariaLabel={`Select conversation with ${
                         thread.participant_name || thread.participant_email
                       }`}
-                      style={isChecked ? undefined : avatarColors}
-                      className={`mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-full text-[12px] font-bold transition-colors cursor-pointer ${
-                        isChecked
-                          ? "bg-[var(--adm-accent)] text-white"
-                          : ""
-                      }`}
-                    >
-                      {isChecked ? (
-                        <CheckSquare className="h-4 w-4" />
-                      ) : (
-                        <>
-                          <span className="group-hover:hidden">{initials}</span>
-                          <Square className="hidden group-hover:block h-4 w-4 opacity-85" />
-                        </>
-                      )}
-                    </button>
+                      className="mt-0.5"
+                    />
 
                     <div className="min-w-0 flex-1 space-y-0.5">
                       {/* Row 1: Sender + Count + Timestamp / Hover Actions */}
@@ -2430,10 +3272,11 @@ export default function DomainMailWorkspacePage() {
                           />
                           {thread.mailbox_address}
                         </span>
-                        {(thread.labels || []).slice(0, 2).map((lbl) => (
+                        {(thread.labels || []).slice(0, 3).map((lbl) => (
                           <span
                             key={lbl}
-                            className="rounded-md bg-[var(--adm-bg-hover)] px-1.5 py-0.5 text-[11px] text-[var(--adm-text-secondary)]"
+                            style={getLabelToneStyle(lbl, isDark)}
+                            className="rounded-md border px-1.5 py-0.5 text-[10.5px] font-medium"
                           >
                             {lbl}
                           </span>
@@ -2527,6 +3370,26 @@ export default function DomainMailWorkspacePage() {
                       {activeFolder}
                     </span>
                   </button>
+
+                  {threadDetail.thread.folder !== "inbox" &&
+                    threadDetail.thread.folder !== "sent" && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void handleThreadPatch(
+                            [threadDetail.thread.id],
+                            { folder: "inbox" },
+                            "Moved to Inbox"
+                          )
+                        }
+                        title="Move to Inbox"
+                        aria-label="Move conversation to Inbox"
+                        className="adm-btn adm-btn-secondary adm-btn-sm h-8 px-2.5"
+                      >
+                        <Inbox className="h-3.5 w-3.5" />
+                        <span className="hidden xl:inline">To Inbox</span>
+                      </button>
+                    )}
 
                   {threadDetail.thread.folder !== "archive" && (
                     <button
@@ -2631,6 +3494,164 @@ export default function DomainMailWorkspacePage() {
                       }`}
                     />
                   </button>
+
+                  {/* Gmail / Proton Move-to-Folder Menu */}
+                  <div className="relative hidden sm:block">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLabelMenuOpenFor(null);
+                        setMoveMenuOpenFor((v) =>
+                          v === "reader" ? null : "reader"
+                        );
+                      }}
+                      title="Move to folder"
+                      aria-label="Move conversation to folder"
+                      className="adm-btn adm-btn-secondary adm-btn-sm h-8 px-2.5"
+                    >
+                      <FolderInput className="h-3.5 w-3.5" />
+                    </button>
+                    {moveMenuOpenFor === "reader" && (
+                      <>
+                        <div
+                          className="fixed inset-0 z-40"
+                          onClick={() => setMoveMenuOpenFor(null)}
+                        />
+                        <div className="absolute left-0 top-9 z-50 w-44 rounded-xl border border-[var(--adm-border-default)] bg-[var(--adm-bg-elevated)] p-1.5 shadow-xl text-[12.5px]">
+                          <div className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--adm-text-muted)]">
+                            Move to
+                          </div>
+                          {(
+                            [
+                              { id: "inbox", label: "Inbox", icon: Inbox },
+                              { id: "archive", label: "Archive", icon: Archive },
+                              { id: "spam", label: "Spam", icon: ShieldAlert },
+                              { id: "trash", label: "Trash", icon: Trash2 },
+                            ] as const
+                          ).map((dest) => {
+                            const DestIcon = dest.icon;
+                            const isCurrent =
+                              threadDetail.thread.folder === dest.id;
+                            return (
+                              <button
+                                key={dest.id}
+                                type="button"
+                                disabled={isCurrent}
+                                onClick={() => {
+                                  setMoveMenuOpenFor(null);
+                                  void handleThreadPatch(
+                                    [threadDetail.thread.id],
+                                    { folder: dest.id },
+                                    `Moved to ${dest.label}`
+                                  );
+                                }}
+                                className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left hover:bg-[var(--adm-bg-hover)] disabled:opacity-45 cursor-pointer"
+                              >
+                                <span className="flex items-center gap-2">
+                                  <DestIcon className="h-3.5 w-3.5" />
+                                  <span>{dest.label}</span>
+                                </span>
+                                {isCurrent && (
+                                  <Check className="h-3.5 w-3.5 text-[var(--adm-accent)]" />
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </>
+                    )}
+                  </div>
+
+                  {/* Gmail / Proton Labels Manager Menu */}
+                  <div className="relative hidden sm:block">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMoveMenuOpenFor(null);
+                        setLabelMenuOpenFor((v) =>
+                          v === "reader" ? null : "reader"
+                        );
+                      }}
+                      title="Manage conversation labels"
+                      aria-label="Manage labels"
+                      className="adm-btn adm-btn-secondary adm-btn-sm h-8 px-2.5"
+                    >
+                      <Tag className="h-3.5 w-3.5" />
+                    </button>
+                    {labelMenuOpenFor === "reader" && (
+                      <>
+                        <div
+                          className="fixed inset-0 z-40"
+                          onClick={() => setLabelMenuOpenFor(null)}
+                        />
+                        <div className="absolute left-0 top-9 z-50 w-56 rounded-xl border border-[var(--adm-border-default)] bg-[var(--adm-bg-elevated)] p-2 shadow-xl text-[12.5px] space-y-2">
+                          <div className="px-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--adm-text-muted)]">
+                            Labels
+                          </div>
+                          <div className="max-h-48 overflow-y-auto mail-scrollbar space-y-0.5">
+                            {Array.from(
+                              new Set([
+                                ...PRESET_MAIL_LABELS,
+                                ...(threadDetail.thread.labels || []),
+                                ...Object.keys(overview?.labelCounts || {}),
+                              ])
+                            ).map((lbl) => {
+                              const hasLbl = (
+                                threadDetail.thread.labels || []
+                              ).includes(lbl);
+                              return (
+                                <button
+                                  key={lbl}
+                                  type="button"
+                                  onClick={() =>
+                                    handleToggleLabelOnThreads(
+                                      [threadDetail.thread],
+                                      lbl
+                                    )
+                                  }
+                                  className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-left hover:bg-[var(--adm-bg-hover)] cursor-pointer"
+                                >
+                                  <span>{lbl}</span>
+                                  {hasLbl && (
+                                    <Check className="h-3.5 w-3.5 text-[var(--adm-accent)]" />
+                                  )}
+                                </button>
+                              );
+                            })}
+                          </div>
+                          <form
+                            onSubmit={(e) => {
+                              e.preventDefault();
+                              if (!customLabelInput.trim()) return;
+                              handleToggleLabelOnThreads(
+                                [threadDetail.thread],
+                                customLabelInput.trim()
+                              );
+                              setCustomLabelInput("");
+                            }}
+                            className="flex items-center gap-1 border-t border-[var(--adm-border-subtle)] pt-1.5"
+                          >
+                            <input
+                              type="text"
+                              maxLength={28}
+                              value={customLabelInput}
+                              onChange={(e) =>
+                                setCustomLabelInput(e.target.value)
+                              }
+                              placeholder="New label…"
+                              className="adm-input h-7 flex-1 px-2 text-[12px]"
+                            />
+                            <button
+                              type="submit"
+                              className="adm-btn adm-btn-primary adm-btn-sm h-7 px-2 text-[11.5px]"
+                            >
+                              Add
+                            </button>
+                          </form>
+                        </div>
+                      </>
+                    )}
+                  </div>
 
                   <button
                     type="button"
@@ -2828,9 +3849,23 @@ export default function DomainMailWorkspacePage() {
                         </span>
                       )}
                       {(threadDetail.thread.labels || []).map((lbl) => (
-                        <span key={lbl} className="adm-badge">
-                          {lbl}
-                        </span>
+                        <button
+                          key={lbl}
+                          type="button"
+                          title={`Click to remove "${lbl}" label`}
+                          onClick={() =>
+                            handleToggleLabelOnThreads(
+                              [threadDetail.thread],
+                              lbl
+                            )
+                          }
+                          style={getLabelToneStyle(lbl, isDark)}
+                          className="inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11.5px] font-medium hover:opacity-85 cursor-pointer"
+                        >
+                          <Tag className="h-3 w-3" />
+                          <span>{lbl}</span>
+                          <X className="h-3 w-3 opacity-70" />
+                        </button>
                       ))}
                     </div>
                   </div>
@@ -2903,12 +3938,12 @@ export default function DomainMailWorkspacePage() {
                             className="adm-card flex items-center justify-between gap-3 px-4 py-3 cursor-pointer hover:border-[var(--adm-border-default)] transition-colors"
                           >
                             <div className="flex items-center gap-3 min-w-0 flex-1">
-                              <span
-                                style={avatarColors}
-                                className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-[11.5px] font-bold"
-                              >
-                                {initials}
-                              </span>
+                              <SenderAvatar
+                                name={msg.from_name}
+                                email={msg.from_address}
+                                isDark={isDark}
+                                size="sm"
+                              />
                               <span className="text-[13.5px] font-semibold text-[var(--adm-text-primary)] shrink-0 max-w-[160px] truncate">
                                 {senderLabel}
                               </span>
@@ -2940,12 +3975,13 @@ export default function DomainMailWorkspacePage() {
                           <div className="border-b border-[var(--adm-border-subtle)] bg-[var(--adm-bg-elevated)]/45 px-3.5 sm:px-4 py-3">
                             <div className="flex items-start justify-between gap-2.5">
                               <div className="flex items-start gap-3 min-w-0 flex-1">
-                                <span
-                                  style={avatarColors}
-                                  className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-full text-[12px] font-bold"
-                                >
-                                  {initials}
-                                </span>
+                                <SenderAvatar
+                                  name={msg.from_name}
+                                  email={msg.from_address}
+                                  isDark={isDark}
+                                  size="md"
+                                  className="mt-0.5"
+                                />
 
                                 <div className="min-w-0 flex-1 space-y-0.5">
                                   <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
@@ -2957,14 +3993,18 @@ export default function DomainMailWorkspacePage() {
                                     </span>
                                     <span
                                       className={`adm-badge adm-mono text-[10.5px] py-0 px-2 ${
-                                        msg.direction === "outbound"
-                                          ? "adm-badge-info"
-                                          : ""
+                                        msg.delivery_status === "sending"
+                                          ? "adm-badge-warning"
+                                          : msg.direction === "outbound"
+                                            ? "adm-badge-info"
+                                            : ""
                                       }`}
                                     >
-                                      {msg.direction === "outbound"
-                                        ? "Sent"
-                                        : "Inbound"}
+                                      {msg.delivery_status === "sending"
+                                        ? "Sending…"
+                                        : msg.direction === "outbound"
+                                          ? "Sent"
+                                          : "Inbound"}
                                     </span>
                                   </div>
 
@@ -3471,7 +4511,20 @@ export default function DomainMailWorkspacePage() {
                         rows={5}
                         value={quickReplyBody}
                         onChange={(e) => setQuickReplyBody(e.target.value)}
-                        placeholder="Write your reply… (SPF & RSA-2048 DKIM signed automatically · Ctrl+Enter to send)"
+                        onPaste={(e) => {
+                          const items = Array.from(e.clipboardData?.items || []);
+                          const pastedFiles = items
+                            .filter((it) => it.kind === "file")
+                            .map((it) => it.getAsFile())
+                            .filter((f): f is File => Boolean(f));
+                          if (pastedFiles.length > 0) {
+                            void readAttachmentsFromInput(
+                              pastedFiles,
+                              setQuickReplyAttachments
+                            );
+                          }
+                        }}
+                        placeholder="Write your reply… (SPF & RSA-2048 DKIM signed automatically · Ctrl+Enter to send · paste files to attach)"
                         className="adm-input w-full p-3 text-[14px] leading-relaxed"
                       />
 
@@ -3575,6 +4628,10 @@ export default function DomainMailWorkspacePage() {
         dockMode={composerDockMode}
         onChangeDockMode={setComposerDockMode}
         onClose={() => setComposerOpen(false)}
+        onDiscardDraft={() => void handleDiscardDraft()}
+        draftStatusText={draftStatusText}
+        isDark={isDark}
+        recentContacts={overview?.recentContacts || []}
         mailboxes={overview?.mailboxes || []}
         templates={overview?.templates || []}
         compFrom={compFrom}
@@ -3598,6 +4655,9 @@ export default function DomainMailWorkspacePage() {
         compAttachments={compAttachments}
         setCompAttachments={setCompAttachments}
         onFileAttach={handleFileAttach}
+        onFilesDropOrPaste={(files) =>
+          readAttachmentsFromInput(files, setCompAttachments)
+        }
         compSending={compSending}
         onSendOrDraft={handleSendOrDraft}
       />

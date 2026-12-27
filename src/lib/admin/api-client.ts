@@ -14,13 +14,46 @@ export class AdminApiError extends Error {
   }
 }
 
+let cachedToken: { token: string; expiresAt: number } | null = null;
+let authListenerBound = false;
+
+function ensureAuthListener() {
+  if (authListenerBound || typeof window === "undefined") return;
+  authListenerBound = true;
+  try {
+    supabase.auth.onAuthStateChange((_event, session) => {
+      if (session?.access_token) {
+        const expMs = session.expires_at ? session.expires_at * 1000 : Date.now() + 60_000;
+        cachedToken = {
+          token: session.access_token,
+          expiresAt: Math.min(Date.now() + 25_000, expMs - 15_000),
+        };
+      } else {
+        cachedToken = null;
+      }
+    });
+  } catch {
+    // ignore listener errors
+  }
+}
+
 export async function getAdminAuthHeaders(): Promise<Record<string, string>> {
+  ensureAuthListener();
   const headers: Record<string, string> = {};
+  if (cachedToken && cachedToken.expiresAt > Date.now()) {
+    headers.Authorization = `Bearer ${cachedToken.token}`;
+    return headers;
+  }
   try {
     const {
       data: { session },
     } = await supabase.auth.getSession();
     if (session?.access_token) {
+      const expMs = session.expires_at ? session.expires_at * 1000 : Date.now() + 60_000;
+      cachedToken = {
+        token: session.access_token,
+        expiresAt: Math.min(Date.now() + 25_000, expMs - 15_000),
+      };
       headers.Authorization = `Bearer ${session.access_token}`;
     }
   } catch {

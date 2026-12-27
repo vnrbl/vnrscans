@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<svg xmlns="http://www.w3.org/2000/svg" version="1.2" baseProfile="tiny-ps" viewBox="0 0 100 100">
+  <title>MommyScans</title>
+  <rect x="0" y="0" width="100" height="100" fill="#B82D42" />
+  <rect x="10" y="10" width="80" height="80" fill="#9E2235" />
+  <path fill="#F7F0E2" d="M18 30 L82 30 L82 72 L18 72 Z" />
+  <path fill="#B82D42" d="M23 35 L50 54 L77 35 L77 41 L50 60 L23 41 Z" />
+  <path fill="#D9B674" d="M45 21 L50 16 L55 21 L50 26 Z" />
+  <path fill="#18191D" d="M35 67 L35 53 L42 53 L50 62 L58 53 L65 53 L65 67 L59 67 L59 59 L50 68 L41 59 L41 67 Z" />
+</svg>

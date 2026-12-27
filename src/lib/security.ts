@@ -273,23 +273,64 @@ export interface StaffAuthFailure {
 
 export type StaffAuthResult = StaffAuthSuccess | StaffAuthFailure;
 
+function cleanEnvValue(raw: string | undefined): string {
+  return (raw || "").replace(/^[\uFEFF\u200B-\u200D\s"']+|[\uFEFF\u200B-\u200D\s"']+$/g, "");
+}
+
 export function getSupabaseServerEnv() {
-  const url = (
+  const url = cleanEnvValue(
     process.env.NEXT_PUBLIC_SUPABASE_URL ||
-    process.env.SUPABASE_URL ||
-    process.env.VITE_SUPABASE_URL ||
-    ""
-  ).trim();
-  const anonKey = (
+      process.env.SUPABASE_URL ||
+      process.env.VITE_SUPABASE_URL
+  );
+  const anonKey = cleanEnvValue(
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-    process.env.SUPABASE_PUBLISHABLE_KEY ||
-    process.env.SUPABASE_ANON_KEY ||
-    process.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
-    ""
-  ).trim();
-  const serviceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+      process.env.SUPABASE_PUBLISHABLE_KEY ||
+      process.env.SUPABASE_ANON_KEY ||
+      process.env.VITE_SUPABASE_PUBLISHABLE_KEY
+  );
+  const serviceKey = cleanEnvValue(process.env.SUPABASE_SERVICE_ROLE_KEY);
   return { url, anonKey, serviceKey };
+}
+
+interface VerifiedTokenCacheEntry {
+  userId: string;
+  email: string | null;
+  roles: string[];
+  expiresAt: number;
+}
+
+const VERIFIED_TOKEN_CACHE_TTL_MS = 45_000;
+const VERIFIED_TOKEN_CACHE_MAX = 256;
+const verifiedTokenCache = new Map<string, VerifiedTokenCacheEntry>();
+
+async function hashBearerToken(token: string): Promise<string> {
+  const bytes = new TextEncoder().encode(token);
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  const arr = new Uint8Array(digest);
+  let hex = "";
+  for (let i = 0; i < arr.length; i++) {
+    hex += arr[i].toString(16).padStart(2, "0");
+  }
+  return hex;
+}
+
+function readJwtExpMs(token: string): number | null {
+  try {
+    const parts = token.split(".");
+    if (parts.length !== 3) return null;
+    const b64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const padded = b64 + "=".repeat((4 - (b64.length % 4)) % 4);
+    const json =
+      typeof Buffer !== "undefined"
+        ? Buffer.from(padded, "base64").toString("utf8")
+        : atob(padded);
+    const payload = JSON.parse(json) as { exp?: number };
+    return typeof payload?.exp === "number" ? payload.exp * 1000 : null;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -314,6 +355,33 @@ export async function verifySupabaseStaffRequest(
   const token = match?.[1]?.trim();
   if (!token) {
     return { ok: false, status: 401, error: "Authentication required." };
+  }
+
+  const now = Date.now();
+  const jwtExpMs = readJwtExpMs(token);
+  if (jwtExpMs !== null && jwtExpMs <= now) {
+    return { ok: false, status: 401, error: "Invalid or expired session." };
+  }
+
+  let tokenHash = "";
+  try {
+    tokenHash = await hashBearerToken(token);
+    const cached = verifiedTokenCache.get(tokenHash);
+    if (cached && cached.expiresAt > now) {
+      if (allowedRoles.length > 0 && !cached.roles.some((r) => allowedRoles.includes(r))) {
+        return { ok: false, status: 403, error: "Insufficient permissions." };
+      }
+      return {
+        ok: true,
+        userId: cached.userId,
+        email: cached.email,
+        roles: cached.roles,
+      };
+    } else if (cached) {
+      verifiedTokenCache.delete(tokenHash);
+    }
+  } catch {
+    // Continue to authoritative verification if digest unavailable
   }
 
   try {
@@ -357,6 +425,23 @@ export async function verifySupabaseStaffRequest(
     const roles = (roleRows ?? [])
       .map((r: { role?: unknown }) => String(r.role || ""))
       .filter(Boolean);
+
+    if (tokenHash) {
+      const ceiling = jwtExpMs ? Math.max(now, jwtExpMs - 5_000) : now + VERIFIED_TOKEN_CACHE_TTL_MS;
+      const expiresAt = Math.min(now + VERIFIED_TOKEN_CACHE_TTL_MS, ceiling);
+      if (expiresAt > now) {
+        if (verifiedTokenCache.size >= VERIFIED_TOKEN_CACHE_MAX) {
+          const oldestKey = verifiedTokenCache.keys().next().value;
+          if (oldestKey) verifiedTokenCache.delete(oldestKey);
+        }
+        verifiedTokenCache.set(tokenHash, {
+          userId: String(user.id),
+          email: user.email ?? null,
+          roles,
+          expiresAt,
+        });
+      }
+    }
 
     if (allowedRoles.length > 0 && !roles.some((r) => allowedRoles.includes(r))) {
       return { ok: false, status: 403, error: "Insufficient permissions." };

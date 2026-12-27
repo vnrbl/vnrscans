@@ -53,6 +53,9 @@ export interface MailOverviewResponse {
     spam: number;
     trash: number;
   };
+  labelCounts?: Record<string, number>;
+  recentContacts?: Array<{ email: string; name: string | null }>;
+  initialThreads?: MailThread[];
   templates: MailTemplate[];
   suppressions: MailSuppression[];
   securityHealth: {

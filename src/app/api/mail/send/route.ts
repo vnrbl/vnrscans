@@ -65,33 +65,43 @@ export async function POST(req: Request) {
   }
 
   const data = parsed.data;
-  const result = await sendDomainEmail({
-    fromAddress: data.fromAddress,
-    to: data.to,
-    cc: data.cc,
-    bcc: data.bcc,
-    replyTo: data.replyTo || null,
-    subject: data.subject,
-    textBody: data.textBody,
-    htmlBody: data.htmlBody,
-    appendSignature: data.appendSignature,
-    threadId: data.threadId || null,
-    inReplyToMessageId: data.inReplyToMessageId || null,
-    saveAsDraft: data.saveAsDraft,
-    draftThreadId: data.draftThreadId || null,
-    attachments: data.attachments,
-    sentByUserId: guard.auth.userId,
-  });
+  try {
+    const result = await sendDomainEmail({
+      fromAddress: data.fromAddress,
+      to: data.to,
+      cc: data.cc,
+      bcc: data.bcc,
+      replyTo: data.replyTo || null,
+      subject: data.subject,
+      textBody: data.textBody,
+      htmlBody: data.htmlBody,
+      appendSignature: data.appendSignature,
+      threadId: data.threadId || null,
+      inReplyToMessageId: data.inReplyToMessageId || null,
+      saveAsDraft: data.saveAsDraft,
+      draftThreadId: data.draftThreadId || null,
+      attachments: data.attachments,
+      sentByUserId: guard.auth.userId,
+    });
 
-  if (!result.ok) {
-    return adminJson({ error: result.error || "Failed to dispatch email" }, 400);
+    if (!result.ok) {
+      return adminJson({ error: result.error || "Failed to dispatch email" }, 400);
+    }
+
+    return adminJson({
+      ok: true,
+      threadId: result.threadId,
+      messageId: result.messageId,
+      providerMessageId: result.providerMessageId,
+      thread: result.thread ?? null,
+      message: result.message ?? null,
+      savedAsDraft: data.saveAsDraft,
+    });
+  } catch (err: any) {
+    console.error("[api/mail/send] Unexpected send exception:", err);
+    return adminJson(
+      { error: err?.message || "Unexpected mail dispatch failure" },
+      500
+    );
   }
-
-  return adminJson({
-    ok: true,
-    threadId: result.threadId,
-    messageId: result.messageId,
-    providerMessageId: result.providerMessageId,
-    savedAsDraft: data.saveAsDraft,
-  });
 }
