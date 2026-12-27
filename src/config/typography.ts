@@ -153,7 +153,7 @@ export const THEME_TYPOGRAPHY_PROFILES: Record<
   ThemeTypographyProfile
 > = {
   obsidian: makeProfile("obsidian", "barlow-condensed", {
-    displayScale: 1.04,
+    displayScale: 1.02,
     heroWeight: 700,
     headingWeight: 600,
     headingTracking: "0.012em",
@@ -161,7 +161,7 @@ export const THEME_TYPOGRAPHY_PROFILES: Record<
       "Default editorial condensed headlines paired with high-legibility Inter UI copy for the Grand Obsidian Archive.",
   }),
   "atsu-default": makeProfile("atsu-default", "barlow-condensed", {
-    displayScale: 1.04,
+    displayScale: 1.02,
     heroWeight: 700,
     headingWeight: 600,
     headingTracking: "0.01em",
@@ -209,7 +209,7 @@ export const THEME_TYPOGRAPHY_PROFILES: Record<
       "Sun-dial bronze & sandstone inscriptions rendered in Cinzel 600 with clean Inter metadata.",
   }),
   "christmas-noir": makeProfile("christmas-noir", "cormorant-garamond", {
-    displayScale: 1.08,
+    displayScale: 1.02,
     heroWeight: 700,
     headingWeight: 600,
     headingTracking: "-0.008em",
@@ -218,7 +218,7 @@ export const THEME_TYPOGRAPHY_PROFILES: Record<
       "Luxurious candlelit Cormorant Garamond bookplate display tailored to the Midnight Pine Winter Library.",
   }),
   "christmas-ivory": makeProfile("christmas-ivory", "cormorant-garamond", {
-    displayScale: 1.08,
+    displayScale: 1.02,
     heroWeight: 700,
     headingWeight: 600,
     headingTracking: "-0.008em",
@@ -227,7 +227,7 @@ export const THEME_TYPOGRAPHY_PROFILES: Record<
       "Warm ivory holiday anthology edition using Cormorant Garamond display over crisp Inter controls.",
   }),
   dracula: makeProfile("dracula", "cormorant-garamond", {
-    displayScale: 1.06,
+    displayScale: 1.02,
     heroWeight: 700,
     headingWeight: 600,
     headingTracking: "-0.006em",
@@ -319,7 +319,7 @@ export const THEME_TYPOGRAPHY_PROFILES: Record<
       "Warm fireside Lora editorial display paired with crisp Inter controls over Cranberry Wool knit surfaces.",
   }),
   "pine-knit": makeProfile("pine-knit", "cormorant-garamond", {
-    displayScale: 1.06,
+    displayScale: 1.02,
     heroWeight: 700,
     headingWeight: 600,
     headingTracking: "-0.008em",
@@ -380,110 +380,110 @@ export const SEMANTIC_TYPE_SCALE: SemanticTypeTokenSpec[] = [
   {
     id: "hero",
     cssVar: "--type-hero",
-    clampCss: "clamp(2rem, 1.35rem + 2.6vw, 4rem)",
-    minRem: 2.0, // 32px
-    maxRem: 4.0, // 64px (ratio 2.0x <= 2.5x)
-    lineHeight: 1.06,
-    roleDescription: "Hero primary display headline (32–40px mobile / 52–64px desktop)",
+    clampCss: "clamp(1.625rem, 1.18rem + 1.9vw, 2.875rem)",
+    minRem: 1.625, // 26px
+    maxRem: 2.875, // 46px (ratio 1.77x <= 2.5x)
+    lineHeight: 1.08,
+    roleDescription: "Hero primary display headline (26–32px mobile / 40–46px desktop, kayn/atsu editorial balance)",
   },
   {
     id: "page-title",
     cssVar: "--type-page-title",
-    clampCss: "clamp(1.75rem, 1.45rem + 1.25vw, 2.625rem)",
-    minRem: 1.75, // 28px
-    maxRem: 2.625, // 42px (ratio 1.5x)
-    lineHeight: 1.12,
-    roleDescription: "Main route H1 title (28–32px mobile / 38–42px desktop)",
+    clampCss: "clamp(1.375rem, 1.22rem + 0.68vw, 1.75rem)",
+    minRem: 1.375, // 22px
+    maxRem: 1.75, // 28px (ratio 1.27x)
+    lineHeight: 1.16,
+    roleDescription: "Main route H1 title (22–24px mobile / 26–28px desktop)",
   },
   {
     id: "series-title",
     cssVar: "--type-series-title",
-    clampCss: "clamp(1.6875rem, 1.35rem + 1.4vw, 2.75rem)",
-    minRem: 1.6875, // 27px
-    maxRem: 2.75, // 44px (ratio 1.63x)
-    lineHeight: 1.14,
-    roleDescription: "Series detail H1 title (27–33px mobile / 38–44px desktop)",
+    clampCss: "clamp(1.375rem, 1.18rem + 0.85vw, 1.875rem)",
+    minRem: 1.375, // 22px
+    maxRem: 1.875, // 30px (ratio 1.36x — exact atsu.moe 30px desktop / 22-24px mobile benchmark)
+    lineHeight: 1.18,
+    roleDescription: "Series detail H1 title (22–24px mobile / 28–30px desktop, matching atsu.moe & comix/kayn)",
   },
   {
     id: "section",
     cssVar: "--type-section",
-    clampCss: "clamp(1.375rem, 1.14rem + 0.95vw, 2.125rem)",
-    minRem: 1.375, // 22px
-    maxRem: 2.125, // 34px (ratio 1.55x)
-    lineHeight: 1.18,
-    roleDescription: "Major section H2 heading (22–26px mobile / 28–34px desktop)",
+    clampCss: "clamp(1.125rem, 1.02rem + 0.45vw, 1.375rem)",
+    minRem: 1.125, // 18px
+    maxRem: 1.375, // 22px (ratio 1.22x — matches comix 20px, kayn 22px, atsu.moe 24px)
+    lineHeight: 1.25,
+    roleDescription: "Major section H2 heading (18–20px mobile / 20–22px desktop)",
   },
   {
     id: "subheading",
     cssVar: "--type-subheading",
-    clampCss: "clamp(1.125rem, 1.03rem + 0.38vw, 1.4375rem)",
-    minRem: 1.125, // 18px
-    maxRem: 1.4375, // 23px (ratio 1.28x)
-    lineHeight: 1.28,
-    roleDescription: "Panel & subsection H3 heading (18–20px mobile / 21–23px desktop)",
+    clampCss: "clamp(0.9375rem, 0.87rem + 0.28vw, 1.125rem)",
+    minRem: 0.9375, // 15px
+    maxRem: 1.125, // 18px (ratio 1.20x)
+    lineHeight: 1.3,
+    roleDescription: "Panel & subsection H3 heading (15–16px mobile / 17–18px desktop)",
   },
   {
     id: "card-title",
     cssVar: "--type-card-title",
-    clampCss: "clamp(0.9375rem, 0.89rem + 0.18vw, 1.0625rem)",
-    minRem: 0.9375, // 15px
-    maxRem: 1.0625, // 17px (ratio 1.13x)
-    lineHeight: 1.35,
-    roleDescription: "Series & collection card title (15px mobile / 16–17px desktop)",
+    clampCss: "clamp(0.8125rem, 0.79rem + 0.1vw, 0.875rem)",
+    minRem: 0.8125, // 13px
+    maxRem: 0.875, // 14px (exact atsu.moe /explore 14px, comix 14px, kayn 14px)
+    lineHeight: 1.32,
+    roleDescription: "Series & collection card title (13px mobile / 14px desktop)",
   },
   {
     id: "body",
     cssVar: "--type-body",
-    clampCss: "clamp(0.9375rem, 0.91rem + 0.12vw, 1.0625rem)",
-    minRem: 0.9375, // 15px
-    maxRem: 1.0625, // 17px
-    lineHeight: 1.6,
-    roleDescription: "Standard reading & description body copy (15–17px)",
+    clampCss: "clamp(0.84375rem, 0.82rem + 0.1vw, 0.90625rem)",
+    minRem: 0.84375, // 13.5px
+    maxRem: 0.90625, // 14.5px (matches comix 14px & high-density reader UI copy)
+    lineHeight: 1.58,
+    roleDescription: "Standard reading & description body copy (13.5–14.5px)",
   },
   {
     id: "control",
     cssVar: "--type-control",
-    clampCss: "clamp(0.875rem, 0.84rem + 0.14vw, 1rem)",
-    minRem: 0.875, // 14px
-    maxRem: 1.0, // 16px
+    clampCss: "clamp(0.8125rem, 0.79rem + 0.1vw, 0.875rem)",
+    minRem: 0.8125, // 13px
+    maxRem: 0.875, // 14px (matches atsu.moe 14px, comix 13-14px, kayn 14px)
     lineHeight: 1.4,
-    roleDescription: "Navigation links, buttons, tabs, inputs & reader controls (14–16px)",
+    roleDescription: "Navigation links, buttons, tabs, inputs & reader controls (13–14px)",
   },
   {
     id: "chapter",
     cssVar: "--type-chapter",
-    clampCss: "clamp(0.8125rem, 0.79rem + 0.1vw, 0.9375rem)",
-    minRem: 0.8125, // 13px
-    maxRem: 0.9375, // 15px
+    clampCss: "clamp(0.78125rem, 0.76rem + 0.09vw, 0.84375rem)",
+    minRem: 0.78125, // 12.5px
+    maxRem: 0.84375, // 13.5px (matches comix 12-13px & kayn 12-14px chapter rows)
     lineHeight: 1.4,
-    roleDescription: "Chapter rows, feed links & release numbers (13–15px tabular-nums)",
+    roleDescription: "Chapter rows, feed links & release numbers (12.5–13.5px tabular-nums)",
   },
   {
     id: "meta",
     cssVar: "--type-meta",
-    clampCss: "clamp(0.75rem, 0.72rem + 0.12vw, 0.875rem)",
-    minRem: 0.75, // 12px
-    maxRem: 0.875, // 14px
-    lineHeight: 1.42,
-    roleDescription: "Metadata, timestamps, genre chips & status badges (12–14px, never <12px)",
+    clampCss: "clamp(0.71875rem, 0.7rem + 0.05vw, 0.75rem)",
+    minRem: 0.71875, // 11.5px
+    maxRem: 0.75, // 12px (matches atsu.moe 11-12px, comix 11-12px, kayn 12px tags & timestamps)
+    lineHeight: 1.38,
+    roleDescription: "Metadata, timestamps, genre chips & status badges (11.5–12px)",
   },
   {
     id: "novel",
     cssVar: "--type-novel",
-    clampCss: "clamp(1.0625rem, 1rem + 0.28vw, 1.25rem)",
-    minRem: 1.0625, // 17px
-    maxRem: 1.25, // 20px default (user slider 14–34px)
+    clampCss: "clamp(1rem, 0.93rem + 0.3vw, 1.1875rem)",
+    minRem: 1.0, // 16px
+    maxRem: 1.1875, // 19px default (user slider 14–34px)
     lineHeight: 1.78,
-    roleDescription: "Serialized novel prose default (17–20px, user adjustable 14–34px)",
+    roleDescription: "Serialized novel prose default (16–19px, user adjustable 14–34px)",
   },
   {
     id: "stat",
     cssVar: "--type-stat",
-    clampCss: "clamp(1.375rem, 1.15rem + 0.9vw, 2.125rem)",
-    minRem: 1.375, // 22px
-    maxRem: 2.125, // 34px (ratio 1.55x)
+    clampCss: "clamp(1.125rem, 0.95rem + 0.75vw, 1.625rem)",
+    minRem: 1.125, // 18px
+    maxRem: 1.625, // 26px (ratio 1.44x)
     lineHeight: 1.15,
-    roleDescription: "Important statistics, Qi totals, rank counters & VIP prices (22–34px tabular-nums)",
+    roleDescription: "Important statistics, Qi totals, rank counters & VIP prices (18–26px tabular-nums)",
   },
 ];
 

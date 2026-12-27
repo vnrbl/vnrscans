@@ -98,6 +98,9 @@ html[data-color-theme="christmas-ivory"] .christmas-bg-tree {
   html[data-color-theme^="christmas-"]:not([data-admin-workspace="true"])[data-nav-variant="sidenav"] main#main-content {
     padding-top: 0.75rem;
   }
+  html[data-color-theme^="christmas-"]:not([data-admin-workspace="true"]) .title-detail-shell {
+    padding-top: 2.5rem;
+  }
 }
 
 .christmas-fairy-bulb {

@@ -19,16 +19,24 @@ test("Living Archive typography & 24-theme preservation invariants", () => {
   assert.notEqual(xmas.surfaceElevated, xmas.surface3);
 
   const heroToken = SEMANTIC_TYPE_SCALE.find((t) => t.id === "hero")!;
-  assert.equal(heroToken.minRem * 16, 32);
-  assert.equal(heroToken.maxRem * 16, 64);
+  assert.equal(heroToken.minRem * 16, 26);
+  assert.equal(heroToken.maxRem * 16, 46);
+
+  const seriesTitleToken = SEMANTIC_TYPE_SCALE.find((t) => t.id === "series-title")!;
+  assert.equal(seriesTitleToken.minRem * 16, 22);
+  assert.equal(seriesTitleToken.maxRem * 16, 30);
 
   const sectionToken = SEMANTIC_TYPE_SCALE.find((t) => t.id === "section")!;
-  assert.equal(sectionToken.minRem * 16, 22);
-  assert.equal(sectionToken.maxRem * 16, 34);
+  assert.equal(sectionToken.minRem * 16, 18);
+  assert.equal(sectionToken.maxRem * 16, 22);
+
+  const cardTitleToken = SEMANTIC_TYPE_SCALE.find((t) => t.id === "card-title")!;
+  assert.equal(cardTitleToken.minRem * 16, 13);
+  assert.equal(cardTitleToken.maxRem * 16, 14);
 
   const bodyToken = SEMANTIC_TYPE_SCALE.find((t) => t.id === "body")!;
-  assert.equal(bodyToken.minRem * 16, 15);
-  assert.equal(bodyToken.maxRem * 16, 17);
+  assert.equal(bodyToken.minRem * 16, 13.5);
+  assert.equal(bodyToken.maxRem * 16, 14.5);
 
   // CJK sans & serif fallbacks remain present across seasonal and core themes
   const winterProfile = getThemeTypographyProfile("christmas-noir");
@@ -73,6 +81,30 @@ test("Hero & Home hierarchy: single unified DOM tree, complete subtitles, pause 
   const homeSrc = fs.readFileSync(
     path.join(ROOT, "src/app/home/HomeClient.tsx"),
     "utf8"
+  );
+  assert.ok(
+    homeSrc.includes('data-testid="latest-updates-cover-box"') &&
+      homeSrc.includes("aspect-[2/3]"),
+    "LatestUpdatesSection cover thumbnail must enforce aspect-[2/3] so full covers are visible without left/right horizontal cropping"
+  );
+
+  const dropdownSrc = fs.readFileSync(
+    path.join(ROOT, "src/components/ui/dropdown-menu.tsx"),
+    "utf8"
+  );
+  assert.ok(
+    dropdownSrc.includes("modal = false"),
+    "DropdownMenu must default modal=false so 3-dot menus never trigger body scroll-lock shifts"
+  );
+
+  const sidenavSrc = fs.readFileSync(
+    path.join(ROOT, "src/components/SimpleSidenav.tsx"),
+    "utf8"
+  );
+  assert.ok(
+    sidenavSrc.includes("fixed inset-y-0 left-0 h-[100dvh]") &&
+      sidenavSrc.includes("data-sidenav-spacer"),
+    "Desktop SimpleSidenav must remain viewport-pinned via fixed inset-y-0 left-0 h-[100dvh] with matching spacer"
   );
   const continueIdx = homeSrc.indexOf("<ContinueReadingStrip");
   const latestIdx = homeSrc.indexOf("<LatestUpdatesSection");

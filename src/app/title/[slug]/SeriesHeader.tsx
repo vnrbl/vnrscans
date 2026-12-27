@@ -116,7 +116,7 @@ export const SeriesHeader = React.memo(function SeriesHeader({
   }, [uniqueChapterCount]);
 
   return (
-    <div className="min-w-0 text-left space-y-3.5">
+    <div className="min-w-0 text-left space-y-2.5">
       {/* Screen-reader h1 fallback on mobile (desktop h1 renders full-width above the 2-col article) */}
       <h1 className="sr-only">{s.title}</h1>
 
@@ -177,7 +177,7 @@ export const SeriesHeader = React.memo(function SeriesHeader({
       {/* 3. atsu.moe Clean Inline Stats Row (Zero boxy red SCORE rectangle!) */}
       <div
         data-no-snow
-        className="hidden sm:flex flex-wrap items-center gap-x-2.5 gap-y-1.5 border-y border-[var(--border-subtle)] py-2.5 text-xs text-[var(--text-secondary)]"
+        className="hidden sm:flex flex-wrap items-center gap-x-2.5 gap-y-1 border-y border-[var(--border-subtle)] py-2 text-xs text-[var(--text-secondary)]"
       >
         {seriesRank != null && (
           <>
@@ -283,11 +283,11 @@ export const SeriesHeader = React.memo(function SeriesHeader({
       {/* 4. atsu.moe Horizontal Key-Value Metadata Row (Desktop sm+) */}
       <div
         data-no-snow
-        className="hidden sm:block border-b border-[var(--border-subtle)] pb-3.5"
+        className="hidden sm:block border-b border-[var(--border-subtle)] pb-2.5"
       >
-        <div className="grid grid-cols-3 lg:grid-cols-6 gap-4 text-left">
+        <div className="grid grid-cols-3 lg:grid-cols-6 gap-3 text-left">
           <div className="min-w-0">
-            <div className="type-meta font-mono uppercase tracking-wider text-[var(--text-muted)]">
+            <div className="text-[11px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
               Origin
             </div>
             <div className="mt-1 flex items-center">
@@ -300,7 +300,7 @@ export const SeriesHeader = React.memo(function SeriesHeader({
           </div>
 
           <div className="min-w-0">
-            <div className="type-meta font-mono uppercase tracking-wider text-[var(--text-muted)]">
+            <div className="text-[11px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
               Status
             </div>
             <div className="mt-0.5 text-[13px] font-medium text-foreground truncate">
@@ -309,7 +309,7 @@ export const SeriesHeader = React.memo(function SeriesHeader({
           </div>
 
           <div className="min-w-0">
-            <div className="type-meta font-mono uppercase tracking-wider text-[var(--text-muted)]">
+            <div className="text-[11px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
               Year
             </div>
             <div className="mt-0.5 text-[13px] font-medium text-foreground tabular-nums truncate">
@@ -318,7 +318,7 @@ export const SeriesHeader = React.memo(function SeriesHeader({
           </div>
 
           <div className="min-w-0">
-            <div className="type-meta font-mono uppercase tracking-wider text-[var(--text-muted)]">
+            <div className="text-[11px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
               Author
             </div>
             <div className="mt-0.5 text-[13px] font-medium text-foreground truncate" title={authors.join(", ")}>
@@ -331,7 +331,7 @@ export const SeriesHeader = React.memo(function SeriesHeader({
           </div>
 
           <div className="min-w-0">
-            <div className="type-meta font-mono uppercase tracking-wider text-[var(--text-muted)]">
+            <div className="text-[11px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
               Artist
             </div>
             <div className="mt-0.5 text-[13px] font-medium text-foreground truncate" title={artists.join(", ")}>
@@ -344,7 +344,7 @@ export const SeriesHeader = React.memo(function SeriesHeader({
           </div>
 
           <div className="min-w-0">
-            <div className="type-meta font-mono uppercase tracking-wider text-[var(--text-muted)]">
+            <div className="text-[11px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
               Other Names
             </div>
             {altNamesList.length > 0 ? (
@@ -504,7 +504,7 @@ function LimitedTagPills({
         <Link
           key={tag.id || tag.slug}
           href={`/browse?tag=${encodeURIComponent(tag.slug)}`}
-          className="inline-flex items-center rounded-md border border-[var(--border-subtle)] bg-[var(--surface-1)] hover:bg-[var(--surface-2)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)] hover:text-foreground transition-colors"
+          className="inline-flex h-6 items-center rounded-md border border-[var(--border-subtle)] bg-[var(--surface-1)] hover:bg-[var(--surface-2)] px-2 text-xs font-medium text-[var(--text-secondary)] hover:text-foreground transition-colors"
         >
           {tag.icon && <span className="mr-1">{tag.icon}</span>}
           {tag.name}
@@ -514,7 +514,7 @@ function LimitedTagPills({
         <button
           type="button"
           onClick={() => setShowAll(true)}
-          className="inline-flex items-center rounded-md border border-[var(--border-default)] bg-[var(--surface-2)] px-2.5 py-1 text-xs font-medium text-foreground hover:border-[var(--accent-border)] cursor-pointer transition-colors"
+          className="inline-flex h-6 items-center rounded-md border border-[var(--border-default)] bg-[var(--surface-2)] px-2 text-xs font-medium text-foreground hover:border-[var(--accent-border)] cursor-pointer transition-colors"
         >
           All tags &gt;
         </button>
@@ -523,7 +523,7 @@ function LimitedTagPills({
         <button
           type="button"
           onClick={() => setShowAll(false)}
-          className="inline-flex items-center rounded-md border border-[var(--border-subtle)] bg-[var(--surface-1)] px-2.5 py-1 text-xs font-medium text-[var(--text-muted)] hover:text-foreground cursor-pointer"
+          className="inline-flex h-6 items-center rounded-md border border-[var(--border-subtle)] bg-[var(--surface-1)] px-2 text-xs font-medium text-[var(--text-muted)] hover:text-foreground cursor-pointer"
         >
           Show less
         </button>

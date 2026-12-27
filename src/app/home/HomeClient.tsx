@@ -1338,16 +1338,17 @@ function LatestUpdatesSection({
       </div>
 
       {loading ? (
-        <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,292px),1fr))]">
+        <div className="grid gap-3.5 [grid-template-columns:repeat(auto-fill,minmax(min(100%,288px),1fr))]">
           {[...Array(8)].map((_, i) => (
-            <div key={i} className="glass-card rounded-lg p-3 overflow-hidden">
-              <div className="flex gap-3 items-stretch">
-                <div className="w-[100px] sm:w-[108px] self-stretch min-h-[150px] shrink-0 rounded shimmer-dark" />
-                <div className="flex-1 space-y-2 py-1">
+            <div key={i} className="glass-card rounded-lg p-2.5 overflow-hidden">
+              <div className="flex gap-3 items-start">
+                <div className="w-[108px] sm:w-[118px] aspect-[2/3] shrink-0 rounded-lg shimmer-dark" />
+                <div className="flex-1 space-y-1.5 py-0.5">
                   <div className="h-4 w-3/4 shimmer-dark rounded" />
-                  <div className="h-6 w-full shimmer-dark rounded mt-3" />
-                  <div className="h-6 w-full shimmer-dark rounded" />
-                  <div className="h-6 w-full shimmer-dark rounded" />
+                  <div className="h-5 w-full shimmer-dark rounded mt-2" />
+                  <div className="h-5 w-full shimmer-dark rounded" />
+                  <div className="h-5 w-full shimmer-dark rounded" />
+                  <div className="h-5 w-full shimmer-dark rounded" />
                 </div>
               </div>
             </div>
@@ -1355,42 +1356,45 @@ function LatestUpdatesSection({
         </div>
       ) : series.length > 0 ? (
         <>
-          <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,292px),1fr))]">
+          <div className="grid gap-3.5 [grid-template-columns:repeat(auto-fill,minmax(min(100%,288px),1fr))]">
             {visibleSeries.map((item) => (
               <div
                 key={item.id}
-                className="glass-card group rounded-lg p-3 hover-lift transition-[border-color,box-shadow] flex flex-col justify-between"
+                className="glass-card group rounded-lg p-2.5 hover-lift transition-[border-color,box-shadow] flex flex-col justify-between"
               >
-                <div className="flex gap-3 items-stretch">
+                <div className="flex gap-3 items-start">
                   <Link
                     to="/title/$slug"
                     params={{ slug: item.slug }}
                     aria-label={item.title}
-                    className="shrink-0 self-stretch block"
+                    className="shrink-0 self-start block"
                   >
-                    <div className="relative h-full w-[100px] sm:w-[108px] min-h-[150px] overflow-hidden rounded-lg bg-neutral-950">
+                    <div
+                      data-testid="latest-updates-cover-box"
+                      className="relative w-[108px] sm:w-[118px] aspect-[2/3] overflow-hidden rounded-lg border border-white/[0.08] bg-neutral-950"
+                    >
                       <OptimizedImage
                         src={item.cover_url}
                         alt={item.title}
                         seriesId={item.id}
                         fit="cover"
-                        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                        className="h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-105"
                       />
 
                       {/* Flag at top left */}
                       <div
-                        className="absolute top-2 left-2 z-10 pointer-events-none"
+                        className="absolute top-1.5 left-1.5 z-10 pointer-events-none"
                         title={getTypeLabel(item.type)}
                       >
-                        <div className="flex items-center justify-center p-0.5 rounded-md bg-black/75 border border-white/20 shadow-md backdrop-blur-md">
-                          <CountryFlag type={item.type} className="h-3.5 w-5 rounded-[2px] shadow-xs overflow-hidden" />
+                        <div className="flex items-center justify-center p-0.5 rounded bg-black/75 border border-white/20 shadow-sm">
+                          <CountryFlag type={item.type} className="h-3 w-4.5 rounded-[2px] shadow-xs overflow-hidden" />
                         </div>
                       </div>
 
                       {/* Scheduled Lock at top right */}
                       {item.recent_chapters.some((c) => c.status === "scheduled" || (c.scheduled_at && new Date(c.scheduled_at) > new Date())) && (
                         <div
-                          className="absolute top-2 right-2 z-10 rounded-md bg-amber-950/90 border border-amber-500/50 p-1 text-amber-300 shadow-md backdrop-blur-md"
+                          className="absolute top-1.5 right-1.5 z-10 rounded bg-amber-950/90 border border-amber-500/50 p-1 text-amber-300 shadow-sm"
                           title="Has chapters currently on early-access hold"
                         >
                           <Lock className="h-2.5 w-2.5 text-amber-400 animate-pulse" />
@@ -1401,21 +1405,21 @@ function LatestUpdatesSection({
 
                   {/* Series Info and Chapters */}
                   <div className="flex min-w-0 flex-1 flex-col justify-start">
-                    <div className="mb-2">
+                    <div className="mb-1.5">
                       <Link
                         to="/title/$slug"
                         params={{ slug: item.slug }}
                         title={item.title}
-                        className="type-card-title hyphens-none break-normal text-foreground hover:text-[var(--accent-text)] transition-colors line-clamp-2"
+                        className="type-card-title hyphens-none break-normal text-foreground hover:text-[var(--accent-text)] transition-colors line-clamp-2 leading-[1.3]"
                       >
                         {item.title}
                       </Link>
                     </div>
 
                     {/* Recent Chapters List */}
-                    <div className="space-y-1.5">
+                    <div className="space-y-1">
                       {item.recent_chapters.length > 0 ? (
-                        item.recent_chapters.map((chapter) => {
+                        item.recent_chapters.slice(0, 5).map((chapter) => {
                           const isRead = readChapterIds.has(chapter.id);
                           const isNew = isNewChapter(chapter.created_at);
                           const isScheduledLock = chapter.status === "scheduled" || (!!chapter.scheduled_at && new Date(chapter.scheduled_at) > new Date());
@@ -1439,7 +1443,7 @@ function LatestUpdatesSection({
                                   ? `Chapter ${chapter.chapter_number} is on early-access hold${formattedRemaining ? ` (Unlocks in ${formattedRemaining})` : ""}`
                                   : `Chapter ${chapter.chapter_number}`
                               }
-                              className={`type-chapter flex items-center justify-between px-2.5 py-1.5 rounded-md border transition-colors ${
+                              className={`type-chapter flex h-[27px] items-center justify-between px-2 rounded-md border transition-colors ${
                                 isScheduledLock
                                   ? 'border-amber-500/40 bg-amber-950/25 hover:bg-amber-900/35 text-amber-200'
                                   : isRead
@@ -1449,27 +1453,27 @@ function LatestUpdatesSection({
                             >
                               <div className="flex items-center gap-1.5 shrink-0 min-w-0">
                                 {isScheduledLock ? (
-                                  <Lock className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+                                  <Lock className="h-3 w-3 shrink-0 text-amber-400" />
                                 ) : (
-                                  <BookOpen className={`h-3.5 w-3.5 shrink-0 ${isRead ? 'text-[var(--muted-foreground)]' : 'text-[var(--accent-text)]'}`} />
+                                  <BookOpen className={`h-3 w-3 shrink-0 ${isRead ? 'text-[var(--muted-foreground)]' : 'text-[var(--accent-text)]'}`} />
                                 )}
-                                <span className={`whitespace-nowrap tabular-nums ${isScheduledLock ? "font-semibold text-amber-300" : "font-medium"}`}>
+                                <span className={`whitespace-nowrap tabular-nums text-xs ${isScheduledLock ? "font-semibold text-amber-300" : "font-medium"}`}>
                                   Ch. {chapter.chapter_number}
                                 </span>
                                 {isNew && !isRead && !isScheduledLock && (
-                                  <span className="shrink-0 rounded-[4px] bg-primary px-1.5 py-0.5 type-meta font-semibold text-primary-foreground uppercase tracking-wide">
+                                  <span className="shrink-0 rounded-[3px] bg-primary px-1 py-0.5 text-[10px] font-semibold leading-none text-primary-foreground uppercase tracking-wide">
                                     New
                                   </span>
                                 )}
                               </div>
-                              <span className={`ml-1 shrink-0 type-meta tabular-nums ${isScheduledLock ? "text-amber-400 font-medium font-mono" : "text-[var(--muted-foreground)]"}`}>
+                              <span className={`ml-1 shrink-0 text-[11px] tabular-nums ${isScheduledLock ? "text-amber-400 font-medium font-mono" : "text-[var(--muted-foreground)]"}`}>
                                 {isScheduledLock && formattedRemaining ? formattedRemaining : formatTimeAgo(chapter.created_at)}
                               </span>
                             </Link>
                           );
                         })
                       ) : (
-                        <div className="flex items-center text-xs text-neutral-500 py-2 px-2.5 rounded border border-white/5 bg-white/[0.02]">
+                        <div className="flex items-center text-xs text-neutral-500 py-1.5 px-2 rounded border border-white/5 bg-white/[0.02]">
                           <Clock className="h-3 w-3 mr-1.5 text-neutral-600 shrink-0" />
                           <span>Coming Soon</span>
                         </div>

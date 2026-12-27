@@ -171,7 +171,7 @@ html:not([data-admin-workspace="true"])[data-color-theme="cream-knit"] {
 
 html:not([data-admin-workspace="true"])[data-color-theme="pine-knit"] {
   --font-theme-display: 'Cormorant Garamond', 'Cormorant Fallback', 'Noto Serif KR', 'Noto Serif JP', Georgia, serif;
-  --theme-display-scale: 1.06;
+  --theme-display-scale: 1.02;
   --theme-hero-weight: 700;
   --theme-heading-weight: 600;
   --theme-heading-tracking: -0.008em;

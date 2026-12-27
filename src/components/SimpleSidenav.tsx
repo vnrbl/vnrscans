@@ -1219,7 +1219,17 @@ export function SimpleSidenav() {
 
   return (
     <>
-      {/* Desktop Sticky Sidenav (Expanded or Slim Icon Rail — Zero-Flash Pre-Paint Locked) */}
+      {/* Desktop Viewport-Pinned Sidenav + Matching Layout Spacer (Immune to body scroll-lock from dropdowns/dialogs) */}
+      <div
+        aria-hidden="true"
+        data-sidenav-spacer=""
+        data-sidenav-ready={hydrated ? "1" : "0"}
+        className={cn(
+          "hidden lg:block shrink-0",
+          animatingToggle && "transition-[width] duration-200",
+          collapsed ? "w-[68px]" : "w-[256px]"
+        )}
+      />
       <aside
         data-lenis-prevent
         data-sidenav-aside=""
@@ -1227,7 +1237,7 @@ export function SimpleSidenav() {
         data-knit-sidenav-rail="true"
         data-sidenav-ready={hydrated ? "1" : "0"}
         className={cn(
-          "hidden lg:flex relative sticky top-0 h-screen shrink-0 flex-col overflow-visible border-r border-[var(--border)] bg-[var(--sidebar)] z-40",
+          "hidden lg:flex fixed inset-y-0 left-0 h-[100dvh] shrink-0 flex-col overflow-visible border-r border-[var(--border)] bg-[var(--sidebar)] z-40",
           animatingToggle && "transition-[width] duration-200",
           collapsed ? "w-[68px]" : "w-[256px]"
         )}

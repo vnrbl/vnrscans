@@ -992,13 +992,13 @@ export const SeriesActions = React.memo(function SeriesActions({
       </div>
 
       {/* atsu.moe Stacked Sidebar Controls */}
-      <div className="mt-3 space-y-2">
+      <div className="mt-2.5 space-y-2">
         {/* 1. Primary 1-Click Chapter Resume / Start CTA */}
         {hasChapters && (readChapterHref || readChapterSlug) && (
           <div className="space-y-1">
             <Button
               asChild
-              className="h-[42px] w-full justify-between bg-[var(--accent-primary)] type-control font-semibold tabular-nums hover:brightness-110 text-[var(--text-on-primary)] px-3.5 rounded-xl cursor-pointer transition-all"
+              className="h-[38px] w-full justify-between bg-[var(--accent-primary)] type-control font-semibold tabular-nums hover:brightness-110 text-[var(--text-on-primary)] px-3 rounded-lg cursor-pointer transition-all"
             >
               <Link
                 href={readChapterHref || `/title/${slug}/${readChapterSlug}`}
@@ -1047,10 +1047,10 @@ export const SeriesActions = React.memo(function SeriesActions({
           </div>
         )}
 
-        {/* 2. Unified 5-Shelf Selector + Persisted Release Alerts + Favorite Row */}
+        {/* 2. Unified Single-Row 5-Shelf Selector + Persisted Release Alerts + Favorite Heart (Zero duplicate "In Library" button!) */}
         <div
           data-no-snow
-          className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 sm:block sm:space-y-2"
+          className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-1.5"
         >
           <Select
             value={
@@ -1062,11 +1062,11 @@ export const SeriesActions = React.memo(function SeriesActions({
           >
             <SelectTrigger
               data-testid="series-shelf-select"
-              className="h-[42px] w-full rounded-xl border-[var(--border-default)] bg-[var(--surface-1)] hover:bg-[var(--surface-2)] px-3.5 type-control font-medium text-[var(--text-primary)]"
+              className="h-[38px] w-full min-w-0 rounded-lg border-[var(--border-default)] bg-[var(--surface-1)] hover:bg-[var(--surface-2)] px-3 type-control font-medium text-[var(--text-primary)]"
             >
-              <div className="flex w-full items-center justify-between gap-2 truncate pr-1">
+              <div className="flex w-full items-center justify-between gap-1.5 truncate pr-0.5">
                 <SelectValue placeholder="Add to Shelf" />
-                <Bookmark className="h-4 w-4 text-[var(--text-muted)] shrink-0" />
+                <Bookmark className="h-3.5 w-3.5 text-[var(--text-muted)] shrink-0" />
               </div>
             </SelectTrigger>
             <SelectContent className="bg-[var(--surface-1)] border-[var(--border-default)] text-[var(--text-primary)]">
@@ -1079,119 +1079,89 @@ export const SeriesActions = React.memo(function SeriesActions({
             </SelectContent>
           </Select>
 
-          <div className="flex items-center gap-1.5 sm:gap-2">
-            {user ? (
-              <Button
-                variant="outline"
-                className="hidden sm:inline-flex h-[42px] flex-1 min-w-0 justify-between rounded-xl border-[var(--border-default)] bg-[var(--surface-1)] hover:bg-[var(--surface-2)] font-medium text-[var(--text-primary)] type-control px-3 cursor-pointer"
-                onClick={() => toggleFollow.mutate(undefined)}
+          {/* Persisted Release Notifications Control */}
+          {(() => {
+            const activeNotify = user
+              ? (notifyModeQ.data ?? "all")
+              : localNotifyMode;
+            const ActiveBell =
+              activeNotify === "none"
+                ? BellOff
+                : activeNotify === "unread_only"
+                  ? Bell
+                  : BellRing;
+            return (
+              <Select
+                value={activeNotify}
+                onValueChange={(val) => setNotifyMode.mutate(val as LibraryNotifyMode)}
               >
-                <span className="truncate">{isFollowing.data ? "In Library" : "Follow"}</span>
-                {isFollowing.data ? (
-                  <UserCheck className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" />
-                ) : (
-                  <UserPlus className="h-4 w-4 text-[var(--text-muted)] shrink-0" />
-                )}
-              </Button>
-            ) : (
-              <Button
-                asChild
-                variant="outline"
-                className="hidden sm:inline-flex h-[42px] flex-1 min-w-0 justify-between rounded-xl border-[var(--border-default)] bg-[var(--surface-1)] hover:bg-[var(--surface-2)] font-medium text-[var(--text-primary)] type-control px-3 cursor-pointer"
-              >
-                <Link href="/library">
-                  <span className="truncate">
-                    {localBookmarkStatus !== "none" ? "Saved" : "Library"}
-                  </span>
-                  <BookOpen className="h-4 w-4 text-[var(--text-muted)] shrink-0" />
-                </Link>
-              </Button>
-            )}
-
-            {/* Persisted Release Notifications Control (Mobile & Desktop) */}
-            {(() => {
-              const activeNotify = user
-                ? (notifyModeQ.data ?? "all")
-                : localNotifyMode;
-              const ActiveBell =
-                activeNotify === "none"
-                  ? BellOff
-                  : activeNotify === "unread_only"
-                    ? Bell
-                    : BellRing;
-              return (
-                <Select
-                  value={activeNotify}
-                  onValueChange={(val) => setNotifyMode.mutate(val as LibraryNotifyMode)}
+                <SelectTrigger
+                  data-testid="series-notify-select"
+                  aria-label={`Release notifications: ${LIBRARY_NOTIFY_LABELS[activeNotify]}`}
+                  title={`Release notifications: ${LIBRARY_NOTIFY_LABELS[activeNotify]}`}
+                  className="flex h-[38px] w-[38px] px-0 justify-center rounded-lg border-[var(--border-default)] bg-[var(--surface-1)] hover:bg-[var(--surface-2)] shrink-0 [&>svg:last-child]:hidden"
                 >
-                  <SelectTrigger
-                    data-testid="series-notify-select"
-                    aria-label={`Release notifications: ${LIBRARY_NOTIFY_LABELS[activeNotify]}`}
-                    title={`Release notifications: ${LIBRARY_NOTIFY_LABELS[activeNotify]}`}
-                    className="flex h-[42px] w-[42px] px-0 justify-center rounded-xl border-[var(--border-default)] bg-[var(--surface-1)] hover:bg-[var(--surface-2)] shrink-0 [&>svg:last-child]:hidden"
-                  >
-                    <ActiveBell
-                      className={`h-4 w-4 ${
-                        activeNotify === "none"
-                          ? "text-[var(--text-muted)]"
-                          : "text-[var(--accent-primary)]"
-                      }`}
-                    />
-                  </SelectTrigger>
-                  <SelectContent
-                    align="end"
-                    className="bg-[var(--surface-1)] border-[var(--border-default)] text-[var(--text-primary)]"
-                  >
-                    <SelectItem value="all">
-                      <div className="flex items-center gap-2">
-                        <BellRing className="h-4 w-4 text-[var(--accent-primary)]" />
-                        <span>All chapter releases</span>
-                      </div>
-                    </SelectItem>
-                    <SelectItem value="unread_only">
-                      <div className="flex items-center gap-2">
-                        <Bell className="h-4 w-4 text-[var(--text-secondary)]" />
-                        <span>Smart (when caught up)</span>
-                      </div>
-                    </SelectItem>
-                    <SelectItem value="none">
-                      <div className="flex items-center gap-2">
-                        <BellOff className="h-4 w-4 text-[var(--text-muted)]" />
-                        <span>Muted</span>
-                      </div>
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
-              );
-            })()}
+                  <ActiveBell
+                    className={`h-3.5 w-3.5 ${
+                      activeNotify === "none"
+                        ? "text-[var(--text-muted)]"
+                        : "text-[var(--accent-primary)]"
+                    }`}
+                  />
+                </SelectTrigger>
+                <SelectContent
+                  align="end"
+                  className="bg-[var(--surface-1)] border-[var(--border-default)] text-[var(--text-primary)]"
+                >
+                  <SelectItem value="all">
+                    <div className="flex items-center gap-2">
+                      <BellRing className="h-4 w-4 text-[var(--accent-primary)]" />
+                      <span>All chapter releases</span>
+                    </div>
+                  </SelectItem>
+                  <SelectItem value="unread_only">
+                    <div className="flex items-center gap-2">
+                      <Bell className="h-4 w-4 text-[var(--text-secondary)]" />
+                      <span>Smart (when caught up)</span>
+                    </div>
+                  </SelectItem>
+                  <SelectItem value="none">
+                    <div className="flex items-center gap-2">
+                      <BellOff className="h-4 w-4 text-[var(--text-muted)]" />
+                      <span>Muted</span>
+                    </div>
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            );
+          })()}
 
-            <Button
-              variant="outline"
-              onClick={() => toggleFavorite.mutate()}
-              aria-label={isFavorited.data ? "Remove from favorites" : "Mark as favorite"}
-              title={isFavorited.data ? "Favorited" : "Mark as Favorite"}
-              data-testid="series-favorite-toggle"
-              className={`h-[42px] w-[42px] shrink-0 rounded-xl p-0 transition-all duration-200 cursor-pointer ${
-                isFavorited.data
-                  ? "text-[var(--accent-primary)] border-[var(--accent-border)]"
-                  : "border-[var(--border-default)] bg-[var(--surface-1)] hover:bg-[var(--surface-2)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+          <Button
+            variant="outline"
+            onClick={() => toggleFavorite.mutate()}
+            aria-label={isFavorited.data ? "Remove from favorites" : "Mark as favorite"}
+            title={isFavorited.data ? "Favorited" : "Mark as Favorite"}
+            data-testid="series-favorite-toggle"
+            className={`h-[38px] w-[38px] shrink-0 rounded-lg p-0 transition-all duration-200 cursor-pointer ${
+              isFavorited.data
+                ? "text-[var(--accent-primary)] border-[var(--accent-border)]"
+                : "border-[var(--border-default)] bg-[var(--surface-1)] hover:bg-[var(--surface-2)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+            }`}
+            style={
+              isFavorited.data
+                ? {
+                    backgroundColor:
+                      "color-mix(in srgb, var(--accent-primary) 14%, transparent)",
+                  }
+                : undefined
+            }
+          >
+            <Heart
+              className={`h-3.5 w-3.5 transition-transform duration-200 ${
+                isFavorited.data ? "fill-current scale-110" : ""
               }`}
-              style={
-                isFavorited.data
-                  ? {
-                      backgroundColor:
-                        "color-mix(in srgb, var(--accent-primary) 14%, transparent)",
-                    }
-                  : undefined
-              }
-            >
-              <Heart
-                className={`h-4 w-4 transition-transform duration-200 ${
-                  isFavorited.data ? "fill-current scale-110" : ""
-                }`}
-              />
-            </Button>
-          </div>
+            />
+          </Button>
         </div>
 
         {/* 3. Pure Typeable Numeric Score Bar (Seamless recessed well — zero nested inner rectangle box!) */}
@@ -1203,7 +1173,7 @@ export const SeriesActions = React.memo(function SeriesActions({
             const el = document.getElementById(scoreInputId) as HTMLInputElement | null;
             el?.focus();
           }}
-          className="input-recessed flex h-[42px] w-full items-center justify-between gap-2 rounded-xl border px-3.5 cursor-text"
+          className="input-recessed flex h-[38px] w-full items-center justify-between gap-2 rounded-lg border px-3 cursor-text"
         >
           <label
             htmlFor={scoreInputId}

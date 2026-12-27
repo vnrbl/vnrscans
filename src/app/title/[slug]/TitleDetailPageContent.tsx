@@ -652,9 +652,9 @@ export default function TitleDetailPageContent({
         />
       </div>
 
-      <div className="mx-auto w-full max-w-[1080px] px-4 sm:px-6 lg:px-8 py-6 lg:py-8 relative z-10">
+      <div className="title-detail-shell mx-auto w-full max-w-[1080px] px-4 sm:px-6 lg:px-8 py-5 lg:py-7 relative z-10">
         {/* Top Navigation & Utility Bar (Breadcrumb on left, Share, Import Metadata & Live Edit on right) */}
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2.5">
           <Breadcrumbs
             items={[
               { label: "Home", href: "/home" },
@@ -678,7 +678,7 @@ export default function TitleDetailPageContent({
               }}
               title="Share series"
               aria-label="Share series"
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-1)]/90 hover:bg-[var(--surface-2)] px-3 text-xs font-medium text-[var(--text-secondary)] hover:text-foreground transition-colors cursor-pointer"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-1)]/90 hover:bg-[var(--surface-2)] px-2.5 text-xs font-medium text-[var(--text-secondary)] hover:text-foreground transition-colors cursor-pointer"
             >
               <Share2 className="h-3.5 w-3.5" />
               <span>Share</span>
@@ -697,7 +697,7 @@ export default function TitleDetailPageContent({
         </div>
 
         {/* atsu.moe Full-Width Desktop Series Title + Origin Flag Directly Above the 2-Column <article> */}
-        <div className="hidden sm:flex items-center gap-3 mb-5">
+        <div className="hidden sm:flex items-center gap-2.5 mb-4">
           <SeriesOriginFlag
             type={liveSeries.type}
             alternativeTitles={liveSeries.alternative_titles}
@@ -712,7 +712,7 @@ export default function TitleDetailPageContent({
         </div>
 
         {/* atsu.moe Unified 2-Column <article>: Sticky Left Cover Sidebar + Right Metadata & Chapters */}
-        <article className="flex flex-col gap-5 sm:grid sm:grid-cols-[220px_minmax(0,1fr)] lg:grid-cols-[232px_minmax(0,1fr)] sm:gap-7 lg:gap-9 items-start">
+        <article className="flex flex-col gap-5 sm:grid sm:grid-cols-[212px_minmax(0,1fr)] lg:grid-cols-[224px_minmax(0,1fr)] sm:gap-6 lg:gap-8 items-start">
           <SeriesActions
             slug={slug}
             seriesId={s.id}
@@ -749,7 +749,7 @@ export default function TitleDetailPageContent({
             }}
           />
 
-          <div className="min-w-0 space-y-7">
+          <div className="min-w-0 space-y-5">
             <SeriesHeader
               series={liveSeries}
               slug={slug}

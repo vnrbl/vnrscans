@@ -63,18 +63,18 @@ test("semantic responsive type scale uses rem + clamp(), satisfies WCAG 1.4.4 (m
   assert.equal(SEMANTIC_TYPE_SCALE.length, 12);
 
   const expectedBoundsPx: Record<string, { minLo: number; minHi: number; maxLo: number; maxHi: number }> = {
-    hero: { minLo: 32, minHi: 44, maxLo: 56, maxHi: 76 },
-    "page-title": { minLo: 28, minHi: 34, maxLo: 38, maxHi: 46 },
-    section: { minLo: 22, minHi: 26, maxLo: 28, maxHi: 34 },
-    subheading: { minLo: 18, minHi: 20, maxLo: 20, maxHi: 24 },
-    "series-title": { minLo: 26, minHi: 34, maxLo: 38, maxHi: 48 },
-    "card-title": { minLo: 14, minHi: 16, maxLo: 15, maxHi: 18 },
-    body: { minLo: 15, minHi: 16.5, maxLo: 16, maxHi: 17 },
-    control: { minLo: 14, minHi: 16, maxLo: 14, maxHi: 16 },
-    chapter: { minLo: 13, minHi: 15, maxLo: 13, maxHi: 15 },
-    meta: { minLo: 12, minHi: 14, maxLo: 12, maxHi: 14 },
-    novel: { minLo: 17, minHi: 22, maxLo: 17, maxHi: 22 },
-    stat: { minLo: 22, minHi: 28, maxLo: 28, maxHi: 36 },
+    hero: { minLo: 24, minHi: 32, maxLo: 40, maxHi: 52 },
+    "page-title": { minLo: 20, minHi: 26, maxLo: 26, maxHi: 32 },
+    section: { minLo: 17, minHi: 21, maxLo: 20, maxHi: 24 },
+    subheading: { minLo: 14, minHi: 17, maxLo: 17, maxHi: 20 },
+    "series-title": { minLo: 20, minHi: 25, maxLo: 28, maxHi: 34 },
+    "card-title": { minLo: 12.5, minHi: 14.5, maxLo: 13.5, maxHi: 15 },
+    body: { minLo: 13, minHi: 14.5, maxLo: 14, maxHi: 15.5 },
+    control: { minLo: 12.5, minHi: 14.5, maxLo: 13.5, maxHi: 15 },
+    chapter: { minLo: 12, minHi: 13.5, maxLo: 13, maxHi: 14.5 },
+    meta: { minLo: 11, minHi: 12.5, maxLo: 11.5, maxHi: 13 },
+    novel: { minLo: 15.5, minHi: 19, maxLo: 18, maxHi: 21 },
+    stat: { minLo: 17, minHi: 22, maxLo: 24, maxHi: 30 },
   };
 
   for (const token of SEMANTIC_TYPE_SCALE) {

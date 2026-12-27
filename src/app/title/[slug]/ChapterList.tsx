@@ -581,14 +581,14 @@ export const ChapterList = React.memo(function ChapterList({
 
   return (
     <section id="chapters-section">
-      <div data-no-snow className="mb-4 flex flex-col gap-3.5">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <h2 className="type-section text-foreground">
+      <div data-no-snow className="mb-3 flex flex-col gap-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <h2 className="type-section text-foreground shrink-0">
               Chapters
             </h2>
             {uniqueChapterCount > 0 && (
-              <span className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-1)] px-2.5 py-1 type-meta font-mono text-[var(--text-secondary)] tabular-nums">
+              <span className="inline-flex h-6 items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--surface-1)] px-2 text-xs font-mono text-[var(--text-secondary)] tabular-nums truncate">
                 <strong className="font-semibold text-foreground">{uniqueChapterCount}</strong>
                 <span>available</span>
                 {chapterAvailabilitySummary.minNum != null &&
@@ -604,26 +604,27 @@ export const ChapterList = React.memo(function ChapterList({
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1.5 shrink-0">
             <Button
               variant="outline"
               size="sm"
               onClick={() => setSortByOrder((prev) => (prev === "desc" ? "asc" : "desc"))}
-              className="gap-1.5 border-[var(--border)] bg-[var(--surface-1)] hover:bg-[var(--surface-2)]"
+              className="h-8 px-2.5 text-xs gap-1.5 border-[var(--border)] bg-[var(--surface-1)] hover:bg-[var(--surface-2)]"
             >
               <ArrowUpDown className="h-3.5 w-3.5" />
-              {sortOrder === "desc" ? "Newest First" : "Oldest First"}
+              <span>{sortOrder === "desc" ? "Newest First" : "Oldest First"}</span>
             </Button>
 
             <Button
               variant="outline"
-              size="sm"
+              size="icon"
               onClick={refreshChapterTable}
               disabled={chaptersQ.isFetching}
-              className="gap-1.5 border-[var(--border)] bg-[var(--surface-1)] hover:bg-[var(--surface-2)]"
+              title="Refresh chapters"
+              aria-label="Refresh chapters"
+              className="h-8 w-8 rounded-lg border-[var(--border)] bg-[var(--surface-1)] hover:bg-[var(--surface-2)] cursor-pointer"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${chaptersQ.isFetching ? "animate-spin" : ""}`} />
-              Refresh
             </Button>
 
             <Button
@@ -650,9 +651,9 @@ export const ChapterList = React.memo(function ChapterList({
               }}
               title="Download Chapters Offline"
               aria-label="Download Chapters Offline"
-              className="relative h-9 w-9 rounded-lg border-[var(--border)] bg-[var(--surface-1)] text-foreground hover:bg-[var(--surface-2)] transition-colors cursor-pointer"
+              className="relative h-8 w-8 rounded-lg border-[var(--border)] bg-[var(--surface-1)] text-foreground hover:bg-[var(--surface-2)] transition-colors cursor-pointer"
             >
-              <DownloadSvgIcon className="h-4 w-4" />
+              <DownloadSvgIcon className="h-3.5 w-3.5" />
             </Button>
 
             {canManage && (
@@ -661,68 +662,70 @@ export const ChapterList = React.memo(function ChapterList({
                 size="sm"
                 onClick={() => setLiveCreateOpen(true)}
                 title="Add New Chapter Live (Admin)"
-                className="gap-1.5 border-[var(--accent-border)] bg-[var(--accent-soft)] text-foreground hover:bg-primary hover:text-primary-foreground transition-all cursor-pointer font-semibold shadow-sm"
+                className="h-8 px-2.5 gap-1 border-[var(--accent-border)] bg-[var(--accent-soft)] text-foreground hover:bg-primary hover:text-primary-foreground transition-all cursor-pointer font-semibold shadow-sm"
               >
-                <Plus className="h-4 w-4" />
+                <Plus className="h-3.5 w-3.5" />
                 <span className="text-xs">Add Chapter</span>
               </Button>
             )}
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          {/* Chapters | Volumes Segmented Switcher */}
-          <div className="inline-flex items-center rounded-xl border border-[var(--border)] bg-[var(--surface-1)] p-1">
-            {(["chapters", "volumes"] as const).map((mode) => (
-              <button
-                key={mode}
-                type="button"
-                onClick={() => setViewMode(mode)}
-                className={`rounded-lg px-3.5 py-1.5 type-control font-semibold capitalize cursor-pointer transition-colors ${
-                  viewMode === mode
-                    ? "bg-[var(--surface-2)] text-foreground shadow-sm border border-[var(--border)]"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                {mode}
-              </button>
-            ))}
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+          <div className="flex items-center justify-between sm:justify-start gap-2 shrink-0">
+            {/* Chapters | Volumes Segmented Switcher */}
+            <div className="inline-flex h-8 items-center rounded-lg border border-[var(--border)] bg-[var(--surface-1)] p-0.5">
+              {(["chapters", "volumes"] as const).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => setViewMode(mode)}
+                  className={`h-7 rounded-md px-2.5 text-xs font-semibold capitalize cursor-pointer transition-colors ${
+                    viewMode === mode
+                      ? "bg-[var(--surface-2)] text-foreground shadow-sm border border-[var(--border)]"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {mode}
+                </button>
+              ))}
+            </div>
+
+            {/* All | Unread | Read Filter Pills */}
+            <div className="inline-flex items-center gap-1 overflow-x-auto no-scrollbar">
+              {(
+                [
+                  { id: "all", label: `All (${readCounts.all})` },
+                  { id: "unread", label: `Unread (${readCounts.unread})` },
+                  { id: "read", label: `Read (${readCounts.read})` },
+                ] as const
+              ).map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setReadFilter(f.id)}
+                  className={`shrink-0 h-8 rounded-lg border px-2.5 text-xs font-medium tabular-nums cursor-pointer transition-colors ${
+                    readFilter === f.id
+                      ? "border-[var(--accent-border)] bg-[var(--accent-soft)] text-foreground font-semibold"
+                      : "border-[var(--border)] bg-[var(--surface-1)] text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
           </div>
 
-          {/* All | Unread | Read Filter Pills */}
-          <div className="inline-flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-            {(
-              [
-                { id: "all", label: `All (${readCounts.all})` },
-                { id: "unread", label: `Unread (${readCounts.unread})` },
-                { id: "read", label: `Read (${readCounts.read})` },
-              ] as const
-            ).map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                onClick={() => setReadFilter(f.id)}
-                className={`shrink-0 rounded-full border px-3.5 py-1.5 type-control font-medium tabular-nums cursor-pointer transition-colors ${
-                  readFilter === f.id
-                    ? "border-[var(--accent-border)] bg-[var(--accent-soft)] text-foreground font-semibold"
-                    : "border-[var(--border)] bg-[var(--surface-1)] text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                {f.label}
-              </button>
-            ))}
+          <div className="relative flex-1 min-w-0">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground stroke-[1.8]" />
+            <Input
+              type="text"
+              placeholder="Search chapters by number or title..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="input-recessed pl-8.5 h-8 rounded-lg border focus-visible:ring-0 text-foreground placeholder:text-muted-foreground text-xs"
+            />
           </div>
-        </div>
-
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground stroke-[1.8]" />
-          <Input
-            type="text"
-            placeholder="Search chapters by number or title..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="input-recessed pl-10 h-10 rounded-xl border focus-visible:ring-0 text-foreground placeholder:text-muted-foreground type-control"
-          />
         </div>
 
         {((chapterAvailabilitySummary.minNum != null && chapterAvailabilitySummary.minNum > 1) ||
@@ -730,7 +733,7 @@ export const ChapterList = React.memo(function ChapterList({
           <div
             role="status"
             data-testid="chapter-availability-notice"
-            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-3.5 py-2.5 type-meta text-[var(--text-secondary)]"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface-1)] px-3 py-1.5 text-xs text-[var(--text-secondary)]"
           >
             <span className="tabular-nums">
               {chapterAvailabilitySummary.minNum != null && chapterAvailabilitySummary.minNum > 1 ? (
@@ -993,13 +996,13 @@ export const ChapterList = React.memo(function ChapterList({
           </div>
 
           {/* Desktop & Tablet responsive table layout */}
-          <div className="hidden overflow-x-auto rounded-lg border border-hairline glass-panel md:block shadow-lg">
+          <div className="hidden overflow-x-auto rounded-lg border border-hairline glass-panel md:block shadow-sm">
             <table className="w-full text-left border-collapse">
-              <thead className="border-b border-border/40 bg-surface-1/90 text-neutral-400 type-meta font-semibold tracking-wide">
+              <thead className="border-b border-border/40 bg-surface-1/90 text-neutral-400 text-xs font-medium tracking-wide">
                 <tr>
-                  <th className="px-4 py-2.5 text-left w-full">Chapter</th>
-                  <th className="px-3 py-2.5 text-right whitespace-nowrap w-px">Upload Date</th>
-                  <th className="pl-2 pr-4 py-2.5 text-right whitespace-nowrap w-px">
+                  <th className="px-3.5 py-2 text-left w-full">Chapter</th>
+                  <th className="px-3 py-2 text-right whitespace-nowrap w-px">Upload Date</th>
+                  <th className="pl-2 pr-3.5 py-2 text-right whitespace-nowrap w-px">
                     <span className="sr-only">Actions</span>
                   </th>
                 </tr>
@@ -1016,42 +1019,42 @@ export const ChapterList = React.memo(function ChapterList({
 
                   return (
                     <tr key={c.id} className={`transition-colors hover:bg-surface-2/60 group ${isRead ? "bg-purple-950/15" : ""}`}>
-                      <td className="px-4 py-2.5">
+                      <td className="px-3.5 py-2 max-w-0">
                         <div className="flex items-center gap-2 min-w-0">
                           <TooltipProvider delayDuration={100}>
                             <Tooltip>
                               <TooltipTrigger asChild>
                                 <Link
                                   href={`/title/${slug}/${getCleanChapterSlug(c)}`}
-                                  className="flex items-center gap-1.5 min-w-0"
+                                  className="flex items-center gap-1.5 min-w-0 flex-1"
                                   title={c.title ? `Chapter ${c.chapter_number}: ${c.title}` : `Chapter ${c.chapter_number}`}
                                 >
                                   <span
-                                    className={`type-chapter tabular-nums whitespace-nowrap transition-colors ${
+                                    className={`type-chapter tabular-nums whitespace-nowrap shrink-0 transition-colors ${
                                       isRead ? "text-[var(--muted-foreground)] font-medium group-hover:text-foreground" : "text-foreground font-semibold group-hover:text-[var(--accent-text)]"
                                     }`}
                                   >
                                     Chapter {c.chapter_number}
                                   </span>
                                   {c.title && !/^chapter\s+\d+(?:\.\d+)?$/i.test(c.title.trim()) && (
-                                    <span className="hidden sm:inline truncate type-meta text-muted-foreground max-w-[260px]">
+                                    <span className="hidden sm:inline truncate text-xs text-muted-foreground min-w-0">
                                       — {c.title}
                                     </span>
                                   )}
                                   {(c.is_sample === true || c.manifest_status === "sample_preview") && (
                                     <span
                                       title="Sample preview panels (excluded from verified progression)"
-                                      className="shrink-0 rounded border border-amber-500/35 bg-amber-500/12 px-1.5 py-0.5 type-meta font-medium text-amber-400"
+                                      className="shrink-0 rounded border border-amber-500/35 bg-amber-500/12 px-1.5 py-0.5 text-[11px] leading-none font-medium text-amber-400"
                                     >
                                       Sample Preview
                                     </span>
                                   )}
                                   {isRead && (
                                     <span
-                                      className="inline-flex items-center justify-center h-4.5 w-4.5 rounded-full bg-emerald-500/25 border border-emerald-400/80 text-emerald-300 shrink-0 ml-0.5"
+                                      className="inline-flex items-center justify-center h-4 w-4 rounded-full bg-emerald-500/25 border border-emerald-400/80 text-emerald-300 shrink-0 ml-0.5"
                                       title="Read & Completed"
                                     >
-                                      <Check className="h-3 w-3 stroke-[3.5]" />
+                                      <Check className="h-2.5 w-2.5 stroke-[3.5]" />
                                     </span>
                                   )}
                                   {showNewBadge && (
@@ -1090,22 +1093,22 @@ export const ChapterList = React.memo(function ChapterList({
                           )}
                         </div>
                       </td>
-                      <td className="px-3 py-2.5 whitespace-nowrap text-right">
-                        <div className="type-meta tabular-nums text-muted-foreground" title={new Date(c.created_at).toLocaleString()}>
+                      <td className="px-3 py-2 whitespace-nowrap text-right">
+                        <div
+                          className="text-xs tabular-nums text-muted-foreground"
+                          title={`${formatAppDate(c.created_at)} · ${new Date(c.created_at).toLocaleString()}`}
+                        >
                           <span className="font-medium text-neutral-300">{formatChapterAge(c.created_at)}</span>
-                          <span className="hidden 2xl:inline ml-1.5 text-neutral-500">
-                            ({formatAppDate(c.created_at)})
-                          </span>
                         </div>
                       </td>
-                      <td className="pl-2 pr-4 py-2.5 whitespace-nowrap text-right">
-                        <div className="flex items-center justify-end gap-1.5">
+                      <td className="pl-2 pr-3.5 py-2 whitespace-nowrap text-right">
+                        <div className="flex items-center justify-end gap-1">
                           <button
                             type="button"
                             onClick={(e) => handleDownloadSingleChapter(e, c)}
                             title={savedOfflineIds.has(c.id) ? "Downloaded (Click to remove)" : "Download chapter"}
                             aria-label={`Download Chapter ${c.chapter_number}`}
-                            className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border transition-colors cursor-pointer ${
+                            className={`inline-flex h-7 w-7 items-center justify-center rounded-md border transition-colors cursor-pointer ${
                               savedOfflineIds.has(c.id)
                                 ? "border-primary/50 bg-primary/15 text-primary hover:bg-primary/25"
                                 : "border-border/40 bg-secondary/50 hover:bg-primary/15 text-muted-foreground hover:text-primary"
