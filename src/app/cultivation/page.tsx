@@ -143,12 +143,12 @@ export default function Cultivation() {
             <div>
               <small>
                 Season {season} · {tier ? "Tier " + tier + " of 6" : "Unranked"}
+                {admin ? " · Staff Studio Unlocked" : ""}
               </small>
-              <h2>{admin ? ancestor.name : (tiers[tier - 1]?.name ?? "New disciple")}</h2>
+              <h2>{tiers[tier - 1]?.name ?? (admin ? `${ancestor.name} (Staff)` : "New disciple")}</h2>
               {p ? (
                 <span>
-                  {admin ? ancestor.name : active.name} · Lv. {admin ? "∞" : p.level} ·{" "}
-                  {admin ? "∞" : p.qi.toLocaleString("en-US")} Qi
+                  {active.name} · Lv. {p.level} · {p.qi.toLocaleString("en-US")} Qi
                 </span>
               ) : (
                 <Link href="/auth">Sign in to track your progress →</Link>

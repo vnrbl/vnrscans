@@ -11,6 +11,7 @@ import { OptimizedImage } from "@/components/OptimizedImage";
 import { SectionPagination } from "@/components/SectionPagination";
 import { formatTimeAgo, formatUserDateTime, getUserTimeZone } from "@/lib/date";
 import { CountryFlag, getTypeLabel } from "@/components/CountryFlag";
+import { listAllLocalLastRead } from "@/lib/reading-position";
 
 type HistorySection = "followed-chapters" | "reading-history" | "latest-updates";
 type Period = "day" | "week" | "month" | "all";
@@ -39,6 +40,8 @@ export type ChapterItem = {
   chapter_number: number;
   created_at: string;
   progress?: number;
+  page_index?: number;
+  page_count?: number | null;
   series: { id: string; slug: string; title: string; cover_url: string | null } | null;
 };
 
@@ -56,7 +59,7 @@ const SECTION_META: Record<
   "reading-history": {
     title: "Reading History",
     description: "Chapters and series you opened, organized by when you read them.",
-    requiresAuth: true,
+    requiresAuth: false,
     timeLabel: "Read",
     accentColor: "#8B5CF6",
   },
@@ -152,7 +155,30 @@ export default function HomeHistoryContent({
         return fetchFollowedChapters(user!.id, periodKey);
       }
       if (sectionKey === "reading-history") {
-        return fetchReadingHistory(user!.id, periodKey, historyView);
+        if (!user?.id) {
+          const cutoffIso = getCutoffDate(periodKey);
+          const cutoffMs = cutoffIso ? Date.parse(cutoffIso) : 0;
+          return listAllLocalLastRead("guest")
+            .filter((r) => !cutoffMs || (r.timestamp || 0) >= cutoffMs)
+            .map((r) => ({
+              id: `${r.series_slug}-${r.slug}`,
+              slug: r.slug,
+              title: r.chapter_title ?? null,
+              chapter_number: Number(r.chapter_number),
+              created_at: new Date(r.timestamp || Date.now()).toISOString(),
+              progress: Number(r.progress ?? 0),
+              page_index: Number(r.page_index ?? 0),
+              page_count: r.page_count ?? null,
+              series: {
+                id: r.series_id || r.series_slug || "",
+                slug: r.series_slug || "",
+                title: r.series_title || r.series_slug || "Series",
+                cover_url: r.series_cover_url ?? null,
+              },
+            }))
+            .filter((row) => Boolean(row.series.slug));
+        }
+        return fetchReadingHistory(user.id, periodKey, historyView);
       }
       return fetchLatestUpdates(periodKey);
     },
@@ -689,6 +715,8 @@ async function fetchReadingHistory(
         chapter_number: Number(row.chapter_number),
         created_at: row.updated_at,
         progress: Number(row.progress || 0),
+        page_index: Number(row.page_index || 0),
+        page_count: row.page_count != null ? Number(row.page_count) : null,
         series: {
           id: row.series_id,
           slug: row.series_slug,
@@ -712,6 +740,8 @@ async function fetchReadingHistory(
         chapter_number: Number(row.chapter_number),
         created_at: row.updated_at,
         progress: Number(row.progress || 0),
+        page_index: Number(row.page_index || 0),
+        page_count: row.page_count != null ? Number(row.page_count) : null,
         series: {
           id: row.series_id,
           slug: row.series_slug,
@@ -913,15 +943,22 @@ function HistoryChapterCard({
   const seriesSlug = chapter.series?.slug;
   if (!seriesSlug) return null;
 
-  const progressPercent = chapter.progress
-    ? Math.min(100, Math.round(chapter.progress * 100))
-    : 0;
+  const rawProg = Number(chapter.progress || 0);
+  const progressPercent =
+    rawProg > 0
+      ? Math.min(100, Math.round(rawProg <= 1 ? rawProg * 100 : rawProg))
+      : 0;
+  const pageSearch =
+    chapter.page_index && chapter.page_index > 0 && progressPercent < 98
+      ? { p: String(chapter.page_index + 1) }
+      : undefined;
 
   return (
     <article className="group glass-card flex flex-col h-full rounded-lg overflow-hidden hover-lift transition-all border border-border/40">
       <Link
         to="/title/$titleSlug/$chapterSlug"
         params={{ titleSlug: seriesSlug, chapterSlug: chapter.slug }}
+        search={pageSearch}
         className="block shrink-0"
       >
         <div className="relative aspect-[3/4] overflow-hidden bg-neutral-950">
@@ -952,8 +989,13 @@ function HistoryChapterCard({
           >
             {chapter.series?.title}
           </Link>
-          <p className="mt-1 text-xs text-neutral-400 truncate font-medium">
+          <p className="mt-1 text-xs text-neutral-400 truncate font-medium tabular-nums">
             Chapter {chapter.chapter_number}
+            {chapter.page_index && chapter.page_index > 0
+              ? chapter.page_count && chapter.page_count > 1
+                ? ` · Pg ${Math.min(chapter.page_index + 1, chapter.page_count)}/${chapter.page_count}`
+                : ` · Pg ${chapter.page_index + 1}`
+              : ""}
           </p>
         </div>
         <div className="mt-2">

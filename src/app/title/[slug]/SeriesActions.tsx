@@ -57,6 +57,16 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { XP_AMOUNTS } from "@/lib/xp";
+import { clearLocalSeriesReadingPosition } from "@/lib/reading-position";
+import {
+  LIBRARY_NOTIFY_LABELS,
+  normalizeNotifyMode,
+  normalizeShelfStatus,
+  readGuestShelvesMap,
+  upsertGuestShelfEntry,
+  type LibraryNotifyMode,
+  type LibraryShelfStatus,
+} from "@/lib/personal-library";
 
 const isVideoUrl = (url: string) => {
   if (!url) return false;
@@ -83,7 +93,9 @@ export interface SeriesActionsProps {
   earliestChapterNumber?: number | null;
   seriesRecord?: any;
   readChapterSlug: string | undefined;
+  readChapterHref?: string;
   readButtonText: string;
+  resumeSubtitle?: string | null;
   readChapterNumber?: number | null;
   latestChapterSlug?: string;
   latestChapterNumber?: number | null;
@@ -109,7 +121,9 @@ export const SeriesActions = React.memo(function SeriesActions({
   uniqueChapterCount = 0,
   seriesRecord,
   readChapterSlug,
+  readChapterHref,
   readButtonText,
+  resumeSubtitle = null,
   readChapterNumber = null,
   latestChapterSlug,
   latestChapterNumber = null,
@@ -131,6 +145,7 @@ export const SeriesActions = React.memo(function SeriesActions({
   const coverFileInputRef = React.useRef<HTMLInputElement | null>(null);
 
   const [localBookmarkStatus, setLocalBookmarkStatus] = React.useState<string>("none");
+  const [localNotifyMode, setLocalNotifyMode] = React.useState<LibraryNotifyMode>("all");
   const [hasLocalHistory, setHasLocalHistory] = React.useState(false);
 
   // Direct typeable numeric score input (0–10, zero dropdowns or number lists)
@@ -140,65 +155,71 @@ export const SeriesActions = React.memo(function SeriesActions({
 
   React.useEffect(() => {
     try {
-      const bm = localStorage.getItem(`mommyscans_bookmark_${slug}`);
+      const guestEntry = readGuestShelvesMap()[seriesId];
+      const bm = guestEntry?.shelfStatus || normalizeShelfStatus(localStorage.getItem(`mommyscans_bookmark_${slug}`));
       setLocalBookmarkStatus(user ? "none" : bm || "none");
+      setLocalNotifyMode(guestEntry?.notifyMode || "all");
       const last = localStorage.getItem(`vnr-last-read-${user?.id ?? "guest"}:${slug}`);
       const readList = user ? null : localStorage.getItem(`mommyscans_read_chapters_${seriesId}`);
       setHasLocalHistory(Boolean(last || (readList && readList !== "[]")));
     } catch {}
-  }, [slug, seriesId, user?.id]);
+  }, [slug, seriesId, user]);
 
-  const handleClearHistory = () => {
+  const handleClearHistory = async () => {
     try {
-      localStorage.removeItem(`vnr-last-read-${user?.id ?? "guest"}:${slug}`);
-      if (!user) localStorage.removeItem(`mommyscans_read_chapters_${seriesId}`);
-      window.dispatchEvent(new Event("mommyscans-read-sync"));
+      clearLocalSeriesReadingPosition(slug, user?.id ?? "guest");
+      if (!user) {
+        localStorage.removeItem(`mommyscans_read_chapters_${seriesId}`);
+      } else {
+        const { error } = await supabase
+          .from("reading_history")
+          .delete()
+          .eq("user_id", user.id)
+          .eq("series_id", seriesId);
+        if (error) throw error;
+        void qc.invalidateQueries({ queryKey: ["reading-history", slug, user.id] });
+        void qc.invalidateQueries({ queryKey: ["unified-personal-library"] });
+        void qc.invalidateQueries({ queryKey: ["home-reading-history"] });
+      }
       setHasLocalHistory(false);
-      toast.success("Reading history cleared for this series");
-    } catch {
-      toast.error("Could not clear local reading history");
+      toast.success("Resume position cleared for this series");
+    } catch (err: any) {
+      toast.error(err?.message || "Could not clear reading history");
     }
   };
 
-  const toDbReadingStatus = (
-    val?: string
-  ): "reading" | "completed" | "plan_to_read" | "dropped" => {
-    if (val === "reading" || val === "rereading") return "reading";
-    if (val === "completed") return "completed";
-    if (val === "dropped") return "dropped";
-    return "plan_to_read";
+  const toDbReadingStatus = (val?: string): LibraryShelfStatus => {
+    return normalizeShelfStatus(val) ?? "plan_to_read";
   };
 
   const handleLocalBookmarkChange = (val: string) => {
-    setLocalBookmarkStatus(val);
-    try {
-      if (val === "none") localStorage.removeItem(`mommyscans_bookmark_${slug}`);
-      else localStorage.setItem(`mommyscans_bookmark_${slug}`, val);
-    } catch {}
-    if (user) {
-      if (val === "none") {
+    const normalized = val === "none" ? "none" : toDbReadingStatus(val);
+    setLocalBookmarkStatus(normalized);
+    if (!user) {
+      upsertGuestShelfEntry({
+        seriesId,
+        slug,
+        shelfStatus: normalized === "none" ? null : normalized,
+      });
+    } else {
+      if (normalized === "none") {
         if (isFollowing.data) {
           toggleFollow.mutate(undefined);
-          return;
         }
-      } else if (isFollowing.data) {
-        setStatus.mutate(toDbReadingStatus(val));
-        return;
-      } else {
-        toggleFollow.mutate(toDbReadingStatus(val));
         return;
       }
+      setStatus.mutate(normalized);
+      return;
     }
     const labelMap: Record<string, string> = {
-      none: "Removed from bookmarks",
-      reading: "Marked as Reading",
-      rereading: "Marked as Rereading",
-      plan_to_read: "Added to Planned",
-      completed: "Marked as Completed",
-      paused: "Marked as Paused",
-      dropped: "Marked as Dropped",
+      none: "Removed from shelf",
+      reading: "Moved to Reading",
+      on_hold: "Moved to On Hold",
+      plan_to_read: "Moved to Plan to Read",
+      completed: "Moved to Completed",
+      dropped: "Moved to Dropped",
     };
-    toast.success(labelMap[val] || "Bookmark updated");
+    toast.success(labelMap[normalized] || "Shelf updated");
   };
 
   // Fetch all cover images from series_covers
@@ -410,7 +431,23 @@ export const SeriesActions = React.memo(function SeriesActions({
         .eq("user_id", user.id)
         .eq("series_id", seriesId)
         .maybeSingle();
-      return data?.reading_status ?? null;
+      return normalizeShelfStatus(data?.reading_status) ?? null;
+    },
+    enabled: !!user,
+    staleTime: 1000 * 60 * 2,
+  });
+
+  const notifyModeQ = useQuery({
+    queryKey: ["library-notify", slug, user?.id],
+    queryFn: async () => {
+      if (!user) return localNotifyMode;
+      const { data, error } = await (supabase.from("user_library") as any)
+        .select("notify_mode")
+        .eq("user_id", user.id)
+        .eq("series_id", seriesId)
+        .maybeSingle();
+      if (error) return "all" as LibraryNotifyMode;
+      return normalizeNotifyMode(data?.notify_mode);
     },
     enabled: !!user,
     staleTime: 1000 * 60 * 2,
@@ -509,17 +546,36 @@ export const SeriesActions = React.memo(function SeriesActions({
   });
 
   const toggleFollow = useMutation({
-    mutationFn: async (initialStatus?: "reading" | "completed" | "plan_to_read" | "dropped") => {
+    mutationFn: async (initialStatus?: LibraryShelfStatus) => {
       if (!user) throw new Error("Sign in to follow");
       if (isFollowing.data) {
-        await supabase.from("user_library").delete().eq("user_id", user.id).eq("series_id", seriesId);
+        const { error } = await supabase
+          .from("user_library")
+          .delete()
+          .eq("user_id", user.id)
+          .eq("series_id", seriesId);
+        if (error) throw error;
         return { wasFollowing: true };
       }
-      await supabase.from("user_library").insert({
-        user_id: user.id,
-        series_id: seriesId,
-        reading_status: initialStatus ?? "plan_to_read",
+      const nextSt = initialStatus ?? "plan_to_read";
+      const rpcRes = await (supabase.rpc as any)("upsert_library_entry", {
+        _series_id: seriesId,
+        _reading_status: nextSt,
+        _notify_mode: "all",
+        _mark_seen_chapter: null,
       });
+      if (rpcRes.error) {
+        const { error } = await (supabase.from("user_library") as any).upsert(
+          {
+            user_id: user.id,
+            series_id: seriesId,
+            reading_status: nextSt,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: "user_id,series_id" }
+        );
+        if (error) throw error;
+      }
       return { wasFollowing: false };
     },
     onMutate: async () => {
@@ -602,24 +658,111 @@ export const SeriesActions = React.memo(function SeriesActions({
   });
 
   const setStatus = useMutation({
-    mutationFn: async (status: "reading" | "completed" | "plan_to_read" | "dropped") => {
+    mutationFn: async (status: LibraryShelfStatus) => {
       if (!user) throw new Error("Sign in to set status");
-      const { error } = await supabase
-        .from("user_library")
-        .update({
-          reading_status: status,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("user_id", user.id)
-        .eq("series_id", seriesId);
-      if (error) throw error;
+      const rpcRes = await (supabase.rpc as any)("upsert_library_entry", {
+        _series_id: seriesId,
+        _reading_status: status,
+        _notify_mode: null,
+        _mark_seen_chapter: null,
+      });
+      if (rpcRes.error) {
+        const { error } = await (supabase.from("user_library") as any).upsert(
+          {
+            user_id: user.id,
+            series_id: seriesId,
+            reading_status: status,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: "user_id,series_id" }
+        );
+        if (error) throw error;
+      }
+      return status;
     },
-    onSuccess: () => {
+    onMutate: async (nextStatus) => {
+      await qc.cancelQueries({ queryKey: ["library-status", slug, user?.id] });
+      await qc.cancelQueries({ queryKey: ["following", slug, user?.id] });
+      const prevStatus = qc.getQueryData(["library-status", slug, user?.id]);
+      const prevFollowing = qc.getQueryData(["following", slug, user?.id]);
+      qc.setQueryData(["library-status", slug, user?.id], nextStatus);
+      qc.setQueryData(["following", slug, user?.id], true);
+      return { prevStatus, prevFollowing };
+    },
+    onSuccess: (saved) => {
+      const names: Record<LibraryShelfStatus, string> = {
+        reading: "Reading",
+        on_hold: "On Hold",
+        plan_to_read: "Plan to Read",
+        completed: "Completed",
+        dropped: "Dropped",
+      };
+      toast.success(`Moved to ${names[saved]}`);
+    },
+    onError: (e: Error, _vars, ctx) => {
+      if (ctx) {
+        qc.setQueryData(["library-status", slug, user?.id], ctx.prevStatus);
+        qc.setQueryData(["following", slug, user?.id], ctx.prevFollowing);
+      }
+      toast.error(`Could not update shelf (${e.message}) — rolled back`);
+    },
+    onSettled: () => {
       qc.invalidateQueries({ queryKey: ["library-status", slug] });
+      qc.invalidateQueries({ queryKey: ["following", slug] });
       qc.invalidateQueries({ queryKey: ["library"] });
-      toast.success("Status updated");
+      qc.invalidateQueries({ queryKey: ["unified-personal-library"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const setNotifyMode = useMutation({
+    mutationFn: async (mode: LibraryNotifyMode) => {
+      if (!user) {
+        setLocalNotifyMode(mode);
+        upsertGuestShelfEntry({ seriesId, slug, notifyMode: mode });
+        return mode;
+      }
+      const rpcRes = await (supabase.rpc as any)("upsert_library_entry", {
+        _series_id: seriesId,
+        _reading_status: null,
+        _notify_mode: mode,
+        _mark_seen_chapter: null,
+      });
+      if (rpcRes.error) {
+        const { error } = await (supabase.from("user_library") as any).upsert(
+          {
+            user_id: user.id,
+            series_id: seriesId,
+            notify_mode: mode,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: "user_id,series_id" }
+        );
+        if (error) throw error;
+      }
+      return mode;
+    },
+    onMutate: async (mode) => {
+      if (!user) return {};
+      await qc.cancelQueries({ queryKey: ["library-notify", slug, user.id] });
+      const prevMode = qc.getQueryData(["library-notify", slug, user.id]);
+      qc.setQueryData(["library-notify", slug, user.id], mode);
+      return { prevMode };
+    },
+    onSuccess: (mode) => {
+      toast.success(`Release alerts: ${LIBRARY_NOTIFY_LABELS[mode]}`);
+    },
+    onError: (e: Error, _vars, ctx) => {
+      if (user && ctx?.prevMode !== undefined) {
+        qc.setQueryData(["library-notify", slug, user.id], ctx.prevMode);
+      }
+      toast.error(`Could not update release alerts (${e.message}) — rolled back`);
+    },
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: ["library-notify", slug] });
+      qc.invalidateQueries({ queryKey: ["following", slug] });
+      qc.invalidateQueries({ queryKey: ["library-status", slug] });
+      qc.invalidateQueries({ queryKey: ["unified-personal-library"] });
+    },
   });
 
   const openCoversModal = () => {
@@ -850,44 +993,50 @@ export const SeriesActions = React.memo(function SeriesActions({
 
       {/* atsu.moe Stacked Sidebar Controls */}
       <div className="mt-3 space-y-2">
-        {/* 1. Primary Chapter CTA (atsu.moe left-aligned text + right book icon) */}
-        {hasChapters && readChapterSlug && (
+        {/* 1. Primary 1-Click Chapter Resume / Start CTA */}
+        {hasChapters && (readChapterHref || readChapterSlug) && (
           <div className="space-y-1">
             <Button
               asChild
               className="h-[42px] w-full justify-between bg-[var(--accent-primary)] type-control font-semibold tabular-nums hover:brightness-110 text-[var(--text-on-primary)] px-3.5 rounded-xl cursor-pointer transition-all"
             >
-              <Link href={`/title/${slug}/${readChapterSlug}`}>
+              <Link
+                href={readChapterHref || `/title/${slug}/${readChapterSlug}`}
+                data-testid="series-one-click-resume"
+              >
                 <span className="truncate">{readButtonText}</span>
                 <BookOpen className="h-4 w-4 shrink-0 opacity-90" />
               </Link>
             </Button>
-            {((latestChapterSlug &&
-              latestChapterNumber != null &&
-              latestChapterNumber !== readChapterNumber) ||
+            {(resumeSubtitle ||
+              (latestChapterSlug &&
+                latestChapterNumber != null &&
+                latestChapterNumber !== readChapterNumber) ||
               hasLocalHistory) && (
               <div
                 data-no-snow
-                className="flex items-center justify-between gap-2 px-1 text-[11px] font-mono text-[var(--text-muted)] tabular-nums"
+                className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 px-1 text-[11px] font-mono text-[var(--text-muted)] tabular-nums"
               >
-                {latestChapterSlug &&
-                latestChapterNumber != null &&
-                latestChapterNumber !== readChapterNumber ? (
-                  <Link
-                    href={`/title/${slug}/${latestChapterSlug}`}
-                    className="hover:text-foreground transition-colors truncate"
-                  >
-                    Latest: Ch. {latestChapterNumber} →
-                  </Link>
-                ) : (
-                  <span />
-                )}
-                {hasLocalHistory && (
+                <span className="truncate min-w-0">
+                  {resumeSubtitle ? (
+                    resumeSubtitle
+                  ) : latestChapterSlug &&
+                    latestChapterNumber != null &&
+                    latestChapterNumber !== readChapterNumber ? (
+                    <Link
+                      href={`/title/${slug}/${latestChapterSlug}`}
+                      className="hover:text-foreground transition-colors"
+                    >
+                      Latest: Ch. {latestChapterNumber} →
+                    </Link>
+                  ) : null}
+                </span>
+                {(hasLocalHistory || Boolean(resumeSubtitle)) && (
                   <button
                     type="button"
-                    onClick={handleClearHistory}
+                    onClick={() => void handleClearHistory()}
                     className="inline-flex items-center gap-1 hover:text-foreground cursor-pointer transition-colors shrink-0"
-                    title="Clear local reading progress for this series"
+                    title="Clear saved resume position for this series"
                   >
                     <RotateCcw className="h-3 w-3" />
                     <span>Reset</span>
@@ -898,10 +1047,10 @@ export const SeriesActions = React.memo(function SeriesActions({
           </div>
         )}
 
-        {/* 2. atsu.moe Bookmark Status Dropdown + Spacious [Follow | 🔔 | ♥] Row (Zero truncation!) */}
+        {/* 2. Unified 5-Shelf Selector + Persisted Release Alerts + Favorite Row */}
         <div
           data-no-snow
-          className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_42px] gap-2 sm:block sm:space-y-2"
+          className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 sm:block sm:space-y-2"
         >
           <Select
             value={
@@ -911,63 +1060,83 @@ export const SeriesActions = React.memo(function SeriesActions({
             }
             onValueChange={handleLocalBookmarkChange}
           >
-            <SelectTrigger className="h-[42px] w-full rounded-xl border-[var(--border-default)] bg-[var(--surface-1)] hover:bg-[var(--surface-2)] px-3.5 type-control font-medium text-[var(--text-primary)]">
+            <SelectTrigger
+              data-testid="series-shelf-select"
+              className="h-[42px] w-full rounded-xl border-[var(--border-default)] bg-[var(--surface-1)] hover:bg-[var(--surface-2)] px-3.5 type-control font-medium text-[var(--text-primary)]"
+            >
               <div className="flex w-full items-center justify-between gap-2 truncate pr-1">
-                <SelectValue placeholder="Bookmark" />
+                <SelectValue placeholder="Add to Shelf" />
                 <Bookmark className="h-4 w-4 text-[var(--text-muted)] shrink-0" />
               </div>
             </SelectTrigger>
             <SelectContent className="bg-[var(--surface-1)] border-[var(--border-default)] text-[var(--text-primary)]">
-              <SelectItem value="none">Bookmark</SelectItem>
+              <SelectItem value="none">Add to Shelf</SelectItem>
               <SelectItem value="reading">Reading</SelectItem>
-              <SelectItem value="rereading">Rereading</SelectItem>
-              <SelectItem value="plan_to_read">Planned</SelectItem>
+              <SelectItem value="on_hold">On Hold</SelectItem>
+              <SelectItem value="plan_to_read">Plan to Read</SelectItem>
               <SelectItem value="completed">Completed</SelectItem>
-              <SelectItem value="paused">Paused</SelectItem>
               <SelectItem value="dropped">Dropped</SelectItem>
             </SelectContent>
           </Select>
 
-          <div className="contents sm:flex sm:items-center sm:gap-2">
-            {user && !isFollowing.data && (
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            {user ? (
               <Button
                 variant="outline"
-                className="h-[42px] flex-1 min-w-0 justify-between rounded-xl border-[var(--border-default)] bg-[var(--surface-1)] hover:bg-[var(--surface-2)] font-medium text-[var(--text-primary)] type-control px-3.5 cursor-pointer"
+                className="hidden sm:inline-flex h-[42px] flex-1 min-w-0 justify-between rounded-xl border-[var(--border-default)] bg-[var(--surface-1)] hover:bg-[var(--surface-2)] font-medium text-[var(--text-primary)] type-control px-3 cursor-pointer"
                 onClick={() => toggleFollow.mutate(undefined)}
               >
-                <span>Follow</span>
-                <UserPlus className="h-4 w-4 text-[var(--text-muted)] shrink-0" />
+                <span className="truncate">{isFollowing.data ? "In Library" : "Follow"}</span>
+                {isFollowing.data ? (
+                  <UserCheck className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" />
+                ) : (
+                  <UserPlus className="h-4 w-4 text-[var(--text-muted)] shrink-0" />
+                )}
+              </Button>
+            ) : (
+              <Button
+                asChild
+                variant="outline"
+                className="hidden sm:inline-flex h-[42px] flex-1 min-w-0 justify-between rounded-xl border-[var(--border-default)] bg-[var(--surface-1)] hover:bg-[var(--surface-2)] font-medium text-[var(--text-primary)] type-control px-3 cursor-pointer"
+              >
+                <Link href="/library">
+                  <span className="truncate">
+                    {localBookmarkStatus !== "none" ? "Saved" : "Library"}
+                  </span>
+                  <BookOpen className="h-4 w-4 text-[var(--text-muted)] shrink-0" />
+                </Link>
               </Button>
             )}
 
-            {user && isFollowing.data && (
-              <div className="flex flex-1 gap-1.5 min-w-0">
-                <Button
-                  variant="outline"
-                  className="h-[42px] flex-1 min-w-0 justify-between rounded-xl border-[var(--border-default)] bg-[var(--surface-1)] hover:bg-[var(--surface-2)] text-[var(--text-primary)] type-control px-3 cursor-pointer"
-                  onClick={() => toggleFollow.mutate(undefined)}
-                >
-                  <span>Following</span>
-                  <UserCheck className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" />
-                </Button>
-
+            {/* Persisted Release Notifications Control (Mobile & Desktop) */}
+            {(() => {
+              const activeNotify = user
+                ? (notifyModeQ.data ?? "all")
+                : localNotifyMode;
+              const ActiveBell =
+                activeNotify === "none"
+                  ? BellOff
+                  : activeNotify === "unread_only"
+                    ? Bell
+                    : BellRing;
+              return (
                 <Select
-                  defaultValue="all"
-                  onValueChange={(val) => {
-                    if (val === "all") {
-                      toast.success("Notifications: All chapter alerts enabled.");
-                    } else if (val === "personalized") {
-                      toast.info("Notifications: Personalized updates enabled.");
-                    } else {
-                      toast.info("Release notifications turned off.");
-                    }
-                  }}
+                  value={activeNotify}
+                  onValueChange={(val) => setNotifyMode.mutate(val as LibraryNotifyMode)}
                 >
                   <SelectTrigger
-                    className="hidden sm:flex h-[42px] w-[42px] px-0 justify-center rounded-xl border-[var(--border-default)] bg-[var(--surface-1)] hover:bg-[var(--surface-2)] shrink-0"
-                    title="Release Notifications"
+                    data-testid="series-notify-select"
+                    aria-label={`Release notifications: ${LIBRARY_NOTIFY_LABELS[activeNotify]}`}
+                    title={`Release notifications: ${LIBRARY_NOTIFY_LABELS[activeNotify]}`}
+                    className="flex h-[42px] w-[42px] px-0 justify-center rounded-xl border-[var(--border-default)] bg-[var(--surface-1)] hover:bg-[var(--surface-2)] shrink-0 [&>svg:last-child]:hidden"
                   >
-                    <BellRing className="h-4 w-4 text-[var(--accent-primary)]" />
+                    <ActiveBell
+                      className={`h-4 w-4 ${
+                        activeNotify === "none"
+                          ? "text-[var(--text-muted)]"
+                          : "text-[var(--accent-primary)]"
+                      }`}
+                    />
                   </SelectTrigger>
                   <SelectContent
                     align="end"
@@ -976,44 +1145,32 @@ export const SeriesActions = React.memo(function SeriesActions({
                     <SelectItem value="all">
                       <div className="flex items-center gap-2">
                         <BellRing className="h-4 w-4 text-[var(--accent-primary)]" />
-                        <span>All Notifications</span>
+                        <span>All chapter releases</span>
                       </div>
                     </SelectItem>
-                    <SelectItem value="personalized">
+                    <SelectItem value="unread_only">
                       <div className="flex items-center gap-2">
-                        <Bell className="h-4 w-4 text-[var(--text-muted)]" />
-                        <span>Personalized</span>
+                        <Bell className="h-4 w-4 text-[var(--text-secondary)]" />
+                        <span>Smart (when caught up)</span>
                       </div>
                     </SelectItem>
                     <SelectItem value="none">
                       <div className="flex items-center gap-2">
                         <BellOff className="h-4 w-4 text-[var(--text-muted)]" />
-                        <span>None</span>
+                        <span>Muted</span>
                       </div>
                     </SelectItem>
                   </SelectContent>
                 </Select>
-              </div>
-            )}
-
-            {!user && (
-              <Button
-                asChild
-                variant="outline"
-                className="h-[42px] flex-1 min-w-0 justify-between rounded-xl border-[var(--border-default)] bg-[var(--surface-1)] hover:bg-[var(--surface-2)] font-medium text-[var(--text-primary)] type-control px-3.5 cursor-pointer"
-              >
-                <Link href={`/auth?redirect=${encodeURIComponent(`/title/${slug}`)}`}>
-                  <span>Follow</span>
-                  <UserPlus className="h-4 w-4 text-[var(--text-muted)] shrink-0" />
-                </Link>
-              </Button>
-            )}
+              );
+            })()}
 
             <Button
               variant="outline"
               onClick={() => toggleFavorite.mutate()}
               aria-label={isFavorited.data ? "Remove from favorites" : "Mark as favorite"}
               title={isFavorited.data ? "Favorited" : "Mark as Favorite"}
+              data-testid="series-favorite-toggle"
               className={`h-[42px] w-[42px] shrink-0 rounded-xl p-0 transition-all duration-200 cursor-pointer ${
                 isFavorited.data
                   ? "text-[var(--accent-primary)] border-[var(--accent-border)]"

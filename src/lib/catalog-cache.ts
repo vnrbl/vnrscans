@@ -175,18 +175,49 @@ async function loadChapterFullData(seriesSlug: string, chapterSlug: string) {
     }
   }
 
-  if (!chapter) return null;
+  if (!chapter || chapter.status === "draft") return null;
+
+  // Never embed locked future-scheduled page URLs or novel prose into public ISR HTML
+  const isFutureScheduled =
+    chapter.status === "scheduled" &&
+    chapter.scheduled_at &&
+    new Date(chapter.scheduled_at).getTime() > Date.now();
+
+  if (isFutureScheduled) {
+    return {
+      chapter: { ...chapter, novel_content: null },
+      pages: [],
+      siblings: siblingsPreloaded ?? [],
+    };
+  }
 
   // Fetch chapter pages with exact intrinsic dimensions for zero-CLS rendering
-  const pagesRes = await supabase
-    .from("chapter_pages")
-    .select("id,page_number,image_url,width,height")
+  const pagesRes = await (supabase.from("chapter_pages") as any)
+    .select("id,page_number,image_url,width,height,is_credit_page,content_sha256")
     .eq("chapter_id", chapter.id)
     .order("page_number");
 
+  let pages: Array<{
+    id: string;
+    page_number: number;
+    image_url: string;
+    width: number | null;
+    height: number | null;
+    is_credit_page?: boolean | null;
+    content_sha256?: string | null;
+  }> = pagesRes.data ?? [];
+  if (pagesRes.error) {
+    const fallbackPages = await supabase
+      .from("chapter_pages")
+      .select("id,page_number,image_url,width,height")
+      .eq("chapter_id", chapter.id)
+      .order("page_number");
+    pages = fallbackPages.data ?? [];
+  }
+
   return {
     chapter,
-    pages: pagesRes.data ?? [],
+    pages,
     siblings: siblingsPreloaded ?? [],
   };
 }

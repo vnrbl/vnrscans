@@ -55,16 +55,18 @@ function mapRemoteStateToLocal(state?: string | null): LocalReadingStatus {
   const s = String(state || "").toLowerCase();
   if (s === "completed") return "completed";
   if (s === "dropped") return "dropped";
+  if (s === "paused" || s === "on_hold") return "on_hold";
   if (s === "plan_to_read" || s === "considering") return "plan_to_read";
-  // "reading", "rereading", "paused" -> "reading"
+  // "reading", "rereading" -> "reading"
   return "reading";
 }
 
 function mapLocalStateToRemote(
   status?: LocalReadingStatus | string | null
-): "reading" | "completed" | "plan_to_read" | "dropped" {
+): "reading" | "completed" | "paused" | "plan_to_read" | "dropped" {
   if (status === "completed") return "completed";
   if (status === "dropped") return "dropped";
+  if (status === "on_hold" || status === "paused") return "paused";
   if (status === "plan_to_read") return "plan_to_read";
   return "reading";
 }
@@ -471,7 +473,7 @@ export async function POST(req: NextRequest) {
 
     const outboundBatch: Array<{
       series_id: number;
-      state?: "reading" | "completed" | "plan_to_read" | "dropped";
+      state?: "reading" | "completed" | "paused" | "plan_to_read" | "dropped";
       progress_chapter?: number;
     }> = [];
     const inboundUpserts: Array<{
@@ -529,7 +531,7 @@ export async function POST(req: NextRequest) {
         if (localProgress > remoteProgress && remoteProgress === 0) {
           outboundBatch.push({
             series_id: mbId,
-            state: mapRemoteStateToLocal(existingRemote.entry.state),
+            state: mapLocalStateToRemote(mapRemoteStateToLocal(existingRemote.entry.state)),
             progress_chapter: localProgress,
           });
         }

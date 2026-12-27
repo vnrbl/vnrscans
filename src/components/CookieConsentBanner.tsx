@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
-import { isAdminLayoutPath } from "@/lib/layout";
+import { isAdminLayoutPath, isChapterReadingPath } from "@/lib/layout";
 import { isAdminHostname } from "@/lib/admin-routing";
 import { Check, Cookie, MousePointer, SlidersHorizontal, X } from "lucide-react";
 import { toast } from "sonner";
@@ -30,6 +30,7 @@ export default function CookieConsentBanner() {
   const isAdmin =
     isAdminLayoutPath(pathname) ||
     (typeof window !== "undefined" && isAdminHostname(window.location.hostname));
+  const isChapterReader = isChapterReadingPath(pathname);
   const [visible, setVisible] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [hasExistingDecision, setHasExistingDecision] = useState(false);
@@ -88,7 +89,7 @@ export default function CookieConsentBanner() {
     };
   }, [refreshFromCookies]);
 
-  if (!visible) return null;
+  if (!visible || (isChapterReader && !expanded)) return null;
 
   const handleAcceptAll = () => {
     saveCookieConsentState({

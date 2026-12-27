@@ -66,7 +66,12 @@ import { useAuth, useIsAdmin } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { LiveWebGifPicker } from "@/components/comments/LiveWebGifPicker";
-import { saveChapterReadingPosition, getChapterReadingPosition } from "@/lib/reading-position";
+import {
+  saveChapterReadingPosition,
+  getChapterReadingPosition,
+  resolveFreshestReadingPosition,
+} from "@/lib/reading-position";
+import { syncCloudReadingPosition } from "@/lib/personal-library";
 import {
   useReaderSettings,
   resolveReaderContainerLayout,
@@ -484,13 +489,21 @@ export default function Reader({
           image_url: resolveChapterImageUrl(p.image_url),
         }));
       }
-      const { data, error } = await supabase
-        .from("chapter_pages")
-        .select("id,page_number,image_url,width,height")
+      const fullRes = await (supabase.from("chapter_pages") as any)
+        .select("id,page_number,image_url,width,height,is_credit_page,content_sha256")
         .eq("chapter_id", chapterQ.data.id)
         .order("page_number");
-      if (error) throw error;
-      return (data ?? []).map((p) => ({
+      let rows = fullRes.data;
+      if (fullRes.error) {
+        const fb = await supabase
+          .from("chapter_pages")
+          .select("id,page_number,image_url,width,height")
+          .eq("chapter_id", chapterQ.data.id)
+          .order("page_number");
+        if (fb.error) throw fb.error;
+        rows = fb.data;
+      }
+      return (rows ?? []).map((p: any) => ({
         ...p,
         image_url: resolveChapterImageUrl(p.image_url),
       }));
@@ -579,6 +592,29 @@ export default function Reader({
     }
   }, [chapterQ.data?.id]);
 
+  const effectiveActiveChapter = useMemo(() => {
+    if (settings.continuousScroll && activeStreamChapterId) {
+      if (chapterQ.data?.id === activeStreamChapterId) return chapterQ.data;
+      const found = appendedChapters.find((entry) => entry.chapter?.id === activeStreamChapterId);
+      if (found?.chapter) return found.chapter;
+    }
+    return chapterQ.data;
+  }, [settings.continuousScroll, activeStreamChapterId, chapterQ.data, appendedChapters]);
+
+  const effectiveActivePages = useMemo(() => {
+    if (settings.continuousScroll && activeStreamChapterId) {
+      if (chapterQ.data?.id === activeStreamChapterId) return pagesQ.data || [];
+      const found = appendedChapters.find((entry) => entry.chapter?.id === activeStreamChapterId);
+      if (found?.pages) return found.pages;
+    }
+    return pagesQ.data || [];
+  }, [settings.continuousScroll, activeStreamChapterId, chapterQ.data?.id, pagesQ.data, appendedChapters]);
+
+  const activeChapterId = effectiveActiveChapter?.id as string | undefined;
+  const activeSeriesId = (effectiveActiveChapter?.series_id ?? chapterQ.data?.series_id) as
+    | string
+    | undefined;
+
   const manifestReport = useMemo(
     () =>
       analyzeChapterManifest({
@@ -590,6 +626,21 @@ export default function Reader({
         pages: pagesQ.data,
       }),
     [chapterQ.data, pagesQ.data]
+  );
+
+  const effectiveManifestReport = useMemo(
+    () =>
+      effectiveActiveChapter?.id === chapterQ.data?.id
+        ? manifestReport
+        : analyzeChapterManifest({
+            chapterType: effectiveActiveChapter?.chapter_type,
+            novelContent: effectiveActiveChapter?.novel_content,
+            chapterStatus: effectiveActiveChapter?.status,
+            isSampleFlag: (effectiveActiveChapter as any)?.is_sample,
+            manifestStatus: (effectiveActiveChapter as any)?.manifest_status,
+            pages: effectiveActivePages,
+          }),
+    [effectiveActiveChapter, effectiveActivePages, chapterQ.data?.id, manifestReport]
   );
 
   useEffect(() => {
@@ -641,20 +692,55 @@ export default function Reader({
   // - New/Unvisited chapters: start cleanly from top (0)
   // - Previously visited chapters: resume from where the reader left off
   const activeChapterIdRef = useRef<string | null>(null);
+  const activePageIndexLiveRef = useRef(0);
+  useEffect(() => {
+    activePageIndexLiveRef.current = activePageIndex;
+  }, [activePageIndex]);
+
+  const cloudChapterPosQ = useQuery({
+    queryKey: ["chapter-cloud-position", user?.id, chapterQ.data?.id],
+    enabled: Boolean(
+      isSupabaseConfigured() &&
+        user?.id &&
+        chapterQ.data?.id &&
+        !isDemoSeriesId(chapterQ.data?.series?.id || chapterQ.data?.series_id)
+    ),
+    staleTime: 10_000,
+    queryFn: async () => {
+      const full = await (supabase.from("reading_history") as any)
+        .select("chapter_id,page_index,page_count,scroll_ratio,progress,updated_at")
+        .eq("user_id", user!.id)
+        .eq("chapter_id", chapterQ.data!.id)
+        .maybeSingle();
+      if (!full.error) return full.data ?? null;
+      const legacy = await supabase
+        .from("reading_history")
+        .select("chapter_id,progress,updated_at")
+        .eq("user_id", user!.id)
+        .eq("chapter_id", chapterQ.data!.id)
+        .maybeSingle();
+      return legacy.data ?? null;
+    },
+  });
 
   useEffect(() => {
     if (!chapterQ.data?.id) return;
     const chId = chapterQ.data.id;
 
-    if (activeChapterIdRef.current !== user?.id+":"+chId) {
-      activeChapterIdRef.current = user?.id+":"+chId;
+    if (activeChapterIdRef.current !== user?.id + ":" + chId) {
+      activeChapterIdRef.current = user?.id + ":" + chId;
 
-      const savedPos = getChapterReadingPosition(chId,user?.id);
+      const urlHasTarget =
+        typeof window !== "undefined" &&
+        (new URLSearchParams(window.location.search).has("p") ||
+          new URLSearchParams(window.location.search).has("r"));
+      const savedPos = getChapterReadingPosition(chId, user?.id ?? "guest");
       const hasProgress =
-        savedPos &&
-        ((savedPos.pageIndex != null && savedPos.pageIndex > 0) ||
-          savedPos.scrollTop > 80 ||
-          (savedPos.scrollRatio && savedPos.scrollRatio > 0.04));
+        urlHasTarget ||
+        (savedPos &&
+          ((savedPos.pageIndex != null && savedPos.pageIndex > 0) ||
+            savedPos.scrollTop > 80 ||
+            (savedPos.scrollRatio && savedPos.scrollRatio > 0.04)));
 
       if (!hasProgress) {
         // Immediate clean start from top
@@ -665,74 +751,133 @@ export default function Reader({
         }
       }
     }
-  }, [chapterQ.data?.id, chapterSlug,user?.id]);
+  }, [chapterQ.data?.id, chapterSlug, user?.id]);
 
   useChapterProof(
-    manifestReport.isEligibleForProgression ? user?.id : undefined,
-    chapterQ.data?.id,
+    effectiveManifestReport.isEligibleForProgression ? user?.id : undefined,
+    effectiveActiveChapter?.id,
     activePageIndex,
-    pagesQ.data?.length ?? 0,
-    pagesQ.data?.[activePageIndex]?.id,
+    effectiveActivePages.length,
+    effectiveActivePages[activePageIndex]?.id,
   );
-  // Save reading history with scroll progress
+  // Save local + cross-device reading position (strictly separate from verified Qi/completion credit)
+  const lastCloudSyncRef = useRef<{ key: string; page: number; progress: number }>({
+    key: "",
+    page: -1,
+    progress: -1,
+  });
   useEffect(() => {
-    if (!chapterQ.data) return;
-    const ch = chapterQ.data;
+    const ch = effectiveActiveChapter ?? chapterQ.data;
+    if (!ch?.id) return;
+    const totalPages = effectiveActivePages.length > 0 ? effectiveActivePages.length : null;
+    const readerKey = user?.id ?? "guest";
+    const seriesMeta = ch.series ?? chapterQ.data?.series ?? null;
+    const resolvedSeriesId = ch.series_id ?? chapterQ.data?.series_id;
 
-    // Update reading progress based on scroll position.
-    const updateProgress = () => {
-      const scrollTop = window.pageYOffset || document.documentElement.scrollTop;
-      const scrollHeight = document.documentElement.scrollHeight - window.innerHeight;
-      const scrollRatio = scrollHeight > 0 ? scrollTop / scrollHeight : 0;
-      const progress =
-        scrollHeight > 0 ? Math.min(Math.round(scrollRatio * 100), 100) : 0;
+    const computeScrollMetrics = () => {
+      const activeBlock = document.querySelector(
+        `[data-stream-chapter-block="${CSS.escape(String(ch.id))}"]`
+      ) as HTMLElement | null;
+      const docScrollTop = window.pageYOffset || document.documentElement.scrollTop || 0;
+      let scrollRatio = 0;
+      let scrollTop = docScrollTop;
+      if (activeBlock) {
+        const rect = activeBlock.getBoundingClientRect();
+        const span = Math.max(1, rect.height - window.innerHeight * 0.5);
+        scrollRatio = Math.max(0, Math.min(1, (-rect.top + window.innerHeight * 0.15) / span));
+        scrollTop = Math.max(0, Math.round(-rect.top));
+      } else {
+        const scrollHeight = document.documentElement.scrollHeight - window.innerHeight;
+        scrollRatio = scrollHeight > 0 ? Math.max(0, Math.min(1, docScrollTop / scrollHeight)) : 0;
+      }
+      const pIdx = Math.max(0, activePageIndexLiveRef.current);
+      const pagePct =
+        totalPages && totalPages > 1
+          ? Math.min(100, Math.round(((pIdx + 1) / totalPages) * 100))
+          : 0;
+      const progress = Math.max(Math.round(scrollRatio * 100), pIdx > 0 ? pagePct : 0);
+      return { scrollRatio, scrollTop, pIdx, progress };
+    };
+
+    const updateProgress = (forceCloud = false) => {
+      const { scrollRatio, scrollTop, pIdx, progress } = computeScrollMetrics();
 
       if (progress >= 0) {
         const lastLocalProgress = parseInt(
-          localStorage.getItem(`chapter-progress-${user?.id??"guest"}:${ch.id}`) || "0",
+          localStorage.getItem(`chapter-progress-${readerKey}:${ch.id}`) || "0",
           10
         );
-        if (Math.abs(progress - lastLocalProgress) >= 3 || lastLocalProgress === 0) {
-          localStorage.setItem(`chapter-progress-${user?.id??"guest"}:${ch.id}`, progress.toString());
+        if (Math.abs(progress - lastLocalProgress) >= 2 || lastLocalProgress === 0) {
+          localStorage.setItem(`chapter-progress-${readerKey}:${ch.id}`, progress.toString());
         }
       }
 
-      // To be added under reading history, the chapter must be read at least 50%
-      if (user && progress >= 50) {
-        const lastDbProgressStr = localStorage.getItem(`chapter-db-progress-${user.id}:${ch.id}`);
-        const lastDbProgress = lastDbProgressStr !== null ? parseInt(lastDbProgressStr, 10) : -1;
-        if (lastDbProgress === -1 || progress-lastDbProgress >= 5 || (progress >= 95 && lastDbProgress < 95)) {
+      // Persist local resume state once reader engages or enters chapter
+      if (pIdx > 0 || scrollTop > 30 || progress >= 2 || forceCloud) {
+        saveChapterReadingPosition(
+          {
+            chapterId: ch.id,
+            chapterSlug: getCleanChapterSlug(ch) || chapterSlug,
+            chapterNumber: Number(ch.chapter_number),
+            chapterTitle: ch.title ?? null,
+            seriesSlug,
+            seriesId: resolvedSeriesId,
+            seriesTitle: seriesMeta?.title ?? undefined,
+            seriesCoverUrl: seriesMeta?.cover_url ?? null,
+            seriesType: seriesMeta?.type ?? null,
+            pageIndex: pIdx,
+            pageCount: totalPages,
+            scrollRatio,
+            scrollTop,
+            progress,
+          },
+          readerKey
+        );
+      }
+
+      // Sync exact page + scroll ratio across devices without awarding completion credit
+      if (
+        user?.id &&
+        resolvedSeriesId &&
+        !isDemoSeriesId(resolvedSeriesId) &&
+        (pIdx > 0 || progress >= 2)
+      ) {
+        const syncKey = `${user.id}:${ch.id}`;
+        const prev = lastCloudSyncRef.current;
+        const pageMoved = prev.key !== syncKey || prev.page !== pIdx;
+        const pctMoved = prev.key !== syncKey || Math.abs(progress - prev.progress) >= 4;
+        const crossedFinish = progress >= 96 && prev.progress < 96;
+        if (forceCloud || pageMoved || pctMoved || crossedFinish) {
+          lastCloudSyncRef.current = { key: syncKey, page: pIdx, progress };
           localStorage.setItem(`chapter-db-progress-${user.id}:${ch.id}`, progress.toString());
-          supabase
-            .from("reading_history")
-            .upsert(
-              {
-                user_id: user.id,
-                series_id: ch.series_id,
-                chapter_id: ch.id,
-                progress: progress,
-                updated_at: new Date().toISOString(),
-              },
-              { onConflict: "user_id,chapter_id" } as any,
-            )
-            .then(({error}) => {if(error)localStorage.removeItem(`chapter-db-progress-${user.id}:${ch.id}`)});
+          void syncCloudReadingPosition({
+            chapterId: ch.id,
+            seriesId: resolvedSeriesId,
+            pageIndex: pIdx,
+            pageCount: totalPages,
+            scrollRatio,
+            progress,
+            userId: user.id,
+          }).then((ok) => {
+            if (ok) {
+              void qc.invalidateQueries({ queryKey: ["unified-personal-library", user.id] });
+              void qc.invalidateQueries({ queryKey: ["home-reading-history", user.id] });
+            }
+          });
         }
       }
     };
 
-    // Immediately record chapter visit
-    updateProgress();
-
     let progressTimeout: NodeJS.Timeout | undefined;
     const handleProgressUpdate = () => {
       if (progressTimeout) clearTimeout(progressTimeout);
-      progressTimeout = setTimeout(updateProgress, 3000);
+      progressTimeout = setTimeout(() => updateProgress(false), 1800);
     };
 
     const handleVisibilityChange = () => {
       if (document.hidden) {
         if (progressTimeout) clearTimeout(progressTimeout);
-        updateProgress();
+        updateProgress(true);
       }
     };
 
@@ -743,10 +888,17 @@ export default function Reader({
       if (progressTimeout) clearTimeout(progressTimeout);
       window.removeEventListener("scroll", handleProgressUpdate);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
-      // Final progress update when leaving
-      updateProgress();
+      updateProgress(true);
     };
-  }, [user, chapterQ.data, seriesSlug]);
+  }, [
+    user,
+    effectiveActiveChapter,
+    effectiveActivePages.length,
+    chapterQ.data,
+    seriesSlug,
+    chapterSlug,
+    qc,
+  ]);
 
   // Completion updates history. Only the verified reading checkpoint credits Qi.
   const completedRef = useRef<string | null>(null);
@@ -940,6 +1092,7 @@ export default function Reader({
     if (prefetchedNextRef.current === cleanNextSlug) return;
 
     let cancelled = false;
+    let prefetchImg: HTMLImageElement | null = null;
     const triggerPrefetch = () => {
       if (cancelled || prefetchedNextRef.current === cleanNextSlug) return;
       prefetchedNextRef.current = cleanNextSlug;
@@ -965,12 +1118,20 @@ export default function Reader({
             qc.prefetchQuery({
               queryKey: ["pages", data.id],
               queryFn: async () => {
-                const { data: pageData, error: pageError } = await supabase
-                  .from("chapter_pages")
-                  .select("id,page_number,image_url,width,height")
+                const fullRes = await (supabase.from("chapter_pages") as any)
+                  .select("id,page_number,image_url,width,height,is_credit_page,content_sha256")
                   .eq("chapter_id", data.id)
                   .order("page_number");
-                if (pageError) throw pageError;
+                let pageData = fullRes.data;
+                if (fullRes.error) {
+                  const fb = await supabase
+                    .from("chapter_pages")
+                    .select("id,page_number,image_url,width,height")
+                    .eq("chapter_id", data.id)
+                    .order("page_number");
+                  if (fb.error) throw fb.error;
+                  pageData = fb.data;
+                }
 
                 // Prefetch ONLY the first page image, skipping on Save-Data / slow networks
                 const conn =
@@ -990,6 +1151,7 @@ export default function Reader({
                     (img as HTMLImageElement & { fetchPriority?: string }).fetchPriority = "low";
                     img.decoding = "async";
                     img.src = firstUrl;
+                    prefetchImg = img;
                   }
                 }
 
@@ -1010,6 +1172,9 @@ export default function Reader({
 
     return () => {
       cancelled = true;
+      if (prefetchImg && !prefetchImg.complete) {
+        prefetchImg.src = "";
+      }
       if (typeof window !== "undefined" && "cancelIdleCallback" in window && typeof idleId === "number") {
         (window as unknown as { cancelIdleCallback: (id: number) => void }).cancelIdleCallback(idleId);
       } else {
@@ -1361,30 +1526,6 @@ export default function Reader({
     };
   }, [isAutoScrolling, autoScrollSpeed]);
 
-  // Reset spoiler-guarded comments reveal state when switching chapters
-  const effectiveActiveChapter = useMemo(() => {
-    if (settings.continuousScroll && activeStreamChapterId) {
-      if (chapterQ.data?.id === activeStreamChapterId) return chapterQ.data;
-      const found = appendedChapters.find((entry) => entry.chapter?.id === activeStreamChapterId);
-      if (found?.chapter) return found.chapter;
-    }
-    return chapterQ.data;
-  }, [settings.continuousScroll, activeStreamChapterId, chapterQ.data, appendedChapters]);
-
-  const effectiveActivePages = useMemo(() => {
-    if (settings.continuousScroll && activeStreamChapterId) {
-      if (chapterQ.data?.id === activeStreamChapterId) return pagesQ.data || [];
-      const found = appendedChapters.find((entry) => entry.chapter?.id === activeStreamChapterId);
-      if (found?.pages) return found.pages;
-    }
-    return pagesQ.data || [];
-  }, [settings.continuousScroll, activeStreamChapterId, chapterQ.data?.id, pagesQ.data, appendedChapters]);
-
-  const activeChapterId = effectiveActiveChapter?.id as string | undefined;
-  const activeSeriesId = (effectiveActiveChapter?.series_id ?? chapterQ.data?.series_id) as
-    | string
-    | undefined;
-
   // Next chapter candidate after the tail of the continuous scroll stream
   const nextAfterContinuousStream = useMemo(() => {
     if (!chapterQ.data || chapterQ.data.chapter_type === "novel") return null;
@@ -1476,12 +1617,20 @@ export default function Reader({
             queryKey: ["pages", nextCh.id],
             staleTime: 1000 * 60 * 5,
             queryFn: async () => {
-              const { data: pageRows, error: pageErr } = await supabase
-                .from("chapter_pages")
-                .select("id,page_number,image_url,width,height")
+              const fullRes = await (supabase.from("chapter_pages") as any)
+                .select("id,page_number,image_url,width,height,is_credit_page,content_sha256")
                 .eq("chapter_id", nextCh.id)
                 .order("page_number");
-              if (pageErr) throw pageErr;
+              let pageRows = fullRes.data;
+              if (fullRes.error) {
+                const fb = await supabase
+                  .from("chapter_pages")
+                  .select("id,page_number,image_url,width,height")
+                  .eq("chapter_id", nextCh.id)
+                  .order("page_number");
+                if (fb.error) throw fb.error;
+                pageRows = fb.data;
+              }
               return (pageRows ?? []).map((p: any) => ({
                 ...p,
                 image_url: resolveChapterImageUrl(p.image_url),
@@ -2018,6 +2167,9 @@ export default function Reader({
               }}
               seriesSlug={seriesSlug}
               seriesTitle={c.series?.title ?? ""}
+              seriesCoverUrl={c.series?.cover_url ?? null}
+              seriesType={c.series?.type ?? null}
+              cloudPosition={cloudChapterPosQ.data ?? null}
               chapterNumber={c.chapter_number}
               chapterTitle={c.title}
               chapterSlug={getCleanChapterSlug(c)}
@@ -2056,6 +2208,9 @@ export default function Reader({
               }}
               seriesSlug={seriesSlug}
               seriesTitle={c.series?.title ?? ""}
+              seriesCoverUrl={c.series?.cover_url ?? null}
+              seriesType={c.series?.type ?? null}
+              cloudPosition={cloudChapterPosQ.data ?? null}
               chapterNumber={c.chapter_number}
               chapterSlug={getCleanChapterSlug(c)}
               activePageIndex={activePageIndex}
@@ -2832,6 +2987,7 @@ export interface ChapterPageItemProps {
   seriesTitle?: string;
   chapterNumber?: number;
   isPriority: boolean;
+  forceMount?: boolean;
   highlightOffset?: number | null;
 }
 
@@ -2843,17 +2999,38 @@ export const ChapterPageItem = memo(function ChapterPageItem({
   seriesTitle,
   chapterNumber,
   isPriority,
+  forceMount = false,
   highlightOffset,
 }: ChapterPageItemProps) {
   const [isLoading, setIsLoading] = useState(true);
   const [hasError, setHasError] = useState(false);
   const [retryCount, setRetryCount] = useState(0);
   const [imgSrc, setImgSrc] = useState(page.image_url);
-  const [isInRange, setIsInRange] = useState(isPriority);
+  const [isInRange, setIsInRange] = useState(isPriority || forceMount);
+  const [measuredDims, setMeasuredDims] = useState<{ w: number; h: number } | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const imgRef = useRef<HTMLImageElement | null>(null);
+
+  const syncCompletedImage = useCallback((el: HTMLImageElement | null) => {
+    imgRef.current = el;
+    if (el && el.complete && el.naturalWidth > 0 && el.naturalHeight > 0) {
+      setMeasuredDims((prev) =>
+        prev && prev.w === el.naturalWidth && prev.h === el.naturalHeight
+          ? prev
+          : { w: el.naturalWidth, h: el.naturalHeight }
+      );
+      setIsLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    if (isPriority) {
+    if (isInRange && imgRef.current) {
+      syncCompletedImage(imgRef.current);
+    }
+  }, [isInRange, imgSrc, syncCompletedImage]);
+
+  useEffect(() => {
+    if (forceMount) {
       setIsInRange(true);
       return;
     }
@@ -2877,7 +3054,7 @@ export const ChapterPageItem = memo(function ChapterPageItem({
       observer.unobserve(el);
       readerPageCallbacks.delete(el);
     };
-  }, [isPriority]);
+  }, [forceMount]);
 
   const handleRetry = useCallback(() => {
     setHasError(false);
@@ -2910,13 +3087,27 @@ export const ChapterPageItem = memo(function ChapterPageItem({
     }
   }, [page.image_url, retryCount]);
 
-  const onLoad = useCallback(() => {
+  const onLoad = useCallback((e?: { currentTarget?: HTMLImageElement | HTMLVideoElement | null }) => {
+    const el = e?.currentTarget;
+    if (el && "naturalWidth" in el && el.naturalWidth > 0 && el.naturalHeight > 0) {
+      setMeasuredDims((prev) =>
+        prev && prev.w === el.naturalWidth && prev.h === el.naturalHeight
+          ? prev
+          : { w: el.naturalWidth, h: el.naturalHeight }
+      );
+    }
     setIsLoading(false);
   }, []);
 
   const isVideo = isVideoUrl(page.image_url);
-  const w = typeof page.width === "number" && page.width > 0 ? page.width : 0;
-  const h = typeof page.height === "number" && page.height > 0 ? page.height : 0;
+  const w =
+    typeof page.width === "number" && page.width > 0
+      ? page.width
+      : measuredDims?.w ?? 0;
+  const h =
+    typeof page.height === "number" && page.height > 0
+      ? page.height
+      : measuredDims?.h ?? 0;
   const hasDims = w > 0 && h > 0;
   const imgLoading: "eager" | "lazy" = isPriority || index <= 2 ? "eager" : "lazy";
   const imgFetchPriority: "high" | "auto" | "low" =
@@ -3012,6 +3203,7 @@ export const ChapterPageItem = memo(function ChapterPageItem({
             />
           ) : (
             <img
+              ref={syncCompletedImage}
               data-page-id={page.id}
               data-moment-page-number={page.page_number}
               src={imgSrc}
@@ -3065,6 +3257,9 @@ function ImageView({
   onNext,
   seriesSlug,
   seriesTitle,
+  seriesCoverUrl,
+  seriesType,
+  cloudPosition,
   chapterNumber,
   chapterSlug,
   activePageIndex = 0,
@@ -3096,6 +3291,9 @@ function ImageView({
   onNext: () => void;
   seriesSlug: string;
   seriesTitle: string;
+  seriesCoverUrl?: string | null;
+  seriesType?: string | null;
+  cloudPosition?: any | null;
   chapterNumber: number;
   chapterSlug?: string;
   activePageIndex?: number;
@@ -3492,6 +3690,8 @@ function ImageView({
       conn?.effectiveType !== "2g" &&
       conn?.effectiveType !== "3g";
 
+    const inFlightLookaheads = new Set<HTMLImageElement>();
+
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
@@ -3523,6 +3723,10 @@ function ImageView({
                 const img = new window.Image();
                 (img as HTMLImageElement & { fetchPriority?: string }).fetchPriority = "low";
                 img.decoding = "async";
+                const release = () => inFlightLookaheads.delete(img);
+                img.onload = release;
+                img.onerror = release;
+                inFlightLookaheads.add(img);
                 img.src = nextPg.image_url;
               }
             }
@@ -3538,7 +3742,13 @@ function ImageView({
     const nodes = root.querySelectorAll('[data-stream-page="true"]');
     nodes.forEach((el) => observer.observe(el));
 
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      inFlightLookaheads.forEach((img) => {
+        if (!img.complete) img.src = "";
+      });
+      inFlightLookaheads.clear();
+    };
   }, [streamEntries, settings.continuousScroll, onActiveStreamChapterChange, onActivePageChange]);
 
   // 2. Per-chapter bottom completion anchor IntersectionObserver across streamed chapters
@@ -3684,14 +3894,20 @@ function ImageView({
       saveChapterReadingPosition(
         {
           chapterId: targetId,
+          seriesId,
           seriesSlug,
+          seriesTitle,
+          seriesCoverUrl: seriesCoverUrl ?? null,
+          seriesType: seriesType ?? null,
           chapterSlug: targetSlug,
           chapterNumber: targetNum,
+          chapterTitle: activeCh?.title ?? null,
           pageIndex: activePageRef.current,
+          pageCount: activeEntry?.pages?.length ?? pages?.length ?? null,
           scrollRatio,
           scrollTop,
         },
-        user?.id
+        user?.id ?? "guest"
       );
     };
 
@@ -3730,89 +3946,175 @@ function ImageView({
   ]);
 
   // Restore exact left-off place for visited chapters OR start from top for new chapters
+  // Restore exact left-off place across devices (URL ?p=/r=, cloud reading_history, or localStorage)
+  const appliedCloudTsRef = useRef<string | null>(null);
   useEffect(() => {
     if (!chapterId || loading || !pages?.length) return;
 
-    if (restoredChapterRef.current !== user?.id+":"+chapterId) {
-      restoredChapterRef.current = user?.id+":"+chapterId;
-      isRestoringRef.current = true;
-      restoreLockUntilRef.current = Date.now() + 1500;
+    const sessionRestoreKey = (user?.id ?? "guest") + ":" + chapterId;
+    const cloudStamp = cloudPosition?.updated_at ? String(cloudPosition.updated_at) : null;
+    const isFirstMountForChapter = restoredChapterRef.current !== sessionRestoreKey;
+    const isLateCloudArrival =
+      !isFirstMountForChapter &&
+      Boolean(cloudStamp && appliedCloudTsRef.current !== cloudStamp) &&
+      (typeof window !== "undefined" ? (window.scrollY || 0) < 60 : false);
 
-      // Prevent automatic browser scroll injection
-      if (typeof window !== "undefined" && "scrollRestoration" in window.history) {
-        window.history.scrollRestoration = "manual";
+    if (!isFirstMountForChapter && !isLateCloudArrival) return;
+
+    restoredChapterRef.current = sessionRestoreKey;
+    if (cloudStamp) appliedCloudTsRef.current = cloudStamp;
+    isRestoringRef.current = true;
+    restoreLockUntilRef.current = Date.now() + 1200;
+
+    if (typeof window !== "undefined" && "scrollRestoration" in window.history) {
+      window.history.scrollRestoration = "manual";
+    }
+
+    let urlPageIdx: number | null = null;
+    let urlRatio: number | null = null;
+    if (typeof window !== "undefined") {
+      const sp = new URLSearchParams(window.location.search);
+      const pParam = sp.get("p");
+      const rParam = sp.get("r");
+      if (pParam && /^\d+$/.test(pParam)) {
+        const parsed1Based = parseInt(pParam, 10);
+        if (parsed1Based >= 2) {
+          urlPageIdx = Math.min(pages.length - 1, parsed1Based - 1);
+        }
       }
-
-      const savedPos = getChapterReadingPosition(chapterId,user?.id);
-      const savedLocalProgress = parseInt(
-        localStorage.getItem(`chapter-progress-${user?.id??"guest"}:${chapterId}`) || "0",
-        10
-      );
-
-      let targetPage = savedPos ? Math.min(Math.max(0, savedPos.pageIndex || 0), pages.length - 1) : 0;
-      const percent = savedPos?.scrollRatio ? Math.round(savedPos.scrollRatio * 100) : savedLocalProgress;
-      if (targetPage === 0 && savedLocalProgress > 5) {
-        targetPage = Math.min(Math.floor((savedLocalProgress / 100) * pages.length), pages.length - 1);
+      if (rParam && !Number.isNaN(Number(rParam))) {
+        const rNum = Number(rParam);
+        if (rNum >= 0.03 && rNum <= 1) urlRatio = rNum;
       }
+    }
 
-      const hasProgress =
-        (targetPage > 0 || (savedPos?.scrollRatio && savedPos.scrollRatio > 0.04) || (savedPos?.scrollTop && savedPos.scrollTop > 80) || savedLocalProgress > 5) &&
-        percent < 98;
+    const savedPos = getChapterReadingPosition(chapterId, user?.id ?? "guest");
+    const savedLocalProgress = parseInt(
+      localStorage.getItem(`chapter-progress-${user?.id ?? "guest"}:${chapterId}`) || "0",
+      10
+    );
 
-      // 1. BRAND NEW OR UNREAD CHAPTER: ALWAYS START FROM TOP
-      if (!hasProgress) {
+    const merged = resolveFreshestReadingPosition(
+      savedPos,
+      cloudPosition
+        ? {
+            chapterId,
+            chapterSlug: currentChapterSlug,
+            chapterNumber,
+            seriesSlug,
+            pageIndex: cloudPosition.page_index,
+            pageCount: cloudPosition.page_count ?? pages.length,
+            scrollRatio: cloudPosition.scroll_ratio,
+            progress: cloudPosition.progress,
+            updatedAt: cloudPosition.updated_at,
+          }
+        : null
+    );
+
+    let targetPage =
+      urlPageIdx != null
+        ? urlPageIdx
+        : merged
+          ? Math.min(Math.max(0, merged.pageIndex || 0), pages.length - 1)
+          : 0;
+    const resolvedRatio =
+      urlRatio != null
+        ? urlRatio
+        : merged?.scrollRatio
+          ? merged.scrollRatio
+          : savedLocalProgress > 0
+            ? savedLocalProgress / 100
+            : 0;
+    const percent = Math.max(
+      merged?.progress ?? 0,
+      Math.round(resolvedRatio * 100),
+      savedLocalProgress
+    );
+    if (targetPage === 0 && percent > 5 && pages.length > 1) {
+      targetPage = Math.min(Math.floor((percent / 100) * pages.length), pages.length - 1);
+    }
+
+    const hasExplicitUrlJump = urlPageIdx != null || urlRatio != null;
+    const hasProgress =
+      hasExplicitUrlJump ||
+      ((targetPage > 0 ||
+        resolvedRatio >= 0.04 ||
+        (merged?.scrollTop != null && merged.scrollTop > 80) ||
+        savedLocalProgress > 5) &&
+        percent < 98);
+
+    if (!hasProgress) {
+      if (isFirstMountForChapter) {
         window.scrollTo({ top: 0, left: 0, behavior: "instant" });
         if (typeof document !== "undefined") {
           document.documentElement.scrollTop = 0;
           document.body.scrollTop = 0;
         }
-        setContinuePrompt(null);
-        const timer = setTimeout(() => {
-          isRestoringRef.current = false;
-        }, 300);
-        return () => clearTimeout(timer);
       }
+      setContinuePrompt(null);
+      const timer = setTimeout(() => {
+        isRestoringRef.current = false;
+      }, 260);
+      return () => clearTimeout(timer);
+    }
 
-      // 2. RETURNING READERS: REDIRECT DIRECTLY TO MIDDLE & SHOW PROMPT
-      const finalPercent = Math.max(
+    const finalPercent = Math.min(
+      99,
+      Math.max(
         percent,
         targetPage > 0 ? Math.round(((targetPage + 1) / pages.length) * 100) : 0
-      );
-      const promptData: ContinuePromptData = {
+      )
+    );
+    const promptData: ContinuePromptData = {
+      targetPage,
+      percent: finalPercent,
+      scrollRatio: resolvedRatio || finalPercent / 100,
+      scrollTop: merged?.scrollTop || 0,
+    };
+    setContinuePrompt(promptData);
+    activePageRef.current = targetPage;
+    onActivePageChange?.(targetPage);
+
+    let cancelled = false;
+    let attempts = 0;
+    const maxAttempts = 20;
+
+    const attemptRedirect = () => {
+      if (cancelled) return;
+      attempts++;
+      const scrolled = performScrollToTarget(
         targetPage,
-        percent: finalPercent,
-        scrollRatio: savedPos?.scrollRatio || (finalPercent / 100),
-        scrollTop: savedPos?.scrollTop || 0,
-      };
-      setContinuePrompt(promptData);
+        promptData.scrollRatio,
+        promptData.scrollTop,
+        !hasExplicitUrlJump
+      );
+      if (!scrolled && attempts < maxAttempts) {
+        setTimeout(attemptRedirect, 120);
+      } else {
+        setTimeout(() => {
+          isRestoringRef.current = false;
+        }, 450);
+      }
+    };
 
-      let cancelled = false;
-      let attempts = 0;
-      const maxAttempts = 20;
+    const redirectTimer = setTimeout(attemptRedirect, hasExplicitUrlJump ? 80 : 240);
 
-      // Direct smooth scroll to where they left off once layout mounts
-      const attemptRedirect = () => {
-        if (cancelled) return;
-        attempts++;
-        const scrolled = performScrollToTarget(
-          targetPage,
-          promptData.scrollRatio,
-          promptData.scrollTop,
-          true
-        );
-        if (!scrolled && attempts < maxAttempts) {
-          setTimeout(attemptRedirect, 150);
-        }
-      };
-
-      const redirectTimer = setTimeout(attemptRedirect, 350);
-
-      return () => {
-        cancelled = true;
-        clearTimeout(redirectTimer);
-      };
-    }
-  }, [user?.id,chapterId, loading, pages, performScrollToTarget]);
+    return () => {
+      cancelled = true;
+      clearTimeout(redirectTimer);
+    };
+  }, [
+    user?.id,
+    chapterId,
+    loading,
+    pages,
+    cloudPosition,
+    currentChapterSlug,
+    chapterNumber,
+    seriesSlug,
+    onActivePageChange,
+    performScrollToTarget,
+  ]);
 
   // Clean up old scroll positions (keep only last 10 chapters per user)
   useEffect(() => {
@@ -4035,6 +4337,7 @@ function ImageView({
                         streamChapterId={entryChId}
                         seriesTitle={seriesTitle}
                         chapterNumber={entryChNum}
+                        forceMount={settings.loadingStrategy === "eager"}
                         isPriority={
                           settings.loadingStrategy === "eager" ||
                           (streamIdx === 0 &&
@@ -4334,6 +4637,9 @@ function NovelView({
   onNext,
   seriesSlug,
   seriesTitle,
+  seriesCoverUrl,
+  seriesType,
+  cloudPosition,
   chapterNumber,
   chapterTitle,
   illustrations = [],
@@ -4351,6 +4657,9 @@ function NovelView({
   onNext: () => void;
   seriesSlug: string;
   seriesTitle: string;
+  seriesCoverUrl?: string | null;
+  seriesType?: string | null;
+  cloudPosition?: any | null;
   chapterNumber: number;
   chapterTitle?: string | null;
   illustrations?: string[];
@@ -4578,15 +4887,24 @@ function NovelView({
       const progress = scrollHeight > 0 ? Math.round((scrollTop / scrollHeight) * 100) : 0;
       setScrollProgress((prev) => (prev === progress ? prev : progress));
 
-      saveChapterReadingPosition({
-        chapterId,
-        seriesSlug,
-        chapterSlug: currentChapterSlug,
-        chapterNumber,
-        pageIndex: 0,
-        scrollRatio,
-        scrollTop,
-      },user?.id);
+      saveChapterReadingPosition(
+        {
+          chapterId,
+          seriesId,
+          seriesSlug,
+          seriesTitle,
+          seriesCoverUrl: seriesCoverUrl ?? null,
+          seriesType: seriesType ?? "novel",
+          chapterSlug: currentChapterSlug,
+          chapterNumber,
+          chapterTitle: chapterTitle ?? null,
+          pageIndex: 0,
+          pageCount: null,
+          scrollRatio,
+          scrollTop,
+        },
+        user?.id ?? "guest"
+      );
     };
 
     let scrollTimeout: NodeJS.Timeout;
@@ -4606,31 +4924,56 @@ function NovelView({
     };
   }, [user?.id,chapterId, content, seriesSlug, chapterNumber, currentChapterSlug]);
 
-  // Restore exact scroll position on visited chapters OR start from top on new chapters
+  // Restore exact scroll position on visited novel chapters across devices
   useEffect(() => {
     if (!chapterId || !content) return;
 
-    if (restoredNovelChapterRef.current !== chapterId) {
-      restoredNovelChapterRef.current = chapterId;
+    if (restoredNovelChapterRef.current !== (user?.id ?? "guest") + ":" + chapterId) {
+      restoredNovelChapterRef.current = (user?.id ?? "guest") + ":" + chapterId;
       isRestoringRef.current = true;
-      restoreLockUntilRef.current = Date.now() + 1500;
+      restoreLockUntilRef.current = Date.now() + 1200;
 
       if (typeof window !== "undefined" && "scrollRestoration" in window.history) {
         window.history.scrollRestoration = "manual";
       }
 
-      const savedPos = getChapterReadingPosition(chapterId,user?.id);
+      let urlRatio: number | null = null;
+      if (typeof window !== "undefined") {
+        const rParam = new URLSearchParams(window.location.search).get("r");
+        if (rParam && !Number.isNaN(Number(rParam)) && Number(rParam) >= 0.03) {
+          urlRatio = Math.min(1, Number(rParam));
+        }
+      }
+
+      const savedPos = getChapterReadingPosition(chapterId, user?.id ?? "guest");
       const savedLocalProgress = parseInt(
-        localStorage.getItem(`chapter-progress-${user?.id??"guest"}:${chapterId}`) || "0",
+        localStorage.getItem(`chapter-progress-${user?.id ?? "guest"}:${chapterId}`) || "0",
         10
       );
+      const merged = resolveFreshestReadingPosition(
+        savedPos,
+        cloudPosition
+          ? {
+              chapterId,
+              chapterSlug: currentChapterSlug,
+              chapterNumber,
+              seriesSlug,
+              pageIndex: 0,
+              pageCount: null,
+              scrollRatio: cloudPosition.scroll_ratio,
+              progress: cloudPosition.progress,
+              updatedAt: cloudPosition.updated_at,
+            }
+          : null
+      );
 
-      const percent = savedPos?.scrollRatio
-        ? Math.round(savedPos.scrollRatio * 100)
-        : savedLocalProgress;
+      const resolvedRatio =
+        urlRatio ?? merged?.scrollRatio ?? (savedLocalProgress > 0 ? savedLocalProgress / 100 : 0);
+      const percent = Math.max(merged?.progress ?? 0, Math.round(resolvedRatio * 100), savedLocalProgress);
       const hasProgress =
-        (savedPos && (savedPos.scrollTop > 60 || (savedPos.scrollRatio && savedPos.scrollRatio > 0.04))) ||
-        (savedLocalProgress > 5 && savedLocalProgress < 98);
+        urlRatio != null ||
+        ((resolvedRatio >= 0.04 || (merged?.scrollTop != null && merged.scrollTop > 60) || savedLocalProgress > 5) &&
+          percent < 98);
 
       if (!hasProgress) {
         window.scrollTo({ top: 0, left: 0, behavior: "instant" });

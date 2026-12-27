@@ -43,6 +43,7 @@ import { useLiveSiteSettings } from "@/lib/site-settings-store";
 import { CountryFlag, getTypeLabel } from "@/components/CountryFlag";
 import { formatTimeAgo, formatUserDateTime, getUserTimeZone } from "@/lib/date";
 import { getCleanChapterSlug } from "@/lib/chapter-utils";
+import { ContinueReadingStrip } from "@/components/home/ContinueReadingStrip";
 import { LazyMount } from "@/components/perf/LazyMount";
 
 const LATEST_UPDATES_CHAPTER_LIMIT = 5;
@@ -604,35 +605,21 @@ function HomeContent({ initialData }: { initialData?: HomeInitialData }) {
       })()}
 
       <div data-knit-home-sheet="true">
-      {user && (
-        <>
-          {liveSettings.showFollowedSection && !isSectionHidden('followed-chapters') && (
-            <FollowedUpdatesCarouselSection
-              sectionId="followed-chapters"
-              onHide={() => toggleSection('followed-chapters')}
-              title="New Chapters from Followed"
-              description="Latest uploads from series you follow"
-              loading={followedChapters.isLoading}
-              emptyMessage="Follow series to get new chapter updates here."
-              chapters={(followedChapters.data ?? []) as RecentChapter[]}
-            />
-          )}
+      {/* One-Click Continue Reading (Signed-In Cloud Sync & Guest Local Device Resume) */}
+      {!isSectionHidden('reading-history') && (
+        <ContinueReadingStrip onHide={() => toggleSection('reading-history')} />
+      )}
 
-          {!isSectionHidden('reading-history') && (
-            <ChapterCarouselSection
-              sectionId="reading-history"
-              onHide={() => toggleSection('reading-history')}
-              title="Reading History"
-              description="Pick up where you left off"
-              icon={<History className="h-5 w-5" />}
-              loading={readingHistory.isLoading}
-              emptyMessage="No reading history yet. Start a series to see it here."
-              chapters={mapHistoryToChapters(readingHistory.data)}
-              timeField="updated"
-              linkVariant="seriesOnly"
-            />
-          )}
-        </>
+      {user && liveSettings.showFollowedSection && !isSectionHidden('followed-chapters') && (
+        <FollowedUpdatesCarouselSection
+          sectionId="followed-chapters"
+          onHide={() => toggleSection('followed-chapters')}
+          title="New Chapters from Followed"
+          description="Latest uploads from series you follow"
+          loading={followedChapters.isLoading}
+          emptyMessage="Follow series to get new chapter updates here."
+          chapters={(followedChapters.data ?? []) as RecentChapter[]}
+        />
       )}
 
       {/* Latest Updates Section */}
@@ -748,7 +735,7 @@ export default function HomePage({ initialData }: { initialData?: HomeInitialDat
 function getSectionTitle(sectionId: string): string {
   const titles: Record<string, string> = {
     'followed-chapters': 'New Chapters from Followed',
-    'reading-history': 'Reading History',
+    'reading-history': 'Continue Reading',
     'latest-updates': 'Latest Updates',
     'popular': 'Popular Manhwa',
     'high-score': 'High Score Manhwa',

@@ -1,5 +1,6 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Database, Json } from "@/integrations/supabase/types";
+import { isExplicitCreditPage } from "@/lib/chapter-integrity";
 import {
   adminJson,
   archiveToRecycleBin,
@@ -134,17 +135,28 @@ export async function PATCH(
 
     await supabaseAdmin.from("chapter_pages").delete().eq("chapter_id", id);
     if (snapPages.length > 0) {
-      await supabaseAdmin.from("chapter_pages").insert(
-        snapPages.map((p: any, idx: number) => ({
-          chapter_id: id,
-          page_number: idx + 1,
-          image_url: p.image_url,
-          storage_key: p.storage_key ?? null,
-          width: p.width ?? null,
-          height: p.height ?? null,
-        }))
+      const rollbackRows = snapPages.map((p: any, idx: number) => ({
+        chapter_id: id,
+        page_number: idx + 1,
+        image_url: p.image_url,
+        storage_key: p.storage_key ?? null,
+        width: p.width ?? null,
+        height: p.height ?? null,
+        content_sha256: p.content_sha256 ?? null,
+        is_credit_page: Boolean(p.is_credit_page),
+      }));
+      const rbIns = await (supabaseAdmin.from("chapter_pages") as any).insert(
+        rollbackRows
       );
+      if (rbIns.error && /content_sha256|is_credit_page/.test(rbIns.error.message || "")) {
+        await supabaseAdmin.from("chapter_pages").insert(
+          rollbackRows.map(({ content_sha256: _s, is_credit_page: _c, ...rest }: any) => rest)
+        );
+      }
     }
+    await (supabaseAdmin.rpc as any)("recompute_chapter_manifest_status", {
+      _chapter_id: id,
+    }).catch(() => null);
 
     await reconcileSeriesChapterCount(current.series_id);
     revalidatePublicReaderCache({
@@ -216,7 +228,7 @@ export async function PATCH(
   }
   if (typeof body?.isSample === "boolean") {
     updatePayload.is_sample = body.isSample;
-    updatePayload.manifest_status = body.isSample ? "sample" : "verified";
+    updatePayload.manifest_status = body.isSample ? "sample" : "ready";
   }
 
   let updRes = await (supabaseAdmin.from("chapters") as any)
@@ -283,18 +295,39 @@ export async function PATCH(
 
     await supabaseAdmin.from("chapter_pages").delete().eq("chapter_id", id);
     if (body.pages.length > 0) {
-      await supabaseAdmin.from("chapter_pages").insert(
-        body.pages.map((p: any, idx: number) => ({
+      const nextRows = body.pages.map((p: any, idx: number) => {
+        const imageUrl = String(p.image_url || p.imageUrl || "").trim();
+        const storageKey = p.storage_key ?? p.storageKey ?? null;
+        const rawSha = String(p.content_sha256 || p.contentSha256 || "")
+          .trim()
+          .toLowerCase();
+        return {
           chapter_id: id,
           page_number: idx + 1,
-          image_url: String(p.image_url || p.imageUrl || "").trim(),
-          storage_key: p.storage_key ?? p.storageKey ?? null,
+          image_url: imageUrl,
+          storage_key: storageKey,
           width: p.width ?? null,
           height: p.height ?? null,
-        }))
-      );
+          content_sha256: /^[a-f0-9]{64}$/.test(rawSha) ? rawSha : null,
+          is_credit_page: isExplicitCreditPage({
+            image_url: imageUrl,
+            storage_key: storageKey,
+            is_credit_page: p.is_credit_page ?? p.isCreditPage ?? false,
+          }),
+        };
+      });
+      const ins = await (supabaseAdmin.from("chapter_pages") as any).insert(nextRows);
+      if (ins.error && /content_sha256|is_credit_page/.test(ins.error.message || "")) {
+        await supabaseAdmin.from("chapter_pages").insert(
+          nextRows.map(({ content_sha256: _s, is_credit_page: _c, ...rest }: any) => rest)
+        );
+      }
     }
   }
+
+  await (supabaseAdmin.rpc as any)("recompute_chapter_manifest_status", {
+    _chapter_id: id,
+  }).catch(() => null);
 
   await reconcileSeriesChapterCount(current.series_id);
   invalidateAdminIntegrityCache();

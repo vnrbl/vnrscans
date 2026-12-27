@@ -89,8 +89,9 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { saveAdminProfile } from "@/lib/admin-profile-store";
 import { ProfileMomentsContent } from "@/components/moments/ProfileMomentsContent";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { MyRank, usePathStatus } from "@/components/cosmetics/PathStatus";
+import { xpSourceLabel } from "@/lib/xp";
 import { ProfileStudio } from "@/components/profile/ProfileStudio";
 
 type ProfileTab = "overview" | "bookmarks" | "history" | "activity" | "lists" | "badges" | "moments" | "customize";
@@ -327,16 +328,148 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
   const [newListSlugs, setNewListSlugs] = useState<string[]>(
     DEMO_SERIES.slice(0, 3).map((s) => s.slug)
   );
-  const [historyItems, setHistoryItems] = useState(() =>
-    DEMO_SERIES.slice(0, 5).map((s, idx) => ({
-      slug: s.slug,
-      title: s.title,
-      cover_url: s.cover_url,
-      type: s.type,
-      chapter: Math.max(1, (s.chapters?.length || 5) - idx),
-      updated: `${idx + 1}h ago`,
-    }))
+  const [historyItems, setHistoryItems] = useState<
+    Array<{
+      slug: string;
+      chapterSlug?: string;
+      title: string;
+      cover_url: string;
+      type: string;
+      chapter: number;
+      verified?: boolean;
+      updated: string;
+    }>
+  >(() =>
+    !isSupabaseConfigured()
+      ? DEMO_SERIES.slice(0, 5).map((s, idx) => ({
+          slug: s.slug,
+          title: s.title,
+          cover_url: s.cover_url,
+          type: s.type,
+          chapter: Math.max(1, (s.chapters?.length || 5) - idx),
+          updated: `${idx + 1}h ago`,
+        }))
+      : []
   );
+
+  // Authoritative server-verified reading summary, real bookmarks, real reading history & real activity feed
+  const verifiedSummaryQ = useQuery({
+    queryKey: ["my-profile-verified-summary", user?.id],
+    enabled: Boolean(isSupabaseConfigured() && user?.id),
+    staleTime: 15_000,
+    queryFn: async () => {
+      const { data: sess } = await supabase.auth.getSession();
+      const token = sess?.session?.access_token;
+      if (!token || !user?.id) return null;
+      const res = await fetch("/api/cosmetics/me", {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      });
+      if (!res.ok) return null;
+      const json: any = await res.json();
+      return {
+        uniqueChapters: Number(json?.stats?.uniqueChapters ?? 0),
+        distinctActiveDays: Number(json?.stats?.distinctActiveDays ?? 0),
+        eligibleAwards: Number(json?.stats?.eligibleAwards ?? 0),
+      };
+    },
+  });
+
+  const realBookmarksQ = useQuery({
+    queryKey: ["profile-real-bookmarks", user?.id],
+    enabled: Boolean(isSupabaseConfigured() && user?.id),
+    staleTime: 30_000,
+    queryFn: async () => {
+      if (!user?.id) return [];
+      const { data } = await supabase
+        .from("user_library")
+        .select(
+          "id, reading_status, updated_at, series:series_id(id, slug, title, cover_url, type, rating_average)"
+        )
+        .eq("user_id", user.id)
+        .order("updated_at", { ascending: false })
+        .limit(100);
+      return (data || [])
+        .filter((row: any) => row.series)
+        .map((row: any) => ({
+          id: row.id,
+          reading_status: String(row.reading_status || "reading"),
+          slug: row.series.slug,
+          title: row.series.title,
+          cover_url: row.series.cover_url || "/brand/mommyscans-hero.jpg?v=manhwa2k",
+          type: row.series.type || "manhwa",
+          rating_average: row.series.rating_average,
+        }));
+    },
+  });
+
+  const realHistoryQ = useQuery({
+    queryKey: ["profile-real-history", user?.id],
+    enabled: Boolean(isSupabaseConfigured() && user?.id),
+    staleTime: 20_000,
+    queryFn: async () => {
+      if (!user?.id) return [];
+      const { data } = await supabase
+        .from("reading_history")
+        .select(
+          "id, progress, xp_awarded, updated_at, series:series_id(slug, title, cover_url, type), chapter:chapter_id(slug, chapter_number)"
+        )
+        .eq("user_id", user.id)
+        .order("updated_at", { ascending: false })
+        .limit(30);
+      return (data || [])
+        .filter((r: any) => r.series && r.chapter)
+        .map((r: any) => ({
+          slug: r.series.slug,
+          chapterSlug: r.chapter.slug,
+          title: r.series.title,
+          cover_url: r.series.cover_url || "/brand/mommyscans-hero.jpg?v=manhwa2k",
+          type: r.series.type || "manhwa",
+          chapter: Number(r.chapter.chapter_number ?? 1),
+          verified: Boolean(r.xp_awarded),
+          updated: r.updated_at
+            ? new Date(r.updated_at).toLocaleDateString(undefined, {
+                month: "short",
+                day: "numeric",
+              })
+            : "Recently",
+        }));
+    },
+  });
+
+  useEffect(() => {
+    if (isSupabaseConfigured() && realHistoryQ.data) {
+      setHistoryItems(realHistoryQ.data);
+    }
+  }, [realHistoryQ.data]);
+
+  const realActivityQ = useQuery({
+    queryKey: ["profile-real-activity", user?.id],
+    enabled: Boolean(isSupabaseConfigured() && user?.id),
+    staleTime: 20_000,
+    queryFn: async () => {
+      if (!user?.id) return [];
+      const { data } = await supabase
+        .from("xp_transactions")
+        .select("id, amount, source, description, created_at")
+        .eq("user_id", user.id)
+        .order("created_at", { ascending: false })
+        .limit(20);
+      return (data || []).map((row: any) => ({
+        id: String(row.id),
+        badge: `+${Number(row.amount || 0)} Qi`,
+        action: xpSourceLabel(String(row.source || "activity")),
+        target: row.description ? `— ${row.description}` : "",
+        href: "/cultivation",
+        time: row.created_at
+          ? new Date(row.created_at).toLocaleDateString(undefined, {
+              month: "short",
+              day: "numeric",
+            })
+          : "",
+      }));
+    },
+  });
 
   const [accentHex, setAccentHex] = useState("var(--accent-primary)");
   const [avatarUploading, setAvatarUploading] = useState(false);
@@ -1007,11 +1140,8 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
             />
             <div className="absolute inset-0 bg-gradient-to-t from-[var(--surface-1)] via-[var(--surface-1)]/35 to-transparent" />
 
-            {/* Top-right profile actions (clean, no overlapping cover edit buttons or live video tag) */}
+            {/* Top-right profile actions */}
             <div className="absolute top-3 right-3 sm:top-3.5 sm:right-3.5 flex items-center gap-1.5 sm:gap-2">
-              <span className="hidden sm:inline-flex items-center gap-1 rounded-full border border-white/15 bg-black/60 backdrop-blur-md px-2.5 py-1 text-[11px] font-mono text-neutral-200">
-                <Eye className="h-3 w-3" /> 14.2K views
-              </span>
               {publicPreview ? (
                 <button
                   type="button"
@@ -1194,9 +1324,17 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
         </ProfileFrameShell>
         <MyRank/>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          {([["Level",earnedPath?.admin ? "∞" : (earnedPath?.level ?? "—")],["Qi",earnedPath?.admin ? "∞" : (earnedPath?.qi ?? "—")],["Reading streak",reading?.streak],["Bookmarks",liveBookmarkCount]] as const).map(([label,value])=>
-          <div key={label} className="rounded-xl bg-[var(--surface-1)] p-4 text-center space-y-1">
-          <strong className="block type-stat font-bold tabular-nums">{value??"—"}</strong><span className="type-meta text-muted-foreground">{label}</span></div>)}
+          {([
+            ["Verified chapters", verifiedSummaryQ.data?.uniqueChapters ?? earnedPath?.total?.chapters ?? 0],
+            ["Level", earnedPath?.level ?? reading?.level ?? 1],
+            ["Qi", earnedPath?.qi != null ? earnedPath.qi.toLocaleString() : (reading?.xp ?? 0)],
+            ["Bookmarks", liveBookmarkCount ?? 0],
+          ] as const).map(([label, value]) => (
+            <div key={label} className="rounded-xl bg-[var(--surface-1)] p-4 text-center space-y-1">
+              <strong className="block type-stat font-bold tabular-nums">{value ?? "—"}</strong>
+              <span className="type-meta text-muted-foreground">{label}</span>
+            </div>
+          ))}
         </div>
         {/* Profile feature quick links: moments, statistics, my comments, integrations */}
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
@@ -1429,38 +1567,56 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
               ))}
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
-              {DEMO_SERIES.map((s) => (
-                <Link
-                  key={s.slug}
-                  href={`/title/${s.slug}`}
-                  className="group space-y-2"
-                >
-                  <div className="relative aspect-[2/3] overflow-hidden rounded-xl border border-white/10 bg-black">
-                    <img
-                      src={s.cover_url}
-                      alt={s.title}
-                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                    />
-                    <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/95 via-black/45 to-transparent p-2.5 flex items-center justify-between text-[10px]">
-                      <span
-                        className="rounded px-1.5 py-0.5 font-mono font-bold uppercase text-white"
-                        style={{ backgroundColor: TYPE_COLORS[s.type] || "#a855f7" }}
-                      >
-                        {s.type}
-                      </span>
-                      <span className="inline-flex items-center gap-0.5 text-amber-300 font-semibold">
-                        <Star className="h-2.5 w-2.5 fill-amber-300" />
-                        {Number(s.rating_average || 4.8).toFixed(1)}
-                      </span>
-                    </div>
+            {(() => {
+              const items = isSupabaseConfigured()
+                ? (realBookmarksQ.data || []).filter(
+                    (b) => bmFilter === "all" || b.reading_status === bmFilter
+                  )
+                : DEMO_SERIES;
+              if (items.length === 0) {
+                return (
+                  <div className="rounded-2xl border border-white/10 bg-[var(--surface-1)]/90 py-10 text-center text-xs text-muted-foreground">
+                    No bookmarked series in this category yet.
                   </div>
-                  <div className="text-xs font-semibold text-white line-clamp-1 group-hover:text-purple-300 transition-colors">
-                    {s.title}
-                  </div>
-                </Link>
-              ))}
-            </div>
+                );
+              }
+              return (
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+                  {items.map((s: any) => (
+                    <Link
+                      key={s.slug}
+                      href={`/title/${s.slug}`}
+                      className="group space-y-2"
+                    >
+                      <div className="relative aspect-[2/3] overflow-hidden rounded-xl border border-white/10 bg-black">
+                        <img
+                          src={s.cover_url}
+                          alt={s.title}
+                          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                        />
+                        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/95 via-black/45 to-transparent p-2.5 flex items-center justify-between text-[10px]">
+                          <span
+                            className="rounded px-1.5 py-0.5 font-mono font-bold uppercase text-white"
+                            style={{ backgroundColor: TYPE_COLORS[s.type] || "#a855f7" }}
+                          >
+                            {s.type}
+                          </span>
+                          {Number(s.rating_average || 0) > 0 && (
+                            <span className="inline-flex items-center gap-0.5 text-amber-300 font-semibold tabular-nums">
+                              <Star className="h-2.5 w-2.5 fill-amber-300" />
+                              {Number(s.rating_average).toFixed(1)}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      <div className="text-xs font-semibold text-white line-clamp-1 group-hover:text-purple-300 transition-colors">
+                        {s.title}
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              );
+            })()}
           </div>
         )}
 
@@ -1495,8 +1651,8 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
               <div className="space-y-2">
                 {historyItems.map((h) => (
                   <Link
-                    key={h.slug}
-                    href={`/title/${h.slug}`}
+                    key={`${h.slug}-${h.chapter}`}
+                    href={h.chapterSlug ? `/title/${h.slug}/${h.chapterSlug}` : `/title/${h.slug}`}
                     className="flex items-center gap-3.5 rounded-xl border border-white/[0.08] bg-black/35 p-2.5 transition-colors"
                   >
                     <img
@@ -1508,6 +1664,7 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
                       <div className="text-sm font-semibold text-white truncate">{h.title}</div>
                       <div className="text-xs text-neutral-400">
                         Chapter {h.chapter} • {h.updated}
+                        {h.verified ? " • Verified" : ""}
                       </div>
                     </div>
                     <span className="inline-flex items-center gap-1 rounded-lg bg-purple-600/20 border border-purple-500/30 px-2.5 py-1 text-xs font-semibold text-purple-200">
@@ -1531,26 +1688,40 @@ export function DiscordAtsuProfile({ initialTab = "overview" }: { initialTab?: P
               </h2>
               <span className="text-xs font-mono text-muted-foreground">Live timeline</span>
             </div>
-            <div className="space-y-2.5">
-              {ACTIVITY_FEED.map((act) => (
-                <Link
-                  key={act.id}
-                  href={act.href}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-theme)] bg-[var(--surface-2)]/60 px-4 py-3 transition-colors"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <span className="rounded-md border border-primary/30 bg-primary/15 px-2 py-0.5 text-[10px] font-mono font-bold uppercase text-primary shrink-0">
-                      {act.badge}
-                    </span>
-                    <div className="min-w-0 text-sm">
-                      <span className="text-muted-foreground">{act.action} </span>
-                      <span className="font-semibold text-foreground">{act.target}</span>
-                    </div>
+            {(() => {
+              const feed = isSupabaseConfigured()
+                ? (realActivityQ.data || [])
+                : ACTIVITY_FEED;
+              if (feed.length === 0) {
+                return (
+                  <div className="py-10 text-center text-xs text-muted-foreground">
+                    No verified Qi or progression activity recorded yet.
                   </div>
-                  <span className="text-xs font-mono text-muted-foreground shrink-0">{act.time}</span>
-                </Link>
-              ))}
-            </div>
+                );
+              }
+              return (
+                <div className="space-y-2.5">
+                  {feed.map((act) => (
+                    <Link
+                      key={act.id}
+                      href={act.href}
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-theme)] bg-[var(--surface-2)]/60 px-4 py-3 transition-colors"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span className="rounded-md border border-primary/30 bg-primary/15 px-2 py-0.5 text-[10px] font-mono font-bold uppercase text-primary shrink-0 tabular-nums">
+                          {act.badge}
+                        </span>
+                        <div className="min-w-0 text-sm">
+                          <span className="text-muted-foreground">{act.action} </span>
+                          <span className="font-semibold text-foreground">{act.target}</span>
+                        </div>
+                      </div>
+                      <span className="text-xs font-mono text-muted-foreground shrink-0 tabular-nums">{act.time}</span>
+                    </Link>
+                  ))}
+                </div>
+              );
+            })()}
           </div>
         )}
 

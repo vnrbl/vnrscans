@@ -2912,7 +2912,7 @@ export type Database = {
       chapter_status: "draft" | "published" | "scheduled"
       chapter_type: "image" | "novel"
       content_rating: "safe" | "suggestive" | "nsfw" | "pornographic"
-      reading_status: "reading" | "completed" | "plan_to_read" | "dropped"
+      reading_status: "reading" | "completed" | "plan_to_read" | "on_hold" | "dropped"
       report_status: "open" | "reviewing" | "resolved" | "dismissed"
       series_status: "ongoing" | "completed" | "hiatus" | "cancelled"
       series_type: "manga" | "manhwa" | "manhua" | "novel"
@@ -3047,7 +3047,7 @@ export const Constants = {
       chapter_status: ["draft", "published", "scheduled"],
       chapter_type: ["image", "novel"],
       content_rating: ["safe", "suggestive", "nsfw", "pornographic"],
-      reading_status: ["reading", "completed", "plan_to_read", "dropped"],
+      reading_status: ["reading", "completed", "plan_to_read", "on_hold", "dropped"],
       report_status: ["open", "reviewing", "resolved", "dismissed"],
       series_status: ["ongoing", "completed", "hiatus", "cancelled"],
       series_type: ["manga", "manhwa", "manhua", "novel"],

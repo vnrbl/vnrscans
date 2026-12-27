@@ -39,29 +39,28 @@ export function usePathStatus() {
   });
 }
 export function RankBadge({ status }: { status: RankSummary }) {
-  const realm = status.admin ? ancestor : realmAt(status.level);
-  const rank = tiers[status.admin ? tiers.length - 1 : status.tier - 1];
+  const earnedRealm = realmAt(status.level);
+  const rank = status.tier > 0 ? tiers[status.tier - 1] : undefined;
+  const badgeEditionId = status.admin ? ancestor.id : (rank?.id ?? earnedRealm.id);
   return (
     <Link
       href="/cultivation"
       className="inline-flex max-w-full items-center gap-2 rounded-xl border border-current/15 px-3 py-2 text-sm"
     >
       <img
-        src={
-          "/cosmetics/svg/p-" +
-          (status.admin ? ancestor.id : (rank?.id ?? realm.id)) +
-          "-achievement_badge.svg"
-        }
+        src={"/cosmetics/svg/p-" + badgeEditionId + "-achievement_badge.svg"}
         width="42"
         height="42"
         alt=""
       />
       <span>
         <strong className="block">
-          S{status.season} · {rank ? rank.name + " · Tier " + (status.admin ? tiers.length : status.tier) : "Unranked"}
+          S{status.season} · {rank ? `${rank.name} · Tier ${status.tier}` : "Unranked"}
         </strong>
         <span className="text-xs">
-          {realm.name} · Lv. {status.admin ? "∞" : status.level}
+          {status.admin
+            ? `${ancestor.name} (Staff) · Lv. ${status.level}`
+            : `${earnedRealm.name} · Lv. ${status.level}`}
         </span>
       </span>
     </Link>

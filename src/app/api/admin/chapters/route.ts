@@ -1,6 +1,10 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Database, Json } from "@/integrations/supabase/types";
 import {
+  isExplicitCreditPage,
+  isSharedSampleImageUrl,
+} from "@/lib/chapter-integrity";
+import {
   adminJson,
   archiveToRecycleBin,
   invalidateAdminIntegrityCache,
@@ -69,7 +73,16 @@ export async function GET(req: Request) {
   }
 
   let items = (rows || []).map((r: any) => {
-    const isSample = Boolean(r.is_sample || r.manifest_status === "sample");
+    const rawStatus =
+      r.manifest_status === "sample" ||
+      r.manifest_status === "incomplete" ||
+      r.manifest_status === "ready"
+        ? r.manifest_status
+        : null;
+    const isSample = Boolean(r.is_sample || rawStatus === "sample");
+    const manifestStatus: "ready" | "sample" | "incomplete" = isSample
+      ? "sample"
+      : rawStatus || "ready";
     return {
       id: r.id,
       seriesId: r.series_id,
@@ -98,7 +111,7 @@ export async function GET(req: Request) {
       credits: r.credits || {},
       viewCount: Number(r.view_count || 0),
       isSample,
-      manifestStatus: r.manifest_status || (isSample ? "sample" : "verified"),
+      manifestStatus,
       createdAt: r.created_at,
       updatedAt: r.updated_at,
     };
@@ -114,10 +127,12 @@ export async function GET(req: Request) {
     );
   }
 
-  if (manifestFilter === "verified") {
-    items = items.filter((i: any) => !i.isSample && i.manifestStatus === "verified");
+  if (manifestFilter === "verified" || manifestFilter === "ready") {
+    items = items.filter((i: any) => !i.isSample && i.manifestStatus === "ready");
   } else if (manifestFilter === "sample") {
     items = items.filter((i: any) => i.isSample);
+  } else if (manifestFilter === "incomplete") {
+    items = items.filter((i: any) => i.manifestStatus === "incomplete");
   }
 
   if (q) {
@@ -341,11 +356,31 @@ export async function POST(req: Request) {
     storageKey?: string | null;
     width?: number | null;
     height?: number | null;
+    contentSha256?: string | null;
+    content_sha256?: string | null;
     isCreditPage?: boolean;
+    is_credit_page?: boolean;
   }> = Array.isArray(body?.pages) ? body.pages : [];
 
   const novelContent =
     typeof body?.novelContent === "string" ? body.novelContent : null;
+
+  const hasSharedSampleAsset =
+    requestedType === "image" &&
+    pagesInput.some((p) => isSharedSampleImageUrl(p.imageUrl));
+  const resolvedIsSample = Boolean(body?.isSample) || hasSharedSampleAsset;
+  const resolvedManifestStatus: "ready" | "sample" | "incomplete" =
+    requestedType === "novel"
+      ? !novelContent || novelContent.trim().length < 40
+        ? "incomplete"
+        : resolvedIsSample
+          ? "sample"
+          : "ready"
+      : pagesInput.length === 0
+        ? "incomplete"
+        : resolvedIsSample
+          ? "sample"
+          : "ready";
 
   // Strict publication readiness validation before status='published' or 'scheduled'
   if (status === "published" || status === "scheduled") {
@@ -443,11 +478,8 @@ export async function POST(req: Request) {
         ? body.credits
         : existingCh.credits) as Json,
       uploaded_by: guard.auth.userId,
-      is_sample: false,
-      manifest_status:
-        requestedType === "novel" || pagesInput.length > 0
-          ? "verified"
-          : "incomplete",
+      is_sample: resolvedIsSample,
+      manifest_status: resolvedManifestStatus,
       updated_at: new Date().toISOString(),
     };
 
@@ -499,11 +531,8 @@ export async function POST(req: Request) {
         ? body.credits
         : {}) as Json,
       uploaded_by: guard.auth.userId,
-      is_sample: false,
-      manifest_status:
-        requestedType === "novel" || pagesInput.length > 0
-          ? "verified"
-          : "incomplete",
+      is_sample: resolvedIsSample,
+      manifest_status: resolvedManifestStatus,
     };
 
     let insRes = await (supabaseAdmin.from("chapters") as any)
@@ -530,19 +559,37 @@ export async function POST(req: Request) {
   }
 
   if (requestedType === "image" && pagesInput.length > 0) {
-    const orderedRows = pagesInput.map((p, idx) => ({
-      chapter_id: chapterId,
-      page_number: idx + 1,
-      image_url: String(p.imageUrl).trim(),
-      storage_key: p.storageKey ? String(p.storageKey).trim() : null,
-      width: p.width && Number.isFinite(Number(p.width)) ? Number(p.width) : null,
-      height:
-        p.height && Number.isFinite(Number(p.height)) ? Number(p.height) : null,
-    }));
+    const orderedRows = pagesInput.map((p, idx) => {
+      const imageUrl = String(p.imageUrl).trim();
+      const storageKey = p.storageKey ? String(p.storageKey).trim() : null;
+      const rawSha = String(p.contentSha256 || p.content_sha256 || "").trim().toLowerCase();
+      return {
+        chapter_id: chapterId,
+        page_number: idx + 1,
+        image_url: imageUrl,
+        storage_key: storageKey,
+        width: p.width && Number.isFinite(Number(p.width)) ? Number(p.width) : null,
+        height:
+          p.height && Number.isFinite(Number(p.height)) ? Number(p.height) : null,
+        content_sha256: /^[a-f0-9]{64}$/.test(rawSha) ? rawSha : null,
+        is_credit_page: isExplicitCreditPage({
+          image_url: imageUrl,
+          storage_key: storageKey,
+          is_credit_page: p.isCreditPage ?? p.is_credit_page ?? false,
+        }),
+      };
+    });
 
-    const { error: pageErr } = await supabaseAdmin
-      .from("chapter_pages")
-      .insert(orderedRows);
+    let { error: pageErr } = await (supabaseAdmin.from("chapter_pages") as any).insert(
+      orderedRows
+    );
+    if (pageErr && /content_sha256|is_credit_page/.test(pageErr.message || "")) {
+      const legacyRows = orderedRows.map(
+        ({ content_sha256: _s, is_credit_page: _c, ...rest }) => rest
+      );
+      const retry = await supabaseAdmin.from("chapter_pages").insert(legacyRows);
+      pageErr = retry.error;
+    }
     if (pageErr) {
       return adminJson(
         { error: `Chapter saved but page manifest failed: ${pageErr.message}` },
@@ -550,6 +597,10 @@ export async function POST(req: Request) {
       );
     }
   }
+
+  await (supabaseAdmin.rpc as any)("recompute_chapter_manifest_status", {
+    _chapter_id: chapterId,
+  }).catch(() => null);
 
   const syncedChapterCount = await reconcileSeriesChapterCount(series.id);
   invalidateAdminIntegrityCache();

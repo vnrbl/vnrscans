@@ -33,7 +33,12 @@ import { toast } from "sonner";
 import { supabase, isSupabaseConfigured } from "@/integrations/supabase/client";
 import { isDemoSeriesId } from "@/data/demo-catalog";
 import { useAuth, useIsAdmin } from "@/hooks/useAuth";
-import {getLastReadChapter} from "@/lib/reading-position";
+import { getLastReadChapter, type LastReadSeriesRecord } from "@/lib/reading-position";
+import {
+  buildOneClickResumeHref,
+  formatOneClickButtonLabel,
+  type UnifiedResumeTarget,
+} from "@/lib/personal-library";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
@@ -51,7 +56,7 @@ import { useDragScroll, DRAG_SCROLL_CONTAINER_CLASS } from "@/hooks/useDragScrol
 import { TITLE_CARD_WIDTH, TITLE_COVER_CLASS } from "@/components/titleCardStyles";
 import Link from "next/link";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
-import { formatAppDate } from "@/lib/date";
+import { formatAppDate, formatTimeAgo } from "@/lib/date";
 import { fetchSeriesBySlug } from "@/lib/series-slug";
 import { getCleanChapterSlug } from "@/lib/chapter-utils";
 
@@ -309,17 +314,26 @@ export default function TitleDetailPageContent({
     gcTime: 1000 * 60 * 30,
   });
 
-  // Reading history for determining "Resume" vs "Start reading"
+  // Authoritative reading history for 1-click "Resume" (including <50% page/scroll positions across devices)
   const readingHistory = useQuery({
     queryKey: ["reading-history", slug, user?.id],
     queryFn: async () => {
       if (!user || !seriesQ.data) return null;
-      const { data } = await supabase
-        .from("reading_history")
-        .select("chapter_id,chapters(slug,chapter_number)")
+      const fullRes = await (supabase.from("reading_history") as any)
+        .select(
+          "chapter_id,page_index,page_count,scroll_ratio,progress,updated_at,chapters:chapter_id(id,slug,chapter_number,title,status,scheduled_at)"
+        )
         .eq("user_id", user.id)
         .eq("series_id", seriesQ.data.id)
-        .gte("progress", 50)
+        .order("updated_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (!fullRes.error) return fullRes.data;
+      const { data } = await supabase
+        .from("reading_history")
+        .select("chapter_id,progress,updated_at,chapters(id,slug,chapter_number,title,status,scheduled_at)")
+        .eq("user_id", user.id)
+        .eq("series_id", seriesQ.data.id)
         .order("updated_at", { ascending: false })
         .limit(1)
         .maybeSingle();
@@ -376,14 +390,14 @@ export default function TitleDetailPageContent({
     };
   }, [seriesQ.data, liveStatsQ.data, ratingsSummary.data]);
 
-  const [localLastRead, setLocalLastRead] = React.useState<{ slug: string; chapter_number: number } | null>(null);
+  const [localLastRead, setLocalLastRead] = React.useState<LastReadSeriesRecord | null>(null);
 
   React.useEffect(() => {
-    const read=()=>setLocalLastRead(getLastReadChapter(slug,user?.id));
+    const read = () => setLocalLastRead(getLastReadChapter(slug, user?.id ?? "guest"));
     read();
-    window.addEventListener("mommyscans-read-sync",read);
-    return ()=>window.removeEventListener("mommyscans-read-sync",read);
-  }, [slug,user?.id]);
+    window.addEventListener("mommyscans-read-sync", read);
+    return () => window.removeEventListener("mommyscans-read-sync", read);
+  }, [slug, user?.id]);
 
   // Compute read button props
   const [communityTab, setCommunityTab] = useState<"comments" | "moments" | "characters" | "related">("comments");
@@ -421,29 +435,15 @@ export default function TitleDetailPageContent({
   const artists = splitNames(s.artist);
   const contentRating = (s as { content_rating?: string }).content_rating;
 
-  const dbLastRead = readingHistory.data?.chapters as
-    | { slug: string; chapter_number: number }
-    | null
-    | undefined;
-  const rawLastRead = dbLastRead || localLastRead;
-
-  // Resolve matching chapter from initialChaptersData if possible to guarantee canonical slug
-  const matchedChapter = rawLastRead
-    ? initialChaptersData?.find(
-        (c) =>
-          c.slug === rawLastRead.slug ||
-          c.chapter_number === rawLastRead.chapter_number ||
-          c.slug === `chapter-${rawLastRead.chapter_number}`
-      )
-    : null;
-
-  const lastReadChapter = matchedChapter
-    ? { slug: matchedChapter.slug, chapter_number: matchedChapter.chapter_number }
-    : rawLastRead;
-
-  // Deterministically resolve earliest and latest hosted chapters by numeric chapter_number
+  // Deterministically resolve earliest and latest LIVE published chapters (excluding drafts & future holds)
+  const nowMs = Date.now();
   const sortedHostedChapters = (initialChaptersData ?? [])
-    .filter((c) => c && c.chapter_number != null && !Number.isNaN(Number(c.chapter_number)))
+    .filter((c) => {
+      if (!c || c.chapter_number == null || Number.isNaN(Number(c.chapter_number))) return false;
+      if (c.status && c.status !== "published") return false;
+      if (c.scheduled_at && Date.parse(c.scheduled_at) > nowMs) return false;
+      return true;
+    })
     .sort((a, b) => Number(a.chapter_number) - Number(b.chapter_number));
   const firstChapter = sortedHostedChapters[0];
   const latestChapter = sortedHostedChapters[sortedHostedChapters.length - 1];
@@ -453,20 +453,157 @@ export default function TitleDetailPageContent({
     latestChapter != null ? Number(latestChapter.chapter_number) : null;
   const latestChapterSlug = latestChapter ? getCleanChapterSlug(latestChapter) : undefined;
 
-  const isContinue = !!lastReadChapter;
-  const readChapterSlug = isContinue
-    ? (lastReadChapter ? getCleanChapterSlug(lastReadChapter) : undefined)
-    : (firstChapter ? getCleanChapterSlug(firstChapter) : undefined);
-  const readChapterNumber = isContinue
-    ? lastReadChapter.chapter_number
-    : firstChapter?.chapter_number;
-  const readButtonLabel = isContinue ? "Resume" : "Start";
-  const readButtonText =
-    readChapterNumber != null
-      ? `${readButtonLabel} Ch. ${readChapterNumber}`
-      : isContinue
-        ? "Resume"
-        : "Start Reading";
+  // Pick freshest resume state across canonical DB and local browser storage
+  const dbRow: any = readingHistory.data;
+  const dbTs = dbRow?.updated_at ? Date.parse(dbRow.updated_at) : 0;
+  const localTs = localLastRead?.timestamp ? Number(localLastRead.timestamp) : 0;
+
+  const freshestRead =
+    dbRow && dbTs >= localTs
+      ? {
+          chapterId: dbRow.chapter_id as string | null,
+          slug: dbRow.chapters?.slug as string | null,
+          chapterNumber:
+            dbRow.chapters?.chapter_number != null
+              ? Number(dbRow.chapters.chapter_number)
+              : null,
+          pageIndex: Math.max(0, Number(dbRow.page_index ?? 0)),
+          pageCount:
+            dbRow.page_count != null && Number(dbRow.page_count) > 0
+              ? Number(dbRow.page_count)
+              : null,
+          scrollRatio: Math.max(0, Math.min(1, Number(dbRow.scroll_ratio ?? 0))),
+          progress: Math.max(0, Math.min(100, Number(dbRow.progress ?? 0))),
+          updatedAt: String(dbRow.updated_at),
+        }
+      : localLastRead
+        ? {
+            chapterId: localLastRead.chapter_id ?? null,
+            slug: localLastRead.slug,
+            chapterNumber: Number(localLastRead.chapter_number),
+            pageIndex: Math.max(0, Number(localLastRead.page_index ?? 0)),
+            pageCount:
+              localLastRead.page_count != null && Number(localLastRead.page_count) > 0
+                ? Number(localLastRead.page_count)
+                : null,
+            scrollRatio: Math.max(0, Math.min(1, Number(localLastRead.scroll_ratio ?? 0))),
+            progress: Math.max(0, Math.min(100, Number(localLastRead.progress ?? 0))),
+            updatedAt: localLastRead.timestamp
+              ? new Date(localLastRead.timestamp).toISOString()
+              : null,
+          }
+        : null;
+
+  // Match against live published chapters ONLY (never link to deleted/draft/future-scheduled 404s!)
+  const matchedLiveChapter = freshestRead
+    ? sortedHostedChapters.find(
+        (c) =>
+          (freshestRead.chapterId && c.id === freshestRead.chapterId) ||
+          (freshestRead.slug &&
+            getCleanChapterSlug(c.slug) === getCleanChapterSlug(freshestRead.slug)) ||
+          (freshestRead.chapterNumber != null &&
+            Number(c.chapter_number) === Number(freshestRead.chapterNumber))
+      )
+    : null;
+
+  let computedResumeTarget: UnifiedResumeTarget | null = null;
+  let resumeSubtitle: string | null = null;
+
+  if (freshestRead && matchedLiveChapter) {
+    const chNum = Number(matchedLiveChapter.chapter_number);
+    const nextLive =
+      sortedHostedChapters.find((c) => Number(c.chapter_number) > chNum) ?? null;
+    const agoText = freshestRead.updatedAt ? formatTimeAgo(freshestRead.updatedAt) : null;
+
+    if (freshestRead.progress < 98) {
+      computedResumeTarget = {
+        mode: "continue_chapter",
+        chapterId: matchedLiveChapter.id,
+        chapterSlug: matchedLiveChapter.slug,
+        chapterNumber: chNum,
+        pageIndex: freshestRead.pageIndex,
+        pageCount: freshestRead.pageCount,
+        scrollRatio: freshestRead.scrollRatio,
+        progress: freshestRead.progress,
+      };
+      const pgPart =
+        freshestRead.pageCount && freshestRead.pageCount > 1
+          ? `Pg ${Math.min(freshestRead.pageIndex + 1, freshestRead.pageCount)}/${freshestRead.pageCount}`
+          : freshestRead.pageIndex > 0
+            ? `Pg ${freshestRead.pageIndex + 1}`
+            : freshestRead.progress > 0
+              ? `${Math.round(freshestRead.progress)}%`
+              : null;
+      resumeSubtitle = [pgPart, agoText ? `Read ${agoText}` : null].filter(Boolean).join(" · ") || null;
+    } else if (nextLive) {
+      computedResumeTarget = {
+        mode: "next_chapter",
+        chapterId: nextLive.id,
+        chapterSlug: nextLive.slug,
+        chapterNumber: Number(nextLive.chapter_number),
+        pageIndex: 0,
+        pageCount: null,
+        scrollRatio: 0,
+        progress: 0,
+      };
+      resumeSubtitle = agoText ? `Finished Ch. ${chNum} · ${agoText}` : `Finished Ch. ${chNum}`;
+    } else {
+      computedResumeTarget = {
+        mode: "caught_up",
+        chapterId: matchedLiveChapter.id,
+        chapterSlug: matchedLiveChapter.slug,
+        chapterNumber: chNum,
+        pageIndex: 0,
+        pageCount: freshestRead.pageCount,
+        scrollRatio: 0,
+        progress: 100,
+      };
+      resumeSubtitle = agoText ? `Caught up · ${agoText}` : "Caught up";
+    }
+  } else if (freshestRead && !matchedLiveChapter && sortedHostedChapters.length > 0) {
+    // Safe deleted/unpublished chapter fallback!
+    const targetNum = freshestRead.chapterNumber ?? 0;
+    const nearest = [...sortedHostedChapters].sort(
+      (a, b) =>
+        Math.abs(Number(a.chapter_number) - targetNum) -
+        Math.abs(Number(b.chapter_number) - targetNum)
+    )[0];
+    computedResumeTarget = {
+      mode: "fallback_available",
+      chapterId: nearest.id,
+      chapterSlug: nearest.slug,
+      chapterNumber: Number(nearest.chapter_number),
+      fallbackFromChapter: freshestRead.chapterNumber,
+      pageIndex: 0,
+      pageCount: null,
+      scrollRatio: 0,
+      progress: 0,
+    };
+    resumeSubtitle =
+      freshestRead.chapterNumber != null
+        ? `Ch. ${freshestRead.chapterNumber} unavailable · Nearest live release`
+        : "Saved chapter unavailable · Nearest live release";
+  } else if (firstChapter) {
+    computedResumeTarget = {
+      mode: "start_first",
+      chapterId: firstChapter.id,
+      chapterSlug: firstChapter.slug,
+      chapterNumber: Number(firstChapter.chapter_number),
+      pageIndex: 0,
+      pageCount: null,
+      scrollRatio: 0,
+      progress: 0,
+    };
+  }
+
+  const readChapterSlug = computedResumeTarget
+    ? getCleanChapterSlug(computedResumeTarget.chapterSlug)
+    : undefined;
+  const readChapterHref = computedResumeTarget
+    ? buildOneClickResumeHref(slug, computedResumeTarget)
+    : undefined;
+  const readChapterNumber = computedResumeTarget?.chapterNumber ?? null;
+  const readButtonText = formatOneClickButtonLabel(computedResumeTarget);
 
   return (
     <div className="min-h-screen bg-background relative pb-28 md:pb-12">
@@ -595,11 +732,13 @@ export default function TitleDetailPageContent({
             earliestChapterNumber={earliestChapterNumber}
             seriesRecord={liveSeries}
             readChapterSlug={readChapterSlug}
+            readChapterHref={readChapterHref}
             readButtonText={readButtonText}
+            resumeSubtitle={resumeSubtitle}
             readChapterNumber={readChapterNumber != null ? Number(readChapterNumber) : null}
             latestChapterSlug={latestChapterSlug}
             latestChapterNumber={latestChapterNumber}
-            hasChapters={(initialChaptersData?.length ?? 0) > 0}
+            hasChapters={sortedHostedChapters.length > 0}
             onJumpToMoments={() => {
               setCommunityTab("moments");
               window.setTimeout(() => {

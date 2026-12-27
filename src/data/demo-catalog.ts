@@ -27,6 +27,8 @@ export interface DemoChapterPage {
   id: string;
   page_number: number;
   image_url: string;
+  width: number;
+  height: number;
 }
 
 export interface DemoChapter {
@@ -127,21 +129,29 @@ function buildChapters(
           id: `${chId}-p1`,
           page_number: 1,
           image_url: `/demo-catalog/pages/${seriesSlug}-ch${num}-banner.webp`,
+          width: 800,
+          height: 1180,
         },
         {
           id: `${chId}-p2`,
           page_number: 2,
           image_url: `/demo-catalog/pages/${seriesSlug}-panel-1.webp`,
+          width: 800,
+          height: 1200,
         },
         {
           id: `${chId}-p3`,
           page_number: 3,
           image_url: `/demo-catalog/pages/${seriesSlug}-panel-2.webp`,
+          width: 800,
+          height: 1220,
         },
         {
           id: `${chId}-p4`,
           page_number: 4,
           image_url: `/demo-catalog/pages/${seriesSlug}-ch${num}-outro.webp`,
+          width: 800,
+          height: 900,
         },
       ],
     };

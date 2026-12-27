@@ -16,6 +16,8 @@
     "test:cosmetics": "npx tsx --test tests/cosmetics/*.test.ts",
     "test:quality": "npx tsx --test tests/quality/*.test.ts",
     "test:admin": "npx tsx --test tests/admin/*.test.ts",
+    "test:progression": "npx tsx --test tests/progression/*.test.ts",
+    "test:library": "npx tsx --test tests/library/*.test.ts",
     "migrate:r2": "npx tsx scripts/migrate-supabase-storage-to-r2.ts",
     "seed:demo": "npx tsx scripts/seed-template-demo.ts",
     "seed:demo:clear": "npx tsx scripts/seed-template-demo.ts --clear",
@@ -108,6 +110,7 @@
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20260708.1",
+    "@electric-sql/pglite": "0.6.4",
     "@eslint/js": "^9.32.0",
     "@next/bundle-analyzer": "^16.2.9",
     "@opennextjs/cloudflare": "^1.21.2",
