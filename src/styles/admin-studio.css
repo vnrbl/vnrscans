@@ -50,18 +50,22 @@ html[data-admin-workspace="true"] {
   --adm-accent-border: rgba(59, 130, 246, 0.38);
 
   --adm-success: #10b981;
+  --adm-success-text: #6ee7b7;
   --adm-success-bg: rgba(16, 185, 129, 0.12);
   --adm-success-border: rgba(16, 185, 129, 0.32);
 
   --adm-warning: #f59e0b;
+  --adm-warning-text: #fcd34d;
   --adm-warning-bg: rgba(245, 158, 11, 0.12);
   --adm-warning-border: rgba(245, 158, 11, 0.32);
 
   --adm-danger: #ef4444;
+  --adm-danger-text: #fca5a5;
   --adm-danger-bg: rgba(239, 68, 68, 0.12);
   --adm-danger-border: rgba(239, 68, 68, 0.34);
 
   --adm-info: #38bdf8;
+  --adm-info-text: #7dd3fc;
   --adm-info-bg: rgba(56, 189, 248, 0.12);
   --adm-info-border: rgba(56, 189, 248, 0.32);
 
@@ -122,18 +126,22 @@ html[data-admin-workspace="true"][data-admin-theme="light"] {
   --adm-accent-border: rgba(37, 99, 235, 0.32);
 
   --adm-success: #059669;
+  --adm-success-text: #065f46;
   --adm-success-bg: #ecfdf5;
   --adm-success-border: #a7f3d0;
 
-  --adm-warning: #d97706;
+  --adm-warning: #b45309;
+  --adm-warning-text: #92400e;
   --adm-warning-bg: #fffbeb;
-  --adm-warning-border: #fde68a;
+  --adm-warning-border: #f59e0b;
 
   --adm-danger: #dc2626;
+  --adm-danger-text: #991b1b;
   --adm-danger-bg: #fef2f2;
   --adm-danger-border: #fecaca;
 
   --adm-info: #0284c7;
+  --adm-info-text: #075985;
   --adm-info-bg: #f0f9ff;
   --adm-info-border: #bae6fd;
 
@@ -178,6 +186,20 @@ html[data-admin-workspace="true"] h5,
 html[data-admin-workspace="true"] h6 {
   font-family: var(--adm-font-sans) !important;
   letter-spacing: -0.02em;
+}
+
+/* Override global reader purple focus ring inside Admin Studio & Domain Mail */
+html[data-admin-workspace="true"] :focus-visible {
+  outline-color: var(--adm-accent);
+}
+
+html[data-admin-workspace="true"] input:focus,
+html[data-admin-workspace="true"] input:focus-visible,
+html[data-admin-workspace="true"] textarea:focus,
+html[data-admin-workspace="true"] textarea:focus-visible,
+html[data-admin-workspace="true"] select:focus,
+html[data-admin-workspace="true"] select:focus-visible {
+  outline: none;
 }
 
 /* Enterprise Typography Utilities & Component Primitives
@@ -270,6 +292,67 @@ html[data-admin-workspace="true"] h6 {
 
 .adm-input.pl-9 {
   padding-left: 2.35rem;
+}
+
+/* Prevent Windows Chromium / Edge native <select> vertical descender clipping */
+select.adm-input,
+.adm-select {
+  min-height: 2.25rem;
+  padding-top: 0.35rem;
+  padding-bottom: 0.35rem;
+  line-height: 1.35;
+}
+
+/* Webmail Theme-Safe Warning / Privacy Banner & Resizer */
+.mail-banner-warning {
+  background-color: var(--adm-warning-bg);
+  border-color: var(--adm-warning-border);
+  color: var(--adm-warning-text);
+}
+
+.mail-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: var(--adm-border-default) transparent;
+}
+
+.mail-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.mail-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.mail-scrollbar::-webkit-scrollbar-thumb {
+  background-color: var(--adm-border-default);
+  border-radius: 9999px;
+}
+
+.mail-resizer {
+  position: relative;
+  width: 5px;
+  flex-shrink: 0;
+  cursor: col-resize;
+  background-color: transparent;
+  transition: background-color 140ms ease;
+}
+
+.mail-resizer::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  left: 2px;
+  width: 1px;
+  background-color: var(--adm-border-subtle);
+  transition: background-color 140ms ease, width 140ms ease, left 140ms ease;
+}
+
+.mail-resizer:hover::before,
+.mail-resizer[data-dragging="true"]::before {
+  left: 1px;
+  width: 3px;
+  background-color: var(--adm-accent);
 }
 
 .adm-input::placeholder,

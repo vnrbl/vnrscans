@@ -67,7 +67,16 @@ export async function PATCH(req: Request) {
   const guard = await requireAdminApiAuth(req, ["admin"]);
   if (!guard.ok) return guard.response;
 
-  const raw = await req.json().catch(() => null);
+  const rawText = await req.text().catch(() => "");
+  if (rawText.length > 64 * 1024) {
+    return adminJson({ error: "Payload exceeds 64 KB limit" }, 413);
+  }
+  let raw: unknown = null;
+  try {
+    raw = rawText ? JSON.parse(rawText) : null;
+  } catch {
+    return adminJson({ error: "Malformed JSON body" }, 400);
+  }
   const parsed = ThreadPatchSchema.safeParse(raw);
   if (!parsed.success) {
     return adminJson({ error: "Invalid thread update payload" }, 400);
@@ -96,14 +105,37 @@ export async function DELETE(req: Request) {
   if (!guard.ok) return guard.response;
 
   const url = new URL(req.url);
-  const id = url.searchParams.get("id");
-  if (!id) return adminJson({ error: "Thread ID is required" }, 400);
+  const emptyFolder = url.searchParams.get("emptyFolder");
+  if (emptyFolder === "trash" || emptyFolder === "spam") {
+    const { error } = await (supabaseAdmin as any)
+      .from("mail_threads")
+      .delete()
+      .eq("folder", emptyFolder);
+    if (error) return adminJson({ error: error.message }, 500);
+    return adminJson({ ok: true, emptiedFolder: emptyFolder });
+  }
+
+  const singleId = url.searchParams.get("id");
+  const multiIds = (url.searchParams.get("ids") || "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const targetIds = singleId ? [singleId] : multiIds;
+
+  if (targetIds.length === 0 || targetIds.length > 100) {
+    return adminJson({ error: "Valid thread ID(s) required (max 100)" }, 400);
+  }
+
+  const uuidCheck = z.array(z.string().uuid()).safeParse(targetIds);
+  if (!uuidCheck.success) {
+    return adminJson({ error: "Invalid thread UUID format" }, 400);
+  }
 
   const { error } = await (supabaseAdmin as any)
     .from("mail_threads")
     .delete()
-    .eq("id", id);
+    .in("id", uuidCheck.data);
 
   if (error) return adminJson({ error: error.message }, 500);
-  return adminJson({ ok: true });
+  return adminJson({ ok: true, deletedCount: uuidCheck.data.length });
 }

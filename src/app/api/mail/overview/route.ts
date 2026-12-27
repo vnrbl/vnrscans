@@ -4,9 +4,35 @@ import { checkMailEdgeHealth, MAIL_DOMAIN } from "@/lib/mail-service";
 
 export const dynamic = "force-dynamic";
 
+type EdgeHealthSnapshot = Awaited<ReturnType<typeof checkMailEdgeHealth>>;
+let cachedEdgeHealth: { value: EdgeHealthSnapshot; expiresAt: number } | null = null;
+
+async function getCachedMailEdgeHealth(opts: {
+  skipNetwork: boolean;
+  forceRefresh: boolean;
+}): Promise<EdgeHealthSnapshot> {
+  const now = Date.now();
+  if (!opts.forceRefresh && cachedEdgeHealth && cachedEdgeHealth.expiresAt > now) {
+    return cachedEdgeHealth.value;
+  }
+  if (opts.skipNetwork && cachedEdgeHealth) {
+    return cachedEdgeHealth.value;
+  }
+  const fresh = await checkMailEdgeHealth();
+  cachedEdgeHealth = {
+    value: fresh,
+    expiresAt: now + (fresh.reachable ? 45_000 : 15_000),
+  };
+  return fresh;
+}
+
 export async function GET(req: Request) {
   const guard = await requireAdminApiAuth(req, ["admin"]);
   if (!guard.ok) return guard.response;
+
+  const url = new URL(req.url);
+  const skipHealth = url.searchParams.get("skipHealth") === "1";
+  const forceHealth = url.searchParams.get("forceHealth") === "1";
 
   const [
     { data: mailboxes, error: mbErr },
@@ -33,7 +59,10 @@ export async function GET(req: Request) {
       .select("*")
       .order("created_at", { ascending: false })
       .limit(200),
-    checkMailEdgeHealth(),
+    getCachedMailEdgeHealth({
+      skipNetwork: skipHealth,
+      forceRefresh: forceHealth,
+    }),
   ]);
 
   if (mbErr) {
