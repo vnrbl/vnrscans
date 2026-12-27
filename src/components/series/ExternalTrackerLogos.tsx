@@ -96,6 +96,7 @@ export function extractSeriesTrackerLinks(seriesRecord?: any): {
   links: TrackerLinksMap;
   anilistId: number | null;
   malId: number | null;
+  mangabakaId: number | null;
   comickKey: string | null;
   sourceLabel: string | null;
 } {
@@ -120,6 +121,7 @@ export function extractSeriesTrackerLinks(seriesRecord?: any): {
 
   const rawAnilist = Number(cms?.anilist_id ?? seriesRecord?.anilist_id ?? 0);
   const rawMal = Number(cms?.mal_id ?? seriesRecord?.mal_id ?? 0);
+  const rawMangabaka = Number(cms?.mangabaka_id ?? seriesRecord?.mangabaka_id ?? 0);
   const comickKeyRaw = String(
     cms?.comick_slug || cms?.comick_hid || seriesRecord?.comick_slug || ""
   ).trim();
@@ -128,6 +130,7 @@ export function extractSeriesTrackerLinks(seriesRecord?: any): {
     links,
     anilistId: Number.isInteger(rawAnilist) && rawAnilist > 0 ? rawAnilist : null,
     malId: Number.isInteger(rawMal) && rawMal > 0 ? rawMal : null,
+    mangabakaId: Number.isInteger(rawMangabaka) && rawMangabaka > 0 ? rawMangabaka : null,
     comickKey: /^[A-Za-z0-9_-]{2,140}$/.test(comickKeyRaw) ? comickKeyRaw : null,
     sourceLabel:
       typeof cms?.source_name === "string" && cms.source_name.trim()
@@ -204,7 +207,9 @@ export function resolveSeriesTrackers({
     mangabaka: {
       name: "MangaBaka",
       tooltip: "MangaBaka - Manga & Light Novel database",
-      defaultHref: `https://mangabaka.org/search?q=${q}`,
+      defaultHref: extracted.mangabakaId
+        ? `https://mangabaka.org/${isNovel ? "novel" : "manga"}/${extracted.mangabakaId}`
+        : `https://mangabaka.org/search?q=${q}`,
       hoverClass: "hover:border-[#2DD4BF]/65 hover:bg-[#2DD4BF]/12",
     },
     kenmei: {

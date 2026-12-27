@@ -54,6 +54,7 @@ interface CandidateItem {
   comickHid: string | null;
   comickSlug: string | null;
   anilistId?: number | null;
+  mangabakaId?: number | null;
   title: string;
   englishTitle: string | null;
   otherNames: string[];
@@ -70,6 +71,15 @@ interface FullExtractedMeta {
   comickHid: string | null;
   comickSlug: string | null;
   anilistId?: number | null;
+  malId?: number | null;
+  mangabakaId?: number | null;
+  trackerLinks?: Record<string, string>;
+  coverGalleryUrls?: string[];
+  anime?: { exists: boolean; start?: string | null; end?: string | null } | null;
+  totalChapters?: number | null;
+  finalVolume?: number | null;
+  publisher?: string | null;
+  originalLanguage?: string | null;
   title: string;
   alternativeTitles: string;
   altTitlesList: string[];
@@ -107,6 +117,8 @@ export function ComickMetadataImporter({
   const [importGenresAndTags, setImportGenresAndTags] = useState(true);
   const [importStatusAndYear, setImportStatusAndYear] = useState(true);
   const [importOriginType, setImportOriginType] = useState(true);
+  const [importTrackers, setImportTrackers] = useState(true);
+  const [importVolumeCovers, setImportVolumeCovers] = useState(true);
   const [replaceTaxonomy, setReplaceTaxonomy] = useState(false);
 
   const getAccessToken = async (): Promise<string> => {
@@ -152,7 +164,10 @@ export function ComickMetadataImporter({
   };
 
   const candidateKeyOf = (item: CandidateItem) =>
-    item.atsuId || item.comickHid || (item.anilistId ? `ani-${item.anilistId}` : item.title);
+    item.atsuId ||
+    item.comickHid ||
+    (item.mangabakaId ? `mb-${item.mangabakaId}` : "") ||
+    (item.anilistId ? `ani-${item.anilistId}` : item.title);
 
   const enrichViaBrowserAnilist = async (
     base: FullExtractedMeta
@@ -291,6 +306,7 @@ export function ComickMetadataImporter({
           comickHid: item.comickHid,
           comickSlug: item.comickSlug,
           anilistId: item.anilistId ?? null,
+          mangabakaId: item.mangabakaId ?? null,
           title: item.title,
           releaseYear: item.releaseYear,
         }),
@@ -340,6 +356,19 @@ export function ComickMetadataImporter({
             action: "apply",
             seriesId,
             metadata: {
+              atsuId: preview.atsuId,
+              comickHid: preview.comickHid,
+              comickSlug: preview.comickSlug,
+              anilistId: preview.anilistId ?? null,
+              malId: preview.malId ?? null,
+              mangabakaId: preview.mangabakaId ?? null,
+              trackerLinks: preview.trackerLinks,
+              coverGalleryUrls: preview.coverGalleryUrls,
+              anime: preview.anime ?? null,
+              totalChapters: preview.totalChapters ?? null,
+              finalVolume: preview.finalVolume ?? null,
+              publisher: preview.publisher ?? null,
+              originalLanguage: preview.originalLanguage ?? null,
               title: preview.title,
               alternativeTitles: preview.alternativeTitles,
               description: preview.description,
@@ -358,6 +387,8 @@ export function ComickMetadataImporter({
               importGenresAndTags,
               importStatusAndYear,
               importOriginType,
+              importTrackers,
+              importVolumeCovers,
               replaceTaxonomy,
             },
           }),
@@ -410,7 +441,7 @@ export function ComickMetadataImporter({
                 void handleSearch();
               }
             }}
-            placeholder="Title or paste atsu.moe/manga/..., comick.dev/comic/..., or anilist.co/manga/..."
+            placeholder="Title or paste mangabaka.org/..., atsu.moe/..., comick.dev/..., or anilist.co/..."
             className="h-9 pl-9 text-xs bg-[var(--surface-2)] border-[var(--border)]"
           />
         </div>
@@ -535,6 +566,34 @@ export function ComickMetadataImporter({
             </div>
           </div>
 
+          {(Object.keys(preview.trackerLinks || {}).length > 0 ||
+            preview.anime?.exists ||
+            preview.totalChapters ||
+            (preview.coverGalleryUrls && preview.coverGalleryUrls.length > 0)) && (
+            <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-2)]/40 px-2.5 py-2 text-[11px]">
+              {Object.keys(preview.trackerLinks || {}).length > 0 && (
+                <span className="rounded border border-teal-500/35 bg-teal-950/30 px-2 py-0.5 font-mono text-teal-200 tabular-nums">
+                  {Object.keys(preview.trackerLinks || {}).length} direct tracker deep-links
+                </span>
+              )}
+              {preview.totalChapters && (
+                <span className="rounded border border-[var(--border)] bg-[var(--surface-2)] px-2 py-0.5 font-mono text-muted-foreground tabular-nums">
+                  {preview.totalChapters} total chs{preview.finalVolume ? ` · ${preview.finalVolume} vols` : ""}
+                </span>
+              )}
+              {preview.anime?.exists && (
+                <span className="rounded border border-sky-500/35 bg-sky-950/30 px-2 py-0.5 font-mono text-sky-200">
+                  Anime{preview.anime.end ? `: ends ${preview.anime.end}` : " adapted"}
+                </span>
+              )}
+              {preview.coverGalleryUrls && preview.coverGalleryUrls.length > 0 && (
+                <span className="rounded border border-amber-500/35 bg-amber-950/30 px-2 py-0.5 font-mono text-amber-200 tabular-nums">
+                  {preview.coverGalleryUrls.length} volume covers
+                </span>
+              )}
+            </div>
+          )}
+
           {preview.altTitlesList.length > 0 && (
             <div className="space-y-1">
               <div className="text-[10px] font-mono uppercase text-muted-foreground">
@@ -641,6 +700,22 @@ export function ComickMetadataImporter({
               />
               <span>Origin Flag</span>
             </label>
+            <label className="flex items-center gap-2 cursor-pointer select-none">
+              <Checkbox
+                checked={importTrackers}
+                onCheckedChange={(c) => setImportTrackers(Boolean(c))}
+              />
+              <span>Tracker Deep Links</span>
+            </label>
+            {directSaveToDb && (preview.coverGalleryUrls?.length ?? 0) > 0 && (
+              <label className="flex items-center gap-2 cursor-pointer select-none">
+                <Checkbox
+                  checked={importVolumeCovers}
+                  onCheckedChange={(c) => setImportVolumeCovers(Boolean(c))}
+                />
+                <span>Volume Covers ({preview.coverGalleryUrls?.length})</span>
+              </label>
+            )}
           </div>
 
           {directSaveToDb && importGenresAndTags && (
@@ -709,13 +784,14 @@ export function SeriesMetadataImportDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-base font-bold">
             <Sparkles className="h-4 w-4 text-primary" />
-            <span>Import Series Metadata (atsu.moe, comick.dev &amp; AniList)</span>
+            <span>Import Series Metadata (MangaBaka, atsu.moe, Comick &amp; AniList)</span>
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">
-            Search by title or paste an <code className="font-mono">atsu.moe/manga/...</code>,{" "}
+            Search by title or paste a <code className="font-mono">mangabaka.org/...</code>,{" "}
+            <code className="font-mono">atsu.moe/manga/...</code>,{" "}
             <code className="font-mono">comick.dev/comic/...</code>, or{" "}
             <code className="font-mono">anilist.co/manga/...</code> link to import genres, tags,
-            synopsis, author, artist, and other language names.
+            synopsis, creators, 8+ direct tracker links, and volume covers.
           </DialogDescription>
         </DialogHeader>
 

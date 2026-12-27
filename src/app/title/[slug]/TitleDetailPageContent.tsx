@@ -59,6 +59,7 @@ import { TopFollowersWidget } from "@/components/series/SeriesFollowersStack";
 import { ReaderVerdictSidebar } from "@/components/series/ReaderVerdictSidebar";
 import { SeriesOriginFlag } from "@/components/series/SeriesOriginFlag";
 import { SeriesMetadataImportDialog } from "@/components/admin/ComickMetadataImporter";
+import { MangaBakaSeriesInsights } from "@/components/series/MangaBakaSeriesInsights";
 
 function SideWidgets({
   seriesId,
@@ -659,6 +660,12 @@ export default function TitleDetailPageContent({
                 target?.scrollIntoView({ behavior: "smooth", block: "center" });
               }, 80);
             }}
+          />
+
+          <MangaBakaSeriesInsights
+            slug={slug}
+            title={liveSeries.title || s.title}
+            cmsMetadata={(liveSeries as any)?.cms_metadata}
           />
         </div>
 

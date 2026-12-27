@@ -100,6 +100,22 @@ export default function AboutPage() {
               page.
             </p>
           </div>
+
+          <div className="space-y-2">
+            <h2 className="type-section text-foreground">Catalog Metadata &amp; Tracker Attribution</h2>
+            <p>
+              Cross-site bibliography, external tracker deep links, adaptation indices, and recommendation graphs are enriched with open catalog data from{" "}
+              <a
+                href="https://mangabaka.org"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-[var(--accent-text)] underline underline-offset-4 hover:opacity-90"
+              >
+                MangaBaka
+              </a>{" "}
+              and its upstream metadata providers (AniList, MyAnimeList, MangaUpdates, Kitsu, and Anime-Planet), subject to each provider&apos;s terms of use.
+            </p>
+          </div>
         </section>
 
         <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-5">

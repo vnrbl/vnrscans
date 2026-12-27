@@ -5,6 +5,8 @@ import { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
   Check,
+  ExternalLink,
+  KeyRound,
   Loader2,
   MonitorSmartphone,
   Plug,
@@ -16,6 +18,15 @@ import {
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
 import { isSupabaseConfigured, supabase } from "@/integrations/supabase/client";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import {
   TrackerBrandLogo,
   type TrackerProviderId,
@@ -235,22 +246,67 @@ export function ProfileIntegrationsContent() {
   const [importingId, setImportingId] = useState<ProviderId | null>(null);
   const [syncingId, setSyncingId] = useState<ProviderId | null>(null);
   const [pendingRevoke, setPendingRevoke] = useState<string | null>(null);
+  const [mbModalOpen, setMbModalOpen] = useState(false);
+  const [mbTokenInput, setMbTokenInput] = useState("");
+  const [mbConnecting, setMbConnecting] = useState(false);
+  const [mbOauthConfigured, setMbOauthConfigured] = useState(false);
 
-  // Hydrate from Supabase when available; falls back to localStorage seamlessly.
+  const getSessionBearer = async (): Promise<string | null> => {
+    const { data } = await supabase.auth.getSession();
+    return data?.session?.access_token ?? null;
+  };
+
+  // Hydrate from Supabase + verify live MangaBaka vault status; falls back to localStorage seamlessly.
   useEffect(() => {
     let cancelled = false;
     setHydrated(false);
     setState(loadLocalState());
+
+    // Show toast if returning from OAuth 2.0 PKCE callback
+    if (typeof window !== "undefined") {
+      const sp = new URLSearchParams(window.location.search);
+      const mbResult = sp.get("mangabaka");
+      if (mbResult === "connected") {
+        toast.success("MangaBaka account connected via OAuth 2.0");
+        window.history.replaceState({}, "", window.location.pathname);
+      } else if (mbResult === "error") {
+        toast.error(sp.get("reason") || "MangaBaka OAuth sign-in failed");
+        window.history.replaceState({}, "", window.location.pathname);
+      }
+    }
+
     if (userId && isSupabaseConfigured() && !userId.startsWith("demo-")) {
       (async () => {
         try {
-          const { data, error } = await (supabase.from("profile_integrations") as any)
-            .select("state")
-            .eq("user_id", userId)
-            .maybeSingle();
-          if (!cancelled && !error && data?.state) {
-            setState(mergeState(data.state));
+          const token = await getSessionBearer();
+          const [{ data, error }, mbRes] = await Promise.all([
+            (supabase.from("profile_integrations") as any)
+              .select("state")
+              .eq("user_id", userId)
+              .maybeSingle(),
+            fetch("/api/integrations/mangabaka", {
+              headers: token ? { Authorization: `Bearer ${token}` } : {},
+            })
+              .then((r) => r.json() as Promise<any>)
+              .catch(() => null),
+          ]);
+          let merged = !error && data?.state ? mergeState(data.state) : loadLocalState();
+          if (mbRes) {
+            setMbOauthConfigured(Boolean(mbRes.oauthConfigured));
+            merged = {
+              ...merged,
+              providers: {
+                ...merged.providers,
+                mangabaka: {
+                  ...merged.providers.mangabaka,
+                  connected: Boolean(mbRes.connected),
+                  username: mbRes.username || merged.providers.mangabaka.username,
+                  lastSync: mbRes.lastSync || merged.providers.mangabaka.lastSync,
+                },
+              },
+            };
           }
+          if (!cancelled) setState(merged);
         } catch {
           // Table may not be migrated yet; local state still works.
         }
@@ -270,13 +326,25 @@ export function ProfileIntegrationsContent() {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch {}
     if (userId && isSupabaseConfigured() && !userId.startsWith("demo-")) {
-      const timer = window.setTimeout(() => {
-        void Promise.resolve(
-          (supabase.from("profile_integrations") as any).upsert(
-            { user_id: userId, state, updated_at: new Date().toISOString() },
-            { onConflict: "user_id" }
-          )
-        ).catch(() => {});
+      const timer = window.setTimeout(async () => {
+        try {
+          const token = await getSessionBearer();
+          if (token) {
+            await fetch("/api/integrations/mangabaka", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${token}`,
+              },
+              body: JSON.stringify({ action: "save_state", state }),
+            });
+          } else {
+            await (supabase.from("profile_integrations") as any).upsert(
+              { user_id: userId, state, updated_at: new Date().toISOString() },
+              { onConflict: "user_id" }
+            );
+          }
+        } catch {}
       }, 500);
       return () => window.clearTimeout(timer);
     }
@@ -308,17 +376,85 @@ export function ProfileIntegrationsContent() {
   }, [user]);
 
   const handleConnect = (provider: ProviderConfig) => {
+    if (provider.id === "mangabaka") {
+      if (!userId || userId.startsWith("demo-")) {
+        toast.info("Sign in to your MommyScans account to link MangaBaka.");
+        return;
+      }
+      setMbTokenInput("");
+      setMbModalOpen(true);
+      return;
+    }
     updateProvider(provider.id, {
       connected: true,
       username: suggestedUsername || "reader",
       lastSync: new Date().toISOString(),
     });
     toast.success(`${provider.name} saved (preview)`, {
-      description: "Saved in your profile settings. No account was linked yet.",
+      description: "Saved in your profile settings. Live two-way API sync is active on MangaBaka.",
     });
   };
 
-  const handleUnlink = (provider: ProviderConfig) => {
+  const handleConnectMangaBakaPat = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanToken = mbTokenInput.trim();
+    if (!cleanToken.startsWith("mb-")) {
+      toast.error("Enter a valid MangaBaka Personal Access Token starting with mb-");
+      return;
+    }
+    try {
+      setMbConnecting(true);
+      const bearer = await getSessionBearer();
+      if (!bearer) throw new Error("Sign in first to connect MangaBaka.");
+      const res = await fetch("/api/integrations/mangabaka", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${bearer}`,
+        },
+        body: JSON.stringify({ action: "connect_pat", token: cleanToken }),
+      });
+      const json = (await res.json()) as any;
+      if (!res.ok) throw new Error(json?.error || "Failed to connect MangaBaka token");
+
+      updateProvider("mangabaka", {
+        connected: true,
+        username: json.username,
+        lastSync: json.lastSync,
+      });
+      setMbTokenInput("");
+      setMbModalOpen(false);
+      toast.success(`Connected to MangaBaka as @${json.username}`, {
+        description: "Token verified against api.mangabaka.org and stored encrypted server-side.",
+      });
+    } catch (err: any) {
+      toast.error(err?.message || "Could not connect MangaBaka");
+    } finally {
+      setMbConnecting(false);
+    }
+  };
+
+  const handleStartMangaBakaOAuth = async () => {
+    try {
+      setMbConnecting(true);
+      const bearer = await getSessionBearer();
+      if (!bearer) throw new Error("Sign in first to connect MangaBaka.");
+      const res = await fetch("/api/integrations/mangabaka/oauth/start", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${bearer}` },
+      });
+      const json = (await res.json()) as any;
+      if (!res.ok || !json?.authorizeUrl) {
+        throw new Error(json?.error || "OAuth start failed");
+      }
+      window.location.href = json.authorizeUrl;
+    } catch (err: any) {
+      toast.error(err?.message || "Could not start MangaBaka OAuth");
+      setMbConnecting(false);
+    }
+  };
+
+  const handleUnlink = async (provider: ProviderConfig) => {
     if (pendingUnlink !== provider.id) {
       setPendingUnlink(provider.id);
       window.setTimeout(
@@ -326,6 +462,21 @@ export function ProfileIntegrationsContent() {
         3200
       );
       return;
+    }
+    if (provider.id === "mangabaka") {
+      try {
+        const bearer = await getSessionBearer();
+        if (bearer) {
+          await fetch("/api/integrations/mangabaka", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${bearer}`,
+            },
+            body: JSON.stringify({ action: "unlink" }),
+          });
+        }
+      } catch {}
     }
     updateProvider(provider.id, {
       connected: false,
@@ -340,6 +491,36 @@ export function ProfileIntegrationsContent() {
   const handleSyncNow = async (provider: ProviderConfig) => {
     if (syncingId) return;
     setSyncingId(provider.id);
+    if (provider.id === "mangabaka") {
+      try {
+        const bearer = await getSessionBearer();
+        if (!bearer) throw new Error("Sign in required.");
+        const res = await fetch("/api/integrations/mangabaka", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${bearer}`,
+          },
+          body: JSON.stringify({
+            action: "sync_now",
+            conflictMode: state.providers.mangabaka.conflictMode,
+          }),
+        });
+        const json = (await res.json()) as any;
+        if (!res.ok) throw new Error(json?.error || "Sync failed");
+        updateProvider("mangabaka", { lastSync: json.lastSync || new Date().toISOString() });
+        toast.success("Synced with MangaBaka", {
+          description: json.pushWarning
+            ? `Pulled ${json.pulledCount} series (${json.pushWarning}).`
+            : `Pulled ${json.pulledCount} · Pushed ${json.pushedCount} library entries.`,
+        });
+      } catch (err: any) {
+        toast.error(err?.message || "MangaBaka sync failed");
+      } finally {
+        setSyncingId(null);
+      }
+      return;
+    }
     await new Promise((resolve) => window.setTimeout(resolve, 850));
     updateProvider(provider.id, { lastSync: new Date().toISOString() });
     setSyncingId(null);
@@ -351,6 +532,40 @@ export function ProfileIntegrationsContent() {
   const handleImportList = async (provider: ProviderConfig) => {
     if (importingId) return;
     setImportingId(provider.id);
+    if (provider.id === "mangabaka") {
+      try {
+        const bearer = await getSessionBearer();
+        if (!bearer) throw new Error("Sign in required.");
+        const res = await fetch("/api/integrations/mangabaka", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${bearer}`,
+          },
+          body: JSON.stringify({
+            action: "import_list",
+            conflictMode: state.providers.mangabaka.conflictMode,
+          }),
+        });
+        const json = (await res.json()) as any;
+        if (!res.ok) throw new Error(json?.error || "Import failed");
+        updateProvider("mangabaka", { lastSync: json.lastSync || new Date().toISOString() });
+        toast.success(
+          `Imported ${json.importedCount} matched series from MangaBaka`,
+          {
+            description:
+              json.remoteTotal > 0
+                ? `${json.importedCount} of ${json.remoteTotal} MangaBaka entries matched MommyScans titles.`
+                : "Your MangaBaka library is currently empty.",
+          }
+        );
+      } catch (err: any) {
+        toast.error(err?.message || "MangaBaka list import failed");
+      } finally {
+        setImportingId(null);
+      }
+      return;
+    }
     await new Promise((resolve) => window.setTimeout(resolve, 1000));
     updateProvider(provider.id, { lastSync: new Date().toISOString() });
     setImportingId(null);
@@ -436,10 +651,11 @@ export function ProfileIntegrationsContent() {
           </span>
         </div>
 
-        <div className="rounded-2xl border border-amber-400/25 bg-amber-500/10 px-4 py-3 text-xs leading-relaxed text-amber-100">
-          <span className="font-bold">Preview mode:</span> Connect, Sync now and
-          Import list save your settings only. No account is linked and no data is
-          sent to Discord, AniList, Comick, MyAnimeList, MangaBaka or Toraka yet.
+        <div className="rounded-2xl border border-teal-400/25 bg-teal-500/10 px-4 py-3 text-xs leading-relaxed text-teal-100">
+          <span className="font-bold">Live two-way sync active on MangaBaka:</span>{" "}
+          Link your real MangaBaka account via Personal Access Token (<code className="font-mono">mb-...</code>)
+          or OAuth 2.0 + PKCE to import your reading list and sync chapter progress. Other tracker cards store
+          preferences locally until OAuth credentials are enabled.
         </div>
 
         <div className="space-y-3">
@@ -741,6 +957,102 @@ export function ProfileIntegrationsContent() {
           )}
         </section>
       </div>
+
+      {/* Live MangaBaka Account Linking Modal (PAT + OAuth 2.0 PKCE) */}
+      <Dialog open={mbModalOpen} onOpenChange={setMbModalOpen}>
+        <DialogContent className="sm:max-w-md border border-[var(--border)] bg-[var(--surface-1)] text-foreground">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base font-bold">
+              <TrackerBrandLogo providerId="mangabaka" className="h-5 w-5" />
+              <span>Connect MangaBaka</span>
+            </DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground leading-relaxed">
+              Link your MangaBaka library for real 1-click list import and two-way chapter progress sync.
+              Your token is encrypted server-side with AES-256-GCM and never exposed in the browser.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 pt-1">
+            {mbOauthConfigured && (
+              <div className="space-y-2">
+                <Button
+                  type="button"
+                  disabled={mbConnecting}
+                  onClick={() => void handleStartMangaBakaOAuth()}
+                  className="w-full gap-2 font-semibold cursor-pointer"
+                >
+                  {mbConnecting ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <ShieldCheck className="h-4 w-4" />
+                  )}
+                  <span>Sign in with MangaBaka (OAuth 2.0 + PKCE)</span>
+                </Button>
+                <div className="relative py-1 text-center text-[10px] font-mono uppercase tracking-wider text-muted-foreground">
+                  or use personal access token
+                </div>
+              </div>
+            )}
+
+            <form onSubmit={(e) => void handleConnectMangaBakaPat(e)} className="space-y-3">
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-xs">
+                  <label htmlFor="mb-pat-input" className="font-semibold text-foreground flex items-center gap-1.5">
+                    <KeyRound className="h-3.5 w-3.5 text-primary" />
+                    <span>Personal Access Token</span>
+                  </label>
+                  <a
+                    href="https://mangabaka.org/developers/guides/authenticate-with-a-token"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-[11px] text-primary hover:underline"
+                  >
+                    <span>Get mb-... token</span>
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                </div>
+                <Input
+                  id="mb-pat-input"
+                  type="password"
+                  autoComplete="off"
+                  placeholder="mb-..."
+                  value={mbTokenInput}
+                  onChange={(e) => setMbTokenInput(e.target.value)}
+                  className="font-mono text-xs bg-[var(--surface-2)] border-[var(--border)]"
+                />
+                <p className="text-[11px] text-muted-foreground">
+                  Sign in on mangabaka.org → Developer settings → Personal access tokens → New token.
+                </p>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-1">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setMbModalOpen(false)}
+                  className="text-xs cursor-pointer"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={mbConnecting || !mbTokenInput.trim()}
+                  className="gap-1.5 text-xs font-semibold cursor-pointer"
+                >
+                  {mbConnecting ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Check className="h-3.5 w-3.5" />
+                  )}
+                  <span>Verify &amp; Connect</span>
+                </Button>
+              </div>
+            </form>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

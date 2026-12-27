@@ -114,6 +114,18 @@ const nextConfig: NextConfig = {
         protocol: "https",
         hostname: "*.pinterest.com",
       },
+      {
+        protocol: "https",
+        hostname: "cdn.mangabaka.org",
+      },
+      {
+        protocol: "https",
+        hostname: "cdn.mangabaka.dev",
+      },
+      {
+        protocol: "https",
+        hostname: "images.mangabaka.dev",
+      },
     ],
   },
   env: {

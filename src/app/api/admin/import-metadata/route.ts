@@ -53,6 +53,7 @@ const DetailsSchema = z.object({
   comickHid: z.string().trim().max(60).nullable().optional(),
   comickSlug: z.string().trim().max(160).nullable().optional(),
   anilistId: z.number().int().positive().nullable().optional(),
+  mangabakaId: z.number().int().positive().nullable().optional(),
   title: z.string().trim().max(240).nullable().optional(),
   releaseYear: z.number().int().min(1950).max(2100).nullable().optional(),
 });
@@ -61,6 +62,26 @@ const ApplySchema = z.object({
   action: z.literal("apply"),
   seriesId: z.string().uuid(),
   metadata: z.object({
+    atsuId: z.string().max(80).nullable().optional(),
+    comickHid: z.string().max(80).nullable().optional(),
+    comickSlug: z.string().max(160).nullable().optional(),
+    anilistId: z.number().int().positive().nullable().optional(),
+    malId: z.number().int().positive().nullable().optional(),
+    mangabakaId: z.number().int().positive().nullable().optional(),
+    trackerLinks: z.record(z.string().max(40), z.string().url().max(500)).optional(),
+    coverGalleryUrls: z.array(z.string().url().max(600)).max(16).optional(),
+    anime: z
+      .object({
+        exists: z.boolean(),
+        start: z.string().max(160).nullable().optional(),
+        end: z.string().max(160).nullable().optional(),
+      })
+      .nullable()
+      .optional(),
+    totalChapters: z.number().positive().nullable().optional(),
+    finalVolume: z.number().positive().nullable().optional(),
+    publisher: z.string().max(200).nullable().optional(),
+    originalLanguage: z.string().max(40).nullable().optional(),
     title: z.string().max(300).optional(),
     alternativeTitles: z.string().max(4000).optional(),
     description: z.string().max(20000).optional(),
@@ -80,6 +101,8 @@ const ApplySchema = z.object({
       importGenresAndTags: z.boolean().optional(),
       importStatusAndYear: z.boolean().optional(),
       importOriginType: z.boolean().optional(),
+      importTrackers: z.boolean().optional(),
+      importVolumeCovers: z.boolean().optional(),
       replaceTaxonomy: z.boolean().optional(),
     })
     .optional(),

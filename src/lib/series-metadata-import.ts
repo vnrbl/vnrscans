@@ -1,12 +1,32 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import {
+  loadAllSeriesCmsMetaMap,
+  saveSeriesCmsMetaFallback,
+} from "@/lib/admin/server-service";
+import {
+  extractTrackerLinksFromMangaBaka,
+  getMangaBakaSeriesBySourceId,
+  getMangaBakaSeriesFull,
+  getMangaBakaSeriesImages,
+  matchMangaBakaSeries,
+  pickMangaBakaPrimaryTitle,
+  searchMangaBakaSeries,
+  type MangaBakaAnimeInfo,
+  type MangaBakaSeriesRecord,
+} from "@/lib/mangabaka";
 
-export type MetadataProviderSource = "atsu.moe" | "comick.dev" | "anilist.co";
+export type MetadataProviderSource =
+  | "atsu.moe"
+  | "comick.dev"
+  | "anilist.co"
+  | "mangabaka.org";
 
 export interface ExternalMetadataCandidate {
   atsuId: string | null;
   comickHid: string | null;
   comickSlug: string | null;
   anilistId?: number | null;
+  mangabakaId?: number | null;
   title: string;
   englishTitle: string | null;
   otherNames: string[];
@@ -24,7 +44,14 @@ export interface ImportedSeriesMetadata {
   comickSlug: string | null;
   anilistId?: number | null;
   malId?: number | null;
+  mangabakaId?: number | null;
   trackerLinks?: Record<string, string>;
+  coverGalleryUrls?: string[];
+  anime?: MangaBakaAnimeInfo | null;
+  totalChapters?: number | null;
+  finalVolume?: number | null;
+  publisher?: string | null;
+  originalLanguage?: string | null;
   title: string;
   alternativeTitles: string;
   altTitlesList: string[];
@@ -46,6 +73,8 @@ export interface ApplyMetadataSelection {
   importGenresAndTags?: boolean;
   importStatusAndYear?: boolean;
   importOriginType?: boolean;
+  importTrackers?: boolean;
+  importVolumeCovers?: boolean;
   replaceTaxonomy?: boolean;
 }
 
@@ -482,9 +511,26 @@ function parseInputQuery(rawInput: string): {
   directAtsuId: string | null;
   comickSlugHint: string | null;
   directAnilistId: number | null;
+  directMangabakaId: number | null;
   searchQuery: string;
 } {
   const trimmed = rawInput.trim().slice(0, 240);
+
+  // Direct mangabaka.org URL: https://mangabaka.org/manhwa/3397/Solo-Leveling or https://mangabaka.org/3397
+  const mbMatch = trimmed.match(
+    /mangabaka\.org\/(?:(?:manga|manhwa|manhua|novel|oel|other|series)\/)?(\d{1,10})(?:\/([A-Za-z0-9_-]+))?/i
+  );
+  if (mbMatch) {
+    const mbId = Number(mbMatch[1]);
+    const readableSlug = mbMatch[2] ? mbMatch[2].replace(/[-_]+/g, " ").trim() : String(mbId);
+    return {
+      directAtsuId: null,
+      comickSlugHint: null,
+      directAnilistId: null,
+      directMangabakaId: Number.isFinite(mbId) && mbId > 0 ? mbId : null,
+      searchQuery: readableSlug || String(mbId),
+    };
+  }
 
   // Direct atsu.moe URL: https://atsu.moe/manga/<id>
   const atsuMatch = trimmed.match(/atsu\.moe\/manga\/([A-Za-z0-9_-]{3,40})/i);
@@ -493,6 +539,7 @@ function parseInputQuery(rawInput: string): {
       directAtsuId: atsuMatch[1],
       comickSlugHint: null,
       directAnilistId: null,
+      directMangabakaId: null,
       searchQuery: atsuMatch[1],
     };
   }
@@ -509,6 +556,7 @@ function parseInputQuery(rawInput: string): {
       directAtsuId: null,
       comickSlugHint: rawSlug,
       directAnilistId: null,
+      directMangabakaId: null,
       searchQuery: readable || rawSlug,
     };
   }
@@ -521,6 +569,7 @@ function parseInputQuery(rawInput: string): {
       directAtsuId: null,
       comickSlugHint: null,
       directAnilistId: Number.isFinite(idNum) && idNum > 0 ? idNum : null,
+      directMangabakaId: null,
       searchQuery: String(idNum),
     };
   }
@@ -529,6 +578,7 @@ function parseInputQuery(rawInput: string): {
     directAtsuId: null,
     comickSlugHint: null,
     directAnilistId: null,
+    directMangabakaId: null,
     searchQuery: trimmed,
   };
 }
@@ -674,13 +724,21 @@ function anilistMatchesTitle(media: any, targetTitle: string): boolean {
 export async function searchExternalSeriesMetadata(
   rawQuery: string
 ): Promise<ExternalMetadataCandidate[]> {
-  const { directAtsuId, comickSlugHint, directAnilistId, searchQuery } = parseInputQuery(rawQuery);
+  const {
+    directAtsuId,
+    comickSlugHint,
+    directAnilistId,
+    directMangabakaId,
+    searchQuery,
+  } = parseInputQuery(rawQuery);
   if (!searchQuery) return [];
 
-  if (directAtsuId || directAnilistId) {
+  if (directAtsuId || directAnilistId || directMangabakaId) {
     const details = await fetchExternalSeriesMetadataDetails({
       atsuId: directAtsuId,
       anilistId: directAnilistId,
+      mangabakaId: directMangabakaId,
+      title: directMangabakaId ? searchQuery : null,
     });
     if (details) {
       return [
@@ -689,6 +747,7 @@ export async function searchExternalSeriesMetadata(
           comickHid: details.comickHid,
           comickSlug: details.comickSlug,
           anilistId: details.anilistId ?? null,
+          mangabakaId: details.mangabakaId ?? null,
           title: details.title,
           englishTitle: details.title,
           otherNames: details.altTitlesList,
@@ -719,10 +778,11 @@ export async function searchExternalSeriesMetadata(
     }
   `;
 
-  const [atsuJson, comickJson, anilistData] = await Promise.all([
+  const [atsuJson, comickJson, anilistData, mangabakaHits] = await Promise.all([
     fetchJsonSafe(atsuSearchUrl),
     fetchJsonSafe(comickSearchUrl),
     queryAnilistSafe(anilistSearchQuery, { search: searchQuery }),
+    searchMangaBakaSeries(searchQuery, 6),
   ]);
 
   const atsuHits: any[] = Array.isArray(atsuJson?.hits)
@@ -763,9 +823,28 @@ export async function searchExternalSeriesMetadata(
     }
   }
 
+  const mangabakaByAnilistId = new Map<number, MangaBakaSeriesRecord>();
+  const mangabakaByTitle = new Map<string, MangaBakaSeriesRecord>();
+  for (const mb of mangabakaHits) {
+    const mbAni = Number(mb?.source?.anilist?.id || 0);
+    if (mbAni > 0) mangabakaByAnilistId.set(mbAni, mb);
+    const pTitle = pickMangaBakaPrimaryTitle(mb);
+    if (pTitle) {
+      const k = normalizeTitleKey(pTitle);
+      if (k && !mangabakaByTitle.has(k)) mangabakaByTitle.set(k, mb);
+    }
+    for (const t of mb?.titles || []) {
+      if (t?.title) {
+        const k = normalizeTitleKey(t.title);
+        if (k && !mangabakaByTitle.has(k)) mangabakaByTitle.set(k, mb);
+      }
+    }
+  }
+
   const results: ExternalMetadataCandidate[] = [];
   const matchedComickHids = new Set<string>();
   const matchedAnilistIds = new Set<number>();
+  const matchedMangabakaIds = new Set<number>();
 
   for (const doc of atsuHits) {
     const atsuId = doc.id ? String(doc.id) : null;
@@ -811,9 +890,20 @@ export async function searchExternalSeriesMetadata(
       if (Array.isArray(matchedAnilist.synonyms)) matchedAnilist.synonyms.forEach(addOther);
     }
 
+    const resolvedAniForRow =
+      (matchedAnilist?.id ? Number(matchedAnilist.id) : null) ||
+      (extAnilistId > 0 ? extAnilistId : null);
+    const matchedMb =
+      (resolvedAniForRow && mangabakaByAnilistId.get(resolvedAniForRow)) ||
+      mangabakaByTitle.get(normalizeTitleKey(primaryTitle)) ||
+      (doc.title ? mangabakaByTitle.get(normalizeTitleKey(String(doc.title))) : null) ||
+      null;
+    if (matchedMb?.id) matchedMangabakaIds.add(Number(matchedMb.id));
+
     const sources: MetadataProviderSource[] = ["atsu.moe"];
     if (matchedComick || comickHid) sources.push("comick.dev");
     if (matchedAnilist) sources.push("anilist.co");
+    if (matchedMb) sources.push("mangabaka.org");
 
     const docAuthors = Array.isArray(doc.authors)
       ? doc.authors
@@ -828,9 +918,8 @@ export async function searchExternalSeriesMetadata(
       atsuId,
       comickHid: comickHid || (matchedComick?.hid ? String(matchedComick.hid) : null),
       comickSlug: matchedComick?.slug ? String(matchedComick.slug) : null,
-      anilistId:
-        (matchedAnilist?.id ? Number(matchedAnilist.id) : null) ||
-        (extAnilistId > 0 ? extAnilistId : null),
+      anilistId: resolvedAniForRow,
+      mangabakaId: matchedMb?.id ? Number(matchedMb.id) : null,
       title: primaryTitle,
       englishTitle: doc.englishTitle ? String(doc.englishTitle) : null,
       otherNames: Array.from(otherNamesSet).slice(0, 16),
@@ -960,7 +1049,40 @@ export async function searchExternalSeriesMetadata(
     });
   }
 
-  return results.slice(0, 10);
+  for (const mb of mangabakaHits) {
+    const mbId = Number(mb?.id || 0);
+    if (!mbId || matchedMangabakaIds.has(mbId)) continue;
+    const mbAni = Number(mb?.source?.anilist?.id || 0);
+    if (mbAni > 0 && matchedAnilistIds.has(mbAni)) continue;
+
+    const primaryTitle = pickMangaBakaPrimaryTitle(mb);
+    if (!primaryTitle) continue;
+
+    const otherNames = dedupeCaseInsensitive(
+      (mb.titles || [])
+        .map((t) => String(t?.title || "").trim())
+        .filter((v) => Boolean(v) && v.toLowerCase() !== primaryTitle.toLowerCase())
+    ).slice(0, 16);
+
+    results.push({
+      atsuId: null,
+      comickHid: null,
+      comickSlug: null,
+      anilistId: mbAni > 0 ? mbAni : null,
+      mangabakaId: mbId,
+      title: primaryTitle,
+      englishTitle: primaryTitle,
+      otherNames,
+      authors: dedupeCaseInsensitive([...(mb.authors || []), ...(mb.artists || [])]),
+      type: normalizeSeriesType(mb.type, mb.original_language),
+      status: normalizeSeriesStatus(mb.status),
+      releaseYear: normalizeReleaseYear(mb.published?.start_date),
+      synopsisPreview: cleanSynopsisText(mb.description).slice(0, 220),
+      sources: ["mangabaka.org"],
+    });
+  }
+
+  return results.slice(0, 12);
 }
 
 export async function fetchExternalSeriesMetadataDetails(params: {
@@ -968,12 +1090,20 @@ export async function fetchExternalSeriesMetadataDetails(params: {
   comickHid?: string | null;
   comickSlug?: string | null;
   anilistId?: number | null;
+  mangabakaId?: number | null;
   title?: string | null;
   releaseYear?: number | null;
 }): Promise<ImportedSeriesMetadata | null> {
   let resolvedAtsuId = params.atsuId?.trim() || null;
 
-  const initialQuery = (params.title || params.comickSlug || "")
+  // Pre-resolve direct MangaBaka ID if supplied first (e.g. mangabaka.org URL paste)
+  let mangabakaRecord: MangaBakaSeriesRecord | null =
+    params.mangabakaId && params.mangabakaId > 0
+      ? await getMangaBakaSeriesFull(Number(params.mangabakaId))
+      : null;
+
+  const mbSeedTitle = mangabakaRecord ? pickMangaBakaPrimaryTitle(mangabakaRecord) : "";
+  const initialQuery = (params.title || mbSeedTitle || params.comickSlug || "")
     .replace(/^\d{1,3}-/, "")
     .replace(/[-_]+/g, " ")
     .trim();
@@ -1043,6 +1173,7 @@ export async function fetchExternalSeriesMetadataDetails(params: {
   // AniList enrichment (resolves genres, non-spoiler tags, separated Story vs Art staff, and localized titles)
   const resolvedAnilistId = Number(
     params.anilistId ||
+      mangabakaRecord?.source?.anilist?.id ||
       mangaPage?.anilistId ||
       comickMatch?.external_ids?.anilist ||
       0
@@ -1066,13 +1197,38 @@ export async function fetchExternalSeriesMetadataDetails(params: {
     }
   }
 
-  if (!mangaPage && !comickMatch && !anilistMedia) return null;
+  // MangaBaka enrichment (cross-site tracker IDs across 7+ trackers, weighted tags, anime start/end chapters, & volume cover gallery)
+  const effectiveAnilistForMb = Number(anilistMedia?.id || resolvedAnilistId || 0);
+  if (!mangabakaRecord) {
+    if (effectiveAnilistForMb > 0) {
+      mangabakaRecord = await getMangaBakaSeriesBySourceId("anilist", effectiveAnilistForMb);
+    }
+    if (!mangabakaRecord && lookupTitle) {
+      const mbMatches = await matchMangaBakaSeries(lookupTitle, 3);
+      const matched =
+        mbMatches.find(
+          (m) =>
+            normalizeTitleKey(pickMangaBakaPrimaryTitle(m)) === normalizeTitleKey(lookupTitle) ||
+            (m.titles || []).some((t) => normalizeTitleKey(t.title || "") === normalizeTitleKey(lookupTitle))
+        ) || null;
+      if (matched?.id) {
+        mangabakaRecord = await getMangaBakaSeriesFull(Number(matched.id));
+      }
+    }
+  }
+
+  const coverGalleryUrls = mangabakaRecord?.id
+    ? await getMangaBakaSeriesImages(Number(mangabakaRecord.id), 12)
+    : [];
+
+  if (!mangaPage && !comickMatch && !anilistMedia && !mangabakaRecord) return null;
 
   const primaryTitle = String(
     mangaPage?.englishTitle ||
       mangaPage?.title ||
       comickMatch?.title ||
       anilistMedia?.title?.english ||
+      (mangabakaRecord ? pickMangaBakaPrimaryTitle(mangabakaRecord) : "") ||
       anilistMedia?.title?.romaji ||
       anilistMedia?.title?.native ||
       params.title ||
@@ -1104,6 +1260,13 @@ export async function fetchExternalSeriesMetadataDetails(params: {
       for (const syn of anilistMedia.synonyms) pushAlt(syn);
     }
   }
+  if (mangabakaRecord) {
+    pushAlt(mangabakaRecord.native_title);
+    pushAlt(mangabakaRecord.romanized_title);
+    for (const t of mangabakaRecord.titles || []) {
+      pushAlt(t?.title);
+    }
+  }
 
   // Author & Artist separation (merges atsu.moe + AniList staff credits cleanly)
   const rawAtsuAuthors: Array<{ name: string; type: string }> = Array.isArray(mangaPage?.authors)
@@ -1128,12 +1291,14 @@ export async function fetchExternalSeriesMetadataDetails(params: {
     ? extractAnilistCreators(anilistMedia.staff?.edges)
     : { writers: [], artists: [] };
 
-  const writerNames = dedupeCaseInsensitive(
-    atsuWriters.length > 0 ? atsuWriters : aniCreators.writers
-  );
-  const artistNames = dedupeCaseInsensitive(
-    atsuArtists.length > 0 ? atsuArtists : aniCreators.artists
-  );
+  const writerNames = dedupeCaseInsensitive([
+    ...(atsuWriters.length > 0 ? atsuWriters : aniCreators.writers),
+    ...(mangabakaRecord?.authors || []),
+  ]);
+  const artistNames = dedupeCaseInsensitive([
+    ...(atsuArtists.length > 0 ? atsuArtists : aniCreators.artists),
+    ...(mangabakaRecord?.artists || []),
+  ]);
 
   const fallbackAllCreators = dedupeCaseInsensitive([
     ...atsuAllCreators,
@@ -1195,27 +1360,42 @@ export async function fetchExternalSeriesMetadataDetails(params: {
     }
   }
 
+  if (Array.isArray(mangabakaRecord?.tags)) {
+    for (const t of mangabakaRecord.tags) {
+      if (!t || t.is_spoiler || t.is_explicit) continue;
+      const name = String(t.name || "").trim();
+      if (!name) continue;
+      if (t.is_genre) rawGenres.push(name);
+      else rawTags.push(name);
+    }
+  }
+
   const { genres, tags } = normalizeExtractedTaxonomy({
     rawGenres,
     rawTags,
-    maxTags: 24,
+    maxTags: 28,
   });
 
   const description = cleanSynopsisText(
-    mangaPage?.synopsis ?? comickMatch?.desc ?? anilistMedia?.description ?? ""
+    mangaPage?.synopsis ??
+      comickMatch?.desc ??
+      mangabakaRecord?.description ??
+      anilistMedia?.description ??
+      ""
   );
   const type = normalizeSeriesType(
-    mangaPage?.type ?? comickMatch?.media_type ?? anilistMedia?.format,
-    comickMatch?.country ?? anilistMedia?.countryOfOrigin
+    mangaPage?.type ?? comickMatch?.media_type ?? mangabakaRecord?.type ?? anilistMedia?.format,
+    comickMatch?.country ?? mangabakaRecord?.original_language ?? anilistMedia?.countryOfOrigin
   );
   const status = normalizeSeriesStatus(
-    mangaPage?.status ?? comickMatch?.status ?? anilistMedia?.status
+    mangaPage?.status ?? comickMatch?.status ?? mangabakaRecord?.status ?? anilistMedia?.status
   );
   const releaseYear = normalizeReleaseYear(
     mangaPage?.released ??
       mangaPage?.year ??
       comickMatch?.year ??
       comickMatch?.mu_comics?.year ??
+      mangabakaRecord?.published?.start_date ??
       anilistMedia?.startDate?.year ??
       params.releaseYear
   );
@@ -1224,14 +1404,24 @@ export async function fetchExternalSeriesMetadataDetails(params: {
   if (mangaPage) sources.push("atsu.moe");
   if (comickMatch || mangaPage?.comickHid || params.comickHid) sources.push("comick.dev");
   if (anilistMedia) sources.push("anilist.co");
+  if (mangabakaRecord) sources.push("mangabaka.org");
 
   const altTitlesList = Array.from(altSet);
 
+  const mbExtracted = mangabakaRecord
+    ? extractTrackerLinksFromMangaBaka(mangabakaRecord)
+    : { mangabakaId: null, anilistId: null, malId: null, trackerLinks: {} };
+
   const finalAnilistId =
     (anilistMedia?.id ? Number(anilistMedia.id) : null) ||
+    mbExtracted.anilistId ||
     (resolvedAnilistId > 0 ? resolvedAnilistId : null);
   const rawMalId = Number(
-    mangaPage?.malId || comickMatch?.external_ids?.mal || comickMatch?.links?.mal || 0
+    mangaPage?.malId ||
+      mbExtracted.malId ||
+      comickMatch?.external_ids?.mal ||
+      comickMatch?.links?.mal ||
+      0
   );
   const finalMalId = Number.isInteger(rawMalId) && rawMalId > 0 ? rawMalId : null;
   const finalComickHid =
@@ -1239,8 +1429,8 @@ export async function fetchExternalSeriesMetadataDetails(params: {
   const finalComickSlug =
     String(comickMatch?.slug || params.comickSlug || "") || null;
 
-  // Harvest direct atsu.moe / comick.dev / anilist.co tracker links when available
-  const trackerLinks: Record<string, string> = {};
+  // Harvest direct atsu.moe / comick.dev / anilist.co / mangabaka.org tracker links
+  const trackerLinks: Record<string, string> = { ...mbExtracted.trackerLinks };
   const putSafeUrl = (key: string, candidate: unknown) => {
     if (typeof candidate !== "string" || !candidate.trim()) return;
     try {
@@ -1297,13 +1487,31 @@ export async function fetchExternalSeriesMetadataDetails(params: {
     }
   }
 
+  const primaryPublisher =
+    mangabakaRecord?.publishers?.find((p) => p.language === "en")?.name ||
+    mangabakaRecord?.publishers?.[0]?.name ||
+    null;
+
   return {
     atsuId: resolvedAtsuId,
     comickHid: finalComickHid,
     comickSlug: finalComickSlug,
     anilistId: finalAnilistId,
     malId: finalMalId,
+    mangabakaId: mbExtracted.mangabakaId,
     trackerLinks,
+    coverGalleryUrls,
+    anime: mangabakaRecord?.anime ?? null,
+    totalChapters:
+      typeof mangabakaRecord?.total_chapters === "number"
+        ? mangabakaRecord.total_chapters
+        : null,
+    finalVolume:
+      typeof mangabakaRecord?.final_volume === "number"
+        ? mangabakaRecord.final_volume
+        : null,
+    publisher: primaryPublisher,
+    originalLanguage: mangabakaRecord?.original_language ?? null,
     title: primaryTitle,
     alternativeTitles: altTitlesList.join(" | "),
     altTitlesList,
@@ -1337,6 +1545,8 @@ export async function applyImportedMetadataToSeries(
     importGenresAndTags = true,
     importStatusAndYear = true,
     importOriginType = true,
+    importTrackers = true,
+    importVolumeCovers = false,
     replaceTaxonomy = false,
   } = selection;
 
@@ -1389,48 +1599,100 @@ export async function applyImportedMetadataToSeries(
     if (updateErr) throw new Error(updateErr.message);
   }
 
-  // Non-destructively persist harvested direct tracker links / external IDs into series.cms_metadata
+  // Non-destructively persist harvested direct tracker links / external IDs / anime cutoffs into series.cms_metadata + site_settings fallback
   if (
-    (metadata.trackerLinks && Object.keys(metadata.trackerLinks).length > 0) ||
-    metadata.anilistId ||
-    metadata.malId ||
-    metadata.comickSlug ||
-    metadata.comickHid ||
-    metadata.atsuId
+    importTrackers &&
+    ((metadata.trackerLinks && Object.keys(metadata.trackerLinks).length > 0) ||
+      metadata.anilistId ||
+      metadata.malId ||
+      metadata.mangabakaId ||
+      metadata.comickSlug ||
+      metadata.comickHid ||
+      metadata.atsuId ||
+      metadata.anime ||
+      metadata.totalChapters ||
+      metadata.publisher)
   ) {
     try {
-      const { data: curRow } = await (supabaseAdmin.from("series") as any)
-        .select("cms_metadata")
-        .eq("id", seriesId)
-        .maybeSingle();
-      if (curRow && "cms_metadata" in curRow) {
-        const prevCms =
-          curRow.cms_metadata && typeof curRow.cms_metadata === "object"
-            ? curRow.cms_metadata
-            : {};
-        const prevLinks =
-          prevCms.tracker_links && typeof prevCms.tracker_links === "object"
-            ? prevCms.tracker_links
-            : {};
-        const nextCms = {
-          ...prevCms,
-          ...(metadata.atsuId ? { atsu_id: metadata.atsuId } : {}),
-          ...(metadata.anilistId ? { anilist_id: metadata.anilistId } : {}),
-          ...(metadata.malId ? { mal_id: metadata.malId } : {}),
-          ...(metadata.comickHid ? { comick_hid: metadata.comickHid } : {}),
-          ...(metadata.comickSlug ? { comick_slug: metadata.comickSlug } : {}),
-          tracker_links: {
-            ...prevLinks,
-            ...(metadata.trackerLinks || {}),
-          },
-        };
-        await (supabaseAdmin.from("series") as any)
-          .update({ cms_metadata: nextCms })
-          .eq("id", seriesId);
-      }
+      const cmsMap = await loadAllSeriesCmsMetaMap();
+      let prevCms: Record<string, any> = { ...(cmsMap[seriesId] || {}) };
+      try {
+        const { data: curRow } = await (supabaseAdmin.from("series") as any)
+          .select("cms_metadata")
+          .eq("id", seriesId)
+          .maybeSingle();
+        if (curRow && curRow.cms_metadata && typeof curRow.cms_metadata === "object") {
+          prevCms = { ...prevCms, ...curRow.cms_metadata };
+        }
+      } catch {}
+
+      const prevLinks =
+        prevCms.tracker_links && typeof prevCms.tracker_links === "object"
+          ? prevCms.tracker_links
+          : {};
+      const nextCms: Record<string, any> = {
+        ...prevCms,
+        ...(metadata.atsuId ? { atsu_id: metadata.atsuId } : {}),
+        ...(metadata.anilistId ? { anilist_id: metadata.anilistId } : {}),
+        ...(metadata.malId ? { mal_id: metadata.malId } : {}),
+        ...(metadata.mangabakaId ? { mangabaka_id: metadata.mangabakaId } : {}),
+        ...(metadata.comickHid ? { comick_hid: metadata.comickHid } : {}),
+        ...(metadata.comickSlug ? { comick_slug: metadata.comickSlug } : {}),
+        ...(metadata.totalChapters && !prevCms.originalChapterTotal
+          ? { originalChapterTotal: metadata.totalChapters }
+          : {}),
+        ...(metadata.finalVolume ? { finalVolume: metadata.finalVolume } : {}),
+        ...(metadata.publisher && !prevCms.publisher
+          ? { publisher: metadata.publisher }
+          : {}),
+        ...(metadata.originalLanguage && !prevCms.originalLanguage
+          ? { originalLanguage: metadata.originalLanguage }
+          : {}),
+        ...(metadata.anime ? { anime: metadata.anime } : {}),
+        tracker_links: {
+          ...prevLinks,
+          ...(metadata.trackerLinks || {}),
+        },
+      };
+      await saveSeriesCmsMetaFallback(seriesId, nextCms as any);
+      if (!updatedFields.includes("tracker_links")) updatedFields.push("tracker_links");
     } catch {
-      // Safe no-op on environments where additive cms_metadata column is not present
+      // Safe no-op if fallback storage unavailable
     }
+  }
+
+  // Non-destructively import MangaBaka volume covers into public.series_covers gallery
+  if (
+    importVolumeCovers &&
+    Array.isArray(metadata.coverGalleryUrls) &&
+    metadata.coverGalleryUrls.length > 0
+  ) {
+    try {
+      const { data: existingCovers } = await supabaseAdmin
+        .from("series_covers")
+        .select("image_url, position")
+        .eq("series_id", seriesId)
+        .order("position", { ascending: true });
+      const existingUrls = new Set(
+        (existingCovers || []).map((c: any) => String(c.image_url || "").trim())
+      );
+      let nextPos =
+        existingCovers && existingCovers.length > 0
+          ? Math.max(...existingCovers.map((c: any) => Number(c.position || 0))) + 1
+          : 1;
+      const toInsert = metadata.coverGalleryUrls
+        .filter((u) => typeof u === "string" && u.startsWith("https://") && !existingUrls.has(u))
+        .slice(0, 12)
+        .map((image_url) => ({
+          series_id: seriesId,
+          image_url,
+          position: nextPos++,
+        }));
+      if (toInsert.length > 0) {
+        await supabaseAdmin.from("series_covers").insert(toInsert);
+        updatedFields.push("series_covers");
+      }
+    } catch {}
   }
 
   let genresLinked = 0;
