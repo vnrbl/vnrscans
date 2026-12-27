@@ -95,13 +95,14 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Direct Resend (fallback / local dev)
+    // Direct @vnrscans.com Domain Mail Service + Inbox Thread Ingestion
     const result = await sendContactFormEmail({
       name: data.name,
       email: data.email,
       subject: data.subject,
       message: data.message,
       inquiryType: data.inquiryType,
+      contactNo,
     });
 
     console.log("[/api/contact] Direct send result:", result);

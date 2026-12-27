@@ -12,6 +12,7 @@ const DEFAULT_ALLOWED_ORIGINS = [
   "https://vnrscans.com",
   "https://www.vnrscans.com",
   "https://admin.vnrscans.com",
+  "https://mail.vnrscans.com",
 ];
 
 /**

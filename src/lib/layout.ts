@@ -1,7 +1,17 @@
-/** Routes belonging to the isolated Admin Studio workspace. */
+/** Routes belonging to the isolated Admin Studio or Domain Mail workspace. */
 export function isAdminLayoutPath(pathname: string): boolean {
   if (!pathname) return false;
-  return pathname === "/admin" || pathname.startsWith("/admin/");
+  return (
+    pathname === "/admin" ||
+    pathname.startsWith("/admin/") ||
+    pathname === "/mail" ||
+    pathname.startsWith("/mail/")
+  );
+}
+
+export function isMailLayoutPath(pathname: string): boolean {
+  if (!pathname) return false;
+  return pathname === "/mail" || pathname.startsWith("/mail/");
 }
 
 /** Routes that use a bare shell (no site navbar/footer). */

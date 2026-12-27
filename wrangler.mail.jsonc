@@ -1,0 +1,36 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "vnrscans-mail-edge",
+  "account_id": "21abe90da3c9aeb9911e2cfce02866e1",
+  "main": "src/workers/mail-edge.ts",
+  "compatibility_date": "2026-12-27",
+  "send_email": [
+    {
+      "name": "EMAIL"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "MEDIA",
+      "bucket_name": "vnrscans-media"
+    }
+  ],
+  "routes": [
+    {
+      "pattern": "smtp-edge.vnrscans.com",
+      "custom_domain": true
+    }
+  ],
+  "vars": {
+    "SUPABASE_URL": "https://rswxfmcpvvllnbzfmmdt.supabase.co",
+    "MAIL_DOMAIN": "vnrscans.com"
+  },
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    }
+  }
+}

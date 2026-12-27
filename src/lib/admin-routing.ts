@@ -4,12 +4,23 @@
  */
 
 export const ADMIN_PRODUCTION_HOST = "admin.vnrscans.com";
+export const MAIL_PRODUCTION_HOST = "mail.vnrscans.com";
 export const PUBLIC_PRODUCTION_ORIGIN = "https://vnrscans.com";
 
 export function isAdminHostname(hostname?: string | null): boolean {
   if (!hostname) return false;
   const clean = hostname.trim().toLowerCase().split(":")[0];
   return clean === ADMIN_PRODUCTION_HOST || clean === "admin.localhost";
+}
+
+export function isMailHostname(hostname?: string | null): boolean {
+  if (!hostname) return false;
+  const clean = hostname.trim().toLowerCase().split(":")[0];
+  return clean === MAIL_PRODUCTION_HOST || clean === "mail.localhost";
+}
+
+export function isStudioWorkspaceHostname(hostname?: string | null): boolean {
+  return isAdminHostname(hostname) || isMailHostname(hostname);
 }
 
 const LEGACY_SUBPATH_REDIRECTS: Record<string, string> = {
@@ -76,17 +87,20 @@ export function publicReaderHref(
 ): string {
   const safePath = path.startsWith("/") ? path : `/${path}`;
   if (typeof window === "undefined") {
-    if (hostOverride && isAdminHostname(hostOverride)) {
+    if (hostOverride && isStudioWorkspaceHostname(hostOverride)) {
       return `${PUBLIC_PRODUCTION_ORIGIN}${safePath}`;
     }
     return safePath;
   }
   const { hostname, port, protocol } = window.location;
   const effectiveHost = (hostOverride || hostname).toLowerCase().split(":")[0];
-  if (effectiveHost === ADMIN_PRODUCTION_HOST) {
+  if (
+    effectiveHost === ADMIN_PRODUCTION_HOST ||
+    effectiveHost === MAIL_PRODUCTION_HOST
+  ) {
     return `${PUBLIC_PRODUCTION_ORIGIN}${safePath}`;
   }
-  if (effectiveHost === "admin.localhost") {
+  if (effectiveHost === "admin.localhost" || effectiveHost === "mail.localhost") {
     return `${protocol}//localhost${port ? `:${port}` : ""}${safePath}`;
   }
   return safePath;

@@ -16,6 +16,7 @@ import {
   Image as ImageIcon,
   LayoutDashboard,
   LogOut,
+  Mail,
   Menu,
   Monitor,
   Moon,
@@ -635,6 +636,19 @@ function AdminStudioShell({ children }: { children: React.ReactNode }) {
               )}
               <span className="hidden xl:inline capitalize">{preference}</span>
             </button>
+
+            <a
+              href={
+                hostname && hostname.endsWith("vnrscans.com")
+                  ? "https://mail.vnrscans.com"
+                  : "/mail"
+              }
+              className="adm-btn adm-btn-secondary adm-btn-sm"
+              title="Open Domain Mail Studio (mail.vnrscans.com)"
+            >
+              <Mail className="h-3.5 w-3.5 text-[var(--adm-accent)]" />
+              <span className="hidden sm:inline">Mail</span>
+            </a>
 
             <Link
               href={adminHref("/admin/upload", hostname)}

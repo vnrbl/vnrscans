@@ -116,7 +116,8 @@ export function Providers({
   initialIsAdminHost?: boolean;
 }) {
   const segments = useSelectedLayoutSegments();
-  const isAdminRouteTree = initialIsAdminHost || segments.includes("admin");
+  const isAdminRouteTree =
+    initialIsAdminHost || segments.includes("admin") || segments.includes("mail");
   const isAuthRouteTree = segments[0] === "auth";
   const [queryClient] = useState(
     () =>

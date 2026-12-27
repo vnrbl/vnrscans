@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { AuthRouteShell } from "@/components/Providers";
-import { isAdminHostname } from "@/lib/admin-routing";
+import { isStudioWorkspaceHostname } from "@/lib/admin-routing";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +26,9 @@ export default async function AuthLayout({
     .split(",")[0]
     .trim();
   const isAdminWorkspace =
-    hdrs.get("x-admin-workspace") === "1" || isAdminHostname(forwardedHost);
+    hdrs.get("x-admin-workspace") === "1" ||
+    hdrs.get("x-mail-workspace") === "1" ||
+    isStudioWorkspaceHostname(forwardedHost);
 
   return (
     <AuthRouteShell isAdminHost={isAdminWorkspace}>{children}</AuthRouteShell>

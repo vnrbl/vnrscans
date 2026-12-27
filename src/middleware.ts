@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   ADMIN_PRODUCTION_HOST,
   isAdminHostname,
+  isMailHostname,
   normalizeAdminSubpath,
   publicReaderHref,
 } from "@/lib/admin-routing";
@@ -94,6 +95,7 @@ export function middleware(req: NextRequest) {
     .trim()
     .toLowerCase();
   const adminHost = isAdminHostname(rawHost);
+  const mailHost = isMailHostname(rawHost);
 
   const buildSameHostUrl = (targetPathWithQuery: string) => {
     const [pOnly, qOnly = ""] = targetPathWithQuery.split("?");
@@ -109,8 +111,8 @@ export function middleware(req: NextRequest) {
     return u;
   };
 
-  // 1. Block all search-engine crawlers on admin.vnrscans.com
-  if (adminHost && pathname === "/robots.txt") {
+  // 1. Block all search-engine crawlers on admin.vnrscans.com & mail.vnrscans.com
+  if ((adminHost || mailHost) && pathname === "/robots.txt") {
     const res = new NextResponse("User-agent: *\nDisallow: /\n", {
       status: 200,
       headers: {
@@ -126,6 +128,50 @@ export function middleware(req: NextRequest) {
     PASSTHROUGH_PREFIXES.some((prefix) => pathname.startsWith(prefix))
   ) {
     return NextResponse.next();
+  }
+
+  // 2b. Dedicated Domain Mail Workspace: mail.vnrscans.com / mail.localhost
+  if (mailHost) {
+    if (req.headers.get("x-mail-workspace") === "1") {
+      return applyAdminSecurityHeaders(NextResponse.next());
+    }
+
+    if (pathname === "/auth" || pathname.startsWith("/auth/")) {
+      const requestHeaders = new Headers(req.headers);
+      requestHeaders.set("x-mail-workspace", "1");
+      requestHeaders.set("x-admin-workspace", "1");
+      return applyAdminSecurityHeaders(
+        NextResponse.next({ request: { headers: requestHeaders } })
+      );
+    }
+
+    if (
+      PUBLIC_READER_ONLY_EXACT.has(pathname) ||
+      PUBLIC_READER_ONLY_PREFIXES.some((prefix) => pathname.startsWith(prefix))
+    ) {
+      const targetHref = publicReaderHref(`${pathname}${search}`, rawHost);
+      return applyAdminSecurityHeaders(NextResponse.redirect(targetHref, 307));
+    }
+
+    if (pathname === "/mail" || pathname.startsWith("/mail/")) {
+      const stripped = pathname === "/mail" ? "/" : pathname.slice(5);
+      return applyAdminSecurityHeaders(
+        NextResponse.redirect(buildSameHostUrl(`${stripped}${search}`), 308)
+      );
+    }
+
+    const internalMailPath = pathname === "/" ? "/mail" : `/mail${pathname}`;
+    const rewriteUrl = req.nextUrl.clone();
+    rewriteUrl.pathname = internalMailPath;
+
+    const requestHeaders = new Headers(req.headers);
+    requestHeaders.set("x-mail-workspace", "1");
+    requestHeaders.set("x-admin-workspace", "1");
+
+    const res = NextResponse.rewrite(rewriteUrl, {
+      request: { headers: requestHeaders },
+    });
+    return applyAdminSecurityHeaders(res);
   }
 
   // 3. Dedicated Subdomain Routing: admin.vnrscans.com / admin.localhost
