@@ -7,6 +7,7 @@ import { isKnitThemeKey, migrateThemeKey } from "@/config/template";
 import { getConfiguredSocialUrl, useLiveSiteSettings } from "@/lib/site-settings-store";
 import { BrandLogo, LogoKnittedBeanieSvg, LogoSantaCapSvg } from "@/components/BrandLogo";
 import { ChristmasSnowMountains } from "@/components/footer/ChristmasSnowMountains";
+import { DeveloperCredit } from "@/components/footer/DeveloperCredit";
 import { useReaderSettings } from "@/contexts/ReaderSettingsContext";
 import { openCookieSettingsModal } from "@/lib/cookie-settings";
 
@@ -199,11 +200,14 @@ export function MarkopoloFooter() {
 
       {/* Minimal Bottom Utility Bar */}
       <div className="relative z-10 bg-[var(--background)]/90 border-t border-[var(--border-theme)]">
-        <div className="container mx-auto px-5 sm:px-8 lg:px-12 xl:px-16 py-5 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <p className="inline-flex items-center gap-2 text-[11px] sm:text-xs text-[var(--muted-foreground)] tracking-tight">
-            <BrandLogo size="xs" />
-            <span>{new Date().getFullYear()} © {liveSettings.siteName}. All Rights Reserved.</span>
-          </p>
+        <div className="container mx-auto px-5 sm:px-8 lg:px-12 xl:px-16 py-5 flex flex-col sm:flex-row flex-wrap items-center justify-between gap-x-6 gap-y-2.5">
+          <div className="flex flex-col sm:flex-row flex-wrap items-center justify-center sm:justify-start gap-x-3 gap-y-1 text-center sm:text-left">
+            <p className="inline-flex items-center gap-2 text-xs text-[var(--muted-foreground)] tracking-tight">
+              <BrandLogo size="xs" />
+              <span>{new Date().getFullYear()} © {liveSettings.siteName}. All Rights Reserved.</span>
+            </p>
+            <DeveloperCredit withDivider />
+          </div>
 
           <div className="flex items-center gap-4 text-[var(--muted-foreground)]">
             <button
