@@ -67,6 +67,7 @@ export function OptimizedImage({
     return src;
   });
   const containerRef = useRef<HTMLDivElement>(null);
+  const imgRef = useRef<HTMLImageElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
 
   const isVideo = displaySrc ? displaySrc.toLowerCase().split("?")[0].endsWith(".mp4") : false;
@@ -110,24 +111,35 @@ export function OptimizedImage({
   // Update displaySrc and clear previous error if src or seriesId prop changes
   useEffect(() => {
     setError(false);
+    let nextSrc = src;
     if (seriesId && typeof window !== "undefined") {
       if (favCoverCache.has(seriesId)) {
-        setDisplaySrc(favCoverCache.get(seriesId) ?? src);
-        return;
-      }
-      try {
-        const fav = localStorage.getItem(`fav-cover-${seriesId}`);
-        favCoverCache.set(seriesId, fav);
-        if (fav) {
-          setDisplaySrc(fav);
-          return;
+        nextSrc = favCoverCache.get(seriesId) ?? src;
+      } else {
+        try {
+          const fav = localStorage.getItem(`fav-cover-${seriesId}`);
+          favCoverCache.set(seriesId, fav);
+          if (fav) nextSrc = fav;
+        } catch {
+          // Storage unavailable
         }
-      } catch {
-        // Storage unavailable
       }
     }
-    setDisplaySrc(src);
+    setDisplaySrc((prev) => {
+      if (prev !== nextSrc) {
+        setIsLoaded(false);
+      }
+      return nextSrc;
+    });
   }, [src, seriesId]);
+
+  // Immediately reveal browser-cached covers if `onLoad` already fired before React attached listeners
+  useEffect(() => {
+    const img = imgRef.current;
+    if (isInView && img && img.complete && img.naturalWidth > 0) {
+      setIsLoaded(true);
+    }
+  }, [displaySrc, isInView]);
 
   // Control video playback based on viewport intersection
   useEffect(() => {
@@ -196,6 +208,7 @@ export function OptimizedImage({
       )}
       {isInView && (
         <img
+          ref={imgRef}
           src={displaySrc}
           alt={alt}
           width={300}

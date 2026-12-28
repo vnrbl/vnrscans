@@ -888,7 +888,9 @@ function buildFilterStateFromLookup(
 
   const types = parseDotOrCommaParam(getParam("types") || getParam("type"));
   const mediums = parseDotOrCommaParam(getParam("mediums"));
-  const rawStatuses = parseDotOrCommaParam(getParam("status")).filter((s) => s !== "all");
+  const rawStatuses = parseDotOrCommaParam(getParam("status") || getParam("statuses"))
+    .map((s) => (s === "cancelled" ? "canceled" : s))
+    .filter((s) => s !== "all");
 
   let minYear = EXPLORE_MIN_YEAR;
   let maxYear = EXPLORE_MAX_YEAR;
@@ -1431,6 +1433,7 @@ function BrowsePageContent({
       const fetchedSeries = data ?? [];
       if (fetchedSeries.length === 0) return [];
 
+      let filteredNonSampleAtDb = false;
       let chRes = await (supabase.from("chapters") as any)
         .select("series_id,slug,chapter_number,status,scheduled_at,is_sample,manifest_status")
         .in(
@@ -1438,9 +1441,13 @@ function BrowsePageContent({
           fetchedSeries.map((s: any) => s.id)
         )
         .eq("status", "published")
+        .eq("is_sample", false)
+        .eq("manifest_status", "ready")
         .abortSignal(signal);
 
-      if (chRes.error) {
+      if (!chRes.error) {
+        filteredNonSampleAtDb = true;
+      } else {
         chRes = await supabase
           .from("chapters")
           .select("series_id,slug,chapter_number,status,scheduled_at")
@@ -1461,11 +1468,17 @@ function BrowsePageContent({
 
       return fetchedSeries.map((s: any) => {
         const integrity = classifySeriesChapterIntegrity(chaptersBySeries.get(s.id) ?? []);
+        const totalHosted = filteredNonSampleAtDb
+          ? Math.max(integrity.hostedChapterCount, Math.max(0, Number(s.chapter_count ?? 0) || 0))
+          : integrity.hostedChapterCount;
+        const sampleCount = filteredNonSampleAtDb
+          ? Math.max(integrity.sampleChapterCount, Math.max(0, totalHosted - integrity.verifiedChapterCount))
+          : integrity.sampleChapterCount;
         return {
           ...s,
           verified_chapter_count: integrity.verifiedChapterCount,
-          sample_chapter_count: integrity.sampleChapterCount,
-          is_preview_only: integrity.isPreviewOnly,
+          sample_chapter_count: sampleCount,
+          is_preview_only: integrity.verifiedChapterCount === 0 && sampleCount > 0,
           chapter_count: integrity.verifiedChapterCount,
         };
       });

@@ -177,6 +177,7 @@ function SelemenFooter() {
                 >
                   Cookie Settings
                 </button>
+                <DeveloperCredit withDivider />
               </div>
             </div>
           </div>
@@ -292,14 +293,11 @@ function SelemenFooter() {
       {/* ─── Band 4: Minimal Architectural Bottom Bar ─── */}
       <div className="bg-[var(--surface-1)] pt-2">
         <div className="container mx-auto px-5 sm:px-8 lg:px-12 xl:px-16">
-          <div className="border-t border-[var(--border-theme)] py-4 sm:py-5 flex flex-col sm:flex-row flex-wrap items-center justify-between gap-x-6 gap-y-2.5 text-xs sm:text-sm">
-            <div className="flex flex-col sm:flex-row flex-wrap items-center justify-center sm:justify-start gap-x-3 gap-y-1 text-center sm:text-left">
-              <p className="inline-flex items-center gap-2 text-[var(--muted-foreground)] tracking-tight">
-                <BrandLogo size="xs" />
-                <span>© {new Date().getFullYear()} {liveSettings.siteName}</span>
-              </p>
-              <DeveloperCredit withDivider />
-            </div>
+          <div className="border-t border-[var(--border-theme)] py-4 sm:py-5 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm">
+            <p className="inline-flex items-center gap-2 text-[var(--muted-foreground)] tracking-tight">
+              <BrandLogo size="xs" />
+              <span>© {new Date().getFullYear()} {liveSettings.siteName}</span>
+            </p>
 
             <div className="flex items-center gap-5 text-[var(--muted-foreground)]">
               <span className="hidden sm:inline opacity-75">DMCA Compliant</span>

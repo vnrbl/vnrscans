@@ -54,7 +54,34 @@ function SearchPageContent() {
   const [activeResultIdx, setActiveResultIdx] = useState<number>(-1);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const pendingCommittedQsRef = useRef<Set<string>>(new Set());
+  const restoredScrollKeyRef = useRef<string | null>(null);
   const requestSeqRef = useRef<number>(0);
+
+  // Persist scroll offset per discovery URL so Browser Back restores exact position
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    let raf = 0;
+    const persist = () => {
+      try {
+        const key = `vnr_search_scroll:${window.location.pathname}${window.location.search}`;
+        sessionStorage.setItem(key, JSON.stringify({ scrollY: Math.round(window.scrollY), ts: Date.now() }));
+      } catch {
+        // Ignore storage quota / privacy-mode errors
+      }
+    };
+    const onScroll = () => {
+      if (raf) return;
+      raf = window.requestAnimationFrame(() => {
+        raf = 0;
+        persist();
+      });
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      if (raf) window.cancelAnimationFrame(raf);
+      window.removeEventListener("scroll", onScroll);
+    };
+  }, []);
 
   // Focus "/" shortcut when not typing in an input
   useEffect(() => {
@@ -319,6 +346,36 @@ function SearchPageContent() {
   const activePage = discoveryQ.data?.page ?? state.page;
   const pageSize = discoveryQ.data?.pageSize ?? DEFAULT_DISCOVERY_PAGE_SIZE;
   const activeFilterCount = countActiveDiscoveryFilters(state);
+
+  // If the server clamped an out-of-range `?page=99` deep link down to the last valid page, sync URL cleanly
+  useEffect(() => {
+    if (
+      discoveryQ.data &&
+      !discoveryQ.isPlaceholderData &&
+      discoveryQ.data.page !== state.page
+    ) {
+      updateDiscoveryState((prev) => ({ ...prev, page: discoveryQ.data!.page }), "replace");
+    }
+  }, [discoveryQ.data, discoveryQ.isPlaceholderData, state.page, updateDiscoveryState]);
+
+  // Restore saved scroll offset once discovery results for this URL are ready
+  useEffect(() => {
+    if (typeof window === "undefined" || discoveryQ.isLoading || discoveryQ.isPlaceholderData) return;
+    const key = `vnr_search_scroll:${window.location.pathname}${window.location.search}`;
+    if (restoredScrollKeyRef.current === key) return;
+    restoredScrollKeyRef.current = key;
+    try {
+      const raw = sessionStorage.getItem(key);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      const targetY = Number(parsed?.scrollY || 0);
+      if (targetY > 40 && Date.now() - Number(parsed?.ts || 0) < 1000 * 60 * 30) {
+        window.requestAnimationFrame(() => {
+          window.scrollTo({ top: targetY, behavior: "auto" });
+        });
+      }
+    } catch {}
+  }, [discoveryQ.isLoading, discoveryQ.isPlaceholderData, serializedKey]);
 
   const genreCountsMap = useMemo(() => {
     const m = new Map<string, number>();

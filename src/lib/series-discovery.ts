@@ -60,8 +60,10 @@ function cleanQueryText(raw: string | null | undefined): string {
   if (!raw) return "";
   // Strip null bytes, unpaired UTF-16 surrogates, and excessive control chars
   return String(raw)
+    // eslint-disable-next-line no-control-regex
     .replace(/\u0000/g, "")
     .replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "")
+    // eslint-disable-next-line no-control-regex
     .replace(/[\x00-\x1F\x7F]+/g, " ")
     .trim()
     .slice(0, 160);
@@ -707,6 +709,65 @@ const CARD_SERIES_PROJECTION =
 
 let searchDiscoverRpcUnavailableUntilMs = 0;
 
+const genreCountsCache = new Map<
+  string,
+  { expiresAt: number; counts: Record<string, number> }
+>();
+const GENRE_COUNTS_TTL_MS = 120_000;
+
+/**
+ * Computes real visible-catalog genre facet counts (120s in-memory TTL, isomorphic-safe)
+ * so `/search` and `/browse` always agree on exact genre counts without adding per-query latency.
+ */
+async function getCachedVisibleGenreCounts(
+  showAdult: boolean
+): Promise<Array<{ slug: string; name: string; count: number }>> {
+  const buildFromCounts = (counts: Record<string, number>) =>
+    ATSU_CANONICAL_GENRES.filter((g) => showAdult || g.adult === 0).map((g) => ({
+      slug: g.slug,
+      name: g.name,
+      count: counts[g.slug] ?? 0,
+    }));
+
+  if (!isSupabaseConfigured()) {
+    return buildFromCounts({});
+  }
+
+  const cacheKey = showAdult ? "adult" : "safe";
+  const cached = genreCountsCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) {
+    return buildFromCounts(cached.counts);
+  }
+
+  try {
+    const { data } = await supabase
+      .from("series")
+      .select("id,content_rating,series_genres(genre:genres(slug))")
+      .eq("is_hidden", false)
+      .limit(2000);
+    const map: Record<string, number> = {};
+    for (const row of data || []) {
+      const rating = String((row as any).content_rating || "safe").toLowerCase();
+      const isAdult = ["nsfw", "pornographic", "erotica", "adult", "18+"].includes(rating);
+      if (isAdult && !showAdult) continue;
+      const seen = new Set<string>();
+      for (const sg of (row as any).series_genres || []) {
+        const sl = String(sg?.genre?.slug || "").toLowerCase().trim();
+        if (!sl || seen.has(sl)) continue;
+        seen.add(sl);
+        map[sl] = (map[sl] || 0) + 1;
+      }
+    }
+    genreCountsCache.set(cacheKey, {
+      expiresAt: Date.now() + GENRE_COUNTS_TTL_MS,
+      counts: map,
+    });
+    return buildFromCounts(map);
+  } catch {
+    return buildFromCounts({});
+  }
+}
+
 export async function executeServerSeriesDiscovery(
   state: DiscoveryQueryState,
   options?: {
@@ -754,6 +815,7 @@ export async function executeServerSeriesDiscovery(
   }
 
   // ── B. Try Indexed Postgres RPC (`public.search_discover_series`) First ──
+  const preparedForRpc = prepareSearchInput(state.q);
   if (Date.now() >= searchDiscoverRpcUnavailableUntilMs) {
     try {
       queryCount += 1;
@@ -761,7 +823,7 @@ export async function executeServerSeriesDiscovery(
       const uuidExcludes = Array.from(excludeIdSet).filter((id) =>
         /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)
       );
-      const rpcCall = (supabase.rpc as any)("search_discover_series", {
+      const baseRpcArgs = {
         p_query: state.q || null,
         p_include_genres: state.genres.length > 0 ? state.genres : null,
         p_exclude_genres: state.excludeGenres.length > 0 ? state.excludeGenres : null,
@@ -777,45 +839,95 @@ export async function executeServerSeriesDiscovery(
         p_show_adult: state.showAdult,
         p_exclude_ids: uuidExcludes.length > 0 ? uuidExcludes : null,
         p_sort: state.sortBy,
+      };
+      const rpcCall = (supabase.rpc as any)("search_discover_series", {
+        ...baseRpcArgs,
         p_limit: state.limit,
         p_offset: offset,
       });
-      const { data: rpcRows, error: rpcErr } = options?.signal
-        ? await rpcCall.abortSignal(options.signal)
-        : await rpcCall;
+      const [{ data: rpcRowsInitial, error: rpcErr }, availableGenres] = await Promise.all([
+        options?.signal ? rpcCall.abortSignal(options.signal) : rpcCall,
+        getCachedVisibleGenreCounts(state.showAdult),
+      ]);
 
-      if (!rpcErr && Array.isArray(rpcRows)) {
-        const totalCount = rpcRows.length > 0 ? Number(rpcRows[0].total_count ?? 0) : 0;
-        const items: DiscoverySeriesItem[] = rpcRows.map((r: any) =>
-          normalizeSeriesToDiscoveryItem({
-            ...r,
-            genres: (r.genre_slugs || []).map((sl: string, idx: number) => ({
-              slug: sl,
-              name: r.genre_names?.[idx] || sl,
-            })),
-            tags: (r.tag_slugs || []).map((sl: string, idx: number) => ({
-              slug: sl,
-              name: r.tag_names?.[idx] || sl,
-            })),
-          })
-        );
-        const totalPages = Math.max(1, Math.ceil(totalCount / state.limit));
-        return {
-          items,
-          totalCount,
-          page: state.page,
-          pageSize: state.limit,
-          totalPages,
-          hasMore: state.page < totalPages,
-          availableGenres: ATSU_CANONICAL_GENRES.filter(
-            (g) => state.showAdult || g.adult === 0
-          ).map((g) => ({ slug: g.slug, name: g.name, count: 0 })),
-          meta: {
-            queryCount,
-            tookMs: Number((performance.now() - t0).toFixed(2)),
-            usedRpc: true,
-          },
-        };
+      if (!rpcErr && Array.isArray(rpcRowsInitial)) {
+        let rpcRows = rpcRowsInitial;
+        let resolvedPage = state.page;
+
+        // DEF-02: If an out-of-range `?page=99` deep link returned 0 rows, probe page 1
+        // to see whether matching series exist and clamp cleanly to the real last page!
+        if (rpcRows.length === 0 && state.page > 1) {
+          queryCount += 1;
+          const probeCall = (supabase.rpc as any)("search_discover_series", {
+            ...baseRpcArgs,
+            p_limit: 1,
+            p_offset: 0,
+          });
+          const { data: probeRows } = options?.signal
+            ? await probeCall.abortSignal(options.signal)
+            : await probeCall;
+          const realTotal =
+            Array.isArray(probeRows) && probeRows.length > 0
+              ? Number(probeRows[0].total_count ?? 0)
+              : 0;
+          if (realTotal > 0) {
+            resolvedPage = Math.max(1, Math.ceil(realTotal / state.limit));
+            queryCount += 1;
+            const clampedCall = (supabase.rpc as any)("search_discover_series", {
+              ...baseRpcArgs,
+              p_limit: state.limit,
+              p_offset: (resolvedPage - 1) * state.limit,
+            });
+            const { data: clampedRows } = options?.signal
+              ? await clampedCall.abortSignal(options.signal)
+              : await clampedCall;
+            if (Array.isArray(clampedRows)) {
+              rpcRows = clampedRows;
+            }
+          }
+        }
+
+        // DEF-01: When strict SQL RPC returns 0 rows for a >=4-char text query (e.g. 1-typo "levleing" / "omniscnet")
+        // or synonym taxonomy filter, fall through to the fuzzy Levenshtein & synonym rescue path below!
+        const shouldAttemptFuzzyOrSynonymRescue =
+          rpcRows.length === 0 &&
+          resolvedPage === 1 &&
+          !state.verifiedOnly &&
+          (preparedForRpc.primaryTerm.length >= 4 ||
+            state.genres.some((g) => expandTaxonomyToken(g).length > 1) ||
+            state.tags.some((t) => expandTaxonomyToken(t).length > 1));
+
+        if (!shouldAttemptFuzzyOrSynonymRescue) {
+          const totalCount = rpcRows.length > 0 ? Number(rpcRows[0].total_count ?? 0) : 0;
+          const items: DiscoverySeriesItem[] = rpcRows.map((r: any) =>
+            normalizeSeriesToDiscoveryItem({
+              ...r,
+              genres: (r.genre_slugs || []).map((sl: string, idx: number) => ({
+                slug: sl,
+                name: r.genre_names?.[idx] || sl,
+              })),
+              tags: (r.tag_slugs || []).map((sl: string, idx: number) => ({
+                slug: sl,
+                name: r.tag_names?.[idx] || sl,
+              })),
+            })
+          );
+          const totalPages = Math.max(1, Math.ceil(totalCount / state.limit));
+          return {
+            items,
+            totalCount,
+            page: Math.min(resolvedPage, totalPages),
+            pageSize: state.limit,
+            totalPages,
+            hasMore: resolvedPage < totalPages,
+            availableGenres,
+            meta: {
+              queryCount,
+              tookMs: Number((performance.now() - t0).toFixed(2)),
+              usedRpc: true,
+            },
+          };
+        }
       }
       // Remember missing-function status (`PGRST202` / `42883`) for 5 minutes so un-migrated hosts pay 0 probe overhead
       if (rpcErr && (rpcErr.code === "PGRST202" || rpcErr.code === "42883")) {
@@ -1307,7 +1419,7 @@ export async function loadRelatedSeriesForTitle(
   for (const r of gLinks.data || []) if (r?.series_id) candidateIdSet.add(String(r.series_id));
   for (const r of tLinks.data || []) if (r?.series_id) candidateIdSet.add(String(r.series_id));
 
-  let candidateQuery = supabase
+  const candidateQuery = supabase
     .from("series")
     .select(
       `${CARD_SERIES_PROJECTION},universe,universe_role`
