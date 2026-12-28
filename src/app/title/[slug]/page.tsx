@@ -10,6 +10,7 @@ import { safeJsonLd } from "@/lib/security";
 import {
   getSeriesBySlugCached,
   getChaptersBySeriesCached,
+  getRelatedSeriesCached,
 } from "@/lib/catalog-cache";
 import { supabase, isSupabaseConfigured } from "@/integrations/supabase/client";
 
@@ -129,11 +130,11 @@ export default async function Page({ params }: PageProps) {
     ReactDOM.preload(initialSeriesData.cover_url, { as: "image", fetchPriority: "high" });
   }
 
-  // Fetch chapters in parallel only if series exists
-  let initialChaptersData: any[] = [];
-  if (initialSeriesData) {
-    initialChaptersData = await getChaptersData(initialSeriesData.id, slug);
-  }
+  // Fetch chapters and verified related series in parallel (zero waterfall)
+  const [initialChaptersData, initialRelatedSeries] = await Promise.all([
+    getChaptersData(initialSeriesData.id, slug),
+    getRelatedSeriesCached(initialSeriesData, 6),
+  ]);
 
   // Generate the Schema.org JSON-LD object for rich search snippets
   const jsonLd = initialSeriesData ? {
@@ -170,6 +171,7 @@ export default async function Page({ params }: PageProps) {
         slug={slug}
         initialSeriesData={initialSeriesData}
         initialChaptersData={initialChaptersData}
+        initialRelatedSeries={initialRelatedSeries}
       />
     </>
   );

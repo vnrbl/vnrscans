@@ -7,6 +7,10 @@ import {
   isDemoSeriesId,
 } from "@/data/demo-catalog";
 import { fetchSeriesBySlug } from "@/lib/series-slug";
+import {
+  loadRelatedSeriesForTitle,
+  type RelatedSeriesRecommendation,
+} from "@/lib/series-discovery";
 
 /**
  * Server-only tagged data cache for public catalog reads.
@@ -295,4 +299,20 @@ export async function getTagBySlugCached(slug: string) {
     tags: ["tags", `tag:${slug}`],
   });
   return cached();
+}
+
+export async function getRelatedSeriesCached(
+  currentSeries: any,
+  limit: number = 6
+): Promise<RelatedSeriesRecommendation[]> {
+  if (!currentSeries?.id) return [];
+  const slug = String(currentSeries.slug || currentSeries.id);
+  return runWithServerCache(
+    () => loadRelatedSeriesForTitle(currentSeries, limit),
+    ["catalog-related-series", String(currentSeries.id), String(limit)],
+    {
+      revalidate: SERIES_TTL,
+      tags: ["series", "catalog", `series:${slug}`],
+    }
+  );
 }

@@ -48,8 +48,10 @@ export function NavbarSearch({ open, onOpenChange }: NavbarSearchProps) {
   const [selectedCategory, setSelectedCategory] = useState<FilterCategory>("all");
   const [searching, setSearching] = useState(false);
   const [seriesResults, setSeriesResults] = useState<any[]>([]);
+  const [totalSeriesCount, setTotalSeriesCount] = useState<number>(0);
   const [userResults, setUserResults] = useState<any[]>([]);
   const [groupResults, setGroupResults] = useState<string[]>([]);
+  const requestSeqRef = useRef<number>(0);
 
   // Instant route prefetching when search dialog is opened
   useEffect(() => {
@@ -60,7 +62,9 @@ export function NavbarSearch({ open, onOpenChange }: NavbarSearchProps) {
   }, [open, router]);
 
   // In-memory search cache for instant sub-millisecond response on backspace/repeat
-  const searchCacheRef = useRef<Map<string, { series: any[]; users: any[]; groups: string[] }>>(new Map());
+  const searchCacheRef = useRef<
+    Map<string, { series: any[]; totalSeries: number; users: any[]; groups: string[] }>
+  >(new Map());
   const abortControllerRef = useRef<AbortController | null>(null);
 
   // Debounced search with in-memory caching and abort cancellation
@@ -74,6 +78,7 @@ export function NavbarSearch({ open, onOpenChange }: NavbarSearchProps) {
         abortControllerRef.current.abort();
       }
       setSeriesResults([]);
+      setTotalSeriesCount(0);
       setUserResults([]);
       setGroupResults([]);
       setSearching(false);
@@ -90,6 +95,7 @@ export function NavbarSearch({ open, onOpenChange }: NavbarSearchProps) {
         abortControllerRef.current.abort();
       }
       setSeriesResults(cached.series);
+      setTotalSeriesCount(cached.totalSeries);
       setUserResults(cached.users);
       setGroupResults(cached.groups);
       setSearching(false);
@@ -101,6 +107,7 @@ export function NavbarSearch({ open, onOpenChange }: NavbarSearchProps) {
     }
     const controller = new AbortController();
     abortControllerRef.current = controller;
+    const seq = ++requestSeqRef.current;
 
     const escapeOrTerm = (val: string) =>
       val.replace(/[,()"'\\]/g, " ").replace(/\s+/g, " ").trim();
@@ -115,10 +122,22 @@ export function NavbarSearch({ open, onOpenChange }: NavbarSearchProps) {
             const results = searchDemoSeries(rawQ, selectedCategory);
             if (selectedCategory === "groups") {
               setGroupResults(results as string[]);
-              searchCacheRef.current.set(cacheKey, { series: [], users: [], groups: results as string[] });
+              searchCacheRef.current.set(cacheKey, {
+                series: [],
+                totalSeries: 0,
+                users: [],
+                groups: results as string[],
+              });
             } else {
-              setSeriesResults(results as any[]);
-              searchCacheRef.current.set(cacheKey, { series: results as any[], users: [], groups: [] });
+              const list = (results as any[]).slice(0, 12);
+              setSeriesResults(list);
+              setTotalSeriesCount((results as any[]).length);
+              searchCacheRef.current.set(cacheKey, {
+                series: list,
+                totalSeries: (results as any[]).length,
+                users: [],
+                groups: [],
+              });
             }
             return;
           }
@@ -129,19 +148,28 @@ export function NavbarSearch({ open, onOpenChange }: NavbarSearchProps) {
             }
             const { data: usersData, error } = await supabase
               .from("profiles")
-              .select("user_id,username,display_name,avatar_url,user_level,reading_streak,reader_title").eq("profile_visibility","public").eq("is_banned",false).eq("show_statistics",true)
+              .select("user_id,username,display_name,avatar_url,user_level,reading_streak,reader_title")
+              .eq("profile_visibility", "public")
+              .eq("is_banned", false)
+              .eq("show_statistics", true)
               .or(`username.ilike.%${safeUserTerm}%,display_name.ilike.%${safeUserTerm}%`)
               .not("username", "is", null)
               .abortSignal(controller.signal)
               .limit(12);
 
-            if (controller.signal.aborted) return;
+            if (controller.signal.aborted || seq < requestSeqRef.current) return;
             if (error) throw error;
             const users = usersData || [];
             setSeriesResults([]);
+            setTotalSeriesCount(0);
             setGroupResults([]);
             setUserResults(users);
-            searchCacheRef.current.set(cacheKey, { series: [], users, groups: [] });
+            searchCacheRef.current.set(cacheKey, {
+              series: [],
+              totalSeries: 0,
+              users,
+              groups: [],
+            });
           } else if (selectedCategory === "groups") {
             const { data: groupsData, error } = await supabase
               .from("series_import_sources")
@@ -151,58 +179,80 @@ export function NavbarSearch({ open, onOpenChange }: NavbarSearchProps) {
               .abortSignal(controller.signal)
               .limit(10);
 
-            if (controller.signal.aborted) return;
+            if (controller.signal.aborted || seq < requestSeqRef.current) return;
             if (error) throw error;
             const uniqueGroups = groupsData
               ? (Array.from(
-                  new Set(groupsData.map((c: any) => canonicalScanlationGroup(c.scanlation_group)).filter(Boolean))
+                  new Set(
+                    groupsData
+                      .map((c: any) => canonicalScanlationGroup(c.scanlation_group))
+                      .filter(Boolean)
+                  )
                 ) as string[]).slice(0, 10)
               : [];
             setSeriesResults([]);
+            setTotalSeriesCount(0);
             setUserResults([]);
             setGroupResults(uniqueGroups);
-            searchCacheRef.current.set(cacheKey, { series: [], users: [], groups: uniqueGroups });
+            searchCacheRef.current.set(cacheKey, {
+              series: [],
+              totalSeries: 0,
+              users: [],
+              groups: uniqueGroups,
+            });
           } else {
             const shouldFetchSeries = !startsWithAt && q.length >= 2;
             const shouldFetchUsers =
               selectedCategory === "all" && safeUserTerm.length >= (startsWithAt ? 1 : 2);
 
             const seriesPromise = shouldFetchSeries
-              ? (() => {
-                  const seriesFilter = buildSeriesSearchOrFilter(prepared.terms);
-                  let queryBuilder = supabase
-                    .from("series")
-                    .select("id,slug,title,alternative_titles,description,cover_url,type,rating_average,view_count,is_trending")
-                    .eq("is_hidden", false)
-                    .or(seriesFilter)
-                    .abortSignal(controller.signal);
+              ? (async () => {
+                  const sp = new URLSearchParams({ q: rawQ, limit: "12", page: "1" });
                   if (selectedCategory !== "all") {
-                    queryBuilder = queryBuilder.eq("type", selectedCategory);
+                    sp.set("types", selectedCategory);
                   }
-                  return queryBuilder.limit(24);
+                  const resp = await fetch(`/api/series/discover?${sp.toString()}`, {
+                    signal: controller.signal,
+                  });
+                  if (!resp.ok) throw new Error("Discovery search failed");
+                  return (await resp.json()) as { items?: any[]; totalCount?: number };
                 })()
-              : Promise.resolve({ data: [], error: null } as any);
+              : Promise.resolve({ items: [] as any[], totalCount: 0 });
 
             const usersPromise = shouldFetchUsers
               ? supabase
                   .from("profiles")
-                  .select("user_id,username,display_name,avatar_url,user_level,reading_streak,reader_title").eq("profile_visibility","public").eq("is_banned",false).eq("show_statistics",true)
+                  .select("user_id,username,display_name,avatar_url,user_level,reading_streak,reader_title")
+                  .eq("profile_visibility", "public")
+                  .eq("is_banned", false)
+                  .eq("show_statistics", true)
                   .or(`username.ilike.%${safeUserTerm}%,display_name.ilike.%${safeUserTerm}%`)
                   .not("username", "is", null)
                   .abortSignal(controller.signal)
                   .limit(6)
               : Promise.resolve({ data: [], error: null } as any);
 
-            const [seriesRes, usersRes] = await Promise.all([seriesPromise, usersPromise]);
-            if (controller.signal.aborted) return;
-            if (seriesRes.error) throw seriesRes.error;
+            const [seriesPayload, usersRes] = await Promise.all([
+              seriesPromise,
+              usersPromise,
+            ]);
+            if (controller.signal.aborted || seq < requestSeqRef.current) return;
 
-            const ranked = seriesRes.data ? rankSeriesResults(seriesRes.data, prepared).slice(0, 16) : [];
-            const users = usersRes.error ? [] : (usersRes.data || []);
+            const ranked = Array.isArray(seriesPayload?.items)
+              ? seriesPayload.items
+              : [];
+            const totalMatched = Number(seriesPayload?.totalCount ?? ranked.length);
+            const users = usersRes.error ? [] : usersRes.data || [];
             setSeriesResults(ranked);
+            setTotalSeriesCount(totalMatched);
             setUserResults(users);
             setGroupResults([]);
-            searchCacheRef.current.set(cacheKey, { series: ranked, users, groups: [] });
+            searchCacheRef.current.set(cacheKey, {
+              series: ranked,
+              totalSeries: totalMatched,
+              users,
+              groups: [],
+            });
           }
         } catch (err: any) {
           if (err?.name !== "AbortError" && !controller.signal.aborted) {
@@ -343,46 +393,72 @@ export function NavbarSearch({ open, onOpenChange }: NavbarSearchProps) {
     }
 
     const mappedSeries: SearchResult[] = seriesResults.map((series) => {
-      const views = series.view_count
-        ? series.view_count >= 1000
-          ? `${(series.view_count / 1000).toFixed(0)}k views`
-          : `${series.view_count} views`
-        : "Popular";
-      const rating = series.rating_average ? `★ ${Number(series.rating_average).toFixed(1)}` : "★ 4.8";
-      const typeLabel = seriesTypeLabels[series.type] || series.type || "Manga";
+      const metaParts: string[] = [
+        seriesTypeLabels[series.type] || series.type || "Manga",
+      ];
+      if (series.rating_average != null && Number(series.rating_average) > 0) {
+        metaParts.push(`★ ${Number(series.rating_average).toFixed(1)}`);
+      }
+      const verChs = Number(series.verified_chapter_count ?? 0);
+      if (verChs > 0) {
+        metaParts.push(`${verChs} ${verChs === 1 ? "ch" : "chs"}`);
+      }
+      const vCount = Number(series.view_count ?? 0);
+      if (vCount > 0) {
+        metaParts.push(
+          vCount >= 1000 ? `${(vCount / 1000).toFixed(1).replace(/\.0$/, "")}k views` : `${vCount} views`
+        );
+      }
 
       return {
         name: series.title,
-        meta: `${typeLabel} • ${rating} • ${views}`,
+        meta: metaParts.join(" • "),
         avatar: series.cover_url,
         avatarShape: "rounded",
-        badge: series.is_trending ? "HOT" : undefined,
+        badge: series.is_preview_only ? "PREVIEW" : series.is_trending ? "HOT" : undefined,
         href: `/title/${series.slug}`,
         actions: [
           {
             icon: <BookOpen className="h-4 w-4" />,
-            label: "Read Series",
+            label: "Open Series",
             onClick: () => handleNavigateSeries(series.slug),
           },
         ],
       };
     });
 
+    if (totalSeriesCount > seriesResults.length) {
+      const sp = new URLSearchParams({ q: rawQ });
+      if (selectedCategory !== "all") {
+        sp.set("types", selectedCategory);
+      }
+      mappedSeries.push({
+        name: `View all ${totalSeriesCount} matching series`,
+        meta: "Open paginated discovery & filters",
+        avatarShape: "rounded",
+        href: `/search?${sp.toString()}`,
+      });
+    }
+
     if (selectedCategory === "all" && userResults.length > 0) {
       const mappedUsers = userResults.map(formatUser);
       return startsWithAt
         ? [...mappedUsers, ...mappedSeries]
-        : [...mappedUsers, ...mappedSeries];
+        : [...mappedSeries, ...mappedUsers];
     }
 
     return mappedSeries;
-  }, [searchQuery, selectedCategory, userResults, groupResults, seriesResults]);
+  }, [searchQuery, selectedCategory, userResults, groupResults, seriesResults, totalSeriesCount]);
 
   const handleSubmitQuery = (q: string) => {
     const trimmed = q.trim();
     if (!trimmed) return;
     handleClose();
-    navigate({ to: "/browse", search: { search: trimmed } });
+    const sp: Record<string, string> = { q: trimmed };
+    if (selectedCategory !== "all" && selectedCategory !== "users" && selectedCategory !== "groups") {
+      sp.types = selectedCategory;
+    }
+    navigate({ to: "/search", search: sp });
   };
 
   return (

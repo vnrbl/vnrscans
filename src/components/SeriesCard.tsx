@@ -13,11 +13,23 @@ type Series = {
   rating_average: number | null;
   status?: string | null;
   chapter_count?: number | null;
+  verified_chapter_count?: number | null;
+  sample_chapter_count?: number | null;
+  is_preview_only?: boolean | null;
 };
 
 export const SeriesCard = memo(function SeriesCard({ s, rank }: { s: Series; rank?: number }) {
-  const rating = s.rating_average ? Number(s.rating_average) : 0;
+  const rawRating = s.rating_average ? Number(s.rating_average) : 0;
+  const rating = rawRating > 0 && rawRating <= 5 ? rawRating * 2 : rawRating;
   const showFestiveRibbon = rank !== undefined && rank <= 10;
+  const hasExplicitIntegrity =
+    typeof s.verified_chapter_count === "number" || typeof s.is_preview_only === "boolean";
+  const verifiedChs = hasExplicitIntegrity
+    ? Number(s.verified_chapter_count ?? 0)
+    : Number(s.chapter_count ?? 0);
+  const isPreviewOnly =
+    Boolean(s.is_preview_only) ||
+    (hasExplicitIntegrity && verifiedChs === 0 && Number(s.sample_chapter_count ?? 0) > 0);
 
   return (
     <Link
@@ -93,14 +105,16 @@ export const SeriesCard = memo(function SeriesCard({ s, rank }: { s: Series; ran
           {s.title}
         </h3>
         <div className="type-meta mt-1 flex items-center gap-1.5 text-[var(--muted-foreground)] tabular-nums">
-          {s.chapter_count !== undefined && s.chapter_count !== null && s.chapter_count > 0 ? (
+          {verifiedChs > 0 ? (
             <span>
-              {s.chapter_count} {s.chapter_count === 1 ? "Ch" : "Chs"}
+              {verifiedChs} {verifiedChs === 1 ? "Ch" : "Chs"}
             </span>
+          ) : isPreviewOnly ? (
+            <span className="text-amber-400/90 font-medium">Preview</span>
           ) : (
             <span className="capitalize">{s.status || s.type}</span>
           )}
-          {s.status && s.chapter_count && s.chapter_count > 0 ? (
+          {s.status && (verifiedChs > 0 || isPreviewOnly) ? (
             <>
               <span aria-hidden="true">·</span>
               <span className="capitalize truncate">{s.status}</span>

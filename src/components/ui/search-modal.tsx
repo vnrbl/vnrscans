@@ -208,6 +208,8 @@ export function SearchModal({
 }: SearchModalProps) {
   const [query, setQuery] = useState(defaultQuery);
   const [activeTags, setActiveTags] = useState<SearchTag[]>(tags);
+  const [activeIndex, setActiveIndex] = useState<number>(-1);
+  const listRef = useRef<HTMLUListElement | null>(null);
 
   useEffect(() => {
     setActiveTags(tags);
@@ -269,13 +271,56 @@ export function SearchModal({
 
   const handleQuery = (value: string) => {
     setQuery(value);
+    setActiveIndex(-1);
     onQueryChange?.(value);
   };
 
+  useEffect(() => {
+    if (activeIndex >= filteredResults.length) {
+      setActiveIndex(filteredResults.length > 0 ? 0 : -1);
+    }
+  }, [activeIndex, filteredResults.length]);
+
+  useEffect(() => {
+    if (activeIndex < 0 || !listRef.current) return;
+    const activeEl = listRef.current.querySelector<HTMLElement>(
+      `[data-search-result-index="${activeIndex}"]`
+    );
+    activeEl?.scrollIntoView({ block: "nearest" });
+  }, [activeIndex]);
+
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "ArrowDown") {
+      if (filteredResults.length === 0) return;
+      e.preventDefault();
+      setActiveIndex((prev) => (prev + 1) % filteredResults.length);
+      return;
+    }
+    if (e.key === "ArrowUp") {
+      if (filteredResults.length === 0) return;
+      e.preventDefault();
+      setActiveIndex((prev) =>
+        prev <= 0 ? filteredResults.length - 1 : prev - 1
+      );
+      return;
+    }
+    if (e.key === "Home" && filteredResults.length > 0 && activeIndex >= 0) {
+      e.preventDefault();
+      setActiveIndex(0);
+      return;
+    }
+    if (e.key === "End" && filteredResults.length > 0 && activeIndex >= 0) {
+      e.preventDefault();
+      setActiveIndex(filteredResults.length - 1);
+      return;
+    }
     if (e.key === "Enter") {
       e.preventDefault();
-      onSubmitQuery?.(query);
+      if (activeIndex >= 0 && activeIndex < filteredResults.length) {
+        onSelectResult?.(filteredResults[activeIndex], activeIndex);
+      } else {
+        onSubmitQuery?.(query);
+      }
     }
   };
 
@@ -316,6 +361,15 @@ export function SearchModal({
         <input
           ref={inputRef}
           type="text"
+          role="combobox"
+          aria-expanded={filteredResults.length > 0}
+          aria-controls="search-modal-results-list"
+          aria-activedescendant={
+            activeIndex >= 0 && activeIndex < filteredResults.length
+              ? `search-modal-option-${activeIndex}`
+              : undefined
+          }
+          aria-autocomplete="list"
           value={query}
           onChange={(e) => handleQuery(e.target.value)}
           onKeyDown={handleKeyDown}
@@ -405,16 +459,35 @@ export function SearchModal({
               <span>Searching...</span>
             </div>
           ) : filteredResults.length > 0 ? (
-            <ul className="max-h-[340px] overflow-y-auto px-1.5 pb-1.5 overscroll-contain">
-              {filteredResults.map((result, i) => (
-                <li key={`${result.name}-${i}`}>
+            <ul
+              id="search-modal-results-list"
+              ref={listRef}
+              role="listbox"
+              className="max-h-[340px] overflow-y-auto px-1.5 pb-1.5 overscroll-contain"
+            >
+              {filteredResults.map((result, i) => {
+                const isKeyboardSelected = i === activeIndex;
+                return (
+                <li
+                  key={`${result.name}-${i}`}
+                  id={`search-modal-option-${i}`}
+                  role="option"
+                  aria-selected={isKeyboardSelected}
+                  data-search-result-index={i}
+                >
                   <a
                     href={result.href ?? "#"}
+                    onMouseEnter={() => setActiveIndex(i)}
                     onClick={(e) => {
                       if (!result.href || result.href === "#") e.preventDefault();
                       onSelectResult?.(result, i);
                     }}
-                    className="group relative flex items-center rounded-xl px-2.5 py-2 transition-colors hover:bg-white/[0.08]"
+                    className={cn(
+                      "group relative flex items-center rounded-xl px-2.5 py-2 transition-colors",
+                      isKeyboardSelected
+                        ? "bg-white/[0.13] ring-1 ring-primary/60"
+                        : "hover:bg-white/[0.08]"
+                    )}
                   >
                     {result.avatar ? (
                       // eslint-disable-next-line @next/next/no-img-element
@@ -475,10 +548,11 @@ export function SearchModal({
                     ) : null}
                   </a>
                 </li>
-              ))}
+                );
+              })}
             </ul>
           ) : (
-            <div className="px-4 py-8 text-center text-xs text-neutral-400">
+            <div role="status" aria-live="polite" className="px-4 py-8 text-center text-xs text-neutral-400">
               No series matching &ldquo;{query}&rdquo;
             </div>
           )}

@@ -121,6 +121,8 @@ import { ChapterList } from "./ChapterList";
 import { SeriesReviewsSection } from "./SeriesReviewsSection";
 import { SharedUniverseSection } from "./SharedUniverseSection";
 import { SeriesMomentsPanel } from "@/components/moments/SeriesMomentsPanel";
+import { RelatedSeriesSection } from "@/components/series/RelatedSeriesSection";
+import type { RelatedSeriesRecommendation } from "@/lib/series-discovery";
 
 /* ------------------------------------------------------------------ */
 /*  TitleDetailPageContent — thin shell that:                         */
@@ -134,10 +136,12 @@ export default function TitleDetailPageContent({
   slug,
   initialSeriesData,
   initialChaptersData,
+  initialRelatedSeries,
 }: {
   slug: string;
   initialSeriesData?: any;
   initialChaptersData?: any[];
+  initialRelatedSeries?: RelatedSeriesRecommendation[];
 }) {
   const { user } = useAuth();
   const { isAdmin, isMod, isUploader } = useIsAdmin();
@@ -884,7 +888,15 @@ export default function TitleDetailPageContent({
           )}
 
           {communityTab === "related" && (
-            <div id="shared-universe">
+            <div id="shared-universe" className="space-y-8">
+              <RelatedSeriesSection
+                slug={slug}
+                currentSeriesId={s.id}
+                currentSeriesTitle={liveSeries.title || s.title}
+                currentGenres={genres}
+                currentTags={tags}
+                initialItems={initialRelatedSeries}
+              />
               <SharedUniverseSection
                 currentSeries={{
                   id: s.id,
@@ -898,9 +910,23 @@ export default function TitleDetailPageContent({
           )}
         </section>
 
-        {/* Recommendations Section — always visible cleanly below */}
-        <div className="mt-14 pt-10 border-t border-border/40">
-          <RecommendationsSection currentSeries={s} />
+        {/* Verified Overlap Related Series — always visible cleanly below */}
+        {communityTab !== "related" && (
+          <div className="mt-12 pt-8 border-t border-border/40">
+            <RelatedSeriesSection
+              slug={slug}
+              currentSeriesId={s.id}
+              currentSeriesTitle={liveSeries.title || s.title}
+              currentGenres={genres}
+              currentTags={tags}
+              initialItems={initialRelatedSeries}
+            />
+          </div>
+        )}
+
+        {/* Community Recommendations Section */}
+        <div className="mt-10">
+          <CommunityRecommendationsSection currentSeries={s} />
         </div>
       </div>
     </div>
@@ -1067,242 +1093,6 @@ function ReadingProgressWidget({
     </div>
   );
 }
-
-/* ------------------------------------------------------------------ */
-/*  RecommendationsSection — 7-per-row grid matching plot, style & genre */
-/* ------------------------------------------------------------------ */
-
-const STORY_PLOT_TROPES = [
-  "cultivation", "murim", "martial arts", "regression", "reincarnation", "isekai",
-  "transmigration", "system", "dungeon", "tower", "hunter", "gate", "level up",
-  "overpowered", "magic", "academy", "necromancer", "villainess", "otome", "romance",
-  "revenge", "betrayal", "monster", "apocalypse", "survival", "vr", "game", "modern",
-  "historical", "royalty", "emperor", "dragon", "god", "demon", "sword", "alchemy",
-  "sovereign", "lazy", "lord", "master", "sect", "beast", "chaos", "heavenly", "reborn",
-  "peerless", "genius", "ranker", "constellation", "monarch", "villain", "shadow", "assassin",
-  "comedy", "misunderstanding", "harem", "slice of life", "school", "supernatural", "wuxia", "xianxia"
-];
-
-const RecommendationsSection = React.memo(function RecommendationsSection({
-  currentSeries,
-}: {
-  currentSeries: any;
-}) {
-  const currentSeriesId = currentSeries?.id;
-  const currentType = currentSeries?.type;
-  const currentAuthor = (currentSeries?.author || "").toLowerCase().trim();
-  const currentArtist = (currentSeries?.artist || "").toLowerCase().trim();
-
-  const currentGenres: string[] = (currentSeries?.series_genres || [])
-    .map((sg: any) => sg?.genre?.slug?.toLowerCase() || sg?.genre?.name?.toLowerCase() || (typeof sg === "string" ? sg.toLowerCase() : null))
-    .filter(Boolean);
-
-  const currentTags: string[] = (currentSeries?.series_tags || [])
-    .map((st: any) => st?.tag?.slug?.toLowerCase() || st?.tag?.name?.toLowerCase() || (typeof st === "string" ? st.toLowerCase() : null))
-    .filter(Boolean);
-
-  const currentTitleWords = (currentSeries?.title || "")
-    .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, "")
-    .split(/\s+/)
-    .filter((w: string) => w.length > 3);
-
-  const sourceText = `${currentSeries?.title || ""} ${currentSeries?.description || ""}`.toLowerCase();
-  const sourceTropes = STORY_PLOT_TROPES.filter((trope) => sourceText.includes(trope));
-
-  const recommendations = useQuery({
-    queryKey: ["recommendations-strict-grid-50pct", currentSeriesId, currentType],
-    queryFn: async () => {
-      try {
-        // Primary query: same type only (novels→novels, manhwa→manhwa, etc.)
-        const { data, error } = await supabase
-          .from("series")
-          .select(
-            "id,slug,title,cover_url,type,description,rating_average,status,author,artist,series_genres(genre:genres(name,slug)),series_tags(tag:tags(name,slug))"
-          )
-          .neq("id", currentSeriesId)
-          .eq("is_hidden", false)
-          .eq("type", currentType)
-          .order("rating_average", { ascending: false })
-          .limit(200);
-
-        if (error) {
-          console.warn("[Recommendations] Fetch error:", error);
-          return [];
-        }
-
-        const scoreCandidates = (candidates: any[]) =>
-          candidates.map((candidate: any) => {
-            const candGenres: string[] = (candidate?.series_genres || [])
-              .map((sg: any) => sg?.genre?.slug?.toLowerCase() || sg?.genre?.name?.toLowerCase())
-              .filter(Boolean);
-
-            const candTags: string[] = (candidate?.series_tags || [])
-              .map((st: any) => st?.tag?.slug?.toLowerCase() || st?.tag?.name?.toLowerCase())
-              .filter(Boolean);
-
-            const candText = `${candidate?.title || ""} ${candidate?.description || ""}`.toLowerCase();
-            const candTitleLower = (candidate?.title || "").toLowerCase();
-
-            // 1. Common Genres overlap
-            const commonGenres = candGenres.filter((g) => currentGenres.includes(g));
-
-            // 2. Common Tags overlap
-            const commonTags = candTags.filter((t) => currentTags.includes(t));
-
-            // 3. Shared Story Tropes & Plot Style
-            const sharedTropes = sourceTropes.filter((trope) => candText.includes(trope));
-
-            // 4. Format / Type Match
-            const formatMatch = candidate?.type === currentType;
-
-            // 5. Author / Artist Affinity
-            const candAuthor = (candidate?.author || "").toLowerCase().trim();
-            const candArtist = (candidate?.artist || "").toLowerCase().trim();
-            const authorMatch = currentAuthor && candAuthor && (currentAuthor.includes(candAuthor) || candAuthor.includes(currentAuthor));
-            const artistMatch = currentArtist && candArtist && (currentArtist.includes(candArtist) || candArtist.includes(currentArtist));
-
-            // 6. Title keywords overlap
-            const titleOverlap = currentTitleWords.filter((w: string) => candTitleLower.includes(w));
-
-            // Scoring Formula
-            let score = 0;
-            score += commonGenres.length * 25;
-            score += commonTags.length * 30;
-            score += sharedTropes.length * 25;
-            if (formatMatch) score += 40;
-            if (authorMatch) score += 35;
-            if (artistMatch) score += 30;
-            score += titleOverlap.length * 20;
-
-            const totalSharedSignals = commonGenres.length + commonTags.length + sharedTropes.length;
-
-            return {
-              ...candidate,
-              score,
-              commonCount: totalSharedSignals,
-            };
-          });
-
-        const scored = scoreCandidates(data || []);
-
-        // Target 21 items (3 rows of 7 in grid)
-        const primaryMatches = scored
-          .filter((item) => item.score >= 18 && (item.commonCount >= 1 || item.score >= 20))
-          .sort((a, b) => b.score - a.score || Number(b.rating_average || 0) - Number(a.rating_average || 0));
-
-        if (primaryMatches.length >= 21) {
-          return primaryMatches.slice(0, 21);
-        }
-
-        // Backfill from same-type candidates first
-        const pickedIds = new Set(primaryMatches.map((m) => m.id));
-        const sameTypeBackfills = scored
-          .filter((item) => !pickedIds.has(item.id))
-          .sort((a, b) => (b.score * 0.5 + Number(b.rating_average || 0) * 10) - (a.score * 0.5 + Number(a.rating_average || 0) * 10));
-
-        // Show same-type matches only — never pad with other formats (e.g. manhwa
-        // on a novel page). Fewer than 21 items is fine; the UI has an empty state
-        // when there are none at all.
-        const combined = [...primaryMatches, ...sameTypeBackfills];
-        return combined.slice(0, 21);
-      } catch (err) {
-        console.warn("[Recommendations] Query catch:", err);
-        return [];
-      }
-    },
-    enabled: !!currentSeriesId,
-    staleTime: 1000 * 60 * 10,
-
-  });
-
-  return (
-    <section className="min-w-0 space-y-10">
-      {/* 1. Algorithmic Recommendations Section */}
-      <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-xl sm:text-2xl font-black tracking-tight text-foreground flex items-center gap-2">
-              <Sparkles className="h-5 w-5 text-primary" /> Similar Series & Recommendations
-            </h2>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Carefully matched by story style, plot tropes, themes, and genres
-            </p>
-          </div>
-        </div>
-
-        {recommendations.isLoading ? (
-          <div className="grid grid-cols-2 xs:grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 gap-3 sm:gap-4">
-            {Array.from({ length: 7 }).map((_, i) => (
-              <div key={i} className="aspect-[2/3] rounded-xl bg-secondary/60 animate-pulse" />
-            ))}
-          </div>
-        ) : !recommendations.data || recommendations.data.length === 0 ? (
-          <div className="p-8 text-center rounded-2xl border border-border/30 bg-card/20 text-muted-foreground text-xs">
-            No matching series found with similar story style, plot tropes, and genres.
-          </div>
-        ) : (
-          <div className="grid grid-cols-2 xs:grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 gap-3 sm:gap-4">
-            {recommendations.data.map((title: any) => (
-              <Link
-                key={title.id}
-                href={`/title/${title.slug}`}
-                className="group flex flex-col overflow-hidden rounded-xl border border-border/40 bg-card transition-all duration-300 hover:shadow-xl hover:-translate-y-1"
-              >
-                <div className="relative aspect-[2/3] w-full overflow-hidden bg-secondary">
-                  {title.cover_url ? (
-                    title.cover_url.toLowerCase().split("?")[0].endsWith(".mp4") ? (
-                      <video
-                        src={title.cover_url}
-                        autoPlay
-                        loop
-                        muted
-                        playsInline
-                        className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                      />
-                    ) : (
-                      <Image
-                        src={title.cover_url}
-                        alt={title.title}
-                        fill
-                        unoptimized
-                        sizes="(max-width: 640px) 150px, (max-width: 768px) 180px, 220px"
-                        className="object-cover transition-transform duration-500 group-hover:scale-105"
-                      />
-                    )
-                  ) : (
-                    <div className="flex h-full w-full items-center justify-center text-muted-foreground">
-                      <BookOpen className="h-8 w-8 opacity-40" />
-                    </div>
-                  )}
-                  {title.rating_average && Number(title.rating_average) > 0 ? (
-                    <div className="absolute bottom-2 right-2 flex items-center gap-0.5 rounded-md bg-background/90 border border-border/50 px-1.5 py-0.5 text-[11px] font-mono font-bold tabular-nums backdrop-blur shadow-sm">
-                      <span>
-                        {(Number(title.rating_average) <= 5
-                          ? Number(title.rating_average) * 2
-                          : Number(title.rating_average)
-                        ).toFixed(1)}
-                      </span>
-                      <span className="text-[9px] text-muted-foreground">/10</span>
-                    </div>
-                  ) : null}
-                </div>
-                <div className="p-2.5 flex-1 flex flex-col justify-between">
-                  <h3 className="line-clamp-2 text-xs font-bold leading-snug group-hover:text-primary transition-colors">
-                    {title.title}
-                  </h3>
-                </div>
-              </Link>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* 2. User & Community Recommendations Section (placed directly under) */}
-      <CommunityRecommendationsSection currentSeries={currentSeries} />
-    </section>
-  );
-});
 
 /* ------------------------------------------------------------------ */
 /*  CommunityRecommendationsSection — User-submitted recommendations   */

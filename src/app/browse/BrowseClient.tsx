@@ -49,6 +49,7 @@ import {
   prepareSearchInput,
   rankSeriesResults,
 } from "@/lib/search-utils";
+import { classifySeriesChapterIntegrity } from "@/lib/series-discovery";
 import {
   ATSU_CANONICAL_GENRES,
   ATSU_FORMAT_OPTIONS,
@@ -590,13 +591,24 @@ function AtsuExplorePosterCard({
   const rawScore = Number(series.rating_average || 0);
   const normalizedScore = rawScore > 0 && rawScore <= 5 ? rawScore * 2 : rawScore;
   const displayScore = normalizedScore > 0 ? Number(normalizedScore.toFixed(1)).toString() : null;
-  const chapterCount = Number(series.chapter_count || 0);
+  const hasExplicitIntegrity =
+    typeof series.verified_chapter_count === "number" ||
+    typeof series.is_preview_only === "boolean";
+  const chapterCount = hasExplicitIntegrity
+    ? Number(series.verified_chapter_count || 0)
+    : Number(series.chapter_count || 0);
+  const isPreviewOnly =
+    Boolean(series.is_preview_only) ||
+    (hasExplicitIntegrity && chapterCount === 0 && Number(series.sample_chapter_count || 0) > 0);
   const viewsText = formatCompactCount(series.view_count);
-  const countText = chapterCount > 0 ? `${chapterCount} ch` : viewsText;
+  const countText =
+    chapterCount > 0 ? `${chapterCount} ch` : isPreviewOnly ? "Preview" : viewsText;
   const countAriaLabel =
     chapterCount > 0
-      ? `${chapterCount} ${chapterCount === 1 ? "chapter" : "chapters"} available`
-      : `${viewsText} views`;
+      ? `${chapterCount} verified ${chapterCount === 1 ? "chapter" : "chapters"} available`
+      : isPreviewOnly
+        ? "Sample preview only — no verified full chapters yet"
+        : `${viewsText} views`;
 
   return (
     <article className="group relative flex flex-col">
@@ -815,12 +827,16 @@ function SeriesList({
               </div>
 
               <div className="flex items-center gap-4 text-xs text-[var(--text-muted)] tabular-nums">
-                {s.chapter_count != null && s.chapter_count > 0 && (
+                {Number(s.verified_chapter_count ?? s.chapter_count ?? 0) > 0 ? (
                   <span className="flex items-center gap-1 text-[var(--text-secondary)]">
                     <BookOpen className="h-3.5 w-3.5 text-primary" />
-                    <span>{s.chapter_count} chs</span>
+                    <span>{Number(s.verified_chapter_count ?? s.chapter_count)} chs</span>
                   </span>
-                )}
+                ) : s.is_preview_only ? (
+                  <span className="rounded border border-amber-500/35 bg-amber-500/12 px-1.5 py-0.5 text-[11px] font-medium text-amber-300">
+                    Preview
+                  </span>
+                ) : null}
                 <span>{formatCompactCount(s.view_count)} views</span>
               </div>
 
@@ -910,7 +926,8 @@ function buildFilterStateFromLookup(
     legacyRating === "nsfw" ||
     legacyRating === "pornographic";
 
-  const hideBookmarked = getParam("hideBookmarked") === "true";
+  const hideBookmarked = getParam("hideBookmarked") === "true" || getParam("hideBookmarked") === "1";
+  const verifiedOnly = getParam("verifiedOnly") === "true" || getParam("verifiedOnly") === "1";
   const usePreferences = getParam("prefs") === "true";
   const sortBy = normalizeExploreSort(getParam("sortBy") || getParam("sort"));
 
@@ -943,6 +960,7 @@ function buildFilterStateFromLookup(
     maxChapters,
     showAdult,
     hideBookmarked,
+    verifiedOnly,
     usePreferences,
     sortBy,
     timeframe,
@@ -1009,46 +1027,91 @@ function BrowsePageContent({
     [atsuIdMaps.tagIdToSlug]
   );
 
-  const [filterState, setFilterState] = useState<ExploreFilterState>(() =>
-    buildFilterStateFromLookup(
+  const [filterState, setFilterState] = useState<ExploreFilterState>(() => {
+    if (typeof window !== "undefined" && window.location.search) {
+      const sp = new URLSearchParams(window.location.search);
+      return buildFilterStateFromLookup(
+        (k) => sp.get(k),
+        resolveGenreTokens,
+        resolveTagTokens
+      );
+    }
+    return buildFilterStateFromLookup(
       (k) => initialQuery?.[k] ?? null,
       resolveGenreTokens,
       resolveTagTokens
-    )
-  );
+    );
+  });
   const filterStateRef = useRef<ExploreFilterState>(filterState);
   filterStateRef.current = filterState;
-  const lastCommittedQsRef = useRef<string | null>(null);
+  const pendingCommittedQsRef = useRef<Set<string>>(new Set());
 
   const [searchInput, setSearchInput] = useState(filterState.search);
+  const [genreSearchInput, setGenreSearchInput] = useState("");
   const [mobileGenresOpen, setMobileGenresOpen] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [mobileTagsSheetOpen, setMobileTagsSheetOpen] = useState(false);
   const [viewMode, setViewMode] = useState<BrowseViewMode>("poster");
-  const [browseMode, setBrowseMode] = useState<"infinite" | "paged">("infinite");
+  const initialPage = parseInt(
+    (typeof window !== "undefined"
+      ? new URLSearchParams(window.location.search).get("page")
+      : initialQuery?.page) || "1",
+    10
+  );
+  const [browseMode, setBrowseMode] = useState<"infinite" | "paged">(
+    !Number.isNaN(initialPage) && initialPage > 1 ? "paged" : "infinite"
+  );
 
   const pageSize = useGridPageSize(viewMode);
-  const initialPage = parseInt(initialQuery?.page || "1", 10);
   const [currentPage, setCurrentPage] = useState<number>(
     Number.isNaN(initialPage) || initialPage < 1 ? 1 : initialPage
   );
   const [infiniteCount, setInfiniteCount] = useState<number>(DEFAULT_PAGE_SIZE);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
 
+  // Immediate Browser Back / Forward sync via popstate
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onPopState = () => {
+      pendingCommittedQsRef.current.clear();
+      const sp = new URLSearchParams(window.location.search);
+      const next = buildFilterStateFromLookup(
+        (k) => sp.get(k),
+        resolveGenreTokens,
+        resolveTagTokens
+      );
+      const pg = parseInt(sp.get("page") || "1", 10);
+      const safePage = Number.isNaN(pg) || pg < 1 ? 1 : pg;
+      setFilterState(next);
+      filterStateRef.current = next;
+      setSearchInput(next.search);
+      setCurrentPage(safePage);
+      if (safePage > 1) setBrowseMode("paged");
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, [resolveGenreTokens, resolveTagTokens]);
+
   const handleExternalSearchChange = useCallback(
     (incomingQs: string, getParam: QueryLookup, pageNum: number) => {
-      if (lastCommittedQsRef.current !== null && incomingQs === lastCommittedQsRef.current) {
-        lastCommittedQsRef.current = null;
+      if (pendingCommittedQsRef.current.has(incomingQs)) {
+        pendingCommittedQsRef.current.delete(incomingQs);
         return;
       }
-      if (lastCommittedQsRef.current !== null) {
-        return;
+      if (typeof window !== "undefined") {
+        const actualBrowserQs = window.location.search.replace(/^\?/, "");
+        if (incomingQs !== actualBrowserQs) {
+          return;
+        }
       }
       const next = buildFilterStateFromLookup(getParam, resolveGenreTokens, resolveTagTokens);
       setFilterState(next);
       filterStateRef.current = next;
       setSearchInput(next.search);
       setCurrentPage(pageNum);
+      if (pageNum > 1) {
+        setBrowseMode("paged");
+      }
     },
     [resolveGenreTokens, resolveTagTokens]
   );
@@ -1059,8 +1122,13 @@ function BrowsePageContent({
 
   useEffect(() => {
     try {
+      const hasUrlPage =
+        typeof window !== "undefined" &&
+        Number(new URLSearchParams(window.location.search).get("page") || "1") > 1;
       const savedMode = localStorage.getItem("vnr_browse_mode");
-      if (savedMode === "infinite" || savedMode === "paged") {
+      if (hasUrlPage) {
+        setBrowseMode("paged");
+      } else if (savedMode === "infinite" || savedMode === "paged") {
         setBrowseMode(savedMode);
       }
       const savedView = localStorage.getItem("vnr_browse_view") as BrowseViewMode | null;
@@ -1143,7 +1211,10 @@ function BrowsePageContent({
   }, [qc]);
 
   const commitStateToUrl = useCallback(
-    (next: ExploreFilterState) => {
+    (
+      next: ExploreFilterState,
+      opts?: { historyMode?: "push" | "replace"; page?: number }
+    ) => {
       const params = new URLSearchParams();
       if (next.search.trim()) params.set("search", next.search.trim());
       if (next.includeGenres.length > 0) params.set("genres", next.includeGenres.join("."));
@@ -1161,37 +1232,59 @@ function BrowsePageContent({
       if (next.maxChapters != null) params.set("maxChapters", String(next.maxChapters));
       if (next.showAdult) params.set("showAdult", "true");
       if (next.hideBookmarked) params.set("hideBookmarked", "true");
+      if (next.verifiedOnly) params.set("verifiedOnly", "true");
       if (next.usePreferences) params.set("prefs", "true");
       if (next.sortBy !== "popularity") params.set("sortBy", next.sortBy);
       if (next.timeframe !== "all") params.set("timeframe", next.timeframe);
       if (next.sortBy === "random") params.set("seed", String(next.randomSeed));
       if (next.groupFilter) params.set("group", next.groupFilter);
+      if (opts?.page && opts.page > 1) params.set("page", String(opts.page));
 
       const qs = params.toString();
-      lastCommittedQsRef.current = qs;
-      router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+      const curQs =
+        typeof window !== "undefined" ? window.location.search.replace(/^\?/, "") : "";
+      if (qs === curQs) return;
+
+      pendingCommittedQsRef.current.add(qs);
+      const targetUrl = qs ? `${pathname}?${qs}` : pathname;
+      if (typeof window !== "undefined") {
+        if (opts?.historyMode === "replace") {
+          window.history.replaceState(window.history.state, "", targetUrl);
+        } else {
+          window.history.pushState(window.history.state, "", targetUrl);
+        }
+      } else if (opts?.historyMode === "replace") {
+        router.replace(targetUrl, { scroll: false });
+      } else {
+        router.push(targetUrl, { scroll: false });
+      }
     },
     [pathname, router]
   );
 
   const applyFilterUpdate = useCallback(
-    (updater: (prev: ExploreFilterState) => ExploreFilterState) => {
+    (
+      updater: (prev: ExploreFilterState) => ExploreFilterState,
+      opts?: { historyMode?: "push" | "replace" }
+    ) => {
       const next = updater(filterStateRef.current);
       filterStateRef.current = next;
       setFilterState(next);
-      commitStateToUrl(next);
+      commitStateToUrl(next, { historyMode: opts?.historyMode ?? "push", page: 1 });
       setCurrentPage(1);
       setInfiniteCount(pageSize);
     },
     [commitStateToUrl, pageSize]
   );
 
-  // Debounce search input -> filterState.search (220ms)
+  // Debounce search input -> filterState.search (220ms, replace history during typing)
   useEffect(() => {
     const trimmed = searchInput.trim();
     if (trimmed === filterState.search.trim()) return;
     const t = setTimeout(() => {
-      applyFilterUpdate((prev) => ({ ...prev, search: trimmed }));
+      applyFilterUpdate((prev) => ({ ...prev, search: trimmed }), {
+        historyMode: "replace",
+      });
     }, 220);
     return () => clearTimeout(t);
   }, [searchInput, filterState.search, applyFilterUpdate]);
@@ -1277,6 +1370,7 @@ function BrowsePageContent({
       maxChapters: null,
       showAdult: false,
       hideBookmarked: false,
+      verifiedOnly: false,
       usePreferences: false,
       sortBy: filterStateRef.current.sortBy,
       timeframe: filterStateRef.current.timeframe,
@@ -1303,9 +1397,10 @@ function BrowsePageContent({
       let query = supabase
         .from("series")
         .select(
-          "id,slug,title,alternative_titles,description,cover_url,type,rating_average,status,author,artist,release_year,created_at,updated_at,view_count,content_rating,chapter_count,series_genres(genre:genres(id,name,slug)),series_tags(tag:tags(id,name,slug))"
+          "id,slug,title,alternative_titles,cover_url,type,rating_average,status,author,artist,release_year,created_at,updated_at,view_count,content_rating,chapter_count,series_genres(genre:genres(id,name,slug)),series_tags(tag:tags(id,name,slug))"
         )
-        .eq("is_hidden", false);
+        .eq("is_hidden", false)
+        .limit(240);
 
       if (filterState.groupFilter) {
         let chQuery = supabase.from("chapters").select("series_id");
@@ -1336,9 +1431,8 @@ function BrowsePageContent({
       const fetchedSeries = data ?? [];
       if (fetchedSeries.length === 0) return [];
 
-      const { data: chapters } = await supabase
-        .from("chapters")
-        .select("series_id,chapter_number")
+      let chRes = await (supabase.from("chapters") as any)
+        .select("series_id,slug,chapter_number,status,scheduled_at,is_sample,manifest_status")
         .in(
           "series_id",
           fetchedSeries.map((s: any) => s.id)
@@ -1346,18 +1440,33 @@ function BrowsePageContent({
         .eq("status", "published")
         .abortSignal(signal);
 
-      const uniqueChaptersBySeries = new Map<string, Set<number>>();
-      (chapters ?? []).forEach((ch: any) => {
-        const set = uniqueChaptersBySeries.get(ch.series_id) ?? new Set<number>();
-        set.add(Math.floor(Number(ch.chapter_number)));
-        uniqueChaptersBySeries.set(ch.series_id, set);
+      if (chRes.error) {
+        chRes = await supabase
+          .from("chapters")
+          .select("series_id,slug,chapter_number,status,scheduled_at")
+          .in(
+            "series_id",
+            fetchedSeries.map((s: any) => s.id)
+          )
+          .eq("status", "published")
+          .abortSignal(signal);
+      }
+
+      const chaptersBySeries = new Map<string, any[]>();
+      (chRes.data ?? []).forEach((ch: any) => {
+        const list = chaptersBySeries.get(ch.series_id) ?? [];
+        list.push(ch);
+        chaptersBySeries.set(ch.series_id, list);
       });
 
       return fetchedSeries.map((s: any) => {
-        const actualCount = uniqueChaptersBySeries.get(s.id)?.size ?? 0;
+        const integrity = classifySeriesChapterIntegrity(chaptersBySeries.get(s.id) ?? []);
         return {
           ...s,
-          chapter_count: actualCount > 0 ? actualCount : (s.chapter_count ?? 0),
+          verified_chapter_count: integrity.verifiedChapterCount,
+          sample_chapter_count: integrity.sampleChapterCount,
+          is_preview_only: integrity.isPreviewOnly,
+          chapter_count: integrity.verifiedChapterCount,
         };
       });
     },
@@ -1663,23 +1772,24 @@ function BrowsePageContent({
     [filterState.excludeTags]
   );
 
-  const visibleGenres: AtsuGenreDef[] = useMemo(
-    () =>
-      ATSU_CANONICAL_GENRES.filter(
-        (g) =>
-          filterState.showAdult ||
+  const visibleGenres: AtsuGenreDef[] = useMemo(() => {
+    const q = genreSearchInput.trim().toLowerCase();
+    return ATSU_CANONICAL_GENRES.filter(
+      (g) =>
+        (filterState.showAdult ||
           g.adult === 0 ||
           includeGenreSet.has(g.slug) ||
-          excludeGenreSet.has(g.slug)
-      ),
-    [excludeGenreSet, filterState.showAdult, includeGenreSet]
-  );
+          excludeGenreSet.has(g.slug)) &&
+        (!q || g.name.toLowerCase().includes(q) || g.slug.includes(q))
+    );
+  }, [excludeGenreSet, filterState.showAdult, genreSearchInput, includeGenreSet]);
 
   const activeSortMeta =
     ATSU_SORT_OPTIONS.find((o) => o.id === filterState.sortBy) || ATSU_SORT_OPTIONS[0];
 
   const hasAdvancedActive =
     filterState.usePreferences ||
+    Boolean(filterState.verifiedOnly) ||
     filterState.mediums.length > 0 ||
     filterState.minYear > EXPLORE_MIN_YEAR ||
     filterState.maxYear < EXPLORE_MAX_YEAR ||
@@ -1988,6 +2098,24 @@ function BrowsePageContent({
           />
           <span>Hide Bookmarked</span>
         </button>
+
+        <button
+          type="button"
+          data-testid="explore-verified-only-toggle"
+          onClick={() =>
+            applyFilterUpdate((prev) => ({
+              ...prev,
+              verifiedOnly: !prev.verifiedOnly,
+            }))
+          }
+          className="group flex w-full items-center gap-2.5 text-left text-sm font-medium text-foreground cursor-pointer"
+        >
+          <AtsuCheckboxBox
+            state={filterState.verifiedOnly ? "include" : "neutral"}
+            mobile={isMobileSheet}
+          />
+          <span>Verified Readable Chapters Only</span>
+        </button>
       </div>
     </div>
   );
@@ -2145,26 +2273,54 @@ function BrowsePageContent({
                       align="center"
                       sideOffset={10}
                       collisionPadding={16}
-                      className="w-[min(438px,calc(100vw-1.5rem))] rounded-[12px] border border-[var(--border-strong)] bg-[var(--surface-2)] p-2.5 shadow-[0_8px_28px_rgba(0,0,0,0.5)]"
+                      className="w-[min(438px,calc(100vw-1.5rem))] rounded-[12px] border border-[var(--border-strong)] bg-[var(--surface-2)] p-2.5 shadow-[0_8px_28px_rgba(0,0,0,0.5)] space-y-2"
                     >
-                      <div className="grid grid-cols-3 gap-0.5">
-                        {visibleGenres.map((g) => {
-                          const st: TriState = includeGenreSet.has(g.slug)
-                            ? "include"
-                            : excludeGenreSet.has(g.slug)
-                              ? "exclude"
-                              : "neutral";
-                          return (
-                            <TriStateOptionButton
-                              key={g.slug}
-                              label={g.name}
-                              state={st}
-                              localCount={localGenreCounts.get(g.slug) || 0}
-                              onCycle={() => cycleGenre(g.slug)}
-                            />
-                          );
-                        })}
+                      <div className="relative">
+                        <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]" />
+                        <input
+                          type="search"
+                          value={genreSearchInput}
+                          onChange={(e) => setGenreSearchInput(e.target.value)}
+                          placeholder="Search genres…"
+                          aria-label="Search genres"
+                          data-testid="explore-genre-search-input"
+                          className="input-recessed h-8 w-full rounded-[7px] border pl-8 pr-7 text-xs text-foreground placeholder:text-[var(--text-muted)] focus:outline-none [&::-webkit-search-cancel-button]:appearance-none"
+                        />
+                        {genreSearchInput && (
+                          <button
+                            type="button"
+                            onClick={() => setGenreSearchInput("")}
+                            aria-label="Clear genre search"
+                            className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-foreground cursor-pointer"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        )}
                       </div>
+                      {visibleGenres.length === 0 ? (
+                        <p className="py-4 text-center text-xs text-[var(--text-muted)]">
+                          No genres matching &ldquo;{genreSearchInput}&rdquo;
+                        </p>
+                      ) : (
+                        <div className="grid grid-cols-3 gap-0.5">
+                          {visibleGenres.map((g) => {
+                            const st: TriState = includeGenreSet.has(g.slug)
+                              ? "include"
+                              : excludeGenreSet.has(g.slug)
+                                ? "exclude"
+                                : "neutral";
+                            return (
+                              <TriStateOptionButton
+                                key={g.slug}
+                                label={g.name}
+                                state={st}
+                                localCount={localGenreCounts.get(g.slug) || 0}
+                                onCycle={() => cycleGenre(g.slug)}
+                              />
+                            );
+                          })}
+                        </div>
+                      )}
                     </PopoverContent>
                   </Popover>
                 </div>
@@ -2376,7 +2532,30 @@ function BrowsePageContent({
             <div className="flex justify-center pt-2.5 pb-1">
               <span className="h-1 w-8 rounded-full bg-[var(--text-muted)]/40" />
             </div>
-            <div className="max-h-[calc(84dvh-28px)] overflow-y-auto overscroll-contain px-5 pb-16">
+            <div className="px-5 pt-1 pb-2">
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
+                <input
+                  type="search"
+                  value={genreSearchInput}
+                  onChange={(e) => setGenreSearchInput(e.target.value)}
+                  placeholder="Search genres…"
+                  aria-label="Search genres"
+                  className="input-recessed h-9 w-full rounded-lg border pl-9 pr-8 text-sm text-foreground placeholder:text-[var(--text-muted)] focus:outline-none [&::-webkit-search-cancel-button]:appearance-none"
+                />
+                {genreSearchInput && (
+                  <button
+                    type="button"
+                    onClick={() => setGenreSearchInput("")}
+                    aria-label="Clear genre search"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-foreground cursor-pointer"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
+            </div>
+            <div className="max-h-[calc(84dvh-76px)] overflow-y-auto overscroll-contain px-5 pb-16">
               {visibleGenres.map((g) => {
                 const st: TriState = includeGenreSet.has(g.slug)
                   ? "include"
@@ -2684,6 +2863,19 @@ function BrowsePageContent({
                 </button>
               )}
 
+              {filterState.verifiedOnly && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    applyFilterUpdate((prev) => ({ ...prev, verifiedOnly: false }))
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-[7px] border border-emerald-500/40 bg-emerald-500/14 px-2.5 py-1 text-xs font-medium text-emerald-200 cursor-pointer"
+                >
+                  <span>Verified chapters only</span>
+                  <X className="h-3 w-3" />
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={clearAllFilters}
@@ -2985,9 +3177,7 @@ function BrowsePageContent({
               pageSize={pageSize}
               onPageChange={(p) => {
                 setCurrentPage(p);
-                const params = new URLSearchParams(window.location.search);
-                params.set("page", String(p));
-                router.push(`${pathname}?${params.toString()}`, { scroll: false });
+                commitStateToUrl(filterStateRef.current, { historyMode: "push", page: p });
                 window.scrollTo({ top: 0, behavior: "smooth" });
               }}
               itemLabel="series"

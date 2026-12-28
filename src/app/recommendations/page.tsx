@@ -106,25 +106,43 @@ export default function RecommendationsPage() {
 
         const { data: genreLinks } = await supabase
           .from("series_genres")
-          .select("genre_id")
+          .select("genre_id, genre:genres(name,slug)")
           .in("series_id", Array.from(readSeriesIds));
+        const genreNameById = new Map<string, string>();
+        for (const g of genreLinks ?? []) {
+          if (g?.genre_id && (g as any)?.genre?.name) {
+            genreNameById.set(String(g.genre_id), String((g as any).genre.name));
+          }
+        }
         const genreIds = [...new Set((genreLinks ?? []).map((g) => g.genre_id))];
         if (genreIds.length === 0) return [];
 
         const { data: matchingSeries } = await supabase
           .from("series_genres")
-          .select("series_id, series:series_id(id,slug,title,cover_url,type,rating_average,description,status)")
+          .select(
+            "genre_id, series_id, series:series_id(id,slug,title,cover_url,type,rating_average,description,status,is_hidden)"
+          )
           .in("genre_id", genreIds)
           .not("series_id", "in", `(${Array.from(readSeriesIds).join(",")})`)
           .limit(120);
 
-        const seriesMap = new Map<string, { series: any; matchCount: number }>();
+        const seriesMap = new Map<
+          string,
+          { series: any; matchCount: number; matchedGenres: Set<string> }
+        >();
         (matchingSeries ?? []).forEach((row: any) => {
           const s = row.series;
-          if (!s?.id) return;
+          if (!s?.id || s.is_hidden === true) return;
+          const gName = genreNameById.get(String(row.genre_id));
           const cur = seriesMap.get(s.id);
-          if (cur) cur.matchCount += 1;
-          else seriesMap.set(s.id, { series: s, matchCount: 1 });
+          if (cur) {
+            cur.matchCount += 1;
+            if (gName) cur.matchedGenres.add(gName);
+          } else {
+            const set = new Set<string>();
+            if (gName) set.add(gName);
+            seriesMap.set(s.id, { series: s, matchCount: 1, matchedGenres: set });
+          }
         });
 
         return Array.from(seriesMap.values())
@@ -134,7 +152,13 @@ export default function RecommendationsPage() {
               (b.series.rating_average || 0) - (a.series.rating_average || 0)
           )
           .slice(0, 12)
-          .map((entry) => ({ series: entry.series }));
+          .map((entry) => ({
+            series: entry.series,
+            reason:
+              entry.matchedGenres.size > 0
+                ? `Shares ${Array.from(entry.matchedGenres).slice(0, 3).join(", ")} with your library`
+                : null,
+          }));
       } catch {
         return [];
       }
@@ -182,17 +206,50 @@ export default function RecommendationsPage() {
             </div>
           </div>
 
-          <a
-            href="https://mangabaka.org"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-3 py-2 text-xs font-medium text-[var(--text-secondary)] hover:text-foreground transition-colors"
-          >
-            <TrackerBrandLogo providerId="mangabaka" className="h-4 w-4" />
-            <span>Powered by MangaBaka Discovery</span>
-            <ExternalLink className="h-3 w-3" />
-          </a>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button asChild size="sm" className="gap-1.5 font-semibold">
+              <Link href="/search">
+                <Compass className="h-3.5 w-3.5" />
+                <span>Discover Your Next Read</span>
+              </Link>
+            </Button>
+            <a
+              href="https://mangabaka.org"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-3 py-2 text-xs font-medium text-[var(--text-secondary)] hover:text-foreground transition-colors"
+            >
+              <TrackerBrandLogo providerId="mangabaka" className="h-4 w-4" />
+              <span>Powered by MangaBaka Discovery</span>
+              <ExternalLink className="h-3 w-3" />
+            </a>
+          </div>
         </header>
+
+        {/* Shareable URL Quick-Preset Discovery Strip */}
+        <section
+          aria-label="Quick discovery presets"
+          className="flex flex-wrap items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] p-3"
+        >
+          <span className="text-xs font-semibold text-[var(--text-secondary)] mr-1">
+            Quick Find:
+          </span>
+          {[
+            { label: "Unread (Hide Bookmarked)", href: "/search?hideBookmarked=true" },
+            { label: "Completed Series", href: "/search?status=completed" },
+            { label: "Action & Fantasy Manhwa", href: "/search?genres=action.fantasy&types=manhwa" },
+            { label: "Top Rated", href: "/search?sortBy=topRated" },
+            { label: "Full 6,249-Tag Explorer", href: "/browse" },
+          ].map((p) => (
+            <Link
+              key={p.href}
+              href={p.href}
+              className="inline-flex h-7 items-center rounded-lg border border-[var(--border)] bg-[var(--surface-2)] hover:bg-[var(--surface-3)] px-2.5 text-xs font-medium text-[var(--text-secondary)] hover:text-foreground transition-colors"
+            >
+              {p.label}
+            </Link>
+          ))}
+        </section>
 
         {/* Signed-in Personalized For You Section */}
         {user ? (
@@ -223,7 +280,7 @@ export default function RecommendationsPage() {
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
                 {recommendations.data.map((rec: any) =>
                   rec?.series ? (
-                    <HostedSeriesCard key={rec.series.id} series={rec.series} />
+                    <HostedSeriesCard key={rec.series.id} series={rec.series} reason={rec.reason} />
                   ) : null
                 )}
               </div>
@@ -385,7 +442,7 @@ export default function RecommendationsPage() {
   );
 }
 
-function HostedSeriesCard({ series }: { series: any }) {
+function HostedSeriesCard({ series, reason }: { series: any; reason?: string | null }) {
   const score10 =
     series.rating_average && Number(series.rating_average) > 0
       ? (Number(series.rating_average) <= 5
@@ -422,6 +479,11 @@ function HostedSeriesCard({ series }: { series: any }) {
             {series.type}
           </Badge>
         </div>
+        {reason && (
+          <p className="mt-1.5 line-clamp-2 border-t border-[var(--border-subtle)] pt-1.5 text-[11px] leading-snug text-[var(--text-secondary)]">
+            {reason}
+          </p>
+        )}
       </div>
     </Link>
   );

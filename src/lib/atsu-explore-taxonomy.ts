@@ -179,7 +179,12 @@ export function normalizeExploreSort(raw: string | null | undefined): AtsuSortKe
     popular: "popularity",
     views: "popularity",
     latest: "recentlyUpdated",
+    updated: "recentlyUpdated",
+    recently_updated: "recentlyUpdated",
     rating: "topRated",
+    top_rated: "topRated",
+    most_chapters: "bingeWorthy",
+    chapters: "bingeWorthy",
     az: "title",
     oldest: "createdAt",
   };
@@ -284,6 +289,7 @@ export interface ExploreFilterState {
   maxChapters: number | null;
   showAdult: boolean;
   hideBookmarked: boolean;
+  verifiedOnly?: boolean;
   usePreferences: boolean;
   sortBy: AtsuSortKey;
   timeframe: ExploreTimeframe;
@@ -386,10 +392,19 @@ export function filterAndSortExploreSeries(
       }
     }
 
-    // 2. Hide Bookmarked
+    // 2. Hide Bookmarked & Verified Readable Chapters Only
     if (state.hideBookmarked) {
       if (aux.bookmarkedSeriesIds?.has(String(s.id))) return false;
       if (s.slug && aux.bookmarkedSeriesSlugs?.has(String(s.slug))) return false;
+    }
+    if (state.verifiedOnly) {
+      const verCnt =
+        typeof s.verified_chapter_count === "number"
+          ? s.verified_chapter_count
+          : s.is_preview_only
+            ? 0
+            : Number(s.chapter_count ?? 0);
+      if (verCnt <= 0) return false;
     }
 
     // 3. Type & Format (Mediums)

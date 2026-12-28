@@ -4,6 +4,7 @@ import { supabase, isSupabaseConfigured } from "@/integrations/supabase/client";
 import { TEMPLATE_CONFIG, isDemoFallbackEnabled } from "@/config/template";
 import { getDemoBrowseInitialData } from "@/data/demo-catalog";
 import { runWithServerCache } from "@/lib/catalog-cache";
+import { classifySeriesChapterIntegrity } from "@/lib/series-discovery";
 
 export const revalidate = 120;
 
@@ -39,29 +40,54 @@ async function loadBrowseInitialDataUncached(): Promise<BrowseInitialData> {
   }
 
   try {
-    const [genresRes, tagsRes, defaultManhwaRes] = await Promise.all([
-      supabase
-        .from("genres")
-        .select("id,name,slug,series_genres!inner(series_id)")
-        .order("name"),
-      supabase
-        .from("tags")
-        .select("id,name,slug,description,color,icon,series_tags!inner(series_id)")
-        .order("name"),
+    // Strip heavy unused `description` blobs, derive active tags from the series join directly (0 extra taxonomy round-trips),
+    // and push `is_sample = false` to Postgres so sample-preview chapter rows are never transferred over the wire.
+    const [defaultManhwaRes, chaptersRes] = await Promise.all([
       supabase
         .from("series")
         .select(
-          "id,slug,title,alternative_titles,description,cover_url,type,rating_average,status,author,artist,release_year,created_at,updated_at,view_count,content_rating,chapter_count,series_genres(genre:genres(id,name,slug)),series_tags(tag:tags(id,name,slug))"
+          "id,slug,title,alternative_titles,cover_url,type,rating_average,status,author,artist,release_year,created_at,updated_at,view_count,content_rating,chapter_count,series_genres(genre:genres(id,name,slug)),series_tags(tag:tags(id,name,slug,description,color,icon))"
         )
         .eq("is_hidden", false)
-        .order("view_count", { ascending: false }),
+        .order("view_count", { ascending: false })
+        .limit(240),
+      (supabase.from("chapters") as any)
+        .select("series_id,slug,chapter_number,status,scheduled_at,is_sample,manifest_status")
+        .eq("status", "published")
+        .eq("is_sample", false)
+        .eq("manifest_status", "ready")
+        .limit(5000),
     ]);
 
-    if (genresRes.error) throw genresRes.error;
-    if (tagsRes.error) throw tagsRes.error;
     if (defaultManhwaRes.error) throw defaultManhwaRes.error;
 
-    const seriesWithRealCounts = defaultManhwaRes.data ?? [];
+    const chaptersBySeries = new Map<string, any[]>();
+    for (const ch of chaptersRes.data ?? []) {
+      const sid = String(ch.series_id || "");
+      if (!sid) continue;
+      const list = chaptersBySeries.get(sid) ?? [];
+      list.push(ch);
+      chaptersBySeries.set(sid, list);
+    }
+
+    const seriesWithRealCounts = (defaultManhwaRes.data ?? []).map((s: any) => {
+      const integrity = classifySeriesChapterIntegrity(chaptersBySeries.get(String(s.id)) ?? []);
+      const totalHosted = Math.max(
+        integrity.hostedChapterCount,
+        Math.max(0, Number(s.chapter_count ?? 0) || 0)
+      );
+      const sampleCount = Math.max(
+        integrity.sampleChapterCount,
+        Math.max(0, totalHosted - integrity.verifiedChapterCount)
+      );
+      return {
+        ...s,
+        verified_chapter_count: integrity.verifiedChapterCount,
+        sample_chapter_count: sampleCount,
+        is_preview_only: integrity.verifiedChapterCount === 0 && sampleCount > 0,
+        chapter_count: integrity.verifiedChapterCount,
+      };
+    });
 
     const CORE_GENRES_SET = new Set([
       "action", "adventure", "boys love", "comedy", "crime", "cyberpunk", "drama",
@@ -73,33 +99,35 @@ async function loadBrowseInitialDataUncached(): Promise<BrowseInitialData> {
     ]);
 
     const uniqueGenresMap = new Map<string, { id: string; name: string; slug: string }>();
-    (genresRes.data ?? []).forEach((g: any) => {
-      if (g?.slug && !uniqueGenresMap.has(g.slug.toLowerCase())) {
-        uniqueGenresMap.set(g.slug.toLowerCase(), { id: g.id, name: g.name, slug: g.slug });
-      }
-    });
-
-    (tagsRes.data ?? []).forEach((t: any) => {
-      const slug = (t?.slug || "").toLowerCase().trim();
-      const name = (t?.name || "").toLowerCase().trim();
-      if ((CORE_GENRES_SET.has(slug) || CORE_GENRES_SET.has(name)) && !uniqueGenresMap.has(slug)) {
-        uniqueGenresMap.set(slug, { id: t.id, name: t.name, slug: t.slug });
-      }
-    });
-
     const uniqueTagsMap = new Map<string, any>();
-    (tagsRes.data ?? []).forEach((t: any) => {
-      if (!uniqueTagsMap.has(t.id)) {
-        uniqueTagsMap.set(t.id, {
-          id: t.id,
-          name: t.name,
-          slug: t.slug,
-          description: t.description ?? null,
-          color: t.color,
-          icon: t.icon,
-        });
+
+    for (const s of seriesWithRealCounts) {
+      for (const sg of s.series_genres ?? []) {
+        const g = sg?.genre;
+        if (g?.slug && !uniqueGenresMap.has(g.slug.toLowerCase())) {
+          uniqueGenresMap.set(g.slug.toLowerCase(), { id: g.id, name: g.name, slug: g.slug });
+        }
       }
-    });
+      for (const st of s.series_tags ?? []) {
+        const t = st?.tag;
+        if (!t?.id) continue;
+        const slug = String(t.slug || "").toLowerCase().trim();
+        const name = String(t.name || "").toLowerCase().trim();
+        if ((CORE_GENRES_SET.has(slug) || CORE_GENRES_SET.has(name)) && slug && !uniqueGenresMap.has(slug)) {
+          uniqueGenresMap.set(slug, { id: t.id, name: t.name, slug: t.slug });
+        }
+        if (!uniqueTagsMap.has(t.id)) {
+          uniqueTagsMap.set(t.id, {
+            id: t.id,
+            name: t.name,
+            slug: t.slug,
+            description: t.description ?? null,
+            color: t.color ?? null,
+            icon: t.icon ?? null,
+          });
+        }
+      }
+    }
 
     if (seriesWithRealCounts.length === 0 && isDemoFallbackEnabled()) {
       return getDemoBrowseInitialData() as BrowseInitialData;
