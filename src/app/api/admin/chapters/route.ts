@@ -4,6 +4,7 @@ import {
   isExplicitCreditPage,
   isSharedSampleImageUrl,
 } from "@/lib/chapter-integrity";
+import { validateChapterPageImageUrl } from "@/lib/media";
 import {
   adminJson,
   archiveToRecycleBin,
@@ -362,12 +363,44 @@ export async function POST(req: Request) {
     is_credit_page?: boolean;
   }> = Array.isArray(body?.pages) ? body.pages : [];
 
+  // Strict server-side panel URL and intrinsic dimension validation
+  const validatedPages: typeof pagesInput = [];
+  if (requestedType === "image") {
+    for (let i = 0; i < pagesInput.length; i++) {
+      const p = pagesInput[i];
+      const check = validateChapterPageImageUrl(p?.imageUrl);
+      if (!check.ok) {
+        return adminJson(
+          { error: `Invalid image URL on page ${i + 1}: ${check.error}` },
+          400
+        );
+      }
+      const w = p.width != null ? Number(p.width) : null;
+      const h = p.height != null ? Number(p.height) : null;
+      if (
+        (w !== null && (!Number.isInteger(w) || w < 1 || w > 25000)) ||
+        (h !== null && (!Number.isInteger(h) || h < 1 || h > 25000))
+      ) {
+        return adminJson(
+          { error: `Invalid intrinsic dimensions on page ${i + 1}. Width and height must be positive integers (1..25000).` },
+          400
+        );
+      }
+      validatedPages.push({
+        ...p,
+        imageUrl: check.url,
+        width: w,
+        height: h,
+      });
+    }
+  }
+
   const novelContent =
     typeof body?.novelContent === "string" ? body.novelContent : null;
 
   const hasSharedSampleAsset =
     requestedType === "image" &&
-    pagesInput.some((p) => isSharedSampleImageUrl(p.imageUrl));
+    validatedPages.some((p) => isSharedSampleImageUrl(p.imageUrl));
   const resolvedIsSample = Boolean(body?.isSample) || hasSharedSampleAsset;
   const resolvedManifestStatus: "ready" | "sample" | "incomplete" =
     requestedType === "novel"
@@ -376,7 +409,7 @@ export async function POST(req: Request) {
         : resolvedIsSample
           ? "sample"
           : "ready"
-      : pagesInput.length === 0
+      : validatedPages.length === 0
         ? "incomplete"
         : resolvedIsSample
           ? "sample"
@@ -558,8 +591,8 @@ export async function POST(req: Request) {
     chapterId = insRes.data.id;
   }
 
-  if (requestedType === "image" && pagesInput.length > 0) {
-    const orderedRows = pagesInput.map((p, idx) => {
+  if (requestedType === "image" && validatedPages.length > 0) {
+    const orderedRows = validatedPages.map((p, idx) => {
       const imageUrl = String(p.imageUrl).trim();
       const storageKey = p.storageKey ? String(p.storageKey).trim() : null;
       const rawSha = String(p.contentSha256 || p.content_sha256 || "").trim().toLowerCase();

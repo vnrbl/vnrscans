@@ -125,8 +125,12 @@ async function loadChapterFullData(seriesSlug: string, chapterSlug: string) {
   // 1. Resolve series by slug (with encoding/hyphen/punctuation-insensitive fallback)
   const series = await getSeriesBySlugCached(
     seriesSlug,
-    "id, slug, title, cover_url, type, description"
+    "id, slug, title, cover_url, type, description, is_hidden"
   );
+
+  if (series?.is_hidden) {
+    return null;
+  }
 
   if (series?.id && String(series.id).startsWith("demo-series-")) {
     return getDemoChapterFullData(seriesSlug, chapterSlug);
@@ -189,7 +193,7 @@ async function loadChapterFullData(seriesSlug: string, chapterSlug: string) {
     }
   }
 
-  if (!chapter || chapter.status === "draft") return null;
+  if (!chapter || (chapter.status !== "published" && chapter.status !== "scheduled")) return null;
 
   // Never embed locked future-scheduled page URLs or novel prose into public ISR HTML
   const isFutureScheduled =

@@ -8,7 +8,9 @@ import {
   isStaffOnlyPrefix,
   mediaPublicUrl,
   sanitizeMediaPrefix,
+  sniffImageDimensions,
 } from "@/lib/media";
+import { computeContentSha256 } from "@/lib/chapter-integrity";
 import { getMediaBucket } from "@/lib/r2-server";
 import { NO_STORE_HEADERS } from "@/lib/security";
 
@@ -170,7 +172,8 @@ export async function POST(request: NextRequest) {
   }
 
   const buffer = await blob.arrayBuffer();
-  const mime = detectMediaMime(blob.name || "", blob.type || "", new Uint8Array(buffer));
+  const bytes = new Uint8Array(buffer);
+  const mime = detectMediaMime(blob.name || "", blob.type || "", bytes);
   if (!mime || !isAllowedMediaMime(mime, finalPrefix)) {
     return NextResponse.json(
       { error: "Unsupported media type. Allowed: JPEG, JFIF, PNG, WebP, AVIF, GIF (and MP4/WebM for profile media)." },
@@ -181,6 +184,9 @@ export async function POST(request: NextRequest) {
   if (!ext) {
     return NextResponse.json({ error: "Unsupported media type" }, { status: 415, headers: NO_STORE_HEADERS });
   }
+
+  const dims = sniffImageDimensions(bytes);
+  const contentSha256 = await computeContentSha256(bytes);
 
   const key = `${finalPrefix}/${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${ext}`;
   const canonicalMime =
@@ -198,6 +204,8 @@ export async function POST(request: NextRequest) {
         customMetadata: {
           uploadedBy: auth.userId,
           originalName: (blob.name || "upload").slice(0, 120),
+          sha256: contentSha256,
+          ...(dims ? { width: String(dims.width), height: String(dims.height) } : {}),
         },
       });
     } catch (err) {
@@ -221,6 +229,9 @@ export async function POST(request: NextRequest) {
       url: mediaPublicUrl(key),
       contentType: canonicalMime,
       size: blob.size,
+      width: dims?.width ?? null,
+      height: dims?.height ?? null,
+      contentSha256,
     },
     { headers: NO_STORE_HEADERS }
   );

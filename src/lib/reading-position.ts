@@ -1,5 +1,7 @@
 import { getCleanChapterSlug } from "./chapter-utils";
 
+export type ReadingPositionMode = "webtoon" | "page" | "novel";
+
 export interface ReadingPosition {
   chapterId: string;
   chapterSlug: string;
@@ -10,7 +12,10 @@ export interface ReadingPosition {
   seriesTitle?: string;
   seriesCoverUrl?: string | null;
   seriesType?: string | null;
+  readingMode?: ReadingPositionMode;
   pageIndex: number;
+  /** Fractional vertical offset within the active panel (0..1) for jump-free restoration across width/orientation/theme changes */
+  pageOffsetRatio?: number;
   pageCount?: number | null;
   scrollRatio: number;
   scrollTop: number;
@@ -63,17 +68,30 @@ export function saveChapterReadingPosition(
             )
           : Math.round(safeRatio * 100);
 
+    const mode: ReadingPositionMode =
+      pos.readingMode === "page" || pos.readingMode === "novel" ? pos.readingMode : "webtoon";
+    const safeOffset =
+      pos.pageOffsetRatio != null && Number.isFinite(Number(pos.pageOffsetRatio))
+        ? Math.max(0, Math.min(0.99, Number(pos.pageOffsetRatio)))
+        : 0;
+
     const payload: ReadingPosition = {
       ...pos,
+      readingMode: mode,
       chapterSlug: cleanSlug,
       pageIndex: safePageIdx,
+      pageOffsetRatio: safeOffset,
       pageCount: safePageCount,
       scrollRatio: safeRatio,
       progress: computedProgress,
       timestamp: now,
     };
 
-    localStorage.setItem(`${POSITION_PREFIX}${reader}:${pos.chapterId}`, JSON.stringify(payload));
+    const encoded = JSON.stringify(payload);
+    // Keyed per actual chapter ID AND reading mode so mode switches never restore mismatched scroll geometry
+    localStorage.setItem(`${POSITION_PREFIX}${reader}:${pos.chapterId}:${mode}`, encoded);
+    // Maintain canonical chapter-level pointer for legacy readers / fallback lookup
+    localStorage.setItem(`${POSITION_PREFIX}${reader}:${pos.chapterId}`, encoded);
 
     if (pos.seriesSlug) {
       const seriesPayload: LastReadSeriesRecord = {
@@ -106,13 +124,28 @@ export function saveChapterReadingPosition(
 
 export function getChapterReadingPosition(
   chapterId: string,
-  reader = "guest"
+  reader = "guest",
+  readingMode?: ReadingPositionMode
 ): ReadingPosition | null {
   if (typeof window === "undefined" || !chapterId) return null;
   try {
+    if (readingMode) {
+      const modeRaw = localStorage.getItem(`${POSITION_PREFIX}${reader}:${chapterId}:${readingMode}`);
+      if (modeRaw) return JSON.parse(modeRaw) as ReadingPosition;
+    }
     const raw = localStorage.getItem(`${POSITION_PREFIX}${reader}:${chapterId}`);
     if (!raw) return null;
-    return JSON.parse(raw) as ReadingPosition;
+    const parsed = JSON.parse(raw) as ReadingPosition;
+    // When a specific mode was requested and the legacy record belongs to a different mode,
+    // retain logical pageIndex & scrollRatio while dropping raw pixel scrollTop from the other layout.
+    if (readingMode && parsed.readingMode && parsed.readingMode !== readingMode) {
+      return {
+        ...parsed,
+        readingMode,
+        scrollTop: 0,
+      };
+    }
+    return parsed;
   } catch {
     return null;
   }
@@ -199,6 +232,7 @@ export function resolveFreshestReadingPosition(
 ): {
   source: "local" | "cloud";
   pageIndex: number;
+  pageOffsetRatio: number;
   pageCount: number | null;
   scrollRatio: number;
   scrollTop: number;
@@ -226,6 +260,7 @@ export function resolveFreshestReadingPosition(
     return {
       source: "cloud",
       pageIndex: pIdx,
+      pageOffsetRatio: 0,
       pageCount: pCount,
       scrollRatio: ratio,
       scrollTop: 0,
@@ -240,6 +275,10 @@ export function resolveFreshestReadingPosition(
       ? Number(localPos!.pageCount)
       : null;
   const pIdx = Math.max(0, Number(localPos!.pageIndex || 0));
+  const pOffset =
+    localPos!.pageOffsetRatio != null && Number.isFinite(Number(localPos!.pageOffsetRatio))
+      ? Math.max(0, Math.min(0.99, Number(localPos!.pageOffsetRatio)))
+      : 0;
   const prog =
     localPos!.progress != null
       ? Math.max(0, Math.min(100, Math.round(Number(localPos!.progress))))
@@ -250,6 +289,7 @@ export function resolveFreshestReadingPosition(
   return {
     source: "local",
     pageIndex: pIdx,
+    pageOffsetRatio: pOffset,
     pageCount: pCount,
     scrollRatio: ratio,
     scrollTop: Math.max(0, Number(localPos!.scrollTop || 0)),

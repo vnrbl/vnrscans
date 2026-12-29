@@ -582,10 +582,12 @@ function AtsuExplorePosterCard({
   series,
   isBookmarked,
   onToggleBookmark,
+  priority = false,
 }: {
   series: any;
   isBookmarked: boolean;
   onToggleBookmark: (series: any) => void;
+  priority?: boolean;
 }) {
   const badge = getTypeBadgeColor(series.type);
   const rawScore = Number(series.rating_average || 0);
@@ -622,6 +624,8 @@ function AtsuExplorePosterCard({
             src={series.cover_url}
             alt={series.title}
             seriesId={series.id}
+            priority={priority}
+            sizes="(max-width: 640px) 46vw, (max-width: 1024px) 24vw, 180px"
             className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03]"
           />
           <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/75 via-black/25 to-transparent" />
@@ -772,6 +776,8 @@ function SeriesList({
                 src={s.cover_url}
                 alt={s.title}
                 seriesId={s.id}
+                priority={index < 3}
+                sizes="(max-width: 640px) 96px, 128px"
                 className="h-36 w-full object-cover sm:h-44 transition-transform duration-500 group-hover:scale-105"
               />
             </div>
@@ -3152,10 +3158,11 @@ function BrowsePageContent({
               onClickCapture={persistBrowseScrollState}
               className="grid gap-3 sm:gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,138px),1fr))] sm:[grid-template-columns:repeat(auto-fill,minmax(164px,1fr))]"
             >
-              {visibleSeries.map((s: any) => (
+              {visibleSeries.map((s: any, idx: number) => (
                 <AtsuExplorePosterCard
                   key={s.id}
                   series={s}
+                  priority={idx < 4}
                   isBookmarked={
                     combinedBookmarkedIds.has(String(s.id)) ||
                     (Boolean(s.slug) && guestBookmarkedSlugs.has(String(s.slug)))

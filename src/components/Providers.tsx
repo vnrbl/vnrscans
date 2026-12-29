@@ -250,20 +250,18 @@ function AppShell({
     );
   }
 
+  // Content-first reader shell: strip non-reader chrome, welcome popups, seasonal overlays,
+  // command palette, and PWA install prompts so chapter routes stay fast and distraction-free.
   if (bare) {
     return (
       <SmoothScrollProvider>
-        <PathWelcome />
         <ReadingRewards />
-        <ChristmasThemeOverlay snowfall={!isReaderLayoutPath(pathname)} />
         <NavigationProgress />
         <WebVitalsReporter />
         <main id="main-content" tabIndex={-1} className="outline-none">
           {children}
         </main>
         <Toaster />
-        <CommandSearchModal />
-        <PwaInstallPrompt />
       </SmoothScrollProvider>
     );
   }

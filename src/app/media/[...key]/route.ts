@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import {
   SAFE_SERVED_MEDIA_MIME_TYPES,
+  getMediaCacheControl,
   inferContentTypeFromKey,
   validateMediaKey,
 } from "@/lib/media";
@@ -8,7 +9,6 @@ import { getCloudflareMediaRuntime } from "@/lib/r2-server";
 
 export const dynamic = "force-dynamic";
 
-const IMMUTABLE_CACHE = "public, max-age=31536000, immutable";
 const NOT_FOUND_CACHE = "public, max-age=60";
 
 function encodeKeyPath(key: string): string {
@@ -16,6 +16,7 @@ function encodeKeyPath(key: string): string {
 }
 
 function buildHeaders(opts: {
+  keyWithQuery: string;
   contentType: string;
   etag?: string;
   size?: number;
@@ -27,7 +28,7 @@ function buildHeaders(opts: {
 
   const headers = new Headers();
   headers.set("Content-Type", safeContentType);
-  headers.set("Cache-Control", IMMUTABLE_CACHE);
+  headers.set("Cache-Control", getMediaCacheControl(opts.keyWithQuery));
   headers.set("X-Content-Type-Options", "nosniff");
   headers.set("Content-Security-Policy", "default-src 'none'; sandbox");
   headers.set("Access-Control-Allow-Origin", "*");
@@ -56,6 +57,7 @@ async function handleRequest(
     });
   }
 
+  const keyWithQuery = `${key}${request.nextUrl.search || ""}`;
   const method = request.method.toUpperCase();
   const isHead = method === "HEAD";
   const origin = request.nextUrl.origin;
@@ -95,6 +97,7 @@ async function handleRequest(
         const contentType =
           object.httpMetadata?.contentType || inferContentTypeFromKey(key);
         const headers = buildHeaders({
+          keyWithQuery,
           contentType,
           etag,
           size: object.size,
@@ -170,6 +173,7 @@ async function handleRequest(
         });
       }
       const headers = buildHeaders({
+        keyWithQuery,
         contentType:
           upstream.headers.get("content-type") || inferContentTypeFromKey(key),
         etag: upstream.headers.get("etag") || undefined,

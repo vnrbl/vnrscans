@@ -135,6 +135,8 @@ export function middleware(req: NextRequest) {
         pathname.startsWith("/api/admin/") ||
         pathname.startsWith("/api/mail/") ||
         pathname.startsWith("/api/vip/") ||
+        pathname.startsWith("/api/chapters/") ||
+        pathname.startsWith("/api/cosmetics/checkpoint") ||
         pathname.startsWith("/api/cosmetics/me"))
     ) {
       const res = NextResponse.next();

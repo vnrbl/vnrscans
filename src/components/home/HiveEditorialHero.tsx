@@ -67,7 +67,27 @@ export function HiveEditorialHero({
   const [hoverPaused, setHoverPaused] = useState(false);
   const [userPaused, setUserPaused] = useState(false);
   const [osReducedMotion, setOsReducedMotion] = useState(false);
+  const [warmNeighbors, setWarmNeighbors] = useState(false);
   const [landscapeMap, setLandscapeMap] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    // Defer adjacent slide pre-rendering until idle so initial LCP image gets full bandwidth
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof win.requestIdleCallback === "function") {
+      const idleId = win.requestIdleCallback(() => setWarmNeighbors(true), { timeout: 2200 });
+      return () => {
+        win.cancelIdleCallback?.(idleId);
+      };
+    }
+    const timer = globalThis.setTimeout(() => setWarmNeighbors(true), 1500);
+    return () => {
+      globalThis.clearTimeout(timer);
+    };
+  }, []);
 
   useEffect(() => {
     if (typeof window === "undefined" || !window.matchMedia) return;
@@ -103,14 +123,10 @@ export function HiveEditorialHero({
 
   const shouldRenderSlideImg = (idx: number): boolean => {
     if (count <= 1) return true;
-    const prevIdx = (activeIdx - 1 + count) % count;
-    const nextIdx = (activeIdx + 1 + count) % count;
-    return (
-      idx === activeIdx ||
-      idx === prevIdx ||
-      idx === nextIdx ||
-      visitedSlidesRef.current.has(idx)
-    );
+    if (idx === activeIdx || visitedSlidesRef.current.has(idx)) return true;
+    if (!warmNeighbors) return false;
+    const nextIdx = (activeIdx + 1) % count;
+    return idx === nextIdx;
   };
 
   useEffect(() => {
@@ -308,7 +324,7 @@ export function HiveEditorialHero({
                           loading="lazy"
                           decoding="async"
                           fetchPriority="low"
-                          className="absolute inset-0 h-full w-full object-cover object-center opacity-35 blur-2xl scale-110"
+                          className="hidden lg:block absolute inset-0 h-full w-full object-cover object-center opacity-35 blur-2xl scale-110"
                         />
                       )}
                       <img
@@ -321,7 +337,7 @@ export function HiveEditorialHero({
                         onLoad={(e) => handleHeroImgLoad(s.id, e)}
                         onError={() => handleHeroImgError(s.id)}
                         loading={isActiveSlide || idx === 0 ? "eager" : "lazy"}
-                        decoding="async"
+                        decoding={isActiveSlide && idx === 0 ? "sync" : "async"}
                         fetchPriority={isActiveSlide ? "high" : "low"}
                         className={
                           isWide
@@ -589,8 +605,9 @@ export function HiveEditorialHero({
                       width={68}
                       height={96}
                       referrerPolicy="no-referrer"
-                      loading={idx < 4 ? "eager" : "lazy"}
+                      loading="lazy"
                       decoding="async"
+                      fetchPriority="low"
                       onError={() => handleDeckCoverError(slide.id)}
                       className="absolute inset-0 h-full w-full object-cover object-top transition-transform duration-300 group-hover:scale-105"
                     />

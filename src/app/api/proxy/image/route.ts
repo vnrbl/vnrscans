@@ -5,7 +5,11 @@ import {
   assertSafePublicUrl,
   fetchSafePublicUrl,
 } from "@/lib/ssrf-guard";
-import { RASTER_IMAGE_MIME_TYPES, sniffMagicMime } from "@/lib/media";
+import {
+  RASTER_IMAGE_MIME_TYPES,
+  getMediaCacheControl,
+  sniffMagicMime,
+} from "@/lib/media";
 
 export const dynamic = "force-dynamic";
 
@@ -99,7 +103,7 @@ export async function GET(req: NextRequest) {
         "X-Content-Type-Options": "nosniff",
         "Content-Security-Policy": "default-src 'none'; sandbox",
         "Cross-Origin-Resource-Policy": "cross-origin",
-        "Cache-Control": "public, max-age=31536000, stale-while-revalidate=86400, immutable",
+        "Cache-Control": getMediaCacheControl(parsedUrl.toString()),
         "Access-Control-Allow-Origin": "*",
       },
     });

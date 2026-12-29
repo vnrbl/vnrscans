@@ -4,7 +4,8 @@ import {MemberCommentBox,MemberName,MemberPortrait} from "@/components/cosmetics
 import NextLink from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
-import { useEffect, useState, useRef, useMemo, useCallback, memo, type ReactNode, type PointerEvent as ReactPointerEvent, type MouseEvent as ReactMouseEvent } from "react";
+import { useEffect, useState, useRef, useMemo, useCallback, memo, startTransition, type ReactNode, type PointerEvent as ReactPointerEvent, type MouseEvent as ReactMouseEvent } from "react";
+import dynamic from "next/dynamic";
 import {
   ChevronLeft,
   ChevronRight,
@@ -65,18 +66,27 @@ import { renderCommentMarkdown, COMMENT_TEXT_COLORS } from "@/lib/bbcode";
 import { useAuth, useIsAdmin } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { LiveWebGifPicker } from "@/components/comments/LiveWebGifPicker";
 import {
   saveChapterReadingPosition,
   getChapterReadingPosition,
   resolveFreshestReadingPosition,
+  type ReadingPositionMode,
 } from "@/lib/reading-position";
 import { syncCloudReadingPosition } from "@/lib/personal-library";
 import {
   useReaderSettings,
   resolveReaderContainerLayout,
 } from "@/contexts/ReaderSettingsContext";
-import { AtsuReaderHud, buildReaderImageFilter } from "@/components/reader/AtsuReaderHud";
+import {
+  buildPanelRetryUrl,
+  buildReaderImageFilter,
+  capturePanelAnchor,
+  computePanelPrefetchCount,
+  computeReaderLookaheadMargin,
+  getRuntimeNetworkDeviceHints,
+  isUnauthorizedSampleSubstitution,
+  waitForLayoutStabilization,
+} from "@/lib/reader-pipeline";
 import { analyzeChapterManifest } from "@/lib/chapter-integrity";
 import { isChapterSavedOffline, saveChapterOffline } from "@/lib/offlineStorage";
 import {
@@ -99,8 +109,8 @@ import {
   canonicalSourceSite,
   detectImportSource,
 } from "@/lib/import-source-utils";
-import NovelSettingsPanel, {
-  NovelReaderSettings,
+import {
+  type NovelReaderSettings,
   DEFAULT_NOVEL_SETTINGS,
   NOVEL_THEMES,
   NOVEL_ACCENTS,
@@ -112,8 +122,6 @@ import {
   cookiesAllowed,
 } from "@/lib/cookie-settings";
 import { fetchSeriesBySlug } from "@/lib/series-slug";
-import { LiveChapterModal } from "@/components/admin/LiveChapterModal";
-import { MomentCaptureDialog } from "@/components/moments/MomentCaptureDialog";
 import { MomentChip } from "@/components/moments/MomentsGrid";
 import {
   fetchMomentById,
@@ -121,6 +129,27 @@ import {
   parseMomentAnchor,
   type MomentRecord,
 } from "@/lib/moments";
+
+// Code-split secondary reader overlays & modals so initial chapter render pays zero JS cost for them
+const AtsuReaderHud = dynamic(
+  () => import("@/components/reader/AtsuReaderHud").then((m) => m.AtsuReaderHud),
+  { ssr: false }
+);
+const LiveWebGifPicker = dynamic(
+  () => import("@/components/comments/LiveWebGifPicker").then((m) => m.LiveWebGifPicker),
+  { ssr: false }
+);
+const NovelSettingsPanel = dynamic(() => import("@/components/NovelSettingsPanel"), {
+  ssr: false,
+});
+const LiveChapterModal = dynamic(
+  () => import("@/components/admin/LiveChapterModal").then((m) => m.LiveChapterModal),
+  { ssr: false }
+);
+const MomentCaptureDialog = dynamic(
+  () => import("@/components/moments/MomentCaptureDialog").then((m) => m.MomentCaptureDialog),
+  { ssr: false }
+);
 
 const isVideoUrl = (url: string) => {
   if (!url) return false;
@@ -462,13 +491,39 @@ export default function Reader({
     gcTime: 1000 * 60 * 20,
   });
 
+  const isFutureScheduledChapter = Boolean(
+    chapterQ.data?.scheduled_at &&
+      new Date(chapterQ.data.scheduled_at).getTime() > Date.now()
+  );
+  const effectiveStaffBypass = Boolean(canManage && adminViewBypassed);
+
   const pagesQ = useQuery({
-    queryKey: ["pages", chapterQ.data?.id],
+    queryKey: ["pages", chapterQ.data?.id, effectiveStaffBypass ? "staff" : "public"],
     queryFn: async () => {
       if (!chapterQ.data?.id) return [];
+      if (isFutureScheduledChapter && !effectiveStaffBypass) {
+        return [];
+      }
       if (!isSupabaseConfigured() || isDemoSeriesId(chapterQ.data?.series?.id)) {
         const demo = getDemoChapterFullData(titleSlug, chapterSlug);
         return (demo?.pages ?? []).map((p) => ({
+          ...p,
+          image_url: resolveChapterImageUrl(p.image_url),
+        }));
+      }
+      // Staff preview of a scheduled/private chapter uses server-authorized `private, no-store` API
+      if (isFutureScheduledChapter && effectiveStaffBypass) {
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+        if (!session?.access_token) return [];
+        const res = await fetch(`/api/chapters/${chapterQ.data.id}/reader-payload`, {
+          headers: { Authorization: `Bearer ${session.access_token}` },
+          cache: "no-store",
+        });
+        if (!res.ok) return [];
+        const payload = (await res.json()) as { pages?: any[] };
+        return (payload.pages ?? []).map((p: any) => ({
           ...p,
           image_url: resolveChapterImageUrl(p.image_url),
         }));
@@ -492,9 +547,11 @@ export default function Reader({
         image_url: resolveChapterImageUrl(p.image_url),
       }));
     },
-    enabled: !!chapterQ.data?.id,
+    enabled: Boolean(
+      chapterQ.data?.id && (!isFutureScheduledChapter || effectiveStaffBypass)
+    ),
     initialData:
-      initialPagesData && initialPagesData.length > 0
+      !isFutureScheduledChapter && initialPagesData && initialPagesData.length > 0
         ? initialPagesData.map((p) => ({
             ...p,
             image_url: resolveChapterImageUrl(p.image_url),
@@ -504,12 +561,30 @@ export default function Reader({
     gcTime: 1000 * 60 * 30,
   });
 
-  // Automatically trigger refetch if chapter is loaded but pages array is empty
+  // Trigger at most ONE automatic refetch if SSR passed empty pages on a non-locked chapter
+  const emptyRefetchedIdRef = useRef<string | null>(null);
   useEffect(() => {
-    if (chapterQ.data?.id && !pagesQ.isLoading && (!pagesQ.data || pagesQ.data.length === 0)) {
-      pagesQ.refetch();
+    const cid = chapterQ.data?.id;
+    if (
+      cid &&
+      (!isFutureScheduledChapter || effectiveStaffBypass) &&
+      !pagesQ.isLoading &&
+      !pagesQ.isFetching &&
+      (!pagesQ.data || pagesQ.data.length === 0) &&
+      emptyRefetchedIdRef.current !== cid
+    ) {
+      emptyRefetchedIdRef.current = cid;
+      void pagesQ.refetch();
     }
-  }, [chapterQ.data?.id, pagesQ.data, pagesQ.isLoading, pagesQ.refetch]);
+  }, [
+    chapterQ.data?.id,
+    isFutureScheduledChapter,
+    effectiveStaffBypass,
+    pagesQ.data,
+    pagesQ.isLoading,
+    pagesQ.isFetching,
+    pagesQ.refetch,
+  ]);
 
   const activeScanlationGroup = chapterQ.data?.scanlation_group ?? null;
 
@@ -1584,11 +1659,10 @@ export default function Reader({
         });
 
         if (nextCh?.id) {
-          // Respect 30-min scheduled hold for non-staff readers
+          // Respect scheduled hold for non-staff readers (never bypassable via client localStorage)
           if (
             nextCh.scheduled_at &&
             new Date(nextCh.scheduled_at) > new Date() &&
-            settings.enable30MinHold !== false &&
             !canManage
           ) {
             setLockedNextContinuousChapter(nextCh);
@@ -1958,12 +2032,12 @@ export default function Reader({
         }
         if (isInteractiveReaderTarget(e.target)) return;
 
-        // If Click Behavior is "settings", a single tap toggles Settings immediately
+        // If Click Behavior is "settings", a single tap toggles Settings immediately (wrapped in startTransition for low INP)
         if (!isNovel && settings.clickBehavior === "settings") {
           lastReaderTouchTapRef.current = null;
           lastTouchDoubleTapAtRef.current = Date.now();
           cancelPendingPagedTapRef.current?.();
-          setAtsuSettingsOpen((v) => !v);
+          startTransition(() => setAtsuSettingsOpen((v) => !v));
           return;
         }
 
@@ -1980,8 +2054,10 @@ export default function Reader({
             singleClickTimerRef.current = null;
           }
           cancelPendingPagedTapRef.current?.();
-          if (isNovel) setNovelSettingsOpen((v) => !v);
-          else setAtsuSettingsOpen((v) => !v);
+          startTransition(() => {
+            if (isNovel) setNovelSettingsOpen((v) => !v);
+            else setAtsuSettingsOpen((v) => !v);
+          });
         } else {
           lastReaderTouchTapRef.current = { x: e.clientX, y: e.clientY, time: now };
           if (
@@ -2012,12 +2088,12 @@ export default function Reader({
           if (sel.length > 0) return;
         }
         if (isNovel) {
-          setNovelSettingsOpen((v) => !v);
+          startTransition(() => setNovelSettingsOpen((v) => !v));
           return;
         }
         if (settings.clickBehavior === "settings") {
           cancelPendingPagedTapRef.current?.();
-          setAtsuSettingsOpen((v) => !v);
+          startTransition(() => setAtsuSettingsOpen((v) => !v));
           return;
         }
         if (settings.clickBehavior === "scroll") {
@@ -2046,8 +2122,10 @@ export default function Reader({
         if (!isNovel && typeof window !== "undefined") {
           window.getSelection?.()?.removeAllRanges();
         }
-        if (isNovel) setNovelSettingsOpen((v) => !v);
-        else setAtsuSettingsOpen((v) => !v);
+        startTransition(() => {
+          if (isNovel) setNovelSettingsOpen((v) => !v);
+          else setAtsuSettingsOpen((v) => !v);
+        });
       }}
       className={`min-h-screen w-full max-w-full overflow-x-clip ${
         isNovel ? "bg-background" : ""
@@ -2103,10 +2181,10 @@ export default function Reader({
         </>
       )}
 
+      {/* Main content */}
       <div className="w-full max-w-full">
-        {/* Main content */}
         <div className="w-full max-w-full">
-          {c.scheduled_at && new Date(c.scheduled_at) > new Date() && settings.enable30MinHold !== false && !adminViewBypassed ? (
+          {c.scheduled_at && new Date(c.scheduled_at) > new Date() && !(canManage && adminViewBypassed) ? (
             <ScheduledChapterUnlockView
               chapter={c}
               seriesSlug={seriesSlug}
@@ -2119,12 +2197,12 @@ export default function Reader({
             />
           ) : (
             <>
-              {c.scheduled_at && new Date(c.scheduled_at) > new Date() && settings.enable30MinHold !== false && (
-                <div className="mb-3 flex items-center gap-2.5 rounded-lg border border-amber-500/40 bg-amber-950/90 px-4 py-2.5 text-xs backdrop-blur-md shadow-lg text-amber-300">
-                  <Lock className="h-4 w-4 shrink-0 text-amber-400 animate-pulse" />
+              {c.scheduled_at && new Date(c.scheduled_at) > new Date() && canManage && adminViewBypassed && (
+                <div className="mb-3 flex items-center gap-2.5 rounded-lg border border-amber-500/40 bg-amber-950/90 px-4 py-2.5 text-xs shadow-lg text-amber-300">
+                  <Lock className="h-4 w-4 shrink-0 text-amber-400" />
                   <span>
-                    <strong>Viewing as Admin:</strong> Chapter {c.chapter_number} is currently on hold for regular readers until{" "}
-                    {new Date(c.scheduled_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}. Only you have bypass access.
+                    <strong>Viewing as Staff:</strong> Chapter {c.chapter_number} is currently on hold for regular readers until{" "}
+                    {new Date(c.scheduled_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}. Private preview loaded without CDN caching.
                   </span>
                 </div>
               )}
@@ -2251,9 +2329,36 @@ export default function Reader({
     </div>
   </div>
 
-      {/* Unified atsu.moe In-Reader Settings Drawer (Opened via Double-Tap on screen area or S key) */}
+      {/* Lightweight inline 2px progress hairline — zero AtsuReaderHud JS loaded until opened */}
+      {!isNovel && !settings.focusMode && settings.showProgressBar && !atsuSettingsOpen && !settings.controlBarEnabled && (
+        <div
+          aria-hidden="true"
+          data-no-snow
+          className={`pointer-events-none fixed z-40 bg-black/20 ${
+            settings.hideControls ? "opacity-20" : "opacity-85"
+          } ${
+            settings.progressBarEdge === "left"
+              ? "inset-y-0 left-0 w-[2px]"
+              : settings.progressBarEdge === "right"
+                ? "inset-y-0 right-0 w-[2px]"
+                : "inset-x-0 bottom-0 h-[2px]"
+          }`}
+        >
+          <div
+            className="bg-primary"
+            style={
+              settings.progressBarEdge === "left" || settings.progressBarEdge === "right"
+                ? { height: `${Math.max(0, Math.min(100, Math.round(scrollPercent)))}%`, width: "100%" }
+                : { width: `${Math.max(0, Math.min(100, Math.round(scrollPercent)))}%`, height: "100%" }
+            }
+          />
+        </div>
+      )}
+
+      {/* Unified atsu.moe In-Reader Settings Drawer (Lazy-loaded on first tap or when control bar enabled) */}
       {!isNovel && (
         <>
+          {(atsuSettingsOpen || settings.controlBarEnabled) && (
           <AtsuReaderHud
             open={atsuSettingsOpen}
             onOpenChange={setAtsuSettingsOpen}
@@ -2351,6 +2456,7 @@ export default function Reader({
               openCaptureCurrentPageRef.current?.();
             }}
           />
+          )}
 
           {/* Quick Chapters Drawer triggered from Reader Settings */}
           {showChapters && (
@@ -2922,24 +3028,7 @@ function ScheduledChapterUnlockView({
   );
 }
 
-// Adaptive bounded lookahead window (~2–4 panels ahead, smaller on constrained devices/networks)
-function getReaderLookahead(): string {
-  if (typeof navigator === "undefined") return "1200px 0px 2400px 0px";
-  const nav = navigator as unknown as {
-    connection?: { saveData?: boolean; effectiveType?: string };
-    deviceMemory?: number;
-  };
-  const eff = nav.connection?.effectiveType;
-  if (nav.connection?.saveData || eff === "slow-2g" || eff === "2g" || eff === "3g") {
-    return "600px 0px 1200px 0px";
-  }
-  if (typeof nav.deviceMemory === "number" && nav.deviceMemory <= 2) {
-    return "800px 0px 1600px 0px";
-  }
-  return "1200px 0px 2400px 0px";
-}
-
-// Shared high-performance virtual memory manager for 50-300+ image chapters
+// Shared bounded IntersectionObserver virtualizer for 50-300+ panel chapters
 let sharedReaderPageObserver: IntersectionObserver | null = null;
 const readerPageCallbacks = new WeakMap<Element, (inRange: boolean) => void>();
 
@@ -2953,7 +3042,7 @@ function getSharedReaderPageObserver(): IntersectionObserver | null {
           if (cb) cb(entry.isIntersecting);
         }
       },
-      { rootMargin: getReaderLookahead() }
+      { rootMargin: computeReaderLookaheadMargin(getRuntimeNetworkDeviceHints()) }
     );
   }
   return sharedReaderPageObserver;
@@ -2975,6 +3064,8 @@ export interface ChapterPageItemProps {
   isPriority: boolean;
   forceMount?: boolean;
   highlightOffset?: number | null;
+  retryEpoch?: number;
+  onErrorStateChange?: (pageId: string, failed: boolean) => void;
 }
 
 export const ChapterPageItem = memo(function ChapterPageItem({
@@ -2987,8 +3078,11 @@ export const ChapterPageItem = memo(function ChapterPageItem({
   isPriority,
   forceMount = false,
   highlightOffset,
+  retryEpoch = 0,
+  onErrorStateChange,
 }: ChapterPageItemProps) {
-  const [isLoading, setIsLoading] = useState(true);
+  const isFirstVisible = isPriority && index === 0;
+  const [isLoading, setIsLoading] = useState(!isFirstVisible);
   const [hasError, setHasError] = useState(false);
   const [retryCount, setRetryCount] = useState(0);
   const [imgSrc, setImgSrc] = useState(page.image_url);
@@ -2996,24 +3090,75 @@ export const ChapterPageItem = memo(function ChapterPageItem({
   const [measuredDims, setMeasuredDims] = useState<{ w: number; h: number } | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const imgRef = useRef<HTMLImageElement | null>(null);
+  const retryTimerRef = useRef<number | null>(null);
 
-  const syncCompletedImage = useCallback((el: HTMLImageElement | null) => {
-    imgRef.current = el;
-    if (el && el.complete && el.naturalWidth > 0 && el.naturalHeight > 0) {
-      setMeasuredDims((prev) =>
-        prev && prev.w === el.naturalWidth && prev.h === el.naturalHeight
-          ? prev
-          : { w: el.naturalWidth, h: el.naturalHeight }
-      );
-      setIsLoading(false);
+  const clearPendingRetry = useCallback(() => {
+    if (retryTimerRef.current != null) {
+      window.clearTimeout(retryTimerRef.current);
+      retryTimerRef.current = null;
     }
   }, []);
+
+  // Reset state ONLY when panel identity or URL genuinely changes (never wipe pre-hydration errors on mount)
+  const prevPageKeyRef = useRef(`${page.id}|${page.image_url}`);
+  useEffect(() => {
+    const nextKey = `${page.id}|${page.image_url}`;
+    if (prevPageKeyRef.current === nextKey) return;
+    prevPageKeyRef.current = nextKey;
+    clearPendingRetry();
+    setImgSrc(page.image_url);
+    setHasError(false);
+    setRetryCount(0);
+    setIsLoading(!(isPriority && index === 0));
+  }, [page.id, page.image_url, isPriority, index, clearPendingRetry]);
+
+  // Keep parent batch retry bar strictly synchronized with this panel's error state
+  useEffect(() => {
+    onErrorStateChange?.(page.id, hasError);
+  }, [page.id, hasError, onErrorStateChange]);
+
+  const syncCompletedImage = useCallback(
+    (el: HTMLImageElement | null) => {
+      imgRef.current = el;
+      if (!el || !el.complete) return;
+      if (el.naturalWidth > 0 && el.naturalHeight > 0) {
+        setMeasuredDims((prev) =>
+          prev && prev.w === el.naturalWidth && prev.h === el.naturalHeight
+            ? prev
+            : { w: el.naturalWidth, h: el.naturalHeight }
+        );
+        setIsLoading(false);
+      } else if (el.getAttribute("src")) {
+        // Image already failed with HTTP error before React hydrated onError -> kick off retry/error pipeline
+        setIsLoading(false);
+        setHasError(true);
+        onErrorStateChange?.(page.id, true);
+      }
+    },
+    [onErrorStateChange, page.id]
+  );
 
   useEffect(() => {
     if (isInRange && imgRef.current) {
       syncCompletedImage(imgRef.current);
     }
   }, [isInRange, imgSrc, syncCompletedImage]);
+
+  // Cancel any in-flight decode/fetch and release decoded bitmap memory when leaving range or unmounting
+  useEffect(() => {
+    if (!isInRange && imgRef.current) {
+      const el = imgRef.current;
+      if (!el.complete) {
+        el.src = "";
+      }
+    }
+    return () => {
+      clearPendingRetry();
+      if (imgRef.current && !imgRef.current.complete) {
+        imgRef.current.src = "";
+      }
+    };
+  }, [isInRange, clearPendingRetry]);
 
   useEffect(() => {
     if (forceMount) {
@@ -3043,47 +3188,77 @@ export const ChapterPageItem = memo(function ChapterPageItem({
   }, [forceMount]);
 
   const handleRetry = useCallback(() => {
+    clearPendingRetry();
     setHasError(false);
     setIsLoading(true);
+    onErrorStateChange?.(page.id, false);
     setRetryCount((prev) => {
       const next = prev + 1;
-      setImgSrc(
-        page.image_url +
-          (page.image_url.includes("?") ? "&" : "?") +
-          `retry=${next}&t=${Date.now()}`
-      );
+      const candidate = buildPanelRetryUrl(page.image_url, next);
+      if (candidate && !isUnauthorizedSampleSubstitution(page.image_url, candidate)) {
+        setImgSrc(candidate);
+      }
       return next;
     });
-  }, [page.image_url]);
+  }, [page.id, page.image_url, clearPendingRetry, onErrorStateChange]);
+
+  // Support batch "Retry failed panels" trigger from ImageView
+  const lastRetryEpochRef = useRef(retryEpoch);
+  useEffect(() => {
+    if (retryEpoch !== lastRetryEpochRef.current) {
+      lastRetryEpochRef.current = retryEpoch;
+      if (hasError) {
+        handleRetry();
+      }
+    }
+  }, [retryEpoch, hasError, handleRetry]);
+
+  // Auto-recover failed panels when browser reconnects after interrupted connection
+  useEffect(() => {
+    if (!hasError || typeof window === "undefined") return;
+    const onOnline = () => handleRetry();
+    window.addEventListener("online", onOnline);
+    return () => window.removeEventListener("online", onOnline);
+  }, [hasError, handleRetry]);
 
   const onError = useCallback(() => {
-    if (retryCount < 2) {
+    clearPendingRetry();
+    if (retryCount < 2 && (typeof navigator === "undefined" || navigator.onLine !== false)) {
       const next = retryCount + 1;
       setRetryCount(next);
-      setTimeout(() => {
-        setImgSrc(
-          page.image_url +
-            (page.image_url.includes("?") ? "&" : "?") +
-            `retry=${next}&t=${Date.now()}`
-        );
-      }, 1000 * next);
+      retryTimerRef.current = window.setTimeout(() => {
+        retryTimerRef.current = null;
+        const candidate = buildPanelRetryUrl(page.image_url, next);
+        if (candidate && !isUnauthorizedSampleSubstitution(page.image_url, candidate)) {
+          setImgSrc(candidate);
+        }
+      }, 900 * next);
     } else {
       setIsLoading(false);
       setHasError(true);
+      onErrorStateChange?.(page.id, true);
     }
-  }, [page.image_url, retryCount]);
+  }, [page.id, page.image_url, retryCount, clearPendingRetry, onErrorStateChange]);
 
-  const onLoad = useCallback((e?: { currentTarget?: HTMLImageElement | HTMLVideoElement | null }) => {
-    const el = e?.currentTarget;
-    if (el && "naturalWidth" in el && el.naturalWidth > 0 && el.naturalHeight > 0) {
-      setMeasuredDims((prev) =>
-        prev && prev.w === el.naturalWidth && prev.h === el.naturalHeight
-          ? prev
-          : { w: el.naturalWidth, h: el.naturalHeight }
-      );
-    }
-    setIsLoading(false);
-  }, []);
+  const onLoad = useCallback(
+    (e?: { currentTarget?: HTMLImageElement | HTMLVideoElement | null }) => {
+      clearPendingRetry();
+      const el = e?.currentTarget;
+      if (el && "naturalWidth" in el && el.naturalWidth > 0 && el.naturalHeight > 0) {
+        setMeasuredDims((prev) =>
+          prev && prev.w === el.naturalWidth && prev.h === el.naturalHeight
+            ? prev
+            : { w: el.naturalWidth, h: el.naturalHeight }
+        );
+      }
+      setIsLoading(false);
+      if (hasError) {
+        setHasError(false);
+        onErrorStateChange?.(page.id, false);
+      }
+    },
+    [clearPendingRetry, hasError, onErrorStateChange, page.id]
+  );
 
   const isVideo = isVideoUrl(page.image_url);
   const w =
@@ -3095,6 +3270,7 @@ export const ChapterPageItem = memo(function ChapterPageItem({
       ? page.height
       : measuredDims?.h ?? 0;
   const hasDims = w > 0 && h > 0;
+  const estimatedIntrinsicHeight = hasDims ? Math.round((800 * h) / Math.max(1, w)) : 960;
   const imgLoading: "eager" | "lazy" = isPriority || index <= 1 ? "eager" : "lazy";
   const imgFetchPriority: "high" | "auto" | "low" =
     index === 0 ? "high" : isPriority || index === 1 ? "auto" : "low";
@@ -3111,7 +3287,7 @@ export const ChapterPageItem = memo(function ChapterPageItem({
           ? `relative scroll-mt-14 reader-page-container w-full max-w-full overflow-hidden ${
               isLoading && !hasError ? "bg-secondary/30" : ""
             }`
-          : `relative scroll-mt-14 reader-page-container w-full max-w-full overflow-hidden transition-[min-height] duration-200 ${
+          : `relative scroll-mt-14 reader-page-container w-full max-w-full overflow-hidden ${
               isLoading && !hasError ? "min-h-[420px] sm:min-h-[600px] bg-secondary/30" : "min-h-0"
             }`
       }
@@ -3119,11 +3295,14 @@ export const ChapterPageItem = memo(function ChapterPageItem({
         hasDims
           ? {
               aspectRatio: `${w} / ${h}`,
-              contentVisibility: "auto",
+              contentVisibility: isPriority ? "visible" : "auto",
+              containIntrinsicSize: isPriority
+                ? undefined
+                : `auto ${estimatedIntrinsicHeight}px`,
             }
           : {
-              contentVisibility: "auto",
-              containIntrinsicSize: "auto 800px",
+              contentVisibility: isPriority ? "visible" : "auto",
+              containIntrinsicSize: isPriority ? undefined : "auto 960px",
             }
       }
     >
@@ -3137,12 +3316,14 @@ export const ChapterPageItem = memo(function ChapterPageItem({
         />
       ) : hasError ? (
         <div
-          className={`mx-auto flex w-full flex-col items-center justify-center rounded-lg border-2 border-dashed border-border bg-secondary/50 text-center ${
-            hasDims ? "h-full" : "aspect-[2/3]"
+          role="alert"
+          data-testid={`panel-error-${page.page_number}`}
+          className={`mx-auto flex w-full flex-col items-center justify-center rounded-lg border-2 border-dashed border-border bg-secondary/50 px-4 py-6 text-center ${
+            hasDims ? "h-full min-h-[260px]" : "aspect-[2/3]"
           }`}
         >
-          <div className="rounded-full bg-destructive/20 p-4 text-destructive">
-            <svg className="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <div className="rounded-full bg-destructive/20 p-3.5 text-destructive">
+            <svg className="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
               <path
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -3151,22 +3332,30 @@ export const ChapterPageItem = memo(function ChapterPageItem({
               />
             </svg>
           </div>
-          <p className="mt-4 text-sm font-medium text-foreground">
+          <p className="mt-3 text-sm font-semibold text-foreground">
             Failed to load Page {page.page_number}
           </p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Image URL may be broken or expired
+          <p className="mt-1 text-xs text-muted-foreground max-w-xs">
+            {typeof navigator !== "undefined" && navigator.onLine === false
+              ? "You appear to be offline. This panel will retry automatically when reconnected."
+              : "The panel image could not be fetched. Retry to reload the original page."}
           </p>
           <button
-            onClick={handleRetry}
-            className="mt-4 rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground hover:bg-primary/90 cursor-pointer"
+            type="button"
+            data-reader-interactive="true"
+            onClick={(e) => {
+              e.stopPropagation();
+              handleRetry();
+            }}
+            className="mt-4 inline-flex min-h-[44px] min-w-[120px] items-center justify-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
-            Retry
+            <RefreshCw className="h-4 w-4" aria-hidden="true" />
+            <span>Retry Page {page.page_number}</span>
           </button>
         </div>
       ) : (
         <>
-          {isLoading && (
+          {isLoading && !isFirstVisible && (
             <div className="absolute inset-0 flex flex-col items-center justify-center bg-[var(--surface-2)]/35 select-none pointer-events-none">
               <span className="type-meta font-mono tabular-nums text-[var(--muted-foreground)]">
                 Page {page.page_number}
@@ -3181,7 +3370,7 @@ export const ChapterPageItem = memo(function ChapterPageItem({
               loop
               muted
               playsInline
-              className="mx-auto block w-full transition-transform duration-200"
+              className="mx-auto block w-full"
               style={{
                 opacity: isLoading ? 0.3 : 1,
               }}
@@ -3196,19 +3385,20 @@ export const ChapterPageItem = memo(function ChapterPageItem({
               src={imgSrc}
               width={hasDims ? w : undefined}
               height={hasDims ? h : undefined}
+              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 90vw, 820px"
               alt={`${seriesTitle || "Manga"} Chapter ${chapterNumber} Page ${page.page_number} - MommyScans`}
               loading={imgLoading}
-              decoding="async"
+              decoding={isFirstVisible ? "sync" : "async"}
               fetchPriority={imgFetchPriority}
               draggable={false}
               className={
                 hasDims
-                  ? "mx-auto block w-full h-full max-w-full object-contain transition-opacity duration-200 select-none"
-                  : "mx-auto block w-full max-w-full h-auto object-contain transition-opacity duration-200 select-none"
+                  ? "mx-auto block w-full h-full max-w-full object-contain select-none"
+                  : "mx-auto block w-full max-w-full h-auto object-contain select-none"
               }
               referrerPolicy="no-referrer"
               style={{
-                opacity: isLoading ? 0.2 : 1,
+                opacity: isLoading && !isFirstVisible ? 0.25 : 1,
               }}
               onLoad={onLoad}
               onError={onError}
@@ -3220,7 +3410,7 @@ export const ChapterPageItem = memo(function ChapterPageItem({
               className="pointer-events-none absolute left-1/2 z-20 -translate-x-1/2 -translate-y-1/2"
               style={{ top: `${Math.max(2, Math.min(98, highlightOffset * 100))}%` }}
             >
-              <span className="block h-16 w-16 rounded-full border-2 border-purple-300/90 bg-purple-500/25 shadow-[0_0_32px_rgba(168,85,247,0.9)] animate-pulse sm:h-24 sm:w-24" />
+              <span className="block h-16 w-16 rounded-full border-2 border-purple-300/90 bg-purple-500/25 shadow-[0_0_32px_rgba(168,85,247,0.9)] sm:h-24 sm:w-24" />
             </div>
           )}
         </>
@@ -3303,24 +3493,69 @@ function ImageView({
   const { settings, updateSettings } = useReaderSettings();
   const [viewportWidth, setViewportWidth] = useState(1280);
   const [openSeamComments, setOpenSeamComments] = useState<Record<string, boolean>>({});
+  const [failedPageIds, setFailedPageIds] = useState<Record<string, boolean>>({});
+  const [retryEpoch, setRetryEpoch] = useState(0);
   const continuousSentinelRef = useRef<HTMLDivElement>(null);
   const userScrolledForContinuousRef = useRef(false);
+
+  const failedPageCount = useMemo(
+    () => Object.values(failedPageIds).filter(Boolean).length,
+    [failedPageIds]
+  );
+
+  const handlePanelErrorStateChange = useCallback((pageId: string, failed: boolean) => {
+    setFailedPageIds((prev) => {
+      if (Boolean(prev[pageId]) === failed) return prev;
+      if (!failed) {
+        const next = { ...prev };
+        delete next[pageId];
+        return next;
+      }
+      return { ...prev, [pageId]: true };
+    });
+  }, []);
+
+  useEffect(() => {
+    setFailedPageIds({});
+  }, [chapterId]);
 
   const noopCancelTap = useCallback(() => {}, []);
   useEffect(() => {
     registerCancelPagedTap?.(noopCancelTap);
   }, [registerCancelPagedTap, noopCancelTap]);
 
+  // Preserve the exact active panel + intra-panel offset across orientationchange & viewport resizes
   useEffect(() => {
-    const syncViewport = () => setViewportWidth(window.innerWidth);
-    syncViewport();
+    let resizeRaf = 0;
+    const syncViewport = () => {
+      const anchor = capturePanelAnchor(String(activeStreamChapterId || chapterId), 56);
+      setViewportWidth(window.innerWidth);
+      if (anchor && anchor.scrollTop > 40) {
+        cancelAnimationFrame(resizeRaf);
+        resizeRaf = window.requestAnimationFrame(() => {
+          window.requestAnimationFrame(() => {
+            const targetId = String(activeStreamChapterId || chapterId);
+            const el =
+              document.getElementById(`stream-ch-${targetId}-page-${anchor.pageIndex}`) ||
+              document.getElementById(`chapter-page-${anchor.pageIndex}`);
+            if (!el) return;
+            const rect = el.getBoundingClientRect();
+            const docTop = window.pageYOffset || document.documentElement.scrollTop || 0;
+            const nextTop = rect.top + docTop + rect.height * anchor.pageOffsetRatio - 56;
+            window.scrollTo({ top: Math.max(0, Math.round(nextTop)), behavior: "instant" });
+          });
+        });
+      }
+    };
+    setViewportWidth(window.innerWidth);
     window.addEventListener("resize", syncViewport, { passive: true });
     window.addEventListener("orientationchange", syncViewport);
     return () => {
+      cancelAnimationFrame(resizeRaf);
       window.removeEventListener("resize", syncViewport);
       window.removeEventListener("orientationchange", syncViewport);
     };
-  }, []);
+  }, [activeStreamChapterId, chapterId]);
 
   const readerLayout = useMemo(
     () => resolveReaderContainerLayout(settings, viewportWidth),
@@ -3569,6 +3804,7 @@ function ImageView({
   // Exact reading position tracking & continue where left off prompt
   type ContinuePromptData = {
     targetPage: number;
+    pageOffsetRatio: number;
     percent: number;
     scrollRatio: number;
     scrollTop: number;
@@ -3579,6 +3815,8 @@ function ImageView({
   const isRestoringRef = useRef(true);
   const restoreLockUntilRef = useRef(0);
   const currentChapterSlug = getCleanChapterSlug(chapterSlug || chapterNumber.toString());
+  const activeReadingMode: ReadingPositionMode =
+    settings.readingMode === "page" ? "page" : "webtoon";
 
   // Release restoration guard ONLY after restoration lock window has passed
   useEffect(() => {
@@ -3596,20 +3834,31 @@ function ImageView({
     };
   }, []);
 
-  // Safe scroll helper that locks restoration guard and scrolls accurately
+  // Safe scroll helper that locks restoration guard and scrolls accurately to panel + intra-panel offset
   const performScrollToTarget = useCallback(
-    (targetPg: number, sRatio?: number, sTop?: number, smooth: boolean = true) => {
+    (
+      targetPg: number,
+      sRatio?: number,
+      sTop?: number,
+      smooth: boolean = false,
+      pageOffsetRatio: number = 0
+    ) => {
       isRestoringRef.current = true;
-      restoreLockUntilRef.current = Date.now() + (smooth ? 1500 : 400);
+      restoreLockUntilRef.current = Date.now() + (smooth ? 1200 : 420);
 
       let scrolled = false;
-      if (targetPg > 0) {
+      if (targetPg > 0 || pageOffsetRatio > 0.02) {
         const targetEl = document.getElementById(`chapter-page-${targetPg}`);
         if (targetEl) {
           const rect = targetEl.getBoundingClientRect();
-          const targetY = rect.top + (window.pageYOffset || document.documentElement.scrollTop) - 56;
+          const safeOffset = Math.max(0, Math.min(0.95, pageOffsetRatio || 0));
+          const targetY =
+            rect.top +
+            (window.pageYOffset || document.documentElement.scrollTop) +
+            rect.height * safeOffset -
+            56;
           window.scrollTo({
-            top: Math.max(0, targetY),
+            top: Math.max(0, Math.round(targetY)),
             behavior: smooth ? "smooth" : "instant",
           });
           scrolled = true;
@@ -3620,13 +3869,13 @@ function ImageView({
         const scrollHeight = document.documentElement.scrollHeight - window.innerHeight;
         if (scrollHeight > 0 && sRatio != null && sRatio > 0) {
           window.scrollTo({
-            top: sRatio * scrollHeight,
+            top: Math.round(sRatio * scrollHeight),
             behavior: smooth ? "smooth" : "instant",
           });
           scrolled = true;
         } else if (sTop != null && sTop > 50) {
           window.scrollTo({
-            top: sTop,
+            top: Math.round(sTop),
             behavior: smooth ? "smooth" : "instant",
           });
           scrolled = true;
@@ -3647,9 +3896,9 @@ function ImageView({
             releaseGuard();
           };
           window.addEventListener("scrollend", onEnd, { once: true, passive: true });
-          setTimeout(onEnd, smooth ? 1400 : 300);
+          setTimeout(onEnd, smooth ? 1200 : 280);
         } else {
-          setTimeout(releaseGuard, smooth ? 1400 : 300);
+          setTimeout(releaseGuard, smooth ? 1200 : 280);
         }
       }
 
@@ -3657,6 +3906,48 @@ function ImageView({
     },
     []
   );
+
+  // Anchor reading position across theme / width / gap changes so panels never jump
+  const prevLayoutSigRef = useRef<string>("");
+  useEffect(() => {
+    const sig = `${readerLayout.maxWidthCss}|${settings.pageGap || 0}|${settings.colorTheme}`;
+    if (!prevLayoutSigRef.current) {
+      prevLayoutSigRef.current = sig;
+      return;
+    }
+    if (prevLayoutSigRef.current === sig || isRestoringRef.current) return;
+    prevLayoutSigRef.current = sig;
+
+    const targetId = String(activeStreamChapterId || chapterId);
+    const anchor = capturePanelAnchor(targetId, 56);
+    if (!anchor || anchor.scrollTop <= 40) return;
+
+    let cancelled = false;
+    const raf1 = window.requestAnimationFrame(() => {
+      if (cancelled) return;
+      window.requestAnimationFrame(() => {
+        if (cancelled) return;
+        const el =
+          document.getElementById(`stream-ch-${targetId}-page-${anchor.pageIndex}`) ||
+          document.getElementById(`chapter-page-${anchor.pageIndex}`);
+        if (!el) return;
+        const rect = el.getBoundingClientRect();
+        const docTop = window.pageYOffset || document.documentElement.scrollTop || 0;
+        const nextTop = rect.top + docTop + rect.height * anchor.pageOffsetRatio - 56;
+        window.scrollTo({ top: Math.max(0, Math.round(nextTop)), behavior: "instant" });
+      });
+    });
+    return () => {
+      cancelled = true;
+      window.cancelAnimationFrame(raf1);
+    };
+  }, [
+    readerLayout.maxWidthCss,
+    settings.pageGap,
+    settings.colorTheme,
+    activeStreamChapterId,
+    chapterId,
+  ]);
 
   // 1. Mid-viewport IntersectionObserver across all streamed chapters:
   // tracks active chapter + page index, updates URL/title, and preloads 2 lookahead panels
@@ -3667,15 +3958,12 @@ function ImageView({
     const root = captureRootRef.current;
     if (!root) return;
 
-    const conn =
-      typeof navigator !== "undefined"
-        ? (navigator as unknown as { connection?: { saveData?: boolean; effectiveType?: string } }).connection
-        : undefined;
-    const allowLookahead =
-      !conn?.saveData &&
-      conn?.effectiveType !== "slow-2g" &&
-      conn?.effectiveType !== "2g" &&
-      conn?.effectiveType !== "3g";
+    const prefetchAheadCount = computePanelPrefetchCount(
+      getRuntimeNetworkDeviceHints({
+        lowPowerMode: settings.lowPowerMode,
+        preloadMode: settings.preloadMode,
+      })
+    );
 
     const inFlightLookaheads = new Set<HTMLImageElement>();
 
@@ -3700,8 +3988,8 @@ function ImageView({
             onActivePageChange?.(idx);
           }
 
-          if (allowLookahead && matchedEntry?.pages) {
-            for (let offset = 1; offset <= 2; offset++) {
+          if (prefetchAheadCount > 0 && matchedEntry?.pages) {
+            for (let offset = 1; offset <= prefetchAheadCount; offset++) {
               let nextPg = matchedEntry.pages[idx + offset];
               if (!nextPg && matchedIdx >= 0 && streamEntries[matchedIdx + 1]?.pages?.length) {
                 nextPg = streamEntries[matchedIdx + 1].pages[idx + offset - matchedEntry.pages.length];
@@ -3878,6 +4166,7 @@ function ImageView({
         scrollRatio = scrollHeight > 0 ? scrollTop / scrollHeight : 0;
       }
 
+      const anchor = capturePanelAnchor(targetId, 56);
       saveChapterReadingPosition(
         {
           chapterId: targetId,
@@ -3886,10 +4175,12 @@ function ImageView({
           seriesTitle,
           seriesCoverUrl: seriesCoverUrl ?? null,
           seriesType: seriesType ?? null,
+          readingMode: activeReadingMode,
           chapterSlug: targetSlug,
           chapterNumber: targetNum,
           chapterTitle: activeCh?.title ?? null,
-          pageIndex: activePageRef.current,
+          pageIndex: anchor?.pageIndex ?? activePageRef.current,
+          pageOffsetRatio: anchor?.pageOffsetRatio ?? 0,
           pageCount: activeEntry?.pages?.length ?? pages?.length ?? null,
           scrollRatio,
           scrollTop,
@@ -3938,7 +4229,8 @@ function ImageView({
   useEffect(() => {
     if (!chapterId || loading || !pages?.length) return;
 
-    const sessionRestoreKey = (user?.id ?? "guest") + ":" + chapterId;
+    const sessionRestoreKey =
+      (user?.id ?? "guest") + ":" + chapterId + ":" + activeReadingMode;
     const cloudStamp = cloudPosition?.updated_at ? String(cloudPosition.updated_at) : null;
     const isFirstMountForChapter = restoredChapterRef.current !== sessionRestoreKey;
     const isLateCloudArrival =
@@ -3975,7 +4267,11 @@ function ImageView({
       }
     }
 
-    const savedPos = getChapterReadingPosition(chapterId, user?.id ?? "guest");
+    const savedPos = getChapterReadingPosition(
+      chapterId,
+      user?.id ?? "guest",
+      activeReadingMode
+    );
     const savedLocalProgress = parseInt(
       localStorage.getItem(`chapter-progress-${user?.id ?? "guest"}:${chapterId}`) || "0",
       10
@@ -4004,6 +4300,7 @@ function ImageView({
         : merged
           ? Math.min(Math.max(0, merged.pageIndex || 0), pages.length - 1)
           : 0;
+    const targetOffsetRatio = urlPageIdx != null ? 0 : merged?.pageOffsetRatio ?? 0;
     const resolvedRatio =
       urlRatio != null
         ? urlRatio
@@ -4025,6 +4322,7 @@ function ImageView({
     const hasProgress =
       hasExplicitUrlJump ||
       ((targetPage > 0 ||
+        targetOffsetRatio >= 0.08 ||
         resolvedRatio >= 0.04 ||
         (merged?.scrollTop != null && merged.scrollTop > 80) ||
         savedLocalProgress > 5) &&
@@ -4039,10 +4337,10 @@ function ImageView({
         }
       }
       setContinuePrompt(null);
-      const timer = setTimeout(() => {
-        isRestoringRef.current = false;
-      }, 260);
-      return () => clearTimeout(timer);
+      // Fresh chapter needs no 1.2s restore lock — release immediately so fast initial scrolls save reliably
+      restoreLockUntilRef.current = 0;
+      isRestoringRef.current = false;
+      return;
     }
 
     const finalPercent = Math.min(
@@ -4054,6 +4352,7 @@ function ImageView({
     );
     const promptData: ContinuePromptData = {
       targetPage,
+      pageOffsetRatio: targetOffsetRatio,
       percent: finalPercent,
       scrollRatio: resolvedRatio || finalPercent / 100,
       scrollTop: merged?.scrollTop || 0,
@@ -4062,37 +4361,35 @@ function ImageView({
     activePageRef.current = targetPage;
     onActivePageChange?.(targetPage);
 
-    let cancelled = false;
-    let attempts = 0;
-    const maxAttempts = 20;
-
-    const attemptRedirect = () => {
-      if (cancelled) return;
-      attempts++;
-      const scrolled = performScrollToTarget(
+    const abort = new AbortController();
+    void (async () => {
+      await waitForLayoutStabilization(
+        () => document.getElementById(`chapter-page-${targetPage}`),
+        { signal: abort.signal, maxFrames: 10, fontTimeoutMs: 140 }
+      );
+      if (abort.signal.aborted) return;
+      // Restore instantaneously once layout stabilizes so readers see zero restoration jump
+      performScrollToTarget(
         targetPage,
         promptData.scrollRatio,
         promptData.scrollTop,
-        !hasExplicitUrlJump
+        false,
+        promptData.pageOffsetRatio
       );
-      if (!scrolled && attempts < maxAttempts) {
-        setTimeout(attemptRedirect, 120);
-      } else {
-        setTimeout(() => {
+      window.setTimeout(() => {
+        if (!abort.signal.aborted) {
           isRestoringRef.current = false;
-        }, 450);
-      }
-    };
-
-    const redirectTimer = setTimeout(attemptRedirect, hasExplicitUrlJump ? 80 : 240);
+        }
+      }, 360);
+    })();
 
     return () => {
-      cancelled = true;
-      clearTimeout(redirectTimer);
+      abort.abort();
     };
   }, [
     user?.id,
     chapterId,
+    activeReadingMode,
     loading,
     pages,
     cloudPosition,
@@ -4171,7 +4468,8 @@ function ImageView({
                   continuePrompt.targetPage,
                   continuePrompt.scrollRatio,
                   continuePrompt.scrollTop,
-                  true
+                  !settings.reducedMotion,
+                  continuePrompt.pageOffsetRatio
                 );
               }}
               className="flex items-center gap-1.5 sm:gap-2 text-xs sm:text-[13px] font-semibold text-foreground hover:text-primary transition-colors cursor-pointer truncate"
@@ -4195,6 +4493,31 @@ function ImageView({
               aria-label="Dismiss continue prompt"
             >
               <X className="h-3.5 w-3.5 stroke-[2.5]" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Non-intrusive batch retry bar if any panels failed to load */}
+      {failedPageCount > 0 && (
+        <div
+          role="alert"
+          data-reader-overlay
+          data-reader-interactive="true"
+          data-testid="reader-failed-panels-bar"
+          className="fixed bottom-[max(1rem,env(safe-area-inset-bottom,0px))] left-1/2 z-40 -translate-x-1/2 max-w-[calc(100vw-1.5rem)]"
+        >
+          <div className="flex items-center gap-2.5 rounded-full border border-destructive/45 bg-[var(--surface-1)]/96 px-4 py-2 text-xs text-foreground shadow-xl">
+            <span className="font-medium tabular-nums">
+              {failedPageCount} {failedPageCount === 1 ? "panel" : "panels"} failed to load
+            </span>
+            <button
+              type="button"
+              onClick={() => setRetryEpoch((v) => v + 1)}
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-primary px-3.5 py-1 text-xs font-semibold text-primary-foreground hover:bg-primary/90 cursor-pointer"
+            >
+              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Retry failed</span>
             </button>
           </div>
         </div>
@@ -4325,6 +4648,8 @@ function ImageView({
                         seriesTitle={seriesTitle}
                         chapterNumber={entryChNum}
                         forceMount={settings.loadingStrategy === "eager"}
+                        retryEpoch={retryEpoch}
+                        onErrorStateChange={handlePanelErrorStateChange}
                         isPriority={
                           settings.loadingStrategy === "eager" ||
                           (streamIdx === 0 &&
@@ -4882,6 +5207,7 @@ function NovelView({
           seriesTitle,
           seriesCoverUrl: seriesCoverUrl ?? null,
           seriesType: seriesType ?? "novel",
+          readingMode: "novel",
           chapterSlug: currentChapterSlug,
           chapterNumber,
           chapterTitle: chapterTitle ?? null,
@@ -4932,7 +5258,7 @@ function NovelView({
         }
       }
 
-      const savedPos = getChapterReadingPosition(chapterId, user?.id ?? "guest");
+      const savedPos = getChapterReadingPosition(chapterId, user?.id ?? "guest", "novel");
       const savedLocalProgress = parseInt(
         localStorage.getItem(`chapter-progress-${user?.id ?? "guest"}:${chapterId}`) || "0",
         10
@@ -4969,10 +5295,9 @@ function NovelView({
           document.body.scrollTop = 0;
         }
         setContinuePrompt(null);
-        const timer = setTimeout(() => {
-          isRestoringRef.current = false;
-        }, 300);
-        return () => clearTimeout(timer);
+        restoreLockUntilRef.current = 0;
+        isRestoringRef.current = false;
+        return;
       }
 
       const promptData: NovelContinuePromptData = {
@@ -4982,11 +5307,17 @@ function NovelView({
       };
       setContinuePrompt(promptData);
 
-      const redirectTimer = setTimeout(() => {
-        performNovelScrollToTarget(promptData.scrollRatio, promptData.scrollTop, true);
-      }, 350);
+      const abort = new AbortController();
+      void (async () => {
+        await waitForLayoutStabilization(
+          () => document.querySelector("article.font-novel") as HTMLElement | null,
+          { signal: abort.signal, maxFrames: 8, fontTimeoutMs: 160 }
+        );
+        if (abort.signal.aborted) return;
+        performNovelScrollToTarget(promptData.scrollRatio, promptData.scrollTop, false);
+      })();
 
-      return () => clearTimeout(redirectTimer);
+      return () => abort.abort();
     }
   }, [user?.id,chapterId, content, performNovelScrollToTarget]);
 

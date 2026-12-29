@@ -9,6 +9,7 @@ interface OptimizedImageProps {
   className?: string;
   fallbackClassName?: string;
   priority?: boolean;
+  sizes?: string;
   onLoad?: () => void;
   seriesId?: string;
   fit?: "cover" | "contain";
@@ -44,6 +45,7 @@ export function OptimizedImage({
   className = "",
   fallbackClassName = "",
   priority = false,
+  sizes = "(max-width: 640px) 48vw, (max-width: 1024px) 25vw, 220px",
   onLoad,
   seriesId,
   fit = "cover",
@@ -203,7 +205,7 @@ export function OptimizedImage({
 
   return (
     <div className={`relative overflow-hidden ${className}`} ref={containerRef}>
-      {!isLoaded && (
+      {!isLoaded && !priority && (
         <div className="absolute inset-0 animate-pulse bg-secondary" />
       )}
       {isInView && (
@@ -213,16 +215,19 @@ export function OptimizedImage({
           alt={alt}
           width={300}
           height={450}
+          sizes={sizes}
           loading={priority ? "eager" : "lazy"}
           fetchPriority={priority ? "high" : "auto"}
-          decoding="async"
+          decoding={priority ? "sync" : "async"}
           referrerPolicy="no-referrer"
           onLoad={handleLoad}
           onError={handleError}
           className={`h-full ${
             imageClassName || (fit === "contain" ? "w-full object-contain" : "w-full object-cover")
-          } transition-opacity duration-300 ${
-            isLoaded ? "opacity-100" : "opacity-0"
+          } ${
+            priority
+              ? "opacity-100"
+              : `transition-opacity duration-200 ${isLoaded ? "opacity-100" : "opacity-0"}`
           }`}
           draggable={false}
         />

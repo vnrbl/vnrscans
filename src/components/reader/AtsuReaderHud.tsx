@@ -456,7 +456,9 @@ export function AtsuReaderHud({
           data-reader-overlay
           data-no-snow
           onClick={(e) => e.stopPropagation()}
-          className="fixed bottom-[max(0.75rem,env(safe-area-inset-bottom,0px))] left-1/2 z-[95] flex w-[min(392px,calc(100vw-1rem))] -translate-x-1/2 flex-col rounded-2xl border border-[var(--border-strong)] bg-[var(--surface-1)]/96 p-2.5 text-foreground shadow-[0_14px_40px_rgba(0,0,0,0.68)] backdrop-blur-md animate-in fade-in slide-in-from-bottom-2 duration-150"
+          className={`fixed bottom-[max(0.75rem,env(safe-area-inset-bottom,0px))] left-1/2 z-[95] flex w-[min(392px,calc(100vw-1rem))] -translate-x-1/2 flex-col rounded-2xl border border-[var(--border-strong)] bg-[var(--surface-1)]/98 p-2.5 text-foreground shadow-[0_12px_32px_rgba(0,0,0,0.62)] ${
+            settings.reducedMotion ? "" : "animate-in fade-in slide-in-from-bottom-2 duration-150"
+          }`}
         >
           {/* Optional Expandable "More Settings" Section (Opens ABOVE the compact HUD rows when clicked) */}
           {expanded && (
@@ -881,7 +883,7 @@ export function AtsuReaderHud({
                   onClick={onToggleFullscreen}
                   title={isFullscreen ? "Exit Fullscreen (F)" : "Fullscreen (F)"}
                   aria-label="Toggle Fullscreen"
-                  className="grid h-7 w-7 place-items-center rounded-lg text-muted-foreground hover:bg-[var(--surface-2)] hover:text-foreground cursor-pointer transition-colors"
+                  className="grid h-10 w-10 sm:h-8 sm:w-8 place-items-center rounded-lg text-muted-foreground hover:bg-[var(--surface-2)] hover:text-foreground cursor-pointer transition-colors"
                 >
                   {isFullscreen ? (
                     <Minimize className="h-3.5 w-3.5" />
@@ -896,7 +898,7 @@ export function AtsuReaderHud({
                   aria-expanded={expanded}
                   data-testid="reader-hud-expand-btn"
                   title={expanded ? "Shrink settings" : "More settings"}
-                  className={`inline-flex h-7 items-center gap-0.5 rounded-lg border px-1.5 text-[11px] font-medium cursor-pointer transition-colors ${
+                  className={`inline-flex h-10 sm:h-8 items-center gap-0.5 rounded-lg border px-2 text-[11px] font-medium cursor-pointer transition-colors ${
                     expanded
                       ? "border-primary/50 bg-[var(--accent-soft)] text-foreground"
                       : "border-[var(--border)] bg-[var(--surface-2)] text-muted-foreground hover:text-foreground"
@@ -915,7 +917,7 @@ export function AtsuReaderHud({
                   onClick={() => onOpenChange(false)}
                   data-testid="reader-hud-close-btn"
                   aria-label="Close reader settings"
-                  className="grid h-7 w-7 place-items-center rounded-lg text-muted-foreground hover:bg-[var(--surface-2)] hover:text-foreground cursor-pointer transition-colors"
+                  className="grid h-10 w-10 sm:h-8 sm:w-8 place-items-center rounded-lg text-muted-foreground hover:bg-[var(--surface-2)] hover:text-foreground cursor-pointer transition-colors"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -929,9 +931,9 @@ export function AtsuReaderHud({
                 disabled={!hasPrev}
                 onClick={onPrevChapter}
                 aria-label="Previous chapter"
-                className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-[var(--border)] bg-[var(--surface-2)] text-foreground disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
+                className="grid h-10 w-10 sm:h-9 sm:w-9 shrink-0 place-items-center rounded-lg border border-[var(--border)] bg-[var(--surface-2)] text-foreground disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
               >
-                <ChevronLeft className="h-3.5 w-3.5" />
+                <ChevronLeft className="h-4 w-4" />
               </button>
 
               {allChapters.length > 0 && onSelectChapter ? (
@@ -942,7 +944,7 @@ export function AtsuReaderHud({
                     onSelectChapter(e.target.value);
                     onOpenChange(false);
                   }}
-                  className="h-8 min-w-0 flex-1 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2 text-xs font-medium text-foreground focus:outline-none cursor-pointer tabular-nums"
+                  className="h-10 sm:h-9 min-w-0 flex-1 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2 text-xs font-medium text-foreground focus:outline-none cursor-pointer tabular-nums"
                 >
                   {allChapters.map((ch) => {
                     const val = ch.slug || `chapter-${ch.chapter_number}`;
@@ -969,7 +971,7 @@ export function AtsuReaderHud({
                     onOpenChange(false);
                     onOpenChapters();
                   }}
-                  className="h-8 flex-1 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2.5 text-left text-xs font-medium text-foreground cursor-pointer tabular-nums"
+                  className="h-10 sm:h-9 flex-1 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2.5 text-left text-xs font-medium text-foreground cursor-pointer tabular-nums"
                 >
                   Ch. {chapterNumber}
                 </button>
@@ -980,9 +982,9 @@ export function AtsuReaderHud({
                 disabled={!hasNext}
                 onClick={onNextChapter}
                 aria-label="Next chapter"
-                className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-[var(--border)] bg-[var(--surface-2)] text-foreground disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
+                className="grid h-10 w-10 sm:h-9 sm:w-9 shrink-0 place-items-center rounded-lg border border-[var(--border)] bg-[var(--surface-2)] text-foreground disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
               >
-                <ChevronRight className="h-3.5 w-3.5" />
+                <ChevronRight className="h-4 w-4" />
               </button>
 
               {pages.length > 0 && (
@@ -990,7 +992,7 @@ export function AtsuReaderHud({
                   aria-label="Jump to page"
                   value={clampedPage}
                   onChange={(e) => onSelectPage(Number(e.target.value))}
-                  className="h-8 w-[86px] shrink-0 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-1.5 text-[11px] font-medium text-foreground focus:outline-none cursor-pointer tabular-nums"
+                  className="h-10 sm:h-9 w-[86px] shrink-0 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-1.5 text-[11px] font-medium text-foreground focus:outline-none cursor-pointer tabular-nums"
                 >
                   {pages.map((_, idx) => (
                     <option

@@ -30,7 +30,20 @@ const MEDIA_PREFIXES = new Set([
 const SEGMENT_RE = /^[a-zA-Z0-9._-]{1,80}$/;
 const MAX_MEDIA_BYTES = 25 * 1024 * 1024;
 const IMMUTABLE_CACHE = "public, max-age=31536000, immutable";
+const REVALIDATING_CACHE = "public, max-age=3600, stale-while-revalidate=86400";
 const NOT_FOUND_CACHE = "public, max-age=60";
+
+function isVersionedMediaAsset(keyWithQuery: string): boolean {
+  const [pathPart, queryPart = ""] = keyWithQuery.split("?");
+  if (/(?:^|&)(?:v|ver|version|hash|rev)=[a-zA-Z0-9._-]{1,64}(?:&|$)/i.test(queryPart)) {
+    return true;
+  }
+  const filename = pathPart.split("/").pop() || "";
+  return (
+    /^\d{13}-[a-f0-9]{8,}\.[a-z0-9]{2,5}$/i.test(filename) ||
+    /(?:\.[a-f0-9]{8,}|-[a-f0-9]{16,})\.[a-z0-9]{2,5}$/i.test(filename)
+  );
+}
 const NO_STORE_HEADERS = {
   "Cache-Control": "private, no-store, no-cache, must-revalidate",
   "X-Content-Type-Options": "nosniff",
@@ -130,12 +143,15 @@ function isAllowedMime(mime: string, prefix: string): boolean {
   return (top === "avatars" || top === "banners" || top === "comments") && VIDEO_MIMES.has(mime);
 }
 
-function buildMediaHeaders(opts: { contentType: string; etag?: string; size?: number }): Headers {
+function buildMediaHeaders(opts: { keyWithQuery: string; contentType: string; etag?: string; size?: number }): Headers {
   const normalized = (opts.contentType || "").split(";")[0].trim().toLowerCase();
   const safeType = SAFE_SERVED_MIMES.has(normalized) ? normalized : "application/octet-stream";
   const headers = new Headers();
   headers.set("Content-Type", safeType);
-  headers.set("Cache-Control", IMMUTABLE_CACHE);
+  headers.set(
+    "Cache-Control",
+    isVersionedMediaAsset(opts.keyWithQuery) ? IMMUTABLE_CACHE : REVALIDATING_CACHE
+  );
   headers.set("X-Content-Type-Options", "nosniff");
   headers.set("Content-Security-Policy", "default-src 'none'; sandbox");
   headers.set("Access-Control-Allow-Origin", "*");
@@ -254,7 +270,12 @@ export default {
       const ext = key.split(".").pop()?.toLowerCase() || "";
       const contentType = obj.httpMetadata?.contentType || EXT_MIME[ext] || "application/octet-stream";
       const etag = obj.httpEtag || undefined;
-      const headers = buildMediaHeaders({ contentType, etag, size: obj.size });
+      const headers = buildMediaHeaders({
+        keyWithQuery: `${key}${url.search || ""}`,
+        contentType,
+        etag,
+        size: obj.size,
+      });
 
       const inm = request.headers.get("if-none-match");
       if (inm && etag && inm.split(",").some((v) => v.trim() === etag)) {
